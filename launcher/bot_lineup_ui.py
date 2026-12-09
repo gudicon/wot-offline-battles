@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 try:
-    from . import bot_lineup_profiles, vehicle_overlays
+    from . import bot_lineup_profiles, i18n, i18n_ru, vehicle_overlays
 except ImportError:
     import bot_lineup_profiles
+    import i18n
+    import i18n_ru
     import vehicle_overlays
 
 
@@ -28,8 +30,18 @@ def _skill_label(skill):
 
 
 class BotLineupEditorWindow(object):
+    # English until __init__ picks the launcher's language.
+    _language = i18n.LANGUAGE_ENGLISH
+    _skill_choices = SKILL_CHOICES
+
     def __init__(self, parent, game_root, profile_name, store, on_save,
-                 tk_module, ttk_module, messagebox_module, log=None):
+                 tk_module, ttk_module, messagebox_module, log=None,
+                 language=i18n.LANGUAGE_ENGLISH):
+        self._language = i18n.resolve_language(language)
+        # The skill boxes show translated labels; the saved value stays the
+        # language-neutral skill key.
+        self._skill_choices = tuple(
+            (value, self._t(label)) for value, label in SKILL_CHOICES)
         self._tk = tk_module
         self._ttk = ttk_module
         self._messagebox = messagebox_module
@@ -44,36 +56,51 @@ class BotLineupEditorWindow(object):
         self._build(parent)
         self._load_choices()
 
+    def _t(self, text):
+        if self._language == i18n.LANGUAGE_RUSSIAN:
+            return i18n_ru.BOT_LINEUP.get(text, text)
+        return text
+
+    def _skill_text(self, skill):
+        for value, label in self._skill_choices:
+            if value == skill:
+                return label
+        return self._skill_choices[0][1]
+
     def _build(self, parent):
         tk = self._tk
         self.root = tk.Toplevel(parent)
-        self.root.title("Exact Bot lineup: %s" % self._profile_name)
+        self.root.title(self._t("Exact Bot lineup: %s") % self._profile_name)
         frame = tk.Frame(self.root, padx=12, pady=12)
         frame.pack(fill="both", expand=True)
         tk.Label(
             frame,
-            text=("Choose a nation, vehicle and skill level for any Bot "
-                  "slot. Anything left empty continues to use the "
-                  "waiting-room presets, and a human in a slot simply leaves "
-                  "that saved Bot choice unused."),
+            text=self._t(
+                "Choose a nation, vehicle and skill level for any Bot "
+                "slot. Anything left empty continues to use the "
+                "waiting-room presets, and a human in a slot simply leaves "
+                "that saved Bot choice unused."),
             justify="left", anchor="w", wraplength=1040).grid(
                 row=0, column=0, columnspan=8, sticky="we", pady=(0, 8))
         for column, title in ((0, "Team 1 Bot"), (1, "Nation"),
                               (2, "Vehicle"), (3, "Skill"),
                               (4, "Team 2 Bot"), (5, "Nation"),
                               (6, "Vehicle"), (7, "Skill")):
-            tk.Label(frame, text=title, anchor="w").grid(
+            tk.Label(frame, text=self._t(title), anchor="w").grid(
                 row=1, column=column, sticky="we", padx=(0, 5))
         for slot in range(15):
             self._make_slot(frame, 2 + slot, 1, slot, 0)
             self._make_slot(frame, 2 + slot, 2, slot, 4)
-        self.status = tk.StringVar(value="Loading original vehicle list…")
+        self.status = tk.StringVar(
+            value=self._t("Loading original vehicle list…"))
         tk.Label(frame, textvariable=self.status, anchor="w").grid(
             row=17, column=0, columnspan=8, sticky="we", pady=(8, 0))
         tk.Button(
-            frame, text="Clear all saved slots", command=self._clear_all).grid(
+            frame, text=self._t("Clear all saved slots"),
+            command=self._clear_all).grid(
                 row=18, column=0, columnspan=4, sticky="we", pady=(8, 0))
-        tk.Button(frame, text="Close", command=self.root.destroy).grid(
+        tk.Button(frame, text=self._t("Close"),
+                  command=self.root.destroy).grid(
             row=18, column=4, columnspan=4, sticky="we", padx=(6, 0),
             pady=(8, 0))
         for column in (2, 6):
@@ -97,10 +124,11 @@ class BotLineupEditorWindow(object):
         vehicle_box.bind(
             "<<ComboboxSelected>>",
             lambda unused, key=(team, slot): self._vehicle_changed(key))
-        skill = tk.StringVar(value=SKILL_CHOICES[0][1])
+        skill = tk.StringVar(value=self._skill_choices[0][1])
         skill_box = self._ttk.Combobox(
             frame, textvariable=skill, state="readonly", width=12,
-            values=tuple(label for unused_value, label in SKILL_CHOICES))
+            values=tuple(
+                label for unused_value, label in self._skill_choices))
         skill_box.grid(row=row, column=column + 3, sticky="we", padx=(0, 5))
         skill_box.bind(
             "<<ComboboxSelected>>",
@@ -123,7 +151,8 @@ class BotLineupEditorWindow(object):
         except (vehicle_overlays.VehicleOverlayError,
                 bot_lineup_profiles.BotLineupProfileError) as error:
             self.status.set(
-                "Could not read the original vehicle list: %s" % error)
+                self._t("Could not read the original vehicle list: %s") %
+                error)
             return
         by_nation = {}
         for choice in self._choices:
@@ -142,7 +171,7 @@ class BotLineupEditorWindow(object):
         for key, row in self._rows.items():
             row["nation_box"].config(values=nations)
             saved = assignments.get(key) or {}
-            row["skill"].set(_skill_label(saved.get("skill")))
+            row["skill"].set(self._skill_text(saved.get("skill")))
             choice = choice_by_vehicle.get(saved.get("vehicle"))
             if choice is not None:
                 row["nation"].set(choice["nation"])
@@ -152,8 +181,8 @@ class BotLineupEditorWindow(object):
                 row["nation"].set(nations[0])
                 self._set_vehicle_values(key, nations[0])
                 row["vehicle"].set("")
-        self.status.set(
-            "Saved slots override the generated Bot lineup for this battle.")
+        self.status.set(self._t(
+            "Saved slots override the generated Bot lineup for this battle."))
 
     def _set_vehicle_values(self, key, nation):
         row = self._rows[key]
@@ -169,7 +198,7 @@ class BotLineupEditorWindow(object):
 
     def _selected_skill(self, key):
         label = self._rows[key]["skill"].get()
-        for value, choice_label in SKILL_CHOICES:
+        for value, choice_label in self._skill_choices:
             if choice_label == label:
                 return value
         return None
@@ -187,10 +216,11 @@ class BotLineupEditorWindow(object):
                 self._store, self._profile_name, key[0], key[1],
                 None if choice is None else choice["type_name"], skill)
             self._on_save(self._store)
-            self.status.set("Saved Team %d Bot %d: %s, %s" % (
+            self.status.set(self._t("Saved Team %d Bot %d: %s, %s") % (
                 key[0], key[1] + 1,
-                "generated vehicle" if choice is None else choice["label"],
-                _skill_label(skill)))
+                self._t("generated vehicle") if choice is None
+                else choice["label"],
+                self._skill_text(skill)))
         except bot_lineup_profiles.BotLineupProfileError as error:
             self.status.set(str(error))
 
@@ -228,19 +258,20 @@ class BotLineupEditorWindow(object):
             self._on_save(self._store)
             for row in self._rows.values():
                 row["vehicle"].set("")
-                row["skill"].set(SKILL_CHOICES[0][1])
-            self.status.set("All saved Bot slots were cleared.")
+                row["skill"].set(self._skill_choices[0][1])
+            self.status.set(self._t("All saved Bot slots were cleared."))
         except bot_lineup_profiles.BotLineupProfileError as error:
             self.status.set(str(error))
 
 
 def open_bot_lineup_editor(parent, game_root, profile_name, store, on_save,
                            log=None, tk_module=None, ttk_module=None,
-                           messagebox_module=None):
+                           messagebox_module=None,
+                           language=i18n.LANGUAGE_ENGLISH):
     if tk_module is None or ttk_module is None:
         import tkinter as tk
         from tkinter import messagebox, ttk
         tk_module, ttk_module, messagebox_module = tk, ttk, messagebox
     return BotLineupEditorWindow(
         parent, game_root, profile_name, store, on_save, tk_module, ttk_module,
-        messagebox_module, log=log)
+        messagebox_module, log=log, language=language)

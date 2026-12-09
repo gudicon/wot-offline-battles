@@ -28,9 +28,10 @@ except ImportError:
     import packed_xml
 
 try:
-    from . import i18n, vehicle_overlays
+    from . import i18n, i18n_ru, vehicle_overlays
 except ImportError:
     import i18n
+    import i18n_ru
     import vehicle_overlays
 
 
@@ -67,8 +68,11 @@ class ArmorViewerError(Exception):
 
 
 def _translated(language, text):
-    if i18n.resolve_language(language) == i18n.LANGUAGE_CHINESE:
+    language = i18n.resolve_language(language)
+    if language == i18n.LANGUAGE_CHINESE:
         return _ZH.get(text, text)
+    if language == i18n.LANGUAGE_RUSSIAN:
+        return i18n_ru.ARMOR.get(text, text)
     return text
 
 

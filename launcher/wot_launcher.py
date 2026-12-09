@@ -21,6 +21,7 @@ if __package__ in (None, ""):
     import core
     import error_reports
     import i18n
+    import i18n_ru
     import gold_shop
     import save_ledger
     import save_slots
@@ -29,7 +30,7 @@ if __package__ in (None, ""):
 else:
     from . import (
         bot_lineup_profiles, bot_lineup_ui, classic_skin, core,
-        error_reports, gold_shop, i18n, save_ledger, save_slots,
+        error_reports, gold_shop, i18n, i18n_ru, save_ledger, save_slots,
         vehicle_editor_ui, vehicle_overlays)
 
 
@@ -47,6 +48,9 @@ _SHOP_HELP = (
 
 LAUNCHER_VERSION = "0.7.7"
 WINDOW_TITLE = "World of Tanks Offline Battles %s" % LAUNCHER_VERSION
+_DISTRIBUTION_NOTICE = (
+    "本mod免费传播、开源、欢迎二创，使用无需付费，售卖与本人无关，"
+    "仅供个人学习交流")
 
 _CHINESE = {
     core.worker_startup_exit_hint(0xc0000135):
@@ -127,6 +131,8 @@ _CHINESE = {
     "Vehicle profiles are available for the 0.9.22 client.":
         "车辆属性方案仅适用于 0.9.22 客户端。",
     "Saves": "存档",
+    "Start LAN room": "启动局域网房间",
+    "Stop LAN room": "停止局域网房间",
     "Settings": "设置",
     "OFFLINE BATTLES WITH BOTS": "离线人机对战",
     "Single player and LAN rooms": "单人游戏与局域网房间",
@@ -803,9 +809,8 @@ class LauncherWindow(object):
             width - 8, 35, window=self.single_start_button, anchor="ne")
         self._network_start_item = footer.create_window(
             width - 8, 35, window=self.network_start_button, anchor="ne")
-        self.distribution_notice_text = tk.StringVar(value=(
-            "本mod免费传播、开源、欢迎二创，使用无需付费，售卖与本人无关，"
-            "仅供个人学习交流"))
+        self.distribution_notice_text = tk.StringVar(
+            value=_DISTRIBUTION_NOTICE)
         self.distribution_notice_entry = tk.Entry(
             footer, textvariable=self.distribution_notice_text,
             state="readonly", relief="flat", borderwidth=0,
@@ -1101,6 +1106,8 @@ class LauncherWindow(object):
     def _t(self, text):
         if self.language == i18n.LANGUAGE_CHINESE:
             return _CHINESE.get(text, text)
+        if self.language == i18n.LANGUAGE_RUSSIAN:
+            return i18n_ru.LAUNCHER.get(text, text)
         return text
 
     def _apply_skin_language(self):
@@ -1119,6 +1126,11 @@ class LauncherWindow(object):
             self.body_canvas.itemconfigure(
                 item, text=self._t("Single player and LAN rooms"))
         self.open_save_folder_link.config(text=self._t("Open save folder"))
+        # The author's free-distribution notice, in the reader's language.
+        self.distribution_notice_text.set(
+            i18n_ru.DISTRIBUTION_NOTICE
+            if self.language == i18n.LANGUAGE_RUSSIAN
+            else _DISTRIBUTION_NOTICE)
         self.settings_link.config(text=self._t("Settings"))
         self.tools_dialog.title(self._t("Settings"))
         self.close_tools_button.config(text=self._t("Close"))
@@ -2540,7 +2552,7 @@ class LauncherWindow(object):
         bot_lineup_ui.open_bot_lineup_editor(
             self.root, status["path"], profile_name,
             self._bot_lineup_store, self._save_bot_lineup_store,
-            log=self._log)
+            log=self._log, language=self.language)
         return True
 
     def _delete_bot_lineup_profile(self):
@@ -3581,8 +3593,10 @@ class LauncherWindow(object):
         if not self._free_notice_seen:
             from tkinter import messagebox
 
+            russian = self.language == i18n.LANGUAGE_RUSSIAN
             messagebox.showinfo(
-                "免费声明",
+                i18n_ru.FREE_NOTICE_TITLE if russian else "免费声明",
+                i18n_ru.FREE_NOTICE if russian else
                 "本离线mod免费提供，禁止转卖，如果你付费购买，请退款、举报卖给你的人。",
                 parent=self.root)
             self._free_notice_seen = True

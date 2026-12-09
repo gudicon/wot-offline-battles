@@ -10,21 +10,29 @@ import sys
 LANGUAGE_AUTO = "auto"
 LANGUAGE_ENGLISH = "en"
 LANGUAGE_CHINESE = "zh"
-LANGUAGES = (LANGUAGE_AUTO, LANGUAGE_ENGLISH, LANGUAGE_CHINESE)
+LANGUAGE_RUSSIAN = "ru"
+LANGUAGES = (LANGUAGE_AUTO, LANGUAGE_ENGLISH, LANGUAGE_CHINESE,
+             LANGUAGE_RUSSIAN)
 
 LANGUAGE_CHOICES = (
-    (LANGUAGE_AUTO, "Auto / 自动"),
+    (LANGUAGE_AUTO, "Auto / 自动 / Авто"),
     (LANGUAGE_ENGLISH, "English"),
     (LANGUAGE_CHINESE, "中文"),
+    (LANGUAGE_RUSSIAN, "Русский"),
 )
 
 
 def language_for_locale(locale_name):
     """Map a locale name to a supported UI language, defaulting to English."""
     value = str(locale_name or "").strip().lower().replace("_", "-")
-    return (LANGUAGE_CHINESE
-            if value == "zh" or value.startswith("zh-")
-            else LANGUAGE_ENGLISH)
+    if value == "zh" or value.startswith("zh-"):
+        return LANGUAGE_CHINESE
+    # POSIX names such as "ru_RU.UTF-8", and the "Russian_Russia" name the
+    # Windows C runtime reports.
+    if (value == "ru" or value.startswith("ru-") or
+            value.startswith("russian")):
+        return LANGUAGE_RUSSIAN
+    return LANGUAGE_ENGLISH
 
 
 def _windows_ui_language():
@@ -35,9 +43,13 @@ def _windows_ui_language():
     except (AttributeError, OSError, TypeError, ValueError):
         return None
     # The low ten bits are the Windows primary language identifier. Chinese is
-    # 0x04 for both simplified and traditional UI languages.
-    return (LANGUAGE_CHINESE if language_id & 0x3ff == 0x04
-            else LANGUAGE_ENGLISH)
+    # 0x04 for both simplified and traditional UI languages; Russian is 0x19.
+    primary = language_id & 0x3ff
+    if primary == 0x04:
+        return LANGUAGE_CHINESE
+    if primary == 0x19:
+        return LANGUAGE_RUSSIAN
+    return LANGUAGE_ENGLISH
 
 
 def detect_system_language(platform_name=None, environment=None,
@@ -64,8 +76,8 @@ def detect_system_language(platform_name=None, environment=None,
 
 
 def resolve_language(preference, detected=None):
-    """Resolve a saved auto/en/zh preference to one active language."""
-    if preference in (LANGUAGE_ENGLISH, LANGUAGE_CHINESE):
+    """Resolve a saved auto/en/zh/ru preference to one active language."""
+    if preference in (LANGUAGE_ENGLISH, LANGUAGE_CHINESE, LANGUAGE_RUSSIAN):
         return preference
     if preference != LANGUAGE_AUTO:
         return LANGUAGE_ENGLISH

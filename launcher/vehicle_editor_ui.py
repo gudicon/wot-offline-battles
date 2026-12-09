@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 try:
-    from . import i18n, vehicle_armor_viewer, vehicle_overlays
+    from . import i18n, i18n_ru, vehicle_armor_viewer, vehicle_overlays
 except ImportError:
     import i18n
+    import i18n_ru
     import vehicle_armor_viewer
     import vehicle_overlays
 
@@ -348,41 +349,54 @@ class VehicleEditorWindow(object):
         if hasattr(self.root, "minsize"):
             self.root.minsize(1180, 650)
 
-    def _t(self, text):
+    def _table(self, chinese, russian):
+        """The translation table for the active language, or None."""
         if self._language == i18n.LANGUAGE_CHINESE:
-            return _CHINESE.get(text, text)
-        return text
+            return chinese
+        if self._language == i18n.LANGUAGE_RUSSIAN:
+            return russian
+        return None
+
+    def _t(self, text):
+        table = self._table(_CHINESE, i18n_ru.EDITOR)
+        return text if table is None else table.get(text, text)
 
     def _category_label(self, label):
-        if self._language == i18n.LANGUAGE_CHINESE:
-            return _CATEGORY_CHINESE.get(label, label)
-        return label
+        table = self._table(_CATEGORY_CHINESE, i18n_ru.EDITOR_CATEGORY)
+        return label if table is None else table.get(label, label)
 
     def _vehicle_class_label(self, label):
-        if self._language == i18n.LANGUAGE_CHINESE:
-            return _VEHICLE_CLASS_CHINESE.get(label, label)
-        return label
+        table = self._table(
+            _VEHICLE_CLASS_CHINESE, i18n_ru.EDITOR_VEHICLE_CLASS)
+        return label if table is None else table.get(label, label)
 
     def _field_label(self, label):
-        if self._language != i18n.LANGUAGE_CHINESE:
+        table = self._table(_FIELD_CHINESE, i18n_ru.EDITOR_FIELD)
+        if table is None:
             return label
+        thickness = self._table(
+            "装甲厚度（%s）", i18n_ru.EDITOR_ARMOR_THICKNESS)
         translated = []
         for part in label.split(" / "):
             if part.startswith("Armor thickness (") and part.endswith(")"):
-                part = "装甲厚度（%s）" % part[len("Armor thickness ("):-1]
+                part = thickness % part[len("Armor thickness ("):-1]
             else:
-                part = _FIELD_CHINESE.get(part, part)
+                part = table.get(part, part)
             translated.append(part)
         return " / ".join(translated)
 
     def _constraint_text(self, text):
-        if self._language != i18n.LANGUAGE_CHINESE:
+        replacements = self._table(
+            _CONSTRAINT_CHINESE, i18n_ru.EDITOR_CONSTRAINT)
+        if replacements is None:
             return text
-        for source, replacement in _CONSTRAINT_CHINESE:
+        for source, replacement in replacements:
             text = text.replace(source, replacement)
         return text
 
     def _scope_text(self, record):
+        if self._language == i18n.LANGUAGE_RUSSIAN:
+            return self._russian_scope_text(record)
         if self._language != i18n.LANGUAGE_CHINESE:
             return record["scope"]
         affected = tuple(record.get(
@@ -413,14 +427,45 @@ class VehicleEditorWindow(object):
             result += " 实战耐久是车体最大耐久与已安装炮塔最大耐久之和。"
         return result
 
+    def _russian_scope_text(self, record):
+        affected = tuple(record.get(
+            "affectedVehicleLabels", record.get("affectedVehicles", ())))
+        if record.get("shared"):
+            field_parts = record.get("fieldPath", "").split("/")
+            component = record.get("component")
+            if not component and len(field_parts) >= 2:
+                component = field_parts[1]
+            return i18n_ru.EDITOR_SCOPE_SHARED % (
+                self._category_label(record.get("categoryLabel", "")),
+                component or "-", len(affected),
+                record.get("nation", self.nation.get()), ", ".join(affected))
+        vehicle = record.get(
+            "displayVehicle", record.get("vehicle", self.vehicle.get()))
+        mode = record.get("mode")
+        if mode == "all":
+            return i18n_ru.EDITOR_SCOPE_ALL_MODES % vehicle
+        if mode == "travel":
+            return i18n_ru.EDITOR_SCOPE_TRAVEL % vehicle
+        if mode == "siege":
+            return i18n_ru.EDITOR_SCOPE_SIEGE % vehicle
+        result = i18n_ru.EDITOR_SCOPE_VEHICLE % vehicle
+        field_path = record.get("fieldPath", "")
+        if (field_path == "hull/maxHealth" or
+                (field_path.startswith("turrets") and
+                 field_path.endswith("/maxHealth"))):
+            result += i18n_ru.EDITOR_SCOPE_HEALTH
+        return result
+
     def _error_text(self, message):
-        if self._language != i18n.LANGUAGE_CHINESE:
+        table = self._table(_CHINESE, i18n_ru.EDITOR)
+        if table is None:
             return message
-        translated = _CHINESE.get(message)
+        translated = table.get(message)
         if translated is not None:
             return translated
         if message.startswith("Conflict:"):
-            return "冲突：" + message[len("Conflict:"):].lstrip()
+            return self._table("冲突：", i18n_ru.EDITOR_CONFLICT) + (
+                message[len("Conflict:"):].lstrip())
         return message
 
     def _selector_row(self, frame, row, label, variable, hint, button=None,
@@ -477,8 +522,10 @@ class VehicleEditorWindow(object):
         self.original.set(result["originalValue"])
         self.current.set(result["currentValue"])
         packed_type = result["packedType"]
-        if self._language == i18n.LANGUAGE_CHINESE:
-            packed_type = _PACKED_TYPE_CHINESE.get(packed_type, packed_type)
+        packed_types = self._table(
+            _PACKED_TYPE_CHINESE, i18n_ru.EDITOR_PACKED_TYPE)
+        if packed_types is not None:
+            packed_type = packed_types.get(packed_type, packed_type)
         self.packed_type.set(packed_type)
         self.constraint.set(self._constraint_text(result["constraint"]))
         self.overlay_path.set(result["overlayPath"])
@@ -894,6 +941,9 @@ class VehicleEditorWindow(object):
                 self.status.set(
                     "已清除方案“%s”中 %d 个数据包成员的修改。" %
                     (self._profile_name, count))
+            elif self._language == i18n.LANGUAGE_RUSSIAN:
+                self.status.set(i18n_ru.EDITOR_CLEARED % (
+                    self._profile_name, count))
             else:
                 self.status.set(message)
         return True
