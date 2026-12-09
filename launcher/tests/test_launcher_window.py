@@ -39,11 +39,87 @@ class _Widget(object):
     def config(self, **options):
         self.options.update(options)
 
-    def bind(self, event, callback):
+    configure = config
+
+    def bind(self, event, callback, unused_add=None):
         self.options.setdefault("bindings", {})[event] = callback
 
     def cget(self, name):
         return self.options.get(name)
+
+    # The classic skin draws on canvases and places widgets at fixed
+    # positions; geometry stays unproven here, as for pack and grid.
+    def place(self, **unused):
+        pass
+
+    def option_add(self, *unused):
+        pass
+
+    def resizable(self, *unused):
+        pass
+
+    def iconphoto(self, *unused):
+        pass
+
+    def overrideredirect(self, *unused):
+        pass
+
+    def update_idletasks(self):
+        pass
+
+    def geometry(self, *unused):
+        pass
+
+    def winfo_screenwidth(self):
+        return 1920
+
+    def winfo_screenheight(self):
+        return 1080
+
+    def winfo_id(self):
+        return 0
+
+
+class _Canvas(_Widget):
+    """Canvas items are numbered; their options are kept for assertions."""
+
+    def __init__(self, master=None, **options):
+        _Widget.__init__(self, master, **options)
+        self.items = {}
+
+    def _create(self, kind, *unused_coordinates, **options):
+        item = len(self.items) + 1
+        self.items[item] = dict(options, kind=kind)
+        return item
+
+    def create_image(self, *coordinates, **options):
+        return self._create("image", *coordinates, **options)
+
+    def create_text(self, *coordinates, **options):
+        return self._create("text", *coordinates, **options)
+
+    def create_window(self, *coordinates, **options):
+        return self._create("window", *coordinates, **options)
+
+    def itemconfigure(self, item, **options):
+        self.items[item].update(options)
+
+    def tag_bind(self, *unused):
+        pass
+
+
+class _Style(object):
+    def __init__(self, *unused):
+        pass
+
+    def theme_use(self, *unused):
+        pass
+
+    def configure(self, *unused, **unused_options):
+        pass
+
+    def map(self, *unused, **unused_options):
+        pass
 
 
 class _Entry(_Widget):
@@ -180,11 +256,13 @@ class _FakeTk(object):
     Text = _Text
     StringVar = _StringVar
     BooleanVar = _StringVar
+    Canvas = _Canvas
 
 
 class _FakeTtk(object):
     Combobox = _Widget
     Notebook = _Notebook
+    Style = _Style
 
 
 class _FakeFileDialog(object):
@@ -268,10 +346,29 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(
             "Online",
             self.window.battle_tabs.tab(self.window.network_panel).get("text"))
+        # The classic skin keeps one start button per mode in the status bar
+        # and shows only the selected mode's button.
         self.assertIs(
-            self.window.single_start_button.master, self.window.single_panel)
+            self.window.single_start_button.master,
+            self.window.footer_canvas)
         self.assertIs(
-            self.window.network_start_button.master, self.window.network_panel)
+            self.window.network_start_button.master,
+            self.window.footer_canvas)
+        items = self.window.footer_canvas.items
+        self.assertEqual(
+            "normal", items[self.window._single_start_item]["state"])
+        self.assertEqual(
+            "hidden", items[self.window._network_start_item]["state"])
+        self.window.battle_tabs.select(self.window.network_panel)
+        self.window._mode_tab_changed()
+        self.assertEqual(
+            "hidden", items[self.window._single_start_item]["state"])
+        self.assertEqual(
+            "normal", items[self.window._network_start_item]["state"])
+        self.assertIs(
+            self.window.tools_tabs.master, self.window.tools_dialog)
+        self.assertIs(
+            self.window.crash_report_check.master, self.window.repair_panel)
         self.assertIs(
             self.window.vehicle_profile_box.master, self.window.vehicle_panel)
         self.assertEqual(
@@ -285,7 +382,10 @@ class WindowTest(unittest.TestCase):
         self.assertIs(
             self.window.normal_preferences_button.master,
             self.window.repair_panel)
-        self.assertIs(self.window.report_button.master, self.window.game_panel)
+        # The report action is a link in the status bar's link row.
+        self.assertIs(
+            self.window.report_button.master.master,
+            self.window.footer_canvas)
         self.assertEqual(
             "Create error report...",
             self.window.report_button.cget("text"))

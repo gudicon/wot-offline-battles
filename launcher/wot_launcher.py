@@ -17,6 +17,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import bot_lineup_profiles
     import bot_lineup_ui
+    import classic_skin
     import core
     import error_reports
     import i18n
@@ -27,8 +28,9 @@ if __package__ in (None, ""):
     import vehicle_overlays
 else:
     from . import (
-        bot_lineup_profiles, bot_lineup_ui, core, error_reports, gold_shop,
-        i18n, save_ledger, save_slots, vehicle_editor_ui, vehicle_overlays)
+        bot_lineup_profiles, bot_lineup_ui, classic_skin, core,
+        error_reports, gold_shop, i18n, save_ledger, save_slots,
+        vehicle_editor_ui, vehicle_overlays)
 
 
 # The three balances a save carries, in the order the panel shows them.
@@ -125,6 +127,9 @@ _CHINESE = {
     "Vehicle profiles are available for the 0.9.22 client.":
         "车辆属性方案仅适用于 0.9.22 客户端。",
     "Saves": "存档",
+    "Settings": "设置",
+    "OFFLINE BATTLES WITH BOTS": "离线人机对战",
+    "Single player and LAN rooms": "单人游戏与局域网房间",
     "Save": "存档",
     "Default save": "默认存档",
     "New save...": "新建存档…",
@@ -535,33 +540,112 @@ class LauncherWindow(object):
         self.root = tk.Tk()
         self.root.title(WINDOW_TITLE)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        skin = self.skin = classic_skin.Skin(tk, self._ttk, self.root)
+        skin.apply()
+        self.root.configure(background=classic_skin.BORDER)
+        self.root.resizable(False, False)
+        self._window_icon = skin.image("icon")
+        if self._window_icon is not None:
+            self.root.iconphoto(True, self._window_icon)
+        self.chrome = classic_skin.Chrome(self.root)
+        width = classic_skin.WIDTH
+        body_top = (classic_skin.TITLE_H + classic_skin.HEADER_H +
+                    classic_skin.NAV_H)
 
-        frame = tk.Frame(self.root, padx=12, pady=12)
-        frame.pack(fill="both", expand=True)
+        # The main window is pixel-exact artwork; every layer is a canvas
+        # placed at a fixed position, and live widgets sit in canvas windows.
+        shell = tk.Frame(self.root, background=classic_skin.PANEL,
+                         width=width, height=classic_skin.HEIGHT)
+        shell.pack(padx=1, pady=1)
 
-        header = tk.Frame(frame)
-        header.grid(row=0, column=0, sticky="we", pady=(0, 8))
-        tk.Label(
-            header, text="World of Tanks Offline Battles",
-            font=("TkDefaultFont", 11, "bold")).pack(side="left")
-        language_controls = tk.Frame(header)
-        language_controls.pack(side="right")
-        self.language_label = tk.Label(language_controls, text="")
+        self.title_bar = skin.canvas(
+            shell, width, classic_skin.TITLE_H, "title",
+            background=classic_skin.FOOTER)
+        self.title_bar.place(x=0, y=0)
+        if self._window_icon is not None:
+            self._title_icon = self._window_icon.subsample(2)
+            self.title_bar.create_image(
+                7, classic_skin.TITLE_H // 2, image=self._title_icon,
+                anchor="w")
+        self.title_bar.create_text(
+            30, classic_skin.TITLE_H // 2, text=WINDOW_TITLE, anchor="w",
+            font=skin.font_title, fill=classic_skin.TEXT)
+        captions = (
+            ("caption_settings", lambda: self._open_tools()),
+            ("caption_minimize", self.chrome.minimize),
+            ("caption_close", self._on_close),
+        )
+        for index, (name, command) in enumerate(captions):
+            skin.image_hotspot(
+                self.title_bar, width - 80 + index * 26, 4, name, command)
+        self.chrome.bind_drag(self.title_bar)
+
+        self.header_canvas = skin.canvas(
+            shell, width, classic_skin.HEADER_H, "header")
+        self.header_canvas.place(x=0, y=classic_skin.TITLE_H)
+        self._tile_text = {}
+        tiles = (
+            ("saves", 348, lambda: self._open_tools(self.save_panel)),
+            ("workshop", 566, lambda: self._open_tools(self.vehicle_panel)),
+        )
+        for key, x, command in tiles:
+            tag = skin.image_hotspot(
+                self.header_canvas, x, 18, "tile_" + key, command)
+            self._tile_text[key] = skin.shadow_text(
+                self.header_canvas, x + 34, 18 + 66, "", skin.font_tile,
+                fill="#ffffff", anchor="w", tags=(tag,) if tag else ())
+
+        nav_background = classic_skin.NAV
+        nav = skin.canvas(shell, width, classic_skin.NAV_H, "nav",
+                          background=nav_background)
+        nav.place(x=0, y=classic_skin.TITLE_H + classic_skin.HEADER_H)
+        language_controls = tk.Frame(nav, background=nav_background)
+        nav.create_window(10, classic_skin.NAV_H // 2,
+                          window=language_controls, anchor="w")
+        self.language_label = tk.Label(
+            language_controls, text="", background=nav_background,
+            foreground=classic_skin.TEXT_DIM, font=skin.font_small)
         self.language_label.pack(side="left", padx=(0, 6))
         self.language_choice = tk.StringVar(
             value=i18n.choice_for_language(self.language_preference))
         self.language_box = self._ttk.Combobox(
             language_controls, textvariable=self.language_choice,
             values=tuple(label for unused, label in i18n.LANGUAGE_CHOICES),
-            state="readonly", width=13)
+            state="readonly", width=12)
         self.language_box.pack(side="left")
         self.language_box.bind(
             "<<ComboboxSelected>>", self._language_selected)
+        nav_links = tk.Frame(nav, background=nav_background)
+        nav.create_window(width - 8, classic_skin.NAV_H // 2,
+                          window=nav_links, anchor="e")
+        self.nav_links = {}
+        for key, accent, command in (
+                ("Saves", False, lambda: self._open_tools(self.save_panel)),
+                ("Vehicle modifier", False,
+                 lambda: self._open_tools(self.vehicle_panel)),
+                ("Exact lineup", False,
+                 lambda: self._open_tools(self.bot_lineup_panel)),
+                ("Repair", True,
+                 lambda: self._open_tools(self.repair_panel))):
+            link = skin.link(nav_links, background=nav_background,
+                             accent=accent, text="", command=command)
+            link.pack(side="left", padx=(8, 0))
+            self.nav_links[key] = link
 
-        self.game_panel = tk.LabelFrame(frame, text="", padx=8, pady=8)
-        self.game_panel.grid(row=1, column=0, sticky="we", pady=(0, 8))
-        self.game_folder_label = tk.Label(self.game_panel, text="")
-        self.game_folder_label.grid(row=0, column=0, sticky="w")
+        self.body_canvas = skin.canvas(
+            shell, width, classic_skin.BODY_H, "body")
+        self.body_canvas.place(x=0, y=body_top)
+        left = tk.Frame(self.body_canvas, background=classic_skin.PANEL)
+        self.body_canvas.create_window(
+            12, 8, window=left, anchor="nw",
+            width=classic_skin.PANEL_W - 24, height=classic_skin.BODY_H - 16)
+
+        self.game_panel = tk.LabelFrame(left, text="", padx=6, pady=4)
+        self.game_panel.pack(fill="x")
+        self.game_folder_label = tk.Label(
+            self.game_panel, text="", foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
+        self.game_folder_label.grid(row=0, column=0, columnspan=2, sticky="w")
         self._folders = core.known_folders(settings)
         self.game_root = tk.StringVar(
             value=settings.get("game_root", "") or
@@ -569,16 +653,14 @@ class LauncherWindow(object):
         self.folder_box = self._ttk.Combobox(
             self.game_panel, textvariable=self.game_root,
             values=list(self._folders),
-            width=50)
-        self.folder_box.grid(row=0, column=1, sticky="we", padx=(6, 6))
-        self.browse_button = tk.Button(
+            width=1)
+        self.folder_box.grid(row=1, column=0, sticky="we")
+        self.browse_button = skin.button(
             self.game_panel, text="", command=self._browse)
-        self.browse_button.grid(row=0, column=2, sticky="e")
+        self.browse_button.grid(row=1, column=1, sticky="e", padx=(4, 0))
         self.game_root.trace_add("write", lambda *unused: self._refresh_client())
+        self.game_panel.grid_columnconfigure(0, weight=1)
 
-        self.client_label = tk.Label(self.game_panel, text="", anchor="w")
-        self.client_label.grid(
-            row=1, column=0, columnspan=3, sticky="we", pady=(4, 0))
         saved_consent = settings.get(PROCDUMP_CONSENT_SETTING)
         self._initial_crash_prompt_pending = not isinstance(
             saved_consent, bool)
@@ -591,27 +673,10 @@ class LauncherWindow(object):
             saved_crash_capture = False
         self.collect_crash_reports = tk.BooleanVar(
             value=saved_crash_capture)
-        self.crash_report_check = tk.Checkbutton(
-            self.game_panel, text="", variable=self.collect_crash_reports,
-            command=self._crash_collection_toggled, anchor="w")
-        self.crash_report_check.grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        self.report_button = tk.Button(
-            self.game_panel, text="", command=self._create_error_report,
-            font=("TkDefaultFont", 9, "bold"), relief="raised",
-            borderwidth=2, padx=10)
-        self.report_button.grid(
-            row=2, column=2, sticky="e", pady=(6, 0))
         saved_full_dumps = settings.get(FULL_CRASH_DUMPS_SETTING, False)
         if not isinstance(saved_full_dumps, bool):
             saved_full_dumps = False
         self.full_crash_dumps = tk.BooleanVar(value=saved_full_dumps)
-        self.full_crash_dump_check = tk.Checkbutton(
-            self.game_panel, text="", variable=self.full_crash_dumps,
-            command=self._full_crash_dumps_toggled, anchor="w")
-        self.full_crash_dump_check.grid(
-            row=3, column=0, columnspan=3, sticky="w", pady=(2, 0))
-        self.game_panel.grid_columnconfigure(1, weight=1)
 
         saved_mode = settings.get("mode", core.MODE_SINGLE)
         # Older launchers exposed Host and Join separately. Both now open the
@@ -625,65 +690,144 @@ class LauncherWindow(object):
                 "join_address", "%s:%d" %
                 (core.LOCAL_HOST, core.DEFAULT_SERVER_PORT)))
 
-        self.battle_tabs = self._ttk.Notebook(frame)
-        self.battle_tabs.grid(row=2, column=0, sticky="we", pady=(0, 8))
-        self.single_panel = tk.Frame(self.battle_tabs, padx=10, pady=10)
-        self.network_panel = tk.Frame(self.battle_tabs, padx=10, pady=10)
+        self.battle_tabs = self._ttk.Notebook(left)
+        self.battle_tabs.pack(fill="both", expand=True, pady=(8, 0))
+        self.single_panel = tk.Frame(self.battle_tabs, padx=8, pady=8)
+        self.network_panel = tk.Frame(self.battle_tabs, padx=8, pady=6)
         self.battle_tabs.add(self.single_panel, text="")
         self.battle_tabs.add(self.network_panel, text="")
         self.battle_tabs.bind("<<NotebookTabChanged>>", self._mode_tab_changed)
 
-        self.single_player_name_label = tk.Label(self.single_panel, text="")
+        self.single_player_name_label = tk.Label(
+            self.single_panel, text="", foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
         self.single_player_name_label.grid(row=0, column=0, sticky="w")
         self.single_player_name_entry = tk.Entry(
-            self.single_panel, textvariable=self.player_name, width=52)
-        self.single_player_name_entry.grid(
-            row=0, column=1, columnspan=2, sticky="we", padx=(6, 0))
+            self.single_panel, textvariable=self.player_name, width=1)
+        self.single_player_name_entry.grid(row=1, column=0, sticky="we")
         self.single_help_label = tk.Label(
-            self.single_panel, text="", anchor="w", justify="left")
-        self.single_help_label.grid(
-            row=1, column=0, columnspan=3, sticky="we", pady=(8, 6))
-        self.single_start_button = tk.Button(
-            self.single_panel, text="", command=self._start_single,
-            height=2, font=("TkDefaultFont", 10, "bold"))
-        self.single_start_button.grid(
-            row=2, column=0, columnspan=3, sticky="we")
-        self.single_panel.grid_columnconfigure(1, weight=1)
+            self.single_panel, text="", anchor="w", justify="left",
+            wraplength=236, foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
+        self.single_help_label.grid(row=2, column=0, sticky="we", pady=(10, 0))
+        self.single_panel.grid_columnconfigure(0, weight=1)
 
-        self.server_address_label = tk.Label(self.network_panel, text="")
-        self.server_address_label.grid(row=0, column=0, sticky="w")
+        self.server_address_label = tk.Label(
+            self.network_panel, text="", foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
+        self.server_address_label.grid(
+            row=0, column=0, columnspan=2, sticky="w")
         self.join_entry = tk.Entry(
-            self.network_panel, textvariable=self.join_address, width=40)
-        self.join_entry.grid(row=0, column=1, sticky="we", padx=(6, 6))
-        self.test_button = tk.Button(
+            self.network_panel, textvariable=self.join_address, width=1)
+        self.join_entry.grid(row=1, column=0, sticky="we")
+        self.test_button = skin.button(
             self.network_panel, text="", command=self._test_connection)
-        self.test_button.grid(row=0, column=2, sticky="e")
-        self.network_player_name_label = tk.Label(self.network_panel, text="")
+        self.test_button.grid(row=1, column=1, sticky="e", padx=(4, 0))
+        self.network_player_name_label = tk.Label(
+            self.network_panel, text="", foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
         self.network_player_name_label.grid(
-            row=1, column=0, sticky="w", pady=(6, 0))
+            row=2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.network_player_name_entry = tk.Entry(
-            self.network_panel, textvariable=self.player_name, width=52)
+            self.network_panel, textvariable=self.player_name, width=1)
         self.network_player_name_entry.grid(
-            row=1, column=1, columnspan=2, sticky="we", padx=(6, 0),
-            pady=(6, 0))
-        self.server_button = tk.Button(
+            row=3, column=0, columnspan=2, sticky="we")
+        self.server_button = skin.button(
             self.network_panel, text="", command=self._toggle_lan_server)
         self.server_button.grid(
-            row=2, column=0, columnspan=3, sticky="we", pady=(8, 0))
+            row=4, column=0, columnspan=2, sticky="we", pady=(6, 0))
         self.network_help_label = tk.Label(
             self.network_panel, text="", anchor="w", justify="left",
-            wraplength=620)
+            wraplength=236, foreground=classic_skin.TEXT_DIM,
+            font=skin.font_small)
         self.network_help_label.grid(
-            row=3, column=0, columnspan=3, sticky="we", pady=(8, 6))
-        self.network_start_button = tk.Button(
-            self.network_panel, text="", command=self._start_network,
-            height=2, font=("TkDefaultFont", 10, "bold"))
-        self.network_start_button.grid(
-            row=4, column=0, columnspan=3, sticky="we")
-        self.network_panel.grid_columnconfigure(1, weight=1)
+            row=5, column=0, columnspan=2, sticky="we", pady=(4, 0))
+        self.network_panel.grid_columnconfigure(0, weight=1)
 
-        self.tools_tabs = self._ttk.Notebook(frame)
-        self.tools_tabs.grid(row=3, column=0, sticky="we", pady=(0, 8))
+        self._headline = skin.shadow_text(
+            self.body_canvas, width - 16, 12, "", skin.font_headline,
+            fill="#f4efe2", anchor="ne")
+        self._subline = skin.shadow_text(
+            self.body_canvas, width - 18, 50, "", skin.font_link_bold,
+            fill=classic_skin.ACCENT, anchor="ne")
+        self.log_panel = tk.LabelFrame(
+            self.body_canvas, text="", padx=4, pady=2,
+            background=classic_skin.PANEL_DEEP)
+        self.body_canvas.create_window(
+            classic_skin.PANEL_W + 12, classic_skin.BODY_H - 8,
+            window=self.log_panel, anchor="sw",
+            width=width - classic_skin.PANEL_W - 24, height=122)
+        self.log_view = tk.Text(
+            self.log_panel, height=6, width=10, state="disabled",
+            wrap="none", font=skin.font_small,
+            foreground=classic_skin.TEXT_DIM)
+        self.log_view.pack(fill="both", expand=True)
+
+        footer = self.footer_canvas = skin.canvas(
+            shell, width, classic_skin.FOOTER_H, "footer",
+            background=classic_skin.FOOTER)
+        footer.place(x=0, y=classic_skin.HEIGHT - classic_skin.FOOTER_H)
+        footer_links = tk.Frame(footer, background=classic_skin.FOOTER)
+        footer.create_window(4, 14, window=footer_links, anchor="w")
+        # The report action keeps its own widget so the launcher can disable
+        # it while a report is being written.
+        self.report_button = skin.link(
+            footer_links, background=classic_skin.FOOTER, text="",
+            command=self._create_error_report, font=skin.font_link_bold)
+        self.report_button.pack(side="left")
+        self.open_save_folder_link = skin.link(
+            footer_links, background=classic_skin.FOOTER, text="",
+            command=self._open_save_folder)
+        self.open_save_folder_link.pack(side="left", padx=(8, 0))
+        self.settings_link = skin.link(
+            footer_links, background=classic_skin.FOOTER, text="",
+            command=self._open_tools)
+        self.settings_link.pack(side="left", padx=(8, 0))
+        footer.create_text(
+            width - 10, 14, text="v%s" % LAUNCHER_VERSION, anchor="e",
+            font=skin.font_small, fill=classic_skin.TEXT_DIM)
+        led = skin.image("led_amber")
+        self._status_led = (
+            footer.create_image(21, 53, image=led, anchor="center")
+            if led is not None else None)
+        self.client_label = tk.Label(
+            footer, text="", anchor="w", background=classic_skin.PANEL_DEEP,
+            foreground=classic_skin.TEXT, font=skin.font_body)
+        footer.create_window(36, 53, window=self.client_label, anchor="w",
+                             width=510, height=24)
+        self.single_start_button = skin.play_button(
+            footer, text="", command=self._start_single)
+        self.network_start_button = skin.play_button(
+            footer, text="", command=self._start_network)
+        self._single_start_item = footer.create_window(
+            width - 8, 35, window=self.single_start_button, anchor="ne")
+        self._network_start_item = footer.create_window(
+            width - 8, 35, window=self.network_start_button, anchor="ne")
+        self.distribution_notice_text = tk.StringVar(value=(
+            "本mod免费传播、开源、欢迎二创，使用无需付费，售卖与本人无关，"
+            "仅供个人学习交流"))
+        self.distribution_notice_entry = tk.Entry(
+            footer, textvariable=self.distribution_notice_text,
+            state="readonly", relief="flat", borderwidth=0,
+            highlightthickness=0, justify="center",
+            readonlybackground=classic_skin.FOOTER,
+            foreground=classic_skin.TEXT_DIM, font=skin.font_small)
+        footer.create_window(width // 2, 85,
+                             window=self.distribution_notice_entry,
+                             anchor="center", width=width - 40)
+
+        # Everything that edits saved data lives in one settings window, the
+        # way the classic launcher kept its options behind the title bar.
+        self.tools_dialog = tk.Toplevel(self.root)
+        self.tools_dialog.withdraw()
+        self.tools_dialog.transient(self.root)
+        self.tools_dialog.resizable(False, False)
+        self.tools_dialog.protocol("WM_DELETE_WINDOW", self._close_tools)
+        self.tools_tabs = self._ttk.Notebook(self.tools_dialog)
+        self.tools_tabs.pack(fill="both", expand=True, padx=12, pady=(12, 6))
+        self.close_tools_button = skin.button(
+            self.tools_dialog, text="", command=self._close_tools)
+        self.close_tools_button.pack(anchor="e", padx=12, pady=(0, 12))
         self.save_panel = tk.Frame(self.tools_tabs, padx=10, pady=10)
         self.save_dialog = tk.Toplevel(self.root)
         self.save_dialog.withdraw()
@@ -730,7 +874,8 @@ class LauncherWindow(object):
         self.customize_save_button.pack(side="left", fill="x", expand=True)
         self.new_save_slot_button = tk.Button(
             save_actions, text="", command=self._new_save_slot)
-        self.new_save_slot_button.pack(side="left", fill="x", expand=True)
+        self.new_save_slot_button.pack(
+            side="left", fill="x", expand=True, padx=(6, 0))
         self.rename_save_slot_button = tk.Button(
             save_actions, text="", command=self._rename_save_slot)
         self.rename_save_slot_button.pack(
@@ -920,32 +1065,26 @@ class LauncherWindow(object):
             command=self._clean_normal_client_preferences)
         self.normal_preferences_button.grid(
             row=1, column=0, columnspan=2, sticky="we", pady=(6, 0))
+        self.crash_report_check = tk.Checkbutton(
+            self.repair_panel, text="", variable=self.collect_crash_reports,
+            command=self._crash_collection_toggled, anchor="w")
+        self.crash_report_check.grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.full_crash_dump_check = tk.Checkbutton(
+            self.repair_panel, text="", variable=self.full_crash_dumps,
+            command=self._full_crash_dumps_toggled, anchor="w")
+        self.full_crash_dump_check.grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=(2, 0))
         self.repair_panel.grid_columnconfigure(0, weight=1)
         self.repair_panel.grid_columnconfigure(1, weight=1)
-
-        self.log_panel = tk.LabelFrame(frame, text="", padx=6, pady=6)
-        self.log_panel.grid(row=4, column=0, sticky="nsew")
-        self.log_view = tk.Text(
-            self.log_panel, height=10, width=72, state="disabled",
-                                wrap="none")
-        self.log_view.pack(fill="both", expand=True)
-        self.distribution_notice_text = tk.StringVar(value=(
-            "本mod免费传播、开源、欢迎二创，使用无需付费，售卖与本人无关，"
-            "仅供个人学习交流"))
-        self.distribution_notice_entry = tk.Entry(
-            frame, textvariable=self.distribution_notice_text,
-            state="readonly", relief="flat", borderwidth=0,
-            highlightthickness=0)
-        self.distribution_notice_entry.grid(
-            row=5, column=0, sticky="we", pady=(8, 0))
-        frame.grid_columnconfigure(0, weight=1)
-        frame.grid_rowconfigure(4, weight=1)
 
         self.start_button = (self.single_start_button
                              if self.mode.get() == core.MODE_SINGLE
                              else self.network_start_button)
         self._sync_mode_tab()
         self._apply_language(refresh=False)
+        self.chrome.center(classic_skin.WIDTH + 2, classic_skin.HEIGHT + 2)
+        self.chrome.install()
 
         self._refresh_client()
         self._refresh_mode()
@@ -964,8 +1103,62 @@ class LauncherWindow(object):
             return _CHINESE.get(text, text)
         return text
 
+    def _apply_skin_language(self):
+        """Translate the text that only the classic skin draws."""
+        for key, link in self.nav_links.items():
+            link.config(text=self._t(key).upper())
+        for key, text in (("saves", "Saves"),
+                          ("workshop", "Vehicle modifier")):
+            for item in self._tile_text[key]:
+                self.header_canvas.itemconfigure(
+                    item, text=self._t(text).upper())
+        for item in self._headline:
+            self.body_canvas.itemconfigure(
+                item, text=self._t("OFFLINE BATTLES WITH BOTS"))
+        for item in self._subline:
+            self.body_canvas.itemconfigure(
+                item, text=self._t("Single player and LAN rooms"))
+        self.open_save_folder_link.config(text=self._t("Open save folder"))
+        self.settings_link.config(text=self._t("Settings"))
+        self.tools_dialog.title(self._t("Settings"))
+        self.close_tools_button.config(text=self._t("Close"))
+
+    def _open_tools(self, panel=None):
+        if panel is not None:
+            self.tools_tabs.select(panel)
+        self.tools_dialog.deiconify()
+        self.tools_dialog.lift()
+        return True
+
+    def _close_tools(self):
+        self.tools_dialog.withdraw()
+
+    def _show_start_button(self):
+        """Only the start button of the selected mode is on screen."""
+        single = self.start_button is self.single_start_button
+        self.footer_canvas.itemconfigure(
+            self._single_start_item, state="normal" if single else "hidden")
+        self.footer_canvas.itemconfigure(
+            self._network_start_item, state="hidden" if single else "normal")
+        for button in (self.single_start_button, self.network_start_button):
+            refresh = getattr(button, "refresh_skin", None)
+            if refresh is not None:
+                refresh()
+        if self._status_led is None:
+            return
+        if self._busy or self._maintenance_busy:
+            name = "led_amber"
+        elif self._selected_client is not None:
+            name = "led_green"
+        else:
+            name = "led_red"
+        image = self.skin.image(name)
+        if image is not None:
+            self.footer_canvas.itemconfigure(self._status_led, image=image)
+
     def _apply_language(self, refresh=True):
         self.language_label.config(text=self._t("Language"))
+        self._apply_skin_language()
         self.game_panel.config(text=self._t("Game client"))
         self.game_folder_label.config(text=self._t("Game folder"))
         self.browse_button.config(text=self._t("Browse..."))
@@ -1057,6 +1250,7 @@ class LauncherWindow(object):
         self.start_button = (self.single_start_button
                              if self.mode.get() == core.MODE_SINGLE
                              else self.network_start_button)
+        self._show_start_button()
 
     def _mode_tab_changed(self, unused_event=None):
         try:
@@ -1210,6 +1404,7 @@ class LauncherWindow(object):
             "normal" if selected_custom_lineup else "disabled")
         self.bot_lineup_editor_button.config(state=lineup_edit_state)
         self.delete_bot_lineup_profile_button.config(state=lineup_edit_state)
+        self._show_start_button()
 
     def _refresh_profiles(self, status=None):
         status = status or core.inspect_game_root(self.game_root.get())

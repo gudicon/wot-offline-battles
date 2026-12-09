@@ -1,3 +1,15 @@
+param(
+    # The interpreter that runs PyInstaller. The Windows 7 build passes a
+    # Python 3.8 interpreter here; Python 3.9 and later need Windows 8.
+    [string]$Python = "python",
+    # An already-built 0.9.22 client overlay directory (the folder that holds
+    # "mods"), used instead of the dist/ output of build_wotmod.py.
+    [string]$Client0922 = "",
+    # A Universal C Runtime redistributable folder (Windows SDK
+    # Redist\ucrt\DLLs\x86 for an x86 build). Windows 7 without KB2999226
+    # has no UCRT, so its DLLs ship beside python38.dll.
+    [string]$UcrtRedist = ""
+)
 $ErrorActionPreference = "Stop"
 
 $LauncherRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -24,9 +36,14 @@ New-Item -ItemType Directory -Force -Path $DistRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $WorkRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $SpecRoot | Out-Null
 
-python (Join-Path $LauncherRoot "stage_payload.py") `
-    --output $PayloadRoot `
-    --source $RepoRoot
+$StageArguments = @(
+    (Join-Path $LauncherRoot "stage_payload.py"),
+    "--output", $PayloadRoot,
+    "--source", $RepoRoot)
+if ($Client0922) {
+    $StageArguments += @("--client-0922", $Client0922)
+}
+& $Python @StageArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Payload staging failed with exit code $LASTEXITCODE"
 }
@@ -40,13 +57,14 @@ foreach ($entry in @("servers\0.9.22\server\windows_server.py",
 
 # A one-folder build keeps the payload on disk instead of extracting it on
 # every launch and on every server start.
-python -m PyInstaller `
+& $Python -m PyInstaller `
     --noconfirm `
     --clean `
     --onedir `
     --windowed `
     --noupx `
     --name $AppName `
+    --icon (Join-Path $LauncherRoot "skin\app.ico") `
     --distpath $DistRoot `
     --workpath $WorkRoot `
     --specpath $SpecRoot `
@@ -55,6 +73,7 @@ python -m PyInstaller `
     --hidden-import vehicle_prices `
     --add-data "$PayloadRoot\servers;servers" `
     --add-data "$PayloadRoot\client;client" `
+    --add-data "$LauncherRoot\skin;skin" `
     (Join-Path $LauncherRoot "wot_launcher.py")
 
 if ($LASTEXITCODE -ne 0) {
@@ -62,6 +81,18 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $AppRoot = Join-Path $DistRoot $AppName
+if ($UcrtRedist) {
+    $UcrtDlls = @(Get-ChildItem -LiteralPath $UcrtRedist -Filter "*.dll")
+    if (-not ($UcrtDlls | Where-Object { $_.Name -eq "ucrtbase.dll" })) {
+        throw "UCRT redistributable folder has no ucrtbase.dll: $UcrtRedist"
+    }
+    foreach ($Dll in $UcrtDlls) {
+        $Target = Join-Path $AppRoot "_internal\$($Dll.Name)"
+        if (-not (Test-Path -LiteralPath $Target)) {
+            Copy-Item -LiteralPath $Dll.FullName -Destination $Target
+        }
+    }
+}
 $ClientPayloadRoot = Join-Path $AppRoot "_internal\client"
 $ServerPayloadRoot = Join-Path $AppRoot "_internal\servers"
 $ClientPayloads = @(

@@ -1754,6 +1754,10 @@ class ServerImportTest(unittest.TestCase):
         return external
 
     def test_every_server_import_is_declared(self):
+        if not hasattr(sys, "stdlib_module_names"):
+            # The Windows 7 build runs Python 3.8; the 3.11 CI run still
+            # covers this static check.
+            self.skipTest("sys.stdlib_module_names needs Python 3.10+")
         declared = set(server_imports.SERVER_STDLIB_MODULES)
         for port_version in core.SUPPORTED_PORTS:
             external = self._closure(port_version)
