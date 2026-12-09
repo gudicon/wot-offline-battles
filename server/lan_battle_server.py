@@ -166,38 +166,39 @@ MAP_POOL_0922 = tuple(_SUPPORTED_MAPS_0922)
 MAP_POOL = MAP_POOL_0922
 ALL_MAP_POOL = MAP_POOL
 BOT_CALLSIGNS_0922 = (
-    # Keep some familiar period names, but draw most rosters from a broader
-    # mixture of tactical, everyday, regional, poetic, and playful identities.
-    # These are complete display names; #1513 rosters select them without the
-    # former mandatory ``-NN`` suffix.
-    "暗夜猎手", "百步穿杨", "北方孤狼", "苍穹之刃", "乘风破浪", "赤色彗星",
-    "此路不通", "东风破", "风卷残云", "钢铁洪流", "黑色闪电", "火力全开",
-    "落叶随风", "千里走单骑", "铁骑纵横", "一炮入魂", "战场幽灵", "亮剑",
-    "山海之间", "晚风过境", "雨打芭蕉", "星河入梦", "月落长安", "云起无声",
-    "雾里看山", "松间明月", "江畔听风", "北纬三十度", "夏夜微凉",
-    "冬日余温", "南山有雾", "海边拾光", "风停在七月", "萤火未眠",
-    "青石小巷", "长街听雪", "天边一朵云", "山谷有回声", "清晨第一班",
-    "今天不加班", "装填中别催", "履带又掉了", "草丛观察员", "开局先喝茶",
-    "路过打两炮", "别撞我谢谢", "炮弹已充值", "维修费好贵", "我先探个路",
-    "等我缩圈", "这炮能中", "再来一局", "慢慢开别急", "看见我请鸣笛",
-    "一颗备用螺丝", "车库常驻", "随缘开炮", "今天手感一般", "先瞄五秒钟",
-    "不是故意空炮", "小地图看一眼", "这里不能停车", "刚修好的履带",
-    "我在等装填", "前方可能有车", "先让我亮一下", "别急马上到",
-    "卖头不卖队友", "坡后观察员", "城区慢车", "山口守门员", "南线巡逻车",
-    "北线压路机", "中路看风景", "履带修理工", "炮塔保养员", "弹药架管理员",
-    "车长在路上", "侧甲有点薄", "头铁但谨慎", "老车也能跑", "轻坦不迷路",
-    "重坦慢慢来", "火炮搬运工", "反坦克盆栽", "草丛里的眼睛",
-    "最后一发留着", "别催正在转向", "坡顶先别上", "队友正在赶来",
-    "岭南夜雨", "塞北孤烟", "江南旧梦", "川西来客", "齐鲁小队长",
-    "关中老车长", "东北暖气足", "海西观潮", "燕山脚下", "天府慢行",
-    "黄河拐个弯", "珠江晚风", "太湖边上", "昆仑看雪", "长白山下",
-    "松花江畔", "橘子汽水", "半糖乌龙", "芝麻汤圆", "盐焗小星球",
-    "一只纸飞机", "小熊不冬眠", "猫在看小地图", "企鹅修履带",
-    "河豚正在装填", "海盐苏打", "薄荷气泡", "柠檬不太酸", "栗子开坦克",
-    "土豆观察员", "松鼠搬炮弹", "熊猫慢速前进", "麻雀侦察队", "海鸥绕着飞",
-    "山雀", "白榆", "青禾", "知夏", "归舟", "远岚", "南枝", "拾光",
-    "未央", "长风", "星野", "凌晨四点", "七号车组", "三号观察位",
-    "四零四号履带", "八十八号停车位", "半格信号", "两杯热茶",
+    # Player-style callsigns in the transliterated "Volapuk" spelling
+    # of the Russian-speaking servers. These are complete display names;
+    # #1513 rosters select them without the former mandatory ``-NN``
+    # suffix.
+    "TANKIST_777", "Ded_Mazay", "KOT_B_TAHKE", "SiberianWolf",
+    "xX_DestroyeR_Xx", "BAT9I_1985", "Pro100_Tankist", "CTAPbIU_BOJIK",
+    "ApTucT", "Sanya_116_RUS", "Bcex_Ha_CTaJIb", "Almaty_05", "CrazyDriver",
+    "He_CTpeJI9Iu", "KpacHbIu_OKT9IBPb", "NoobMaster", "T34_Legend",
+    "Alex_1978", "IIpo6uTuE", "oJlEHeBoD", "CTAJIbHOu_DED", "Vovan_96",
+    "JleIIIuu", "LuckyShot", "4yDo_B_nepb9x", "Maksim_1987", "XPEH_BAM",
+    "TANKOMAH", "Dimon_174", "DarkHunter", "Caxapok", "BopoH_1337",
+    "KOT_LEOPOLD", "Serega_82", "Kuzmich", "ABTO6AT", "URAL_74", "BaTyIIIka",
+    "KAPATEJIb", "RUSSIAN_BEAR", "CTAJIuH", "Pavel_1990", "MuxaJIbI4",
+    "KocToupaB", "BceM_Dobpa", "Tornado_92", "XoJIoD", "VIKING_1975",
+    "AHAPXUCT", "KpacHbIu_6apOH", "Tankovod_34", "Docent", "HacTaBHuk",
+    "Strelok_47", "IIaJIbI4", "CJIy4auHbIu", "KpoT_61", "Shadow_87",
+    "Kazak_01", "BCE_B_KAHABY", "Andrey_163", "JIoCuK", "BlackPanther",
+    "TuXuU_OMYT", "KOMBAT_1945", "Zheka_1988", "Bac9I_TpaKTop", "Pbl6ak",
+    "Sniper_79", "XaHTep", "MECTb", "KapaCuK", "HE_B_6POHb", "Artovod",
+    "BaJIePa_52", "TankDriver", "KJIuHOK", "KOCMOC_77", "Nikolay_1972",
+    "IIoJIkoBHuK", "MoJIoToK", "CnecHa3", "Roman_86", "Tigr_II", "CTeJIbMaX",
+    "Dmitriy_55", "PanzerWolf", "BeTepaH_80", "KBaC_OBEC", "XoMyK",
+    "Ivan_2000", "IIIaJIyH", "TyMaH_1977", "Kaban_161", "CTAHO4HuK",
+    "NightFox", "Aleksey_54", "TaHkucT_CCCP", "Bopo6eu", "SteelRain",
+    "MECTHbIu", "BATPyIIIKA", "KpuBopyK", "Shturmovik", "6a6au_666",
+    "XeJIJI6ou", "TOJICTbIU", "GROM_88", "CJIAB9IHUH", "MasterYoda",
+    "Petr_1969", "IIyJIeMeT", "Mopnex", "DesertFox", "TAHK_B_KYCTAX",
+    "Boris_72", "XJIe6yIIIek", "KypcaHT", "Patriot_45", "ME4TA",
+    "C_TaHkoM_no_JIu3Hu", "Denis_159", "Gusli", "KAPTOIIIKA", "Oleg_93",
+    "RedStorm", "BCE_MbI_OJIEHu", "Stepan_1983", "KypcaK", "Papa_Tank",
+    "JIoMaTeJIb", "Hunter_007", "KocTuK_64", "HE_CBETuCb", "Maus_1944",
+    "KJIaccuk", "BpeDHbIu", "UralMash", "Xo4y_B_AHGAP", "Grisha_95", "IIecok",
+    "BopoHok", "Ded_T34", "CTPEJIb6A",
 )
 ROUND_SCOPED_MESSAGE_TYPES = frozenset((
     "start_battle", "input", "bot_manifest", "bot_state",

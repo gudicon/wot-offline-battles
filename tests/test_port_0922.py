@@ -2850,12 +2850,14 @@ class OfflineCompatibilityTests(unittest.TestCase):
         chat_manager = _CompatChatManager(operations)
 
         class PlayerAccount(object):
+            expected_account_name = 'offline_account'
+
             def __init__(self):
                 operations.append(('original_account_init',))
                 required_name, required_value = account_module._CLIENT_SERVER_VERSION
                 if getattr(self, required_name) != required_value:
                     raise AssertionError('client/server version was not injected')
-                if self.name != 'offline_account':
+                if self.name != self.expected_account_name:
                     raise AssertionError('offline account name was not injected')
                 if 'file_server' not in self.initialServerSettings:
                     raise AssertionError('file server settings were not injected')
@@ -4780,6 +4782,28 @@ class OfflineCompatibilityTests(unittest.TestCase):
         self.assertFalse(compatibility._connecting)
         compatibility.fini()
 
+    def test_offline_account_shows_the_configured_player_name(self):
+        compatibility_module = _load_port_source('compat')
+        runtime, _ = self._runtime()
+        runtime.account_module.PlayerAccount.expected_account_name = (
+            u'Танкист'.encode('utf-8'))
+        compatibility = compatibility_module.OfflineCompatibility(runtime)
+        self.assertEqual(
+            u'Танкист'.encode('utf-8'),
+            compatibility.set_account_name(u'  Танкист  '))
+        compatibility.connect(show_lobby=True)
+
+        self.assertEqual(
+            u'Танкист'.encode('utf-8'), runtime.bigworld.player().name)
+        compatibility.disconnect()
+        compatibility.fini()
+
+        for empty in (None, u'', u'   ', 7):
+            self.assertEqual(
+                b'offline_account', compatibility.set_account_name(empty))
+        self.assertEqual(
+            32, len(compatibility.set_account_name(u'x' * 40)))
+
     def test_retired_account_drops_callbacks_even_if_player_identity_lingers(self):
         compatibility_module = _load_port_source('compat')
         runtime, _ = self._runtime()
@@ -6584,7 +6608,7 @@ class BootstrapContractTests(unittest.TestCase):
         lan_session.LANSession = mock.Mock(return_value=session)
         compatibility = types.SimpleNamespace(
             connect=mock.Mock(), is_ready=mock.Mock(return_value=True),
-            fini=mock.Mock())
+            fini=mock.Mock(), set_account_name=mock.Mock())
         lobby_entry = mock.Mock()
         lobby_entry.attach_mock(session.install, 'install')
         lobby_entry.attach_mock(compatibility.connect, 'connect')
@@ -6703,6 +6727,9 @@ class BootstrapContractTests(unittest.TestCase):
                 event_bus.listeners[lobby_loaded])
             self.assertEqual(1, len(bigworld._callbacks))
             bigworld.run_next()
+            # The visible client names its account after the player.
+            compatibility.set_account_name.assert_called_once_with(
+                module._config.get('name'))
             self.assertEqual(1, len(bigworld._callbacks))
             module._deadline = 1.0
             with mock.patch.object(module.time, 'time', return_value=1000.0):

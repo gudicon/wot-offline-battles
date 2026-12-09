@@ -568,6 +568,7 @@ class OfflineCompatibility(object):
     def __init__(self, runtime=None):
         self._runtime = runtime
         self._installed = False
+        self._account_name = _OFFLINE_ACCOUNT_NAME
         self._connecting = False
         self._fake_connected = False
         self._host = None
@@ -1083,7 +1084,7 @@ class OfflineCompatibility(object):
             offline_initializing = compatibility._connecting
             if offline_initializing:
                 account.isOffline = True
-                account.name = _OFFLINE_ACCOUNT_NAME
+                account.name = compatibility._account_name
                 account.initialServerSettings = dict(_SERVER_SETTINGS)
                 property_name, property_value = (
                     runtime.account_module._CLIENT_SERVER_VERSION)
@@ -3169,6 +3170,24 @@ class OfflineCompatibility(object):
         if self._runtime is None:
             raise RuntimeError('offline compatibility is not installed')
         self._runtime.offline_map_creator.SetActive(True)
+
+    def set_account_name(self, name):
+        """Name the offline account after the player instead of the profile.
+
+        The lobby header, profile and chat read ``PlayerAccount.name``, so a
+        fixed account name showed ``offline_account`` where the player's name
+        belongs. Interface settings are pinned to the ``offline_account``
+        profile independently of this name, so renaming changes only what is
+        displayed; battle already uses the same configured name.
+        """
+        if isinstance(name, bytes):
+            name = name.decode('utf-8', 'replace')
+        try:
+            name = (name or u'').strip()[:32]
+        except AttributeError:
+            name = u''
+        self._account_name = _entity_bytes(name or _OFFLINE_ACCOUNT_NAME)
+        return self._account_name
 
     def configure_battle(self, gui_type=None, bonus_type=None,
                          player_name=None, player_team=None,

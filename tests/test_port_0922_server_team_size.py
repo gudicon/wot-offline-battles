@@ -108,11 +108,14 @@ class ServerTeamSizeTests(unittest.TestCase):
             bot_excluded_vehicles=['ussr:R11_MS-1', 'ussr:R11_MS-1']
         ).bot_excluded_vehicles)
 
-    def test_0922_bot_callsigns_use_period_appropriate_chinese_names(self):
+    def test_0922_bot_callsigns_are_unique_player_style_names(self):
         self.assertGreaterEqual(len(BOT_CALLSIGNS_0922), 120)
         self.assertEqual(len(BOT_CALLSIGNS_0922), len(set(BOT_CALLSIGNS_0922)))
-        self.assertTrue(all(any(ord(char) > 127 for char in name)
-                            for name in BOT_CALLSIGNS_0922))
+        # Player-style callsigns: printable ASCII without spaces, within the
+        # 32-character roster name limit.
+        self.assertTrue(all(
+            name and all(33 <= ord(char) < 127 for char in name)
+            for name in BOT_CALLSIGNS_0922))
         self.assertTrue(all(len(name) <= 32 for name in BOT_CALLSIGNS_0922))
 
         state = BattleState(team_size=15)
@@ -121,7 +124,7 @@ class ServerTeamSizeTests(unittest.TestCase):
 
         self.assertEqual(30, len(roster))
         self.assertEqual(30, len(set(bot['name'] for bot in roster)))
-        self.assertTrue(all(any(ord(char) > 127 for char in bot['name'])
+        self.assertTrue(all(bot['name'] in BOT_CALLSIGNS_0922
                             for bot in roster))
         self.assertTrue(all(not bot['name'][-3:-2] == '-'
                             for bot in roster))

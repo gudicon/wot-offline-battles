@@ -1286,6 +1286,9 @@ def _run_once():
                 'account_state': _worker_account_state(),
             }
         else:
+            # The hidden worker keeps the fixed profile name; the visible
+            # client shows the name the launcher wrote for this player.
+            g_compatibility.set_account_name(_config.get('name'))
             account_state = AccountState()
             account_state.postbattle_store = _battle_results_store()
             _account_context = {

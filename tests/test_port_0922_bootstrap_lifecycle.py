@@ -217,6 +217,9 @@ class _Compatibility(object):
     def is_ready(self):
         return False
 
+    def set_account_name(self, name):
+        self.account_name = name
+
     def fini(self):
         return None
 
