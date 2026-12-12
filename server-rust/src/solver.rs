@@ -1,13 +1,13 @@
 //! #1513 two-body prepared-row impulse sweeps, not a complete world solver.
 //!
 //! The prepare module covers reviewed type-0/type-1 row construction. Body
-//! registration, full warm-start lifecycle, split-position passes and body
-//! integration remain separate contracts.
+//! registration arithmetic is in body. Full warm-start lifecycle, split-position
+//! passes and pose integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
 pub mod prepare;
 
-/// Native solver-space linear/angular correction buffers. Their time scaling
-/// remains separate from body motion; these are not world velocities or poses.
+/// Native linear/angular acceleration corrections. The body motion arithmetic
+/// multiplies these by dt; these are not world velocities or poses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BodyAccumulator {
     pub linear: [f32; 3],
@@ -138,6 +138,8 @@ pub enum Error {
     NonFiniteInput,
     UndefinedResult,
     UnsupportedArchitecture,
+    InvalidTimeStep,
+    NativeMotionLimit,
 }
 
 /// Execute the host's RCPPS approximation, including native special values.

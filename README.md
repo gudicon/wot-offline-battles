@@ -492,7 +492,7 @@ update for two distinct bodies. It preserves native float32 reduction order,
 accumulated impulse limits and signed-zero clamp behavior. Rows update both
 linear and angular solver-space corrections; later rows see these accumulators.
 Invalid rows leave their bodies and cached impulse unchanged. This library
-does not initialize body registration, schedule native solver phases or integrate
+does not schedule native solver phases or integrate
 poses, and adds no gameplay capability. Reviewed row preparation is described below.
 
 Audit these row kernels without launching the game:
@@ -522,6 +522,28 @@ python -B tools/audit_native_row_prepare_0922.py --client $env:WOT_0922_CLIENT -
 $env:WOT_0922_ROW_PREPARE_CORPUS = (Resolve-Path server-rust/target/row-prepare-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test row_prepare_corpus -- --ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test row_prepare_corpus -- --ignored
+```
+
+`body::StepBodies` owns each step's registration IDs and correction buffers.
+The first registration composes native `velocity/dt + force*inverse_mass`
+terms; duplicate IDs retain that snapshot and existing corrections. Angular
+registration requires an explicit transformed torque response. The native
+D3DX transform and its dispatch/rounding are not substituted by another formula.
+
+`motion_terms` applies forces and solver acceleration corrections with the
+native float32 `dt` order, separately computes the split-correction terms used
+to drive pose, and returns a translation candidate. It enforces the reviewed
+native extreme-motion guards with local errors. It does not rotate orientation,
+recompute inertia, clear native force buffers or commit an authoritative pose.
+dt selection/minimum clamping and complete world phase policy remain external.
+
+Audit the arithmetic around the supplied torque-transform boundary:
+
+```powershell
+python -B tools/audit_native_body_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/body-references.json
+$env:WOT_0922_BODY_CORPUS = (Resolve-Path server-rust/target/body-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test body_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test body_corpus -- --include-ignored
 ```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,

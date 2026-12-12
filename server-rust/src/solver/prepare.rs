@@ -1,6 +1,7 @@
 //! Reviewed type-0/type-1 two-body preparation within 0x00f71ed0.
 //! Mass properties, free-motion terms, anchors and axes are supplied in the
-//! native physics frame. Registration and full mode composition remain external.
+//! native physics frame. body::StepBodies supplies registration arithmetic;
+//! full vehicle mode composition remains external.
 use super::{BodyAccumulator, Error, Limits, Row, native_reciprocal};
 
 #[derive(Clone, Debug)]
@@ -9,8 +10,8 @@ pub struct BodyProperties {
     pub inverse_mass: f32,
     /// Three columns, corresponding to native +0x88, +0x98 and +0xa8.
     pub inverse_inertia: [[f32; 3]; 3],
-    /// Native registration's already-composed terms at +0x44..+0x58.
-    /// Their time scaling is not inferred from an ordinary body velocity here.
+    /// Native registration terms at +0x44..+0x58: velocity*inverse_dt plus
+    /// force response. body::StepBodies assembles these; this is not velocity.
     pub free_motion: [f32; 6],
 }
 

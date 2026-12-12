@@ -293,11 +293,11 @@ Native prepared rows have stride `0x9c`. The exposed correspondence is:
 | body_a / body_b indices | `+0x90/+0x94` |
 
 Both arrays pack A.linear, A.angular, B.linear, B.angular. Body accumulator
-records have stride 100 bytes and six velocity-correction components at
+records have stride 100 bytes and six acceleration-correction components at
 `+0..+0x14`, initialized to zero by registration `0x00f711a0` before warm-start
 impulses. Original/external velocity terms are held separately for row setup.
-Rust calls these solver-space corrections `BodyAccumulator`; their time scaling
-is kept separate from world velocity and pose. Unused packed-store padding is
+Rust calls these acceleration corrections `BodyAccumulator`; the body arithmetic
+below applies dt separately from world velocity and pose. Unused packed-store padding is
 not body state. The SSE loop
 multiplies three groups of four coefficients by the corresponding velocities,
 adds group 2 to group 0, then group 1, and reduces with SHUFPS `0x4e/0xb1`.
@@ -343,8 +343,8 @@ Windows driving acceptance or FPS gain is claimed.
 body centers, inverse mass/inertia, anchors, axis, softness, reciprocal dt and
 registered free-motion terms are supplied explicitly in the native physics
 frame. Free-motion fields are the already-composed native accumulator values
-at `+0x44..+0x58`; passing an ordinary velocity here is not established as
-equivalent. Body registration's force/time composition remains external.
+at `+0x44..+0x58`; passing an ordinary velocity here is not equivalent.
+`body::StepBodies` now supplies the registration force/time arithmetic below.
 
 Lever arms are `anchor-center`. Linear Jacobians are `-axis/+axis`; angular
 Jacobians are `axis cross armA` and `armB cross axis`. Inverse inertia uses
@@ -391,8 +391,73 @@ shipping CPU-specific approximate-reference tables.
 
 These are supplied native-frame contact/mass inputs, not server-generated
 terrain contacts or a full vehicle body. COM/mode composition, actual inertia
-production, registration, integration, contact masks and native phase ordering
+production, complete integration, contact masks and native phase ordering
 remain unresolved. No new LAN capability or gameplay readiness is advertised.
+
+## Standalone Rust body registration and motion terms
+
+`body::StepBodies` follows numeric registration `0x00f711a0` and the reviewed
+pre-orientation arithmetic of `0x00f70010`, called by body step `0x00f6ffa0`.
+The Tank/Vehicle vtables at `0x0174deb4/0x0174de74` select `0x00f855c0` for
+the update that calls this body step. Static analysis used an original-address
+PE slice; numerical replay reads the original client image. No game is launched.
+
+The native body correspondence is:
+
+| Input / output | Body offset |
+| --- | --- |
+| inverse mass / inverse inertia columns | `+4` / `+0x88/+0x98/+0xa8` |
+| linear force / torque input | `+0xc8..+0xd0` / `+0xd4..+0xdc` |
+| solver linear/angular acceleration corrections | `+0xe0..+0xf4` |
+| split linear/angular corrections | `+0xf8..+0x10c` |
+| physical angular / linear velocity | `+0x110..+0x118` / `+0x11c..+0x124` |
+| pose-driving linear / angular velocity | `+0x128..+0x130` / `+0x134..+0x13c` |
+| center / registration index | `+0x170..+0x178` / `+0x1c4` |
+
+Registration stores `force*inverse_mass + velocity*inverse_dt` for linear
+free-motion terms, and `angular_velocity*inverse_dt + torque_response` for
+angular terms. It initializes corrections to zero only when the body's native
+registration index is -1; repeated registration skips all numeric reads and
+buffer resets. Rust owns a fresh ID-to-index map per `StepBodies`, retaining
+the first snapshot until that step is discarded. Invalid first registrations
+leave no partial record. The caller still owns cross-frame constraint caches.
+
+Motion arithmetic preserves float32 order: linear external force first uses
+`inverse_mass*dt`, then adds the old velocity and the solver correction times
+dt. Angular velocity adds `torque_response*dt` and its solver correction times
+dt. Split corrections times dt affect only the pose-driving velocities, not
+the physical velocity fields. Center proposal is `dt*pose_linear_velocity +
+old_center`. This establishes the main accumulator's acceleration scaling;
+it must not be added directly to a physical velocity.
+
+The exact extreme-motion guards require pose-driving linear speed squared
+strictly below `1e10` (constant `0x0151e588`) and angular speed strictly below
+`10000` (`0x014bf328`). Rust returns a local `NativeMotionLimit` instead of
+performing the native failure branch's clearing/reset calls. Non-finite inputs,
+arithmetic failures and invalid selected dt also return explicit errors without
+inventing a stationary body. Motion prediction commits no pose or input mutation.
+
+Both registration and motion call executable thunk `0x011c3c06`, bound through
+IAT `0x0149214c` to `d3dx9_43.dll!D3DXVec3TransformNormal`. This import is a
+numerical boundary: the required `torque_response` is supplied explicitly,
+and no D3DX dispatch choice or substitute matrix implementation is claimed.
+`tools/audit_native_body_0922.py` validates this binding, source anchors and
+guard constants. It executes the original arithmetic in read-only-image x86
+emulation, with private preallocated objects/stack. The excluded stdcall receives
+the supplied float32 output vector, then original execution resumes. No DLL,
+allocator, game callbacks, orientation update or force-reset branch runs.
+
+The corpus matches 512 registrations (including repeated-registration guards)
+and 516 motion predictions by exact float32 bits in debug/release. Four motion
+cases check equality and just-inside values at the native guards. Small synthetic
+references also run in normal CI, with registration-to-row-to-motion coupling,
+split/physical separation, duplicate ownership and transactional failure tests.
+This proves the supplied-transform arithmetic boundary, not native D3DX parity.
+
+Orientation/orthonormalization, rotated inertia production, body flags, full
+force-buffer lifecycle, minimum dt/phase policy, native contacts and vehicle
+resource composition remain unresolved. Translation candidates are not complete
+body poses, and no new LAN gameplay capability or Windows FPS claim is made.
 
 ## Standalone Rust base-LOD terrain point kernels
 
