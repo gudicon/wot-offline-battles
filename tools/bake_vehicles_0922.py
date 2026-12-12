@@ -37,7 +37,7 @@ def scalar(element, name):
     return value
 
 
-def number(element, name, allow_zero=False):
+def resource_float(element, name):
     matches = [v for k, v in element.children if k.decode('ascii') == name]
     if len(matches) == 1 and matches[0].value_type == TYPE_VECTOR:
         value, = struct.unpack('<f', matches[0].value)
@@ -46,6 +46,13 @@ def number(element, name, allow_zero=False):
     # DataSection.readFloat/readVector3 expose float32 resource values; unit
     # conversion afterwards is performed by the Python reader in binary64.
     value, = struct.unpack('<f', struct.pack('<f', value))
+    if not math.isfinite(value):
+        raise ValueError('nonfinite resource float: ' + name)
+    return value
+
+
+def number(element, name, allow_zero=False):
+    value = resource_float(element, name)
     if not math.isfinite(value) or value < 0 or (value == 0 and not allow_zero):
         raise ValueError('invalid positive field: ' + name)
     return value
@@ -107,6 +114,24 @@ class Reader:
         return [{'name': name, 'mass_kg': number(item, 'weight')}
                 for name, item in self.components(section(root, family), family)]
 
+    def client_physics(self, root):
+        try:
+            detailed = section(root, 'physics/detailed')
+            engines = {name: resource_float(value.value, 'smplEnginePower')
+                       for name, value in entries(section(detailed, 'engines'))}
+            chassis = {}
+            for name, value in entries(section(detailed, 'chassis')):
+                grounds = {}
+                for ground, data in entries(section(value.value, 'grounds')):
+                    source = data.value
+                    if any(k == b'medium' for k, _ in source.children):
+                        source = section(source, 'medium')
+                    grounds[ground] = resource_float(source, 'rollingFriction')
+                chassis[name] = grounds
+            return dict(status='available', engines=engines, chassis=chassis)
+        except (KeyError, ValueError, OverflowError, struct.error, AttributeError) as error:
+            return dict(status='unavailable', reason=str(error))
+
     def vehicle(self, name):
         root = self.load(name + '.xml')
         chassis = []
@@ -134,6 +159,7 @@ class Reader:
             index += 1
         speeds = section(root, 'speedLimits')
         return dict(hull_mass_kg=number(section(root, 'hull'), 'weight'),
+            client_physics=self.client_physics(root),
             # Exact component_constants.KMH_TO_MS, deliberately not 1/3.6.
             speed_m_s=[number(speeds, 'forward') * 0.27778,
                        number(speeds, 'backward') * 0.27778],
@@ -153,7 +179,7 @@ def export(archive):
             except (KeyError, ValueError, OverflowError, struct.error) as error:
                 # Advertised but absent/unsupported definitions are explicit records.
                 vehicles[key] = dict(status='unavailable', reason=str(error))
-    return dict(format='wot-bare-drive-prototype-v1',
+    return dict(format='wot-bare-drive-prototype-v2',
                 client_build='wot-0.9.22.0.1-cn-1513', vehicles=vehicles)
 
 

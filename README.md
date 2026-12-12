@@ -371,6 +371,17 @@ with scope `default_mode_bare_modules` and SI units. A zero-mass casemate turret
 is legal. Equipment, crew, siege mode and detailed engine overrides are outside
 this query; it neither spawns a tank nor changes the room's readiness.
 
+The catalogue now uses `wot-bare-drive-prototype-v2`; re-export older files.
+`client_physics_query_v1` accepts `client_physics_query` with the same explicit
+selection and returns scope `client_detailed_projection`: the selected engine's
+`smpl_engine_power` in its original model units and a map of material names to
+`ground_rolling_friction`. These are separate from bare engine watts and the
+three-element terrain-resistance vector. Missing projection data fails that
+query explicitly. The projection follows the client reader's `medium` ground
+entry preference, preserves source material names and supplies no invented
+friction or engine defaults. Material-to-world collision mapping, full server
+physics configuration and suspension remain unimplemented.
+
 The optional local mass-composition audit uses CPython 2.7 to execute only
 `VehicleDescriptor.__computeWeight` from the pinned package, with bare module
 objects and no equipment. It does not import game modules or start the game:

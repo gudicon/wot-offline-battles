@@ -1,10 +1,11 @@
 {
-  "format": "wot-bare-drive-prototype-v1",
+  "format": "wot-bare-drive-prototype-v2",
   "client_build": "wot-0.9.22.0.1-cn-1513",
   "vehicles": {
     "ussr:R11_MS-1": {
       "status": "available",
       "data": {
+        "client_physics":{"status":"available","engines":{"GAZ-M1":58.15045928955078},"chassis":{"T-18Bis":{"ground":0.0966000035405159,"sand":0.0966000035405159}}},
         "hull_mass_kg": 2750.0,
         "speed_m_s": [8.88896, 2.22224],
         "chassis": [{"name":"T-18Bis","mass_kg":1200.0,"max_load_kg":6500.0,"rotation_rad_s":0.8377580409572782,"terrain_resistance":[1.0,1.2000000476837158,2.0999999046325684]}],

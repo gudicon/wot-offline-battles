@@ -61,6 +61,28 @@ REA package inventory `ev_e45dac9b40508b3266c8bc20cadf01db3b3a75d18502ff2c170e17
 identified the shipped package; instruction inspection used the pinned Python
 2.7 code objects, separately from that static archive inventory.
 
+The v2 catalogue also preserves the client-side detailed projection, separately
+from bare-module SI parameters. `VehicleType.__init__` lines 2311–2319 routes
+the cell application through `_readXPhysics` and ordinary game clients through
+`_readXPhysicsClient`. The latter selects `physics/detailed/engines` and
+`physics/detailed/chassis`, returning flat `engines`/`chassis` dictionaries.
+`_xphysicsParseEngineClient` lines 4511–4516 reads `smplEnginePower` with NaN
+as its missing sentinel and rejects the sentinel. `_xphysicsParseChassisClient`
+lines 4504–4506 retains only `grounds`; `_xphysicsParseGroundClient` lines
+4492–4500 selects `medium/rollingFriction` when `medium` exists, otherwise
+direct `rollingFriction`, and rejects a missing NaN value. It does not read a
+wheel layout, spring stiffness or body inertia.
+
+`client_physics_query_v1` resolves this projection only for installable engine
+and chassis names. Original model power units and material names are preserved;
+no claim that this power is bare engine watts is made. Missing projection,
+engine or chassis entries cause local query errors with no generic-power or
+friction substitution. Existing bare-module queries remain available when
+projection data is unavailable. The optional resource corpus checks projection
+coverage for every mass selection, but this does not independently audit its
+native DataSection parsing. Full `_readXPhysics`/`configurePhysicsMode` assembly,
+surface-material mapping and dynamics remain required for autonomous driving.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

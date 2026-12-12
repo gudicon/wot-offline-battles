@@ -94,6 +94,44 @@ mod tests {
     }
 
     #[test]
+    fn selected_client_projection_keeps_original_units_and_material_names() {
+        let catalogue = load(&fixture()).unwrap();
+        let projection = catalogue.resolve_client_physics(&selection()).unwrap();
+        assert_eq!(projection.smpl_engine_power, 58.15045928955078);
+        assert_eq!(
+            projection.ground_rolling_friction["sand"],
+            0.0966000035405159
+        );
+        assert_eq!(projection.scope, "client_detailed_projection");
+        assert_ne!(
+            projection.smpl_engine_power,
+            catalogue.resolve(&selection()).unwrap().engine_power_w
+        );
+    }
+
+    #[test]
+    fn absent_client_physics_does_not_fall_back_to_bare_engine_power() {
+        let mut value = fixture();
+        value["vehicles"]["ussr:R11_MS-1"]["data"]["client_physics"]["engines"] =
+            serde_json::json!({});
+        let catalogue = load(&value).unwrap();
+        assert_eq!(
+            catalogue.resolve_client_physics(&selection()).unwrap_err(),
+            "client_physics_engine_unavailable"
+        );
+        assert_eq!(catalogue.resolve(&selection()).unwrap().mass_kg, 4759.0);
+        value["vehicles"]["ussr:R11_MS-1"]["data"]["client_physics"] =
+            serde_json::json!({"status":"unavailable","reason":"no physics source"});
+        assert_eq!(
+            load(&value)
+                .unwrap()
+                .resolve_client_physics(&selection())
+                .unwrap_err(),
+            "client_physics_unavailable"
+        );
+    }
+
+    #[test]
     fn zero_mass_casemate_turrets_remain_valid() {
         let mut value = fixture();
         value["vehicles"]["ussr:R11_MS-1"]["data"]["turrets"][0][0]["mass_kg"] = 0.into();
@@ -173,6 +211,28 @@ struct DriveType {
     fuel_tanks: Vec<Mass>,
     radios: Vec<Mass>,
     turrets: Vec<Vec<Turret>>,
+    client_physics: ClientPhysics,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
+enum ClientPhysics {
+    Available {
+        engines: BTreeMap<String, f64>,
+        chassis: BTreeMap<String, BTreeMap<String, f64>>,
+    },
+    Unavailable {
+        reason: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct SelectedClientPhysics {
+    pub scope: &'static str,
+    pub selection: Selection,
+    // Preserve the original model's units. This is not bare engine power in W.
+    pub smpl_engine_power: f64,
+    pub ground_rolling_friction: BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -259,7 +319,7 @@ impl Catalogue {
     }
 
     fn validate(&self) -> Result<(), &'static str> {
-        if self.format != "wot-bare-drive-prototype-v1" || self.client_build != CLIENT_BUILD {
+        if self.format != "wot-bare-drive-prototype-v2" || self.client_build != CLIENT_BUILD {
             return Err("unsupported vehicle catalogue identity");
         }
         if self.vehicles.is_empty() || self.vehicles.len() > 4096 {
@@ -296,6 +356,17 @@ impl Catalogue {
             for v in &data.engines {
                 positive(v.mass_kg)?;
                 positive(v.power_w)?;
+            }
+            if let ClientPhysics::Available { engines, chassis } = &data.client_physics {
+                if engines.len() > 256
+                    || chassis.len() > 256
+                    || engines.values().any(|v| !v.is_finite())
+                    || chassis.values().any(|grounds| {
+                        grounds.len() > 256 || grounds.values().any(|v| !v.is_finite())
+                    })
+                {
+                    return Err("invalid client physics projection");
+                }
             }
             for v in data.fuel_tanks.iter().chain(&data.radios) {
                 positive(v.mass_kg)?;
@@ -365,6 +436,32 @@ impl Catalogue {
             speed_m_s: data.speed_m_s,
             rotation_rad_s: chassis.rotation_rad_s,
             terrain_resistance: chassis.terrain_resistance,
+        })
+    }
+
+    pub fn resolve_client_physics(
+        &self,
+        selection: &Selection,
+    ) -> Result<SelectedClientPhysics, &'static str> {
+        self.resolve(selection)?;
+        let Record::Available { data } = &self.vehicles[&selection.vehicle] else {
+            unreachable!()
+        };
+        let ClientPhysics::Available { engines, chassis } = &data.client_physics else {
+            return Err("client_physics_unavailable");
+        };
+        let power = engines
+            .get(&selection.engine)
+            .ok_or("client_physics_engine_unavailable")?;
+        let grounds = chassis
+            .get(&selection.chassis)
+            .filter(|v| !v.is_empty())
+            .ok_or("client_physics_chassis_unavailable")?;
+        Ok(SelectedClientPhysics {
+            scope: "client_detailed_projection",
+            selection: selection.clone(),
+            smpl_engine_power: *power,
+            ground_rolling_friction: grounds.clone(),
         })
     }
 }

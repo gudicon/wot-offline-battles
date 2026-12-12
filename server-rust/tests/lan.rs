@@ -282,19 +282,29 @@ fn mounted_vehicle_queries_reject_bad_modules_without_breaking_the_room() {
     let drive = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
     assert_eq!(drive["bare_drive"]["mass_kg"], 4759.0);
     assert_eq!(drive["bare_drive"]["scope"], "default_mode_bare_modules");
+    client.send(json!({"type":"client_physics_query","request_id":2,"selection":selection}));
+    let projection = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(
+        projection["client_physics"]["smpl_engine_power"],
+        58.15045928955078
+    );
+    assert_eq!(
+        projection["client_physics"]["scope"],
+        "client_detailed_projection"
+    );
     selection["engine"] = "uninstallable-engine".into();
-    let invalid = json!({"type":"vehicle_query","request_id":2,"selection":selection});
+    let invalid = json!({"type":"vehicle_query","request_id":3,"selection":selection});
     client.send(invalid.clone());
-    let rejected = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    let rejected = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
     assert_eq!(rejected["code"], "vehicle_component_not_installable");
     client.send(invalid);
     assert_eq!(
-        client.until(|v| v["type"] == "reply" && v["request_id"] == 2),
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 3),
         rejected
     );
-    client.send(json!({"type":"ping","request_id":3}));
+    client.send(json!({"type":"ping","request_id":4}));
     assert_eq!(
-        client.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 4)["ok"],
         true
     );
 }

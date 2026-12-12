@@ -21,6 +21,23 @@ def element(**fields):
 
 
 class VehicleExportTests(unittest.TestCase):
+    def test_client_projection_prefers_medium_ground_values_and_preserves_direct_ones(self):
+        reader = Reader(None, 'ussr')
+        root = element(physics=element(detailed=element(
+            engines=element(engine=element(smplEnginePower='58.15046')),
+            chassis=element(track=element(grounds=element(
+                ground=element(rollingFriction='0.8', medium=element(rollingFriction='0.0966')),
+                stone=element(rollingFriction='0.2')))))))
+        result = reader.client_physics(root)
+        self.assertEqual(result['status'], 'available')
+        self.assertEqual(result['engines']['engine'], struct.unpack('<f', struct.pack('<f', 58.15046))[0])
+        self.assertEqual(result['chassis']['track']['ground'], struct.unpack('<f', struct.pack('<f', 0.0966))[0])
+        self.assertEqual(result['chassis']['track']['stone'], struct.unpack('<f', struct.pack('<f', 0.2))[0])
+        self.assertEqual(reader.client_physics(element())['status'], 'unavailable')
+        malformed = element(physics=element(detailed=element(
+            engines=element(engine=element(power=500)), chassis=element())))
+        self.assertEqual(reader.client_physics(malformed)['status'], 'unavailable')
+
     def test_numeric_encodings_keep_binary_float_scalars_and_vector_samples(self):
         self.assertEqual(number(element(weight=PackedValue(TYPE_VECTOR, struct.pack('<f', 0.125))), 'weight'), 0.125)
         self.assertEqual(vector3(element(terrain=PackedValue(TYPE_VECTOR, struct.pack('<3f', 1, 2, 3))), 'terrain'), [1, 2, 3])

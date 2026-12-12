@@ -30,6 +30,9 @@ fn local_client_bare_mass_composer_corpus() {
     let mut covered = std::collections::BTreeSet::new();
     for case in &references.cases {
         let drive = catalogue.resolve(&case.selection).unwrap();
+        let projection = catalogue.resolve_client_physics(&case.selection).unwrap();
+        assert!(projection.smpl_engine_power.is_finite());
+        assert!(!projection.ground_rolling_friction.is_empty());
         assert_eq!(drive.mass_kg, case.mass_kg, "{:?}", case.selection);
         assert_eq!(drive.max_load_kg, case.max_load_kg);
         covered.insert(&case.selection.vehicle);

@@ -49,6 +49,10 @@ pub enum Command {
         request_id: u64,
         selection: Selection,
     },
+    ClientPhysicsQuery {
+        request_id: u64,
+        selection: Selection,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -71,6 +75,7 @@ impl Command {
             | Self::EnvironmentQuery { request_id, .. }
             | Self::CollisionQuery { request_id, .. }
             | Self::VehicleQuery { request_id, .. }
+            | Self::ClientPhysicsQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -170,6 +175,7 @@ impl Room {
             }
             if self.vehicles.is_some() {
                 capabilities.push("bare_vehicle_query_v1");
+                capabilities.push("client_physics_query_v1");
             }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
@@ -252,6 +258,15 @@ impl Room {
                 Some(environment) => match environment.query(*x, *z) {
                     Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
                         "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
+            Command::ClientPhysicsQuery { selection, .. } => match &self.vehicles {
+                None => error(request_id, "vehicle_catalogue_not_loaded"),
+                Some(catalogue) => match catalogue.resolve_client_physics(selection) {
+                    Ok(physics) => {
+                        json!({"type":"reply","request_id":request_id,"ok":true,"client_physics":physics})
+                    }
                     Err(message) => error(request_id, message),
                 },
             },
