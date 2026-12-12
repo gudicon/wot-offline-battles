@@ -554,8 +554,65 @@ the body or history. The native failure branch instead zeroes velocities and
 all correction/force buffers and, when enabled, records a second history entry;
 that recovery policy is not replayed as a plausible stationary tank. Invalid
 state remains a local explicit failure. Full vehicle/world phase scheduling,
-minimum dt selection, contact/friction passes and LAN tank ownership remain
+complete timestep policy, contact/friction passes and LAN tank ownership remain
 unimplemented; `gameplay_ready` remains false and no FPS result is claimed.
+
+## Standalone Rust callback-free two-body solver phases
+
+`solver::passes::PassSettings` follows the owner header at
+`0x00f57dc0..0x00f57e20`. Solver dt is the float32 MAXSS of the request and
+`0x38d1b717` (`0.0001`, constant `0x014b24f4`); inverse dt is scalar division.
+First iterations come from owner `+0x10c`, and second iterations are
+`max(owner[+0xe0]-first,2)` using unsigned counts. Rust requires a finite
+request and rejects count underflow rather than accepting native wrapping.
+Negative/zero finite requests follow the original minimum-selection operation.
+No default iteration settings or vehicle resource settings are invented.
+
+The reviewed executor is `0x00f73c20..0x00f768a8`. The separate vtable executor
+`0x00f768b0` has different storage and is not substituted for it. The supported
+domain contains only the existing prepared two-body bounded (`world+0x58`)
+and unbounded (`world+0xa0`) row buckets. Their stride is `0x9c`; they run in
+that order, preserving order inside each bucket. All other buckets, callback
+lists and impulse-report groups must be absent. Empty input represents no
+constraints and skips publication. Registration and warm seeding remain
+explicit caller responsibilities.
+
+For a nonzero first count, the executor performs that many sweeps, writes
+cached impulses back to constraint `+0x4c`, and adds solver corrections to
+body main buffers. At `0x00f74b3c` the native callback-list boundary begins;
+`0x00f74b80..0x00f74bd3` then zeroes only body main correction. Solver
+accumulators and row caches are retained. Rust returns the intermediate main
+corrections/cache in `FirstBoundary` for inspection and supports only an empty
+callback list; it does not run or approximate vehicle callbacks.
+
+The executor then performs the second count of sweeps. Final publication adds
+the solver's main and supplied split buffers to bodies; cached impulses are
+written back again. With no first phase, preexisting body main corrections
+are retained and added to the final solver corrections. External forces/torque
+are untouched throughout this subset. No split rows are generated or solved.
+
+Owner calls at `0x00f58318`/`0x00f583db` pass the original requested timestep
+to vehicle/object updates, separately from the solver's clamped dt. The latter
+update forwards that value to body integration at `0x00f7cc21`. The Rust APIs
+keep those values separate. Substituting the solver minimum into
+`RigidBody::advance` is not established as equivalent.
+
+`tools/audit_native_passes_0922.py` validates native anchors and executes the
+owner header and complete executor prefix in fenced read-only-image x86
+emulation. Synthetic registered bodies/rows, caches and buffers are private;
+other row buckets, callbacks and report groups are empty. No allocator, D3DX,
+game process or game callback runs. Its 256 batches compare intermediate main
+publication/cache, final row impulses, registered accumulators, all body force/
+correction buffers and header values by exact bits in debug/release. Forty
+additional headers cover zero/negative/small dt, threshold neighbors and the
+two-pass minimum. Six normal-CI tests cover row ordering, publication/clearing,
+cache continuity, budget/error rollback and composition into body integration.
+
+The work budget is an explicit caller-supplied bound on row updates, not a
+physical parameter. A failed batch commits no row cache, solver accumulator
+or body-buffer change. Full world scheduling still needs one-body constraints,
+friction, type-2 split passes, the actual intermediate callbacks and vehicle
+contact/resource production. No new LAN capability or FPS claim is made.
 
 ## Standalone Rust base-LOD terrain point kernels
 

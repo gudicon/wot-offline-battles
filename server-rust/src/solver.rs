@@ -4,6 +4,7 @@
 //! registration arithmetic is in body. Full warm-start lifecycle, split-position
 //! passes and pose integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
+pub mod passes;
 pub mod prepare;
 
 /// Native linear/angular acceleration corrections. The body motion arithmetic
@@ -141,6 +142,8 @@ pub enum Error {
     InvalidTimeStep,
     NativeMotionLimit,
     UnsupportedFpuState,
+    InvalidIterations,
+    WorkBudgetExceeded,
 }
 
 /// Execute the host's RCPPS approximation, including native special values.

@@ -491,9 +491,10 @@ The Rust `solver` module adds one bounded or unbounded prepared-row impulse
 update for two distinct bodies. It preserves native float32 reduction order,
 accumulated impulse limits and signed-zero clamp behavior. Rows update both
 linear and angular solver-space corrections; later rows see these accumulators.
-Invalid rows leave their bodies and cached impulse unchanged. This library
-does not schedule native solver phases or integrate
-poses, and adds no gameplay capability. Reviewed row preparation is described below.
+Invalid rows leave their bodies and cached impulse unchanged. This single-row
+API leaves phase scheduling and integration to separate modules and adds no
+gameplay capability. Reviewed row preparation and callback-free passes are
+described below.
 
 Audit these row kernels without launching the game:
 
@@ -535,7 +536,8 @@ native float32 `dt` order, separately computes the split-correction terms used
 to drive pose, and returns a translation candidate. It enforces the reviewed
 native extreme-motion guards with local errors. It does not rotate orientation,
 recompute inertia, clear native force buffers or commit an authoritative pose.
-dt selection/minimum clamping and complete world phase policy remain external.
+The reviewed solver-dt selection is available through `PassSettings` below;
+complete world phase policy remains external.
 
 Audit the arithmetic around the supplied torque-transform boundary:
 
@@ -601,6 +603,30 @@ python -B tools/audit_native_lifecycle_0922.py --client $env:WOT_0922_CLIENT --h
 $env:WOT_0922_LIFECYCLE_CORPUS = (Resolve-Path server-rust/target/lifecycle-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test lifecycle_corpus -- --ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test lifecycle_corpus -- --ignored
+```
+
+`solver::passes::PassSettings` adds the callback-free two-body pass sequence.
+It selects solver dt with the native `0.0001` minimum, takes explicit first/total
+iteration counts and computes `second=max(total-first,2)`. Each pass processes
+bounded rows before unbounded rows while preserving order inside each group.
+An enabled first phase publishes corrections then clears the body's main buffer;
+solver accumulators and cached impulses carry into the second phase. Final
+publication adds main and supplied split accumulators. Forces/torque persist.
+
+The owner passes its original dt to body integration, separately from clamped
+solver dt. `solve_without_callbacks` requires the intermediate callback list to
+be empty and accepts only the existing two-body row representation. One-body,
+friction and type-2 split-row solving, callbacks and contact production remain
+unimplemented. Iteration underflow, exhausted caller-supplied work budget and
+numeric failures leave the whole batch unchanged. This is not LAN tank gameplay.
+
+The optional audit executes original solver bytes without D3DX or a game process:
+
+```powershell
+python -B tools/audit_native_passes_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/passes-references.json
+$env:WOT_0922_PASSES_CORPUS = (Resolve-Path server-rust/target/passes-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test passes_corpus -- --ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test passes_corpus -- --ignored
 ```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
