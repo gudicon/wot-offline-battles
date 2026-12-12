@@ -288,72 +288,32 @@ impl World {
                 Contents::Leaf(range) => {
                     for &id in &self.order[range.clone()] {
                         let triangle = self.triangles[id];
-                        let [a, b, c] = triangle.vertices;
-                        let edge1 = b - a;
-                        let edge2 = c - a;
-                        let normal = edge1.cross(edge2);
-                        let qa = 0.5 * normal.dot(acceleration);
-                        let qb = normal.dot(velocity);
-                        let qc = normal.dot(origin - a);
-                        let nn = normal.dot(normal);
-                        let mut times: Vec<_> = roots(qa, qb, qc).into_iter().flatten().collect();
-                        if qa == 0.0 && qb == 0.0 && qc == 0.0 {
-                            // A coplanar trajectory can enter through an edge without
-                            // ever crossing the face plane. Solve its three barycentric boundaries.
-                            let coefficients = |direction: Vec3| {
-                                [
-                                    direction.cross(edge2).dot(normal) / nn,
-                                    edge1.cross(direction).dot(normal) / nn,
-                                ]
-                            };
-                            let [u0, v0] = coefficients(origin - a);
-                            let [u1, v1] = coefficients(velocity);
-                            let [u2, v2] = coefficients(acceleration * 0.5);
-                            times.push(0.0);
-                            for (p2, p1, p0) in [
-                                (u2, u1, u0),
-                                (v2, v1, v0),
-                                (u2 + v2, u1 + v1, u0 + v0 - 1.0),
-                            ] {
-                                times.extend(roots(p2, p1, p0).into_iter().flatten());
-                            }
-                        }
-                        for t in times {
-                            if !(0.0..=seconds).contains(&t)
-                                || best.as_ref().is_some_and(|(old, hit)| {
+                        triangle_crossings(
+                            triangle.vertices,
+                            origin,
+                            velocity,
+                            acceleration,
+                            seconds,
+                            |contact| {
+                                let t = contact.time;
+                                if best.as_ref().is_some_and(|(old, hit)| {
                                     t > *old || (t == *old && id >= hit.triangle_id)
-                                })
-                            {
-                                continue;
-                            }
-                            let position = point(t);
-                            let relative = position - a;
-                            let u = relative.cross(edge2).dot(normal) / nn;
-                            let v = edge1.cross(relative).dot(normal) / nn;
-                            let edge_tolerance = f64::EPSILON * 64.0;
-                            if u < -edge_tolerance
-                                || v < -edge_tolerance
-                                || u + v > 1.0 + edge_tolerance
-                            {
-                                continue;
-                            }
-                            let facing = if normal.dot(velocity + acceleration * t) > 0.0 {
-                                -1.0
-                            } else {
-                                1.0
-                            };
-                            best = Some((
-                                t,
-                                Hit {
-                                    fraction: t / seconds,
-                                    position,
-                                    normal: normal * (facing / normal.length()),
-                                    triangle_id: id,
-                                    instance_id: triangle.instance_id,
-                                    material_index: triangle.material_index,
-                                },
-                            ));
-                        }
+                                }) {
+                                    return;
+                                }
+                                best = Some((
+                                    t,
+                                    Hit {
+                                        fraction: t / seconds,
+                                        position: contact.position,
+                                        normal: contact.normal,
+                                        triangle_id: id,
+                                        instance_id: triangle.instance_id,
+                                        material_index: triangle.material_index,
+                                    },
+                                ));
+                            },
+                        );
                     }
                 }
             }
@@ -497,7 +457,7 @@ impl World {
     }
 }
 
-fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
+pub(crate) fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
     if a == 0.0 {
         return [if b == 0.0 { None } else { Some(-c / b) }, None];
     }
@@ -510,6 +470,102 @@ fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
         [Some(-b / (2.0 * a)), None]
     } else {
         [Some(q / a), Some(c / q)]
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TriangleContact {
+    pub time: f64,
+    pub position: Vec3,
+    pub normal: Vec3,
+}
+
+/// Allocation-free crossings, shared by static BSP and generated terrain faces.
+/// Report all plane roots: a hole can reject the first crossing but not the second.
+pub(crate) fn triangle_crossings(
+    vertices: [Vec3; 3],
+    origin: Vec3,
+    velocity: Vec3,
+    acceleration: Vec3,
+    seconds: f64,
+    mut visit: impl FnMut(TriangleContact),
+) {
+    triangle_crossings_range(
+        vertices,
+        origin,
+        velocity,
+        acceleration,
+        0.0,
+        seconds,
+        &mut visit,
+    );
+}
+
+pub(crate) fn triangle_crossings_range(
+    vertices: [Vec3; 3],
+    origin: Vec3,
+    velocity: Vec3,
+    acceleration: Vec3,
+    begin: f64,
+    seconds: f64,
+    mut visit: impl FnMut(TriangleContact),
+) {
+    let [a, b, c] = vertices;
+    let edge1 = b - a;
+    let edge2 = c - a;
+    let normal = edge1.cross(edge2);
+    let nn = normal.dot(normal);
+    let qa = 0.5 * normal.dot(acceleration);
+    let qb = normal.dot(velocity);
+    let qc = normal.dot(origin - a);
+    let mut times = [None; 8];
+    if qa == 0.0 && qb == 0.0 && qc == 0.0 {
+        let coefficients = |direction: Vec3| {
+            [
+                direction.cross(edge2).dot(normal) / nn,
+                edge1.cross(direction).dot(normal) / nn,
+            ]
+        };
+        let [u0, v0] = coefficients(origin - a);
+        let [u1, v1] = coefficients(velocity);
+        let [u2, v2] = coefficients(acceleration * 0.5);
+        times[0] = Some(begin);
+        times[7] = Some(seconds);
+        for (i, (p2, p1, p0)) in [
+            (u2, u1, u0),
+            (v2, v1, v0),
+            (u2 + v2, u1 + v1, u0 + v0 - 1.0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            times[1 + i * 2..3 + i * 2].copy_from_slice(&roots(p2, p1, p0));
+        }
+    } else {
+        times[..2].copy_from_slice(&roots(qa, qb, qc));
+    }
+    for t in times.into_iter().flatten() {
+        if !(begin..=seconds).contains(&t) {
+            continue;
+        }
+        let position = origin + velocity * t + acceleration * (0.5 * t * t);
+        let relative = position - a;
+        let u = relative.cross(edge2).dot(normal) / nn;
+        let v = edge1.cross(relative).dot(normal) / nn;
+        let tolerance = f64::EPSILON * 64.0;
+        if u < -tolerance || v < -tolerance || u + v > 1.0 + tolerance {
+            continue;
+        }
+        let facing = if normal.dot(velocity + acceleration * t) > 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        visit(TriangleContact {
+            time: t,
+            position,
+            normal: normal * (facing / normal.length()),
+        });
     }
 }
 

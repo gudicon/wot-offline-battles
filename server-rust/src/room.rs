@@ -1,5 +1,6 @@
 //! Single-owner development room. Protocol 6 deliberately does not advertise v5 compatibility.
 //! Vehicle simulation and gameplay readiness are not fabricated from collision-query results.
+use crate::collision::CollisionScene;
 use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
 use crate::projectile::{Launch, Projectiles};
@@ -38,6 +39,11 @@ pub enum Command {
         x: f64,
         z: f64,
     },
+    CollisionQuery {
+        request_id: u64,
+        start: Vec3,
+        end: Vec3,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -58,6 +64,7 @@ impl Command {
             | Self::SetTeam { request_id, .. }
             | Self::Raycast { request_id, .. }
             | Self::EnvironmentQuery { request_id, .. }
+            | Self::CollisionQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -74,8 +81,7 @@ struct Player {
 }
 
 pub struct Room {
-    world: World,
-    environment: Option<Environment>,
+    scene: CollisionScene,
     players: BTreeMap<u64, Player>,
     host_id: Option<u64>,
     projectiles: Projectiles,
@@ -85,14 +91,9 @@ pub struct Room {
 
 impl Room {
     pub fn new(world: World, environment: Option<Environment>) -> Result<Self, &'static str> {
-        if let Some(environment) = &environment {
-            if world.identity() != Some(environment.identity()) {
-                return Err("collision/environment map identities disagree");
-            }
-        }
+        let scene = CollisionScene::new(world, environment)?;
         Ok(Self {
-            world,
-            environment,
+            scene,
             players: BTreeMap::new(),
             host_id: None,
             projectiles: Projectiles::default(),
@@ -150,16 +151,18 @@ impl Room {
                 self.host_id = Some(id);
             }
             let mut capabilities =
-                vec!["room_v1", "static_collision_query_v1", "ballistic_query_v1"];
-            if self.environment.is_some() {
+                vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
+            if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
+                capabilities.push("world_collision_query_v1");
             }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
                 "player_id":id, "simulation":"rust", "gameplay_ready":false,
                 "capabilities":capabilities,
-                "map_identity":self.world.identity(),
-                "collision_triangles":self.world.triangle_count()}),
+                "map_identity":self.scene.world().identity(),
+                "collision_scope":self.scene.scope(),
+                "collision_triangles":self.scene.world().triangle_count()}),
             );
             self.broadcast(self.lobby());
             return;
@@ -221,7 +224,7 @@ impl Room {
                 {
                     error(request_id, "query_out_of_bounds")
                 } else {
-                    match self.world.raycast(*start, *end) {
+                    match self.scene.world().raycast(*start, *end) {
                         Ok(hit) => {
                             json!({"type":"reply", "request_id":request_id, "ok":true, "hit":hit})
                         }
@@ -229,7 +232,7 @@ impl Room {
                     }
                 }
             }
-            Command::EnvironmentQuery { x, z, .. } => match &self.environment {
+            Command::EnvironmentQuery { x, z, .. } => match self.scene.environment() {
                 None => error(request_id, "environment_not_loaded"),
                 Some(environment) => match environment.query(*x, *z) {
                     Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
@@ -237,6 +240,25 @@ impl Room {
                     Err(message) => error(request_id, message),
                 },
             },
+            Command::CollisionQuery { start, end, .. } => {
+                if self.scene.environment().is_none() {
+                    error(request_id, "environment_not_loaded")
+                } else if start
+                    .0
+                    .iter()
+                    .chain(end.0.iter())
+                    .any(|v| v.abs() > 1_000_000.0)
+                {
+                    error(request_id, "query_out_of_bounds")
+                } else {
+                    match self.scene.raycast(*start, *end) {
+                        Ok(trace) => {
+                            json!({"type":"reply","request_id":request_id,"ok":true,"trace":trace})
+                        }
+                        Err(message) => error(request_id, message),
+                    }
+                }
+            }
             Command::LaunchQuery {
                 position,
                 velocity,
@@ -262,7 +284,10 @@ impl Room {
                     };
                     match self.projectiles.launch(id, request_id, launch) {
                         Ok(flight) => {
-                            self.broadcast(json!({"type":"projectile_launch", "time_us":self.time_us, "projectile":flight}));
+                            self.broadcast(
+                                json!({"type":"projectile_launch", "time_us":self.time_us,
+                                "collision_scope":self.scene.scope(),"projectile":flight}),
+                            );
                             json!({"type":"reply", "request_id":request_id, "ok":true, "projectile_id":flight.id})
                         }
                         Err(message) => error(request_id, message),
@@ -314,7 +339,7 @@ impl Room {
         for player in self.players.values_mut() {
             player.commands_this_tick = 0;
         }
-        for terminal in self.projectiles.advance(dt_us, &self.world) {
+        for terminal in self.projectiles.advance(dt_us, &self.scene) {
             self.broadcast(
                 json!({"type":"projectile_terminal", "server_tick":self.tick, "terminal":terminal}),
             );

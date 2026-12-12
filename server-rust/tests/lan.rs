@@ -216,6 +216,46 @@ fn environment_queries_distinguish_heightfield_holes_and_missing_terrain_over_tc
 }
 
 #[test]
+fn world_queries_and_projectile_terrain_failures_are_contained_over_tcp() {
+    let server = Server::start_with(Some(environment("06_ensk")));
+    let (mut client, welcome) = Client::connect(&server, "Flight probe");
+    assert_eq!(welcome["collision_scope"], "authored_static_and_terrain");
+    client
+        .send(json!({"type":"collision_query","request_id":1,"start":[25,9,25],"end":[25,-11,25]}));
+    let hit = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(hit["trace"]["status"], "hit");
+    assert_eq!(hit["trace"]["hit"]["kind"], "terrain");
+    assert_eq!(hit["trace"]["hit"]["fraction"], 0.5);
+    client.send(
+        json!({"type":"collision_query","request_id":2,"start":[195,20,25],"end":[205,20,25]}),
+    );
+    let unknown = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(unknown["trace"]["status"], "unknown_terrain");
+    assert_eq!(unknown["trace"]["fraction"], 0.5);
+
+    client.send(json!({"type":"launch_query","request_id":3,"position":[195,20,25],"velocity":[100,0,0],"acceleration":[0,0,0],"lifetime_us":2_000_000}));
+    let admitted = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    let failed = client.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(failed["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(failed["terminal"]["outcome"], "query_failed");
+    assert_eq!(failed["terminal"]["failure"], "missing_terrain");
+    assert_eq!(failed["terminal"]["position"], json!([200.0, 20.0, 25.0]));
+
+    client.send(json!({"type":"launch_query","request_id":4,"position":[25,9,25],"velocity":[0,-100,0],"acceleration":[0,0,0],"lifetime_us":2_000_000}));
+    let admitted = client.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    let landed = client.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(landed["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(landed["terminal"]["outcome"], "hit");
+    assert_eq!(landed["terminal"]["hit"]["kind"], "terrain");
+    assert!((landed["terminal"]["age_us"].as_f64().unwrap() - 100_000.0).abs() < 1e-6);
+    client.send(json!({"type":"ping","request_id":5}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 5)["ok"],
+        true
+    );
+}
+
+#[test]
 fn mixed_map_resources_fail_before_accepting_a_room() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let result = transport::serve(

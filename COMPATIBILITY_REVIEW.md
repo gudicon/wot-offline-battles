@@ -59,6 +59,25 @@ float roundtripping is enabled globally for both resources and LAN commands.
 The optional resource corpus contains independently emulated client results;
 the exporter no longer emits bilinear reference answers.
 
+The standalone collision scene now combines authored static BSP triangles and
+base-LOD terrain faces. Its time-domain grid traversal splits accelerated
+paths at X/Z extrema and solves grid boundaries and triangle-plane crossings
+analytically, including both plane roots. Terrain vertices use the reviewed
+pixel conversion and checkerboard diagonals; this does not establish native
+BigWorld collision traversal parity. Collision holes use rectangular bitmap
+footprints with closed solid-cell edges, separately from the audited float32
+point lookup. Native collision edge ownership remains unverified.
+
+`world_collision_query_v1` returns the earliest known static/terrain hit,
+clear coverage, or the first missing-terrain frontier. Missing coverage before
+a later static hit prevents claiming that hit. `ballistic_query_v2` applies
+this scene to accepted point projectiles; missing coverage or exhaustion of
+the 65,536-visit traversal budget produces a local terminal failure rather
+than silently discarding a shot or stopping the room. TCP fixtures cover
+terrain hits and failure containment; exhaustive synthetic face comparisons
+cover curved traversal and hole filtering. Vehicle hulls, suspension and
+native material/mask behavior remain outside this collision model.
+
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
 the original sketches, using #1513 arena-decoded team starts for orientation

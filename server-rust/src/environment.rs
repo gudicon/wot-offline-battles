@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 
+mod trace;
+pub use trace::{TerrainHit, TerrainTrace};
+
 const FORMAT: &str = "wot-environment-prototype-v1";
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SAMPLES: usize = 8_000_000;

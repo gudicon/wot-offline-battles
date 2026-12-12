@@ -252,7 +252,13 @@ bounded, rotated BWWa water-cell queries are also available. Terrain holes and
 missing terrain produce distinct outcomes. This prototype has no
 accounts or gameplay rewards.
 
-The next required work is terrain collision traversal and water-alpha semantics,
+Continuous terrain collision now shares an immutable map owner with static
+geometry. Straight and accelerated point traces visit intersected grid cells,
+split at horizontal turning points and solve face contacts analytically.
+Hole footprints remain open; clear-cell edges are closed collision surfaces.
+This is the standalone collision model, not native BigWorld traversal parity.
+
+The next required work is native collision parity and water-alpha semantics,
 runtime collision-mask decoding, vehicle descriptors and dynamics,
 vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
@@ -298,7 +304,7 @@ the client's scalar float32 arithmetic, including the PNG reader's int32-to-floa
 conversion followed by a float32 `0.001` multiply. Hole bits are row-major and
 least-significant-bit first. Face normals describe the selected triangle; they
 are not the stock smoothed-normal API. This does not yet implement native
-ground support or projectile-terrain collision traversal. `environment_query`
+vehicle ground support. `environment_query`
 advertises `environment_query_v2` and reports `terrain_surface`, `terrain_hole`
 or `missing_terrain`. Holes and missing chunks return `terrain: null` and
 `water_depth: null`. A clear point in a chunk containing holes remains usable.
@@ -307,6 +313,19 @@ move across a float32 rounding boundary during transport. Water depth is
 measured above the sampled terrain, so it does not establish depth above a
 bridge or another supporting static surface. Native water alpha edges remain
 unreviewed.
+
+With environment resources loaded, `collision_query` advertises
+`world_collision_query_v1` and returns `hit`, `clear` or `unknown_terrain`.
+Hits identify `terrain` or `authored_static`; a missing chunk before a known
+hit prevents claiming that hit. The older `raycast` remains a static-only
+diagnostic. `launch_query` advertises `ballistic_query_v2` and uses the same
+combined scene. Welcome and launch events publish `collision_scope`.
+Missing terrain terminates only the affected projectile with `query_failed`
+and `failure: missing_terrain`. A 65,536-visit query budget also fails locally;
+neither missing data nor budget exhaustion means clear ground. Terrain faces
+are generated on demand, without building another map-wide triangle mesh.
+Collision holes use authored rectangular footprints with closed solid edges;
+the separate native float32 point-hole lookup retains its reviewed semantics.
 
 To export all supported maps and run the optional local resource audit:
 
