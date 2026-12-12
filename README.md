@@ -233,6 +233,139 @@ physics and frame pacing can only be judged in the Windows client.
 
 ## Build it yourself
 
+### Standalone Rust server rewrite
+
+`server-rust/` is the beginning of the standalone server rewrite. It runs
+without Python, BigWorld or a hidden game process. The existing launcher still
+uses the Python/native-worker implementation described above; the Rust server
+is **not yet a playable replacement** and deliberately uses development
+protocol 6 on a different default port, `28783`.
+
+Implemented: a TCP room for up to 30 connections, balanced teams, host handoff,
+a fixed 30 Hz simulation clock, coalesced 15 Hz snapshots, reliable projectile
+launch/terminal events, BVH-accelerated triangle queries and constant-acceleration
+point-projectile flight. Repeated request IDs cannot launch a second projectile.
+Socket writes are isolated from the simulation; a stalled peer affects only
+its own connection. Base-LOD terrain-height queries use the pinned client's
+checkerboard triangles, float32 pixel conversion and point-hole lookup;
+bounded, rotated BWWa water-cell queries are also available. Terrain holes and
+missing terrain produce distinct outcomes. This prototype has no
+accounts or gameplay rewards.
+
+Continuous terrain collision now shares an immutable map owner with static
+geometry. Straight and accelerated point traces visit intersected grid cells,
+split at horizontal turning points and solve face contacts analytically.
+Hole footprints remain open; clear-cell edges are closed collision surfaces.
+This is the standalone collision model, not native BigWorld traversal parity.
+
+The next required work is native collision parity and water-alpha semantics,
+runtime collision-mask decoding, vehicle descriptors and dynamics,
+vehicle collision and armour, the existing
+combat/spotting/Bot rules, then the client and launcher adapter. None of these
+is replaced with a flat map, guessed vehicle parameters or client-owned damage.
+Only then can the hidden worker be removed from normal play. FPS improvement
+has not been measured.
+
+Build and check the Rust server with an installed Rust toolchain:
+
+```powershell
+cargo test --manifest-path server-rust/Cargo.toml --locked
+cargo build --manifest-path server-rust/Cargo.toml --release --locked
+```
+
+To inspect real authored static geometry locally, first validate the pinned
+client and export a map. The exporters also validate the supplied client.
+The environment exporter uses the existing pinned Pillow tooling dependency:
+
+```powershell
+python -B tools/bake_collision_0922.py --client "$env:WOT_0922_CLIENT" --map 06_ensk --output server-rust/target/06_ensk.wotcoll
+python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --map 06_ensk --output server-rust/target/06_ensk.environment.json
+server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll --environment server-rust/target/06_ensk.environment.json
+```
+
+Collision assets now use `WOTCOLL2`, which embeds the client build and map
+identity. Re-export files made by the earlier prototype. The server rejects a
+collision/environment pair for different maps or builds. `--environment` may
+be omitted for static-only queries; no environment capability is then advertised.
+
+The generated collision file and its JSON inspection sidecar are local build
+artifacts. They contain authored static BSP triangles with placement identities,
+not terrain or a complete collision world. Authored material indices are
+preserved separately from compiled material tables: their runtime mapping is
+not verified. Unresolved resources and invalid faces are counted in the sidecar;
+render meshes never substitute for missing collision. The server reports
+`gameplay_ready: false` and does not accept the existing protocol-5 mod.
+
+Environment resources preserve signed 32-bit millimetre height samples, the
+two-sample terrain borders and bounded water-cell transforms. The point-height
+and point-hole kernels were inspected in the exact #1513 executable and audited
+in a bounded x86 emulator. Height sampling alternates cell diagonals and uses
+the client's scalar float32 arithmetic, including the PNG reader's int32-to-float
+conversion followed by a float32 `0.001` multiply. Hole bits are row-major and
+least-significant-bit first. Face normals describe the selected triangle; they
+are not the stock smoothed-normal API. This does not yet implement native
+vehicle ground support. `environment_query`
+advertises `environment_query_v2` and reports `terrain_surface`, `terrain_hole`
+or `missing_terrain`. Holes and missing chunks return `terrain: null` and
+`water_depth: null`. A clear point in a chunk containing holes remains usable.
+JSON numbers are parsed with exact float roundtripping so a coordinate does not
+move across a float32 rounding boundary during transport. Water depth is
+measured above the sampled terrain, so it does not establish depth above a
+bridge or another supporting static surface. Native water alpha edges remain
+unreviewed.
+
+With environment resources loaded, `collision_query` advertises
+`world_collision_query_v1` and returns `hit`, `clear` or `unknown_terrain`.
+Hits identify `terrain` or `authored_static`; a missing chunk before a known
+hit prevents claiming that hit. The older `raycast` remains a static-only
+diagnostic. `launch_query` advertises `ballistic_query_v2` and uses the same
+combined scene. Welcome and launch events publish `collision_scope`.
+Missing terrain terminates only the affected projectile with `query_failed`
+and `failure: missing_terrain`. A 65,536-visit query budget also fails locally;
+neither missing data nor budget exhaustion means clear ground. Terrain faces
+are generated on demand, without building another map-wide triangle mesh.
+Collision holes use authored rectangular footprints with closed solid edges;
+the separate native float32 point-hole lookup retains its reviewed semantics.
+
+To export all supported maps and run the optional local resource audit:
+
+```powershell
+python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --all --output server-rust/target/environment
+python -m pip install --target server-rust/target/native-audit-deps -r tools/requirements-native-terrain-audit.txt
+$env:PYTHONPATH = (Resolve-Path server-rust/target/native-audit-deps).Path
+python -B tools/audit_native_terrain_0922.py --client "$env:WOT_0922_CLIENT" --environments server-rust/target/environment --output server-rust/target/environment/references.json
+$env:WOT_0922_ENVIRONMENT_CORPUS = (Resolve-Path server-rust/target/environment).Path
+cargo test --manifest-path server-rust/Cargo.toml --test environment_corpus -- --ignored --nocapture
+```
+
+The audit executes only the reviewed native point kernels and their small
+getters, in read-only emulated code with a private scratch heap/stack and an
+instruction budget. It never launches the game. It compares Rust sampling with
+these independent kernel results across cell diagonals, terrain seams, hole
+bits and water cells. This proves the isolated kernel contract, not full native
+collision, suspension, driving feel or Windows frame pacing. Generated resources
+and reference files remain local; normal CI uses synthetic contract and TCP
+fixtures. Inspect one
+export without starting a network listener with
+`wot-offline-server.exe --inspect-environment <environment JSON>`.
+
+Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
+`environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
+and send one JSON object per line:
+
+```json
+{"type":"hello","protocol":6,"client_build":"wot-0.9.22.0.1-cn-1513","name":"Player"}
+{"type":"raycast","request_id":1,"start":[0,100,0],"end":[0,-100,0]}
+{"type":"environment_query","request_id":2,"x":0,"z":0}
+```
+
+After `hello`, request IDs must increase. Retrying a recent identical request
+returns its original acknowledgement. `launch_query` requires explicit
+`position`, `velocity`, `acceleration` vectors and `lifetime_us` (1..120000000);
+it is a geometry probe, not a vehicle shot or an ammunition transaction.
+
+### Existing Windows launcher
+
 The `Build Windows launcher` GitHub Actions workflow builds the server, client
 package and x64 launcher together and publishes the complete ZIP as one
 artifact. For a local build, use this order from the repository root:

@@ -1,0 +1,399 @@
+//! Single-owner development room. Protocol 6 deliberately does not advertise v5 compatibility.
+//! Vehicle simulation and gameplay readiness are not fabricated from collision-query results.
+use crate::collision::CollisionScene;
+use crate::environment::Environment;
+use crate::geometry::{Vec3, World};
+use crate::projectile::{Launch, Projectiles};
+use crate::transport::Peer;
+use crate::{CLIENT_BUILD, PROTOCOL_VERSION};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, VecDeque};
+
+const MAX_PLAYERS: usize = 30;
+const REQUEST_HISTORY: usize = 32;
+const MAX_PLAYER_PROJECTILES: usize = 64;
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Command {
+    Hello {
+        protocol: u32,
+        client_build: String,
+        name: String,
+    },
+    Ping {
+        request_id: u64,
+    },
+    SetTeam {
+        request_id: u64,
+        team: u8,
+    },
+    Raycast {
+        request_id: u64,
+        start: Vec3,
+        end: Vec3,
+    },
+    EnvironmentQuery {
+        request_id: u64,
+        x: f64,
+        z: f64,
+    },
+    CollisionQuery {
+        request_id: u64,
+        start: Vec3,
+        end: Vec3,
+    },
+    LaunchQuery {
+        request_id: u64,
+        position: Vec3,
+        velocity: Vec3,
+        acceleration: Vec3,
+        lifetime_us: u64,
+    },
+    Leave {
+        request_id: u64,
+    },
+}
+
+impl Command {
+    fn request_id(&self) -> Option<u64> {
+        match self {
+            Self::Hello { .. } => None,
+            Self::Ping { request_id }
+            | Self::SetTeam { request_id, .. }
+            | Self::Raycast { request_id, .. }
+            | Self::EnvironmentQuery { request_id, .. }
+            | Self::CollisionQuery { request_id, .. }
+            | Self::LaunchQuery { request_id, .. }
+            | Self::Leave { request_id } => Some(*request_id),
+        }
+    }
+}
+
+struct Player {
+    peer: Peer,
+    name: String,
+    team: u8,
+    latest_request: u64,
+    history: VecDeque<(u64, Command, Value)>,
+    commands_this_tick: u32,
+}
+
+pub struct Room {
+    scene: CollisionScene,
+    players: BTreeMap<u64, Player>,
+    host_id: Option<u64>,
+    projectiles: Projectiles,
+    tick: u64,
+    time_us: u64,
+}
+
+impl Room {
+    pub fn new(world: World, environment: Option<Environment>) -> Result<Self, &'static str> {
+        let scene = CollisionScene::new(world, environment)?;
+        Ok(Self {
+            scene,
+            players: BTreeMap::new(),
+            host_id: None,
+            projectiles: Projectiles::default(),
+            tick: 0,
+            time_us: 0,
+        })
+    }
+
+    pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
+        if let Command::Hello {
+            protocol,
+            client_build,
+            name,
+        } = command
+        {
+            if self.players.contains_key(&id) {
+                peer.send(json!({"type":"error", "code":"already_joined"}));
+                return;
+            }
+            let error = if protocol != PROTOCOL_VERSION {
+                Some("protocol_mismatch")
+            } else if client_build != CLIENT_BUILD {
+                Some("unsupported_client_build")
+            } else if name.trim().is_empty()
+                || name.chars().count() > 48
+                || name.chars().any(char::is_control)
+            {
+                Some("invalid_name")
+            } else if self.players.len() >= MAX_PLAYERS {
+                Some("room_full")
+            } else {
+                None
+            };
+            if let Some(code) = error {
+                peer.send_and_close(
+                    json!({"type":"error", "code":code, "protocol":PROTOCOL_VERSION}),
+                );
+                return;
+            }
+            let team1 = self.players.values().filter(|p| p.team == 1).count();
+            let team2 = self.players.len() - team1;
+            let team = if team1 <= team2 { 1 } else { 2 };
+            self.players.insert(
+                id,
+                Player {
+                    peer: peer.clone(),
+                    name: name.trim().into(),
+                    team,
+                    latest_request: 0,
+                    history: VecDeque::new(),
+                    commands_this_tick: 0,
+                },
+            );
+            if self.host_id.is_none() {
+                self.host_id = Some(id);
+            }
+            let mut capabilities =
+                vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
+            if self.scene.environment().is_some() {
+                capabilities.push("environment_query_v2");
+                capabilities.push("world_collision_query_v1");
+            }
+            peer.send(
+                json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
+                "player_id":id, "simulation":"rust", "gameplay_ready":false,
+                "capabilities":capabilities,
+                "map_identity":self.scene.world().identity(),
+                "collision_scope":self.scene.scope(),
+                "collision_triangles":self.scene.world().triangle_count()}),
+            );
+            self.broadcast(self.lobby());
+            return;
+        }
+        let Some(player) = self.players.get_mut(&id) else {
+            peer.send_and_close(json!({"type":"error", "code":"hello_required"}));
+            return;
+        };
+        let request_id = command.request_id().unwrap();
+        if let Some((_, previous, response)) =
+            player.history.iter().find(|(seq, _, _)| *seq == request_id)
+        {
+            if previous == &command {
+                peer.send(response.clone());
+            } else {
+                peer.send(error(request_id, "request_id_reused"));
+            }
+            return;
+        }
+        if request_id == 0 || request_id <= player.latest_request {
+            peer.send(error(request_id, "stale_request"));
+            return;
+        }
+        player.commands_this_tick += 1;
+        if player.commands_this_tick > 8 {
+            peer.send(error(request_id, "rate_limit"));
+            return;
+        }
+        let mut publish_lobby = false;
+        let mut leave = false;
+        let response = match &command {
+            Command::Ping { .. } => {
+                json!({"type":"reply", "request_id":request_id, "ok":true, "time_us":self.time_us})
+            }
+            Command::SetTeam { team, .. } => {
+                let team = *team;
+                if !(1..=2).contains(&team) {
+                    error(request_id, "invalid_team")
+                } else if self
+                    .players
+                    .iter()
+                    .filter(|(other, p)| **other != id && p.team == team)
+                    .count()
+                    >= 15
+                {
+                    error(request_id, "team_full")
+                } else {
+                    self.players.get_mut(&id).unwrap().team = team;
+                    publish_lobby = true;
+                    json!({"type":"reply", "request_id":request_id, "ok":true})
+                }
+            }
+            Command::Raycast { start, end, .. } => {
+                if start
+                    .0
+                    .iter()
+                    .chain(end.0.iter())
+                    .any(|v| v.abs() > 1_000_000.0)
+                {
+                    error(request_id, "query_out_of_bounds")
+                } else {
+                    match self.scene.world().raycast(*start, *end) {
+                        Ok(hit) => {
+                            json!({"type":"reply", "request_id":request_id, "ok":true, "hit":hit})
+                        }
+                        Err(message) => error(request_id, message),
+                    }
+                }
+            }
+            Command::EnvironmentQuery { x, z, .. } => match self.scene.environment() {
+                None => error(request_id, "environment_not_loaded"),
+                Some(environment) => match environment.query(*x, *z) {
+                    Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
+                        "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
+            Command::CollisionQuery { start, end, .. } => {
+                if self.scene.environment().is_none() {
+                    error(request_id, "environment_not_loaded")
+                } else if start
+                    .0
+                    .iter()
+                    .chain(end.0.iter())
+                    .any(|v| v.abs() > 1_000_000.0)
+                {
+                    error(request_id, "query_out_of_bounds")
+                } else {
+                    match self.scene.raycast(*start, *end) {
+                        Ok(trace) => {
+                            json!({"type":"reply","request_id":request_id,"ok":true,"trace":trace})
+                        }
+                        Err(message) => error(request_id, message),
+                    }
+                }
+            }
+            Command::LaunchQuery {
+                position,
+                velocity,
+                acceleration,
+                lifetime_us,
+                ..
+            } => {
+                if self
+                    .projectiles
+                    .snapshot()
+                    .iter()
+                    .filter(|p| p.owner_id == id)
+                    .count()
+                    >= MAX_PLAYER_PROJECTILES
+                {
+                    error(request_id, "player_projectile_capacity")
+                } else {
+                    let launch = Launch {
+                        position: *position,
+                        velocity: *velocity,
+                        acceleration: *acceleration,
+                        lifetime_us: *lifetime_us,
+                    };
+                    match self.projectiles.launch(id, request_id, launch) {
+                        Ok(flight) => {
+                            self.broadcast(
+                                json!({"type":"projectile_launch", "time_us":self.time_us,
+                                "collision_scope":self.scene.scope(),"projectile":flight}),
+                            );
+                            json!({"type":"reply", "request_id":request_id, "ok":true, "projectile_id":flight.id})
+                        }
+                        Err(message) => error(request_id, message),
+                    }
+                }
+            }
+            Command::Leave { .. } => {
+                leave = true;
+                json!({"type":"reply", "request_id":request_id, "ok":true})
+            }
+            Command::Hello { .. } => unreachable!(),
+        };
+        if leave {
+            peer.send_and_close(response);
+            self.disconnect(id);
+            return;
+        }
+        let player = self.players.get_mut(&id).unwrap();
+        player.latest_request = request_id;
+        player
+            .history
+            .push_back((request_id, command, response.clone()));
+        if player.history.len() > REQUEST_HISTORY {
+            player.history.pop_front();
+        }
+        peer.send(response);
+        if publish_lobby {
+            self.broadcast(self.lobby());
+        }
+    }
+
+    pub fn disconnect(&mut self, id: u64) {
+        if self.players.remove(&id).is_none() {
+            return;
+        }
+        if self.host_id == Some(id) {
+            self.host_id = self.players.keys().next().copied();
+        }
+        // Admitted projectiles continue after the owner disconnects.
+        self.broadcast(self.lobby());
+    }
+
+    pub fn tick(&mut self) {
+        self.tick += 1;
+        // Rational 30 Hz clock: no accumulating 33333-us truncation.
+        let new_time = (self.tick as u128 * 1_000_000 / crate::TICK_HZ as u128) as u64;
+        let dt_us = new_time - self.time_us;
+        self.time_us = new_time;
+        for player in self.players.values_mut() {
+            player.commands_this_tick = 0;
+        }
+        for terminal in self.projectiles.advance(dt_us, &self.scene) {
+            self.broadcast(
+                json!({"type":"projectile_terminal", "server_tick":self.tick, "terminal":terminal}),
+            );
+        }
+        if self.tick % 2 == 0 {
+            let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
+                "projectiles":self.projectiles.snapshot()});
+            for player in self.players.values() {
+                player.peer.snapshot(snapshot.clone());
+            }
+        }
+        let closed: Vec<_> = self
+            .players
+            .iter()
+            .filter_map(|(&id, p)| p.peer.closed().then_some(id))
+            .collect();
+        for id in closed {
+            self.disconnect(id);
+        }
+    }
+
+    fn lobby(&self) -> Value {
+        json!({"type":"lobby", "protocol":PROTOCOL_VERSION, "host_player_id":self.host_id,
+            "phase":"development", "gameplay_ready":false,
+            "players":self.players.iter().map(|(&id,p)| json!({"id":id,"name":p.name,"team":p.team})).collect::<Vec<_>>()})
+    }
+
+    fn broadcast(&self, message: Value) {
+        for player in self.players.values() {
+            player.peer.send(message.clone());
+        }
+    }
+}
+
+fn error(request_id: u64, code: &str) -> Value {
+    json!({"type":"reply", "request_id":request_id, "ok":false, "code":code})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_coordinates_preserve_float32_boundary_ties() {
+        // A BWWa cell centre from #1513 Redshire. An approximate decimal parser
+        // used to move this f64 by one ULP, changing its local float32 coordinate
+        // and the native point-height result. This applies to network commands,
+        // not just the optional resource-audit reader.
+        let raw = r#"{"type":"environment_query","request_id":1,"x":-167.43717765808105,"z":-556.1445083618164}"#;
+        let Command::EnvironmentQuery { x, z, .. } = serde_json::from_str(raw).unwrap() else {
+            panic!("wrong command")
+        };
+        assert_eq!(x.to_bits(), (-167.43717765808105f64).to_bits());
+        assert_eq!(z.to_bits(), (-556.1445083618164f64).to_bits());
+        assert_eq!(((x + 200.0) as f32).to_bits(), 0x42024054);
+    }
+}

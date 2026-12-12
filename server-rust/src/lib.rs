@@ -1,0 +1,12 @@
+//! Standalone server foundations. No Python runtime or BigWorld dependency.
+pub mod assets;
+pub mod collision;
+pub mod environment;
+pub mod geometry;
+pub mod projectile;
+pub mod room;
+pub mod transport;
+
+pub const PROTOCOL_VERSION: u32 = 6;
+pub const CLIENT_BUILD: &str = "wot-0.9.22.0.1-cn-1513";
+pub const TICK_HZ: u32 = 30;

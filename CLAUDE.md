@@ -181,6 +181,17 @@ temporary output and diff it before replacing tracked catalogs.
 
 ## Current operating model
 
+- The user has explicitly selected a full standalone Rust server rewrite,
+  including rooms and LAN transport. `server-rust/` is the development tree for
+  that replacement. It must not depend on Python or a hidden game process.
+  Its current geometry/transport/environment-query prototype is not gameplay-ready:
+  keep the installed launcher on the existing implementation until the missing resource,
+  simulation, protocol and client-adapter contracts are implemented and tested.
+  Do not describe prototype ray/heightfield queries as complete vehicle/combat
+  simulation or native terrain-support parity.
+  The native-worker requirements below describe the existing playable path,
+  not a prohibition on this explicitly authorized replacement architecture.
+
 - Every room has one mandatory hidden native worker. The only simulation path
   is `visible client -> LAN server -> hidden worker -> LAN server -> replicas`.
   Visible clients submit player input and fire intent; they never become Bot or

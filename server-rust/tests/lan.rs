@@ -1,0 +1,268 @@
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+use wot_offline_server::{CLIENT_BUILD, environment::Environment, geometry::World, transport};
+
+struct Server {
+    address: std::net::SocketAddr,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Server {
+    fn start() -> Self {
+        Self::start_with(None)
+    }
+
+    fn start_with(environment: Option<Environment>) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = stop.clone();
+        let world = tagged_world();
+        let thread = thread::spawn(move || {
+            transport::serve(listener, world, environment, stopping).unwrap()
+        });
+        Self {
+            address,
+            stop,
+            thread: Some(thread),
+        }
+    }
+}
+
+fn tagged_world() -> World {
+    let mut bytes = b"WOTCOLL2".to_vec();
+    bytes.extend_from_slice(&1u64.to_le_bytes());
+    let identity =
+        serde_json::to_vec(&json!({"client_build":CLIENT_BUILD,"map":"06_ensk"})).unwrap();
+    bytes.extend_from_slice(&(identity.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&identity);
+    for value in [-5f32, -5., 5., 5., -5., 5., 0., 5., 5.] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend_from_slice(&12u32.to_le_bytes());
+    bytes.extend_from_slice(&3u32.to_le_bytes());
+    World::read(bytes.as_slice()).unwrap()
+}
+
+fn environment(map: &str) -> Environment {
+    let asset = json!({"format":"wot-environment-prototype-v1","identity":{"client_build":CLIENT_BUILD,"map":map},
+        "chunk_size":100,"bounds":[0,1,0,0],"chunks":[
+            {"coordinate":[0,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":null},
+            {"coordinate":[1,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":{"width":8,"height":8,"bytes":vec![0,0,16,0,0,0,0,0]}}
+        ],"water_cells":[{"record_id":0,"cell_id":0,"position":[0,2,0],"orientation":0,"bounds":[[0,0,0],[200,0.1,100]]}]});
+    Environment::read(serde_json::to_vec(&asset).unwrap().as_slice()).unwrap()
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        self.thread.take().unwrap().join().unwrap();
+    }
+}
+
+struct Client(BufReader<TcpStream>);
+
+impl Client {
+    fn connect(server: &Server, name: &str) -> (Self, Value) {
+        let socket = TcpStream::connect(server.address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        socket
+            .set_write_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut client = Self(BufReader::new(socket));
+        client.send(json!({"type":"hello","protocol":6,"client_build":CLIENT_BUILD,"name":name}));
+        let welcome = client.until(|v| v["type"] == "welcome");
+        (client, welcome)
+    }
+
+    fn send(&mut self, message: Value) {
+        let mut bytes = serde_json::to_vec(&message).unwrap();
+        bytes.push(b'\n');
+        self.0.get_mut().write_all(&bytes).unwrap();
+    }
+
+    fn until(&mut self, predicate: impl Fn(&Value) -> bool) -> Value {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for server transition"
+            );
+            let mut line = String::new();
+            assert!(
+                self.0.read_line(&mut line).unwrap() > 0,
+                "connection closed before acknowledgement"
+            );
+            let message: Value = serde_json::from_str(&line).unwrap();
+            if predicate(&message) {
+                return message;
+            }
+        }
+    }
+}
+
+#[test]
+fn two_clients_share_room_projectile_terminal_and_host_handoff() {
+    let server = Server::start();
+    let (mut host, host_welcome) = Client::connect(&server, "Host");
+    let (mut guest, guest_welcome) = Client::connect(&server, "Guest");
+    assert_eq!(host_welcome["simulation"], "rust");
+    assert_eq!(host_welcome["gameplay_ready"], false);
+    let lobby = host.until(|v| v["type"] == "lobby" && v["players"].as_array().unwrap().len() == 2);
+    assert_eq!(lobby["host_player_id"], host_welcome["player_id"]);
+    assert_eq!(lobby["players"][0]["team"], 1);
+    assert_eq!(lobby["players"][1]["team"], 2);
+
+    host.send(json!({"type":"raycast","request_id":1,"start":[0,0,0],"end":[0,0,10]}));
+    let ray = host.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(ray["hit"]["instance_id"], 12);
+    assert_eq!(ray["hit"]["fraction"], 0.5);
+
+    let launch = json!({"type":"launch_query","request_id":2,"position":[0,0,0],"velocity":[0,0,10],"acceleration":[0,0,0],"lifetime_us":1_000_000});
+    host.send(launch.clone());
+    let admitted = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    // A retry must acknowledge the same projectile, rather than fire a second one.
+    host.send(launch);
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 2),
+        admitted
+    );
+    let guest_launch = guest.until(|v| v["type"] == "projectile_launch");
+    assert_eq!(guest_launch["projectile"]["id"], admitted["projectile_id"]);
+
+    // Accepted flight survives disconnection. The guest receives its terminal result.
+    host.send(json!({"type":"leave","request_id":3}));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        true
+    );
+    let lobby =
+        guest.until(|v| v["type"] == "lobby" && v["players"].as_array().unwrap().len() == 1);
+    assert_eq!(lobby["host_player_id"], guest_welcome["player_id"]);
+    let terminal = guest.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(terminal["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(terminal["terminal"]["outcome"], "hit");
+    assert_eq!(terminal["terminal"]["hit"]["instance_id"], 12);
+    let age = terminal["terminal"]["age_us"].as_f64().unwrap();
+    assert!((age - 500_000.0).abs() < 1e-6);
+}
+
+#[test]
+fn bad_peer_and_old_protocol_do_not_break_a_healthy_room() {
+    let server = Server::start();
+    let (mut healthy, _) = Client::connect(&server, "Healthy");
+    let mut old = Client(BufReader::new(TcpStream::connect(server.address).unwrap()));
+    old.0
+        .get_mut()
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    old.send(json!({"type":"hello","protocol":5,"client_build":CLIENT_BUILD,"name":"Old"}));
+    assert_eq!(
+        old.until(|v| v["type"] == "error")["code"],
+        "protocol_mismatch"
+    );
+    let mut line = String::new();
+    assert_eq!(old.0.read_line(&mut line).unwrap(), 0);
+
+    healthy.0.get_mut().write_all(b"{bad json}\n").unwrap();
+    assert_eq!(
+        healthy.until(|v| v["type"] == "error")["code"],
+        "invalid_message"
+    );
+    healthy.send(json!({"type":"ping","request_id":1}));
+    assert_eq!(healthy.until(|v| v["type"] == "reply")["ok"], true);
+    healthy.send(json!({"type":"set_team","request_id":1,"team":2}));
+    assert_eq!(
+        healthy.until(|v| v["type"] == "reply")["code"],
+        "request_id_reused"
+    );
+    healthy.send(json!({"type":"ping","request_id":2}));
+    assert_eq!(healthy.until(|v| v["type"] == "reply")["ok"], true);
+}
+
+#[test]
+fn environment_queries_distinguish_heightfield_holes_and_missing_terrain_over_tcp() {
+    let server = Server::start_with(Some(environment("06_ensk")));
+    let (mut client, welcome) = Client::connect(&server, "Terrain probe");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("environment_query_v2"))
+    );
+    client.send(json!({"type":"environment_query","request_id":1,"x":25,"z":25}));
+    let wet = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(wet["environment"]["terrain"]["height"], -1.0);
+    assert_eq!(wet["environment"]["water_depth"], 3.0);
+    assert_eq!(wet["map_identity"]["map"], "06_ensk");
+    client.send(json!({"type":"environment_query","request_id":2,"x":150,"z":25}));
+    let holes = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(holes["environment"]["status"], "terrain_hole");
+    assert!(holes["environment"]["water_depth"].is_null());
+    client.send(json!({"type":"environment_query","request_id":3,"x":250,"z":25}));
+    let missing = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(missing["environment"]["status"], "missing_terrain");
+    assert!(missing["environment"]["water_depth"].is_null());
+}
+
+#[test]
+fn world_queries_and_projectile_terrain_failures_are_contained_over_tcp() {
+    let server = Server::start_with(Some(environment("06_ensk")));
+    let (mut client, welcome) = Client::connect(&server, "Flight probe");
+    assert_eq!(welcome["collision_scope"], "authored_static_and_terrain");
+    client
+        .send(json!({"type":"collision_query","request_id":1,"start":[25,9,25],"end":[25,-11,25]}));
+    let hit = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(hit["trace"]["status"], "hit");
+    assert_eq!(hit["trace"]["hit"]["kind"], "terrain");
+    assert_eq!(hit["trace"]["hit"]["fraction"], 0.5);
+    client.send(
+        json!({"type":"collision_query","request_id":2,"start":[195,20,25],"end":[205,20,25]}),
+    );
+    let unknown = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(unknown["trace"]["status"], "unknown_terrain");
+    assert_eq!(unknown["trace"]["fraction"], 0.5);
+
+    client.send(json!({"type":"launch_query","request_id":3,"position":[195,20,25],"velocity":[100,0,0],"acceleration":[0,0,0],"lifetime_us":2_000_000}));
+    let admitted = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    let failed = client.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(failed["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(failed["terminal"]["outcome"], "query_failed");
+    assert_eq!(failed["terminal"]["failure"], "missing_terrain");
+    assert_eq!(failed["terminal"]["position"], json!([200.0, 20.0, 25.0]));
+
+    client.send(json!({"type":"launch_query","request_id":4,"position":[25,9,25],"velocity":[0,-100,0],"acceleration":[0,0,0],"lifetime_us":2_000_000}));
+    let admitted = client.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    let landed = client.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(landed["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(landed["terminal"]["outcome"], "hit");
+    assert_eq!(landed["terminal"]["hit"]["kind"], "terrain");
+    assert!((landed["terminal"]["age_us"].as_f64().unwrap() - 100_000.0).abs() < 1e-6);
+    client.send(json!({"type":"ping","request_id":5}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 5)["ok"],
+        true
+    );
+}
+
+#[test]
+fn mixed_map_resources_fail_before_accepting_a_room() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let result = transport::serve(
+        listener,
+        tagged_world(),
+        Some(environment("13_erlenberg")),
+        Arc::new(AtomicBool::new(false)),
+    );
+    assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
+}
