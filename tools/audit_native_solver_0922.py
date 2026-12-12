@@ -19,7 +19,7 @@ UNBOUNDED = (0xf73ea0, 0xf73f79)
 
 
 class NativeSolver:
-    def __init__(self, executable):
+    def __init__(self, executable, extra_ranges=()):
         import pefile
         import unicorn
         from unicorn import x86_const
@@ -45,7 +45,7 @@ class NativeSolver:
         self.uc.mem_map(HEAP,0x10000,unicorn.UC_PROT_READ|unicorn.UC_PROT_WRITE)
         self.uc.mem_map(0x50000000,0x10000,unicorn.UC_PROT_READ|unicorn.UC_PROT_WRITE)
         def fence(uc,address,size,_):
-            if not any(a<=address and address+size<=b for a,b in [BOUNDED,UNBOUNDED]):
+            if not any(a<=address and address+size<=b for a,b in [BOUNDED,UNBOUNDED,*extra_ranges]):
                 raise ValueError('solver escaped reviewed interval: %x'%address)
         self.uc.hook_add(unicorn.UC_HOOK_CODE,fence)
 

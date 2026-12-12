@@ -296,7 +296,8 @@ Both arrays pack A.linear, A.angular, B.linear, B.angular. Body accumulator
 records have stride 100 bytes and six velocity-correction components at
 `+0..+0x14`, initialized to zero by registration `0x00f711a0` before warm-start
 impulses. Original/external velocity terms are held separately for row setup.
-Rust calls these accumulators `VelocityDelta`; unused packed-store padding is
+Rust calls these solver-space corrections `BodyAccumulator`; their time scaling
+is kept separate from world velocity and pose. Unused packed-store padding is
 not body state. The SSE loop
 multiplies three groups of four coefficients by the corresponding velocities,
 adds group 2 to group 0, then group 1, and reduces with SHUFPS `0x4e/0xb1`.
@@ -329,10 +330,69 @@ failure-containment tests.
 The native row builder `0x00f71ed0` registers bodies, forms lever-arm Jacobians,
 applies inverse inertia/mass and uses RCPPS at `0x00f722ac`. Replacing that
 approximate reciprocal with ordinary division is not established as equivalent.
-That builder, body registration, warm-start lifecycle, split-position passes,
-phase/iteration policy, friction coupling and pose integration remain outside
-this kernel. No protocol capability, complete contact solver, authoritative
-tank motion, Windows driving acceptance or FPS gain is claimed.
+The reviewed subset of that builder is now covered below. Body registration,
+full warm-start lifecycle, split-position passes, phase/iteration policy,
+friction coupling and pose integration remain outside this sweep kernel. No
+protocol capability, complete contact solver, authoritative tank motion,
+Windows driving acceptance or FPS gain is claimed.
+
+### Type-0/type-1 two-body row preparation
+
+`solver::prepare::Constraint::prepare` follows the numerical body of
+`0x00f71ed0` for correction type 0 (none) and type 1 (position bias). Both
+body centers, inverse mass/inertia, anchors, axis, softness, reciprocal dt and
+registered free-motion terms are supplied explicitly in the native physics
+frame. Free-motion fields are the already-composed native accumulator values
+at `+0x44..+0x58`; passing an ordinary velocity here is not established as
+equivalent. Body registration's force/time composition remains external.
+
+Lever arms are `anchor-center`. Linear Jacobians are `-axis/+axis`; angular
+Jacobians are `axis cross armA` and `armB cross axis`. Inverse inertia uses
+three native columns at body `+0x88/+0x98/+0xa8`, multiplying and adding the
+Z, Y, X terms in that order. The resulting response and Jacobian arrays use
+the same four-lane dot reduction as the sweep. Add `softness*inverse_dt` to
+the response/Jacobian diagonal. An absolute diagonal at or below float32
+`0.0001` masks its inverse to positive zero; no synthetic effective mass is
+substituted. Otherwise the host executes RCPPS. Negative finite diagonals
+retain the native sign; these low-level APIs do not invent physical clamps.
+
+The forcing term negates the Jacobian/free-motion projection. Type 1 adds
+`((inverse_dt*inverse_dt)*factor)*error` only when absolute error is strictly
+greater than absolute deadzone. The inverse diagonal produces the normalized
+negative Jacobian, RHS and `1-inverse*(softness*inverse_dt)` feedback. Cached
+impulse contributions are added to both registered accumulators in source
+order. The caller must reset/register buffers and seed each constraint once;
+this is not a complete cross-frame warm-start owner. Failed preparation commits
+no accumulator updates. Type-2 split-position state is deliberately not accepted.
+
+The only host instruction wrapper is x86_64 RCPPS, with no pointers, dynamic
+machine code or game invocation. Other architectures report an explicit local
+unsupported-architecture error when a reciprocal is needed. The approximation
+is not specified as universally bit-identical across different processors.
+
+An observed audit boundary matters here: Unicorn 2.1.4 produces rounded
+`1/3` for RCPPS input 3, whereas this host's SSE produces an approximate
+reciprocal. Unmodified emulator output cannot prove hardware RCPPS equivalence.
+`tools/audit_native_row_prepare_0922.py` therefore runs a two-pass hybrid audit:
+original bytes execute up to RCPPS, the owned Rust `reciprocal_audit` example
+samples all four lanes on the host, and original execution resumes after that
+single replaced instruction. The image stays read/execute-only; only private
+preallocated registered objects/rows and stack are written. Instruction fences
+exclude allocation and registration initialization; no game or callback runs.
+
+The same-host corpus covers 517 preparations: 512 deterministic cases with
+nonzero off-diagonal inertia, both correction branches and cached impulses,
+plus zero/threshold/deadzone cases. It compares 39 float32 outputs by bit pattern
+(coefficients, response, RHS/feedback/cache and two accumulator updates) in
+Rust debug/release. The test checks the host reciprocal samples and asks for
+regeneration when they differ. Normal CI checks the preparation-to-sweep chain,
+cached seeding, strict deadzone, disabled rows and transactional errors, without
+shipping CPU-specific approximate-reference tables.
+
+These are supplied native-frame contact/mass inputs, not server-generated
+terrain contacts or a full vehicle body. COM/mode composition, actual inertia
+production, registration, integration, contact masks and native phase ordering
+remain unresolved. No new LAN capability or gameplay readiness is advertised.
 
 ## Standalone Rust base-LOD terrain point kernels
 

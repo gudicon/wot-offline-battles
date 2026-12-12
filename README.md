@@ -490,10 +490,10 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test spring_corpus
 The Rust `solver` module adds one bounded or unbounded prepared-row impulse
 update for two distinct bodies. It preserves native float32 reduction order,
 accumulated impulse limits and signed-zero clamp behavior. Rows update both
-linear and angular velocity corrections; subsequent rows see these accumulators.
+linear and angular solver-space corrections; later rows see these accumulators.
 Invalid rows leave their bodies and cached impulse unchanged. This library
-does not yet prepare rows from contacts, initialize warm starts, schedule the
-native solver phases or integrate poses, and adds no gameplay capability.
+does not initialize body registration, schedule native solver phases or integrate
+poses, and adds no gameplay capability. Reviewed row preparation is described below.
 
 Audit these row kernels without launching the game:
 
@@ -502,6 +502,26 @@ python -B tools/audit_native_solver_0922.py --client $env:WOT_0922_CLIENT --outp
 $env:WOT_0922_SOLVER_CORPUS = (Resolve-Path server-rust/target/solver-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test solver_corpus -- --include-ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test solver_corpus -- --include-ignored
+```
+
+`solver::prepare` constructs reviewed type-0/type-1 rows from explicit native
+mass/inertia properties, registered free-motion terms, anchors and axes. It
+seeds the supplied cached impulse once into registered accumulators, with
+transactional failure. The caller owns registration/reset and contact selection;
+type-2 split-position rows and full mode/resource composition are outside this API.
+RCPPS uses the host x86_64 SSE instruction, with an explicit error on unsupported
+architectures rather than a division fallback.
+
+Unicorn rounds its emulated RCPPS like ordinary division. The preparation audit
+therefore replaces that one instruction with host samples; other instructions
+execute from the original image. Its corpus must be generated on the test host:
+
+```powershell
+cargo build --manifest-path server-rust/Cargo.toml --example reciprocal_audit
+python -B tools/audit_native_row_prepare_0922.py --client $env:WOT_0922_CLIENT --reciprocal-helper server-rust/target/debug/examples/reciprocal_audit.exe --output server-rust/target/row-prepare-references.json
+$env:WOT_0922_ROW_PREPARE_CORPUS = (Resolve-Path server-rust/target/row-prepare-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test row_prepare_corpus -- --ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test row_prepare_corpus -- --ignored
 ```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,

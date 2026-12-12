@@ -1,7 +1,7 @@
 //! Original prepared-row arithmetic, not native world or driving acceptance.
 use serde::Deserialize;
 use std::fs::File;
-use wot_offline_server::solver::{Limits, Row, VelocityDelta};
+use wot_offline_server::solver::{BodyAccumulator, Limits, Row};
 
 #[derive(Deserialize)]
 struct Case {
@@ -41,11 +41,11 @@ fn check_references(references: References) {
     assert!(!references.cases.is_empty());
     for (i, case) in references.cases.iter().enumerate() {
         let mut bodies = [
-            VelocityDelta {
+            BodyAccumulator {
                 linear: case.velocity[0..3].try_into().unwrap(),
                 angular: case.velocity[3..6].try_into().unwrap(),
             },
-            VelocityDelta {
+            BodyAccumulator {
                 linear: case.velocity[6..9].try_into().unwrap(),
                 angular: case.velocity[9..12].try_into().unwrap(),
             },

@@ -1,13 +1,15 @@
 //! #1513 two-body prepared-row impulse sweeps, not a complete world solver.
 //!
-//! Row preparation (including its approximate reciprocal), body registration,
-//! warm starting, split-position passes and integration are separate contracts.
+//! The prepare module covers reviewed type-0/type-1 row construction. Body
+//! registration, full warm-start lifecycle, split-position passes and body
+//! integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
+pub mod prepare;
 
-/// Impulse-induced velocity corrections in the native solver accumulator.
-/// These are not authoritative body velocities or replicated pose state.
+/// Native solver-space linear/angular correction buffers. Their time scaling
+/// remains separate from body motion; these are not world velocities or poses.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct VelocityDelta {
+pub struct BodyAccumulator {
     pub linear: [f32; 3],
     pub angular: [f32; 3],
 }
@@ -15,8 +17,8 @@ pub struct VelocityDelta {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn velocity(y: f32) -> VelocityDelta {
-        VelocityDelta {
+    fn velocity(y: f32) -> BodyAccumulator {
+        BodyAccumulator {
             linear: [0., y, 0.],
             angular: [0.; 3],
         }
@@ -135,13 +137,30 @@ pub enum Error {
     InvalidLimits,
     NonFiniteInput,
     UndefinedResult,
+    UnsupportedArchitecture,
+}
+
+/// Execute the host's RCPPS approximation, including native special values.
+/// There is deliberately no ordinary-division fallback on other architectures.
+pub fn native_reciprocal(value: f32) -> Result<f32, Error> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::{_mm_cvtss_f32, _mm_rcp_ps, _mm_set1_ps};
+        // SAFETY: SSE is guaranteed on x86_64; no pointers or memory operands.
+        Ok(unsafe { _mm_cvtss_f32(_mm_rcp_ps(_mm_set1_ps(value))) })
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = value;
+        Err(Error::UnsupportedArchitecture)
+    }
 }
 
 impl Row {
     /// One unbounded (0x00f73ea0) or bounded (0x00f73d70) row update.
     /// Later rows see these updated corrections, preserving sequential coupling.
     /// A failed row leaves both bodies and its cached impulse unchanged.
-    pub fn solve(&mut self, bodies: &mut [VelocityDelta]) -> Result<f32, Error> {
+    pub fn solve(&mut self, bodies: &mut [BodyAccumulator]) -> Result<f32, Error> {
         let a = *bodies.get(self.body_a).ok_or(Error::InvalidBody)?;
         let b = *bodies.get(self.body_b).ok_or(Error::InvalidBody)?;
         if self.body_a == self.body_b {
@@ -195,11 +214,11 @@ impl Row {
         if !delta.is_finite() || !next.into_iter().all(f32::is_finite) {
             return Err(Error::UndefinedResult);
         }
-        bodies[self.body_a] = VelocityDelta {
+        bodies[self.body_a] = BodyAccumulator {
             linear: next[0..3].try_into().unwrap(),
             angular: next[3..6].try_into().unwrap(),
         };
-        bodies[self.body_b] = VelocityDelta {
+        bodies[self.body_b] = BodyAccumulator {
             linear: next[6..9].try_into().unwrap(),
             angular: next[9..12].try_into().unwrap(),
         };
