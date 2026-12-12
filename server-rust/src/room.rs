@@ -5,6 +5,7 @@ use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
 use crate::projectile::{Launch, Projectiles};
 use crate::transport::Peer;
+use crate::vehicle::{Catalogue, Selection};
 use crate::{CLIENT_BUILD, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -44,6 +45,10 @@ pub enum Command {
         start: Vec3,
         end: Vec3,
     },
+    VehicleQuery {
+        request_id: u64,
+        selection: Selection,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -65,6 +70,7 @@ impl Command {
             | Self::Raycast { request_id, .. }
             | Self::EnvironmentQuery { request_id, .. }
             | Self::CollisionQuery { request_id, .. }
+            | Self::VehicleQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -82,6 +88,7 @@ struct Player {
 
 pub struct Room {
     scene: CollisionScene,
+    vehicles: Option<Catalogue>,
     players: BTreeMap<u64, Player>,
     host_id: Option<u64>,
     projectiles: Projectiles,
@@ -90,10 +97,15 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new(world: World, environment: Option<Environment>) -> Result<Self, &'static str> {
+    pub fn new(
+        world: World,
+        environment: Option<Environment>,
+        vehicles: Option<Catalogue>,
+    ) -> Result<Self, &'static str> {
         let scene = CollisionScene::new(world, environment)?;
         Ok(Self {
             scene,
+            vehicles,
             players: BTreeMap::new(),
             host_id: None,
             projectiles: Projectiles::default(),
@@ -155,6 +167,9 @@ impl Room {
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
                 capabilities.push("world_collision_query_v1");
+            }
+            if self.vehicles.is_some() {
+                capabilities.push("bare_vehicle_query_v1");
             }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
@@ -237,6 +252,15 @@ impl Room {
                 Some(environment) => match environment.query(*x, *z) {
                     Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
                         "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
+            Command::VehicleQuery { selection, .. } => match &self.vehicles {
+                None => error(request_id, "vehicle_catalogue_not_loaded"),
+                Some(catalogue) => match catalogue.resolve(selection) {
+                    Ok(drive) => {
+                        json!({"type":"reply","request_id":request_id,"ok":true,"bare_drive":drive})
+                    }
                     Err(message) => error(request_id, message),
                 },
             },

@@ -13,6 +13,54 @@ root layout, including `client_overlay/`, `server/`, `src/`, `tools/` and
 `tests/`. Paths under `mods/` and `res_mods/` below describe the installed
 client or package layout.
 
+## Standalone Rust bare-module drive catalogue
+
+`tools/bake_vehicles_0922.py` reads default-mode definitions advertised in each
+nation's `list.xml`, plus the corresponding `components/*.xml` shared tables.
+Missing/unsupported definitions remain explicit unavailable records. These are
+definition records, not proof of usable visual/collision resources or a complete
+mounted compact descriptor. No generated game data is committed.
+
+Reviewed #1513 bytecode in `scripts/common/items/vehicles.pyc`:
+
+- `_readInstallableComponents` lines 3576–3599 resolves `shared` through cached
+  shared descriptors and local definitions through their own readers. The local
+  engine/chassis/default readers do not change the exported drive fields.
+  `_readTurretLocals` can replace a shared turret's available gun list; preserve
+  that list when resolving compatible gun choices.
+- `VehicleType.__init__` lines 2115–2116 multiplies both speed limits by
+  `component_constants.KMH_TO_MS`, exactly `0.27778`, rather than dividing by
+  3.6. `_readEngine` line 4183 multiplies source power by `HP_TO_WATTS=735.5`.
+  `_readChassis` line 4002 applies `math.radians` to the traverse rate; lines
+  4017–4021 preserve the ordered three-element terrain resistance vector.
+- `_readTurret` line 4556 uses `readNonNegativeFloat` for mass: zero-mass
+  casemate turrets are legal. Chassis, engine, gun, hull, fuel and radio masses
+  use positive fields. `_xml.readPositiveFloat`/`readFloat` call the native
+  DataSection `readFloat`; `readVector3` calls DataSection `readVector3`.
+  Exported resource scalars/vectors are normalized to float32 before Python
+  binary64 unit conversion. Native DataSection parsing bit parity has not been
+  independently exercised by this audit.
+- `VehicleDescriptor.__computeWeight` lines 1646–1664 sums hull, chassis,
+  engine, fuel tank and radio, then each `(turret + gun)` pair. Optional devices
+  subsequently apply their weight fractions/additions and load changes. The
+  Rust query deliberately supports bare modules only, preserving summation order.
+
+`bare_vehicle_query_v1` exposes these partial parameters from an explicit
+selection. It rejects incompatible modules and turret-slot counts locally;
+it does not choose a replacement, apply crew/equipment, switch siege mode,
+apply `xphysics` overrides, or instantiate vehicle motion. A parsed definition
+does not bypass the existing unusable-art blacklist for future game integration.
+
+`tools/audit_vehicle_mass_0922.py` runs the original CPython 2.7 mass-composition
+code object with private attribute-only module objects and an empty equipment
+list. It imports no client module and launches no game. Its optional Rust corpus
+compares all module choices while varying one slot at a time. That proves mass
+composition from supplied component numbers, not independently decoded fields,
+the native DataSection boundary, complete descriptors, suspension or dynamics.
+REA package inventory `ev_e45dac9b40508b3266c8bc20cadf01db3b3a75d18502ff2c170e170183be3e28`
+identified the shipped package; instruction inspection used the pinned Python
+2.7 code objects, separately from that static archive inventory.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

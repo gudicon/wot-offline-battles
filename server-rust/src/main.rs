@@ -11,8 +11,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut collision = None;
     let mut environment = None;
     let mut inspect_environment = None;
+    let mut vehicles = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--vehicles" => vehicles = Some(args.next().ok_or("--vehicles requires a path")?),
             "--bind" => bind = args.next().ok_or("--bind requires an address")?,
             "--collision" => collision = Some(args.next().ok_or("--collision requires a path")?),
             "--environment" => {
@@ -24,7 +26,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--bind 127.0.0.1:28783]\n\
+                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
                     Development protocol 6: rooms and static/ballistic/environment queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
@@ -35,7 +37,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(path) = inspect_environment {
-        if collision.is_some() || environment.is_some() {
+        if collision.is_some() || environment.is_some() || vehicles.is_some() {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
         let asset = Environment::read(File::open(path)?)?;
@@ -52,6 +54,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .transpose()?;
     let collision =
         collision.ok_or("--collision is required; an absent map is not an empty world")?;
+    let vehicles = vehicles
+        .map(|path| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(wot_offline_server::vehicle::Catalogue::read(File::open(
+                path,
+            )?)?)
+        })
+        .transpose()?;
     let world = World::read(File::open(collision)?)?;
     if let Some(environment) = &environment {
         if world.identity() != Some(environment.identity()) {
@@ -68,6 +77,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         listener,
         world,
         environment,
+        vehicles,
         Arc::new(AtomicBool::new(false)),
     )?;
     Ok(())

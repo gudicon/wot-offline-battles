@@ -21,13 +21,20 @@ impl Server {
     }
 
     fn start_with(environment: Option<Environment>) -> Self {
+        Self::start_assets(environment, None)
+    }
+
+    fn start_assets(
+        environment: Option<Environment>,
+        vehicles: Option<wot_offline_server::vehicle::Catalogue>,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
         let world = tagged_world();
         let thread = thread::spawn(move || {
-            transport::serve(listener, world, environment, stopping).unwrap()
+            transport::serve(listener, world, environment, vehicles, stopping).unwrap()
         });
         Self {
             address,
@@ -256,12 +263,50 @@ fn world_queries_and_projectile_terrain_failures_are_contained_over_tcp() {
 }
 
 #[test]
+fn mounted_vehicle_queries_reject_bad_modules_without_breaking_the_room() {
+    let catalogue = wot_offline_server::vehicle::Catalogue::read(
+        include_bytes!("fixtures/bare-vehicles.json").as_slice(),
+    )
+    .unwrap();
+    let server = Server::start_assets(None, Some(catalogue));
+    let (mut client, welcome) = Client::connect(&server, "Module probe");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("bare_vehicle_query_v1"))
+    );
+    let mut selection = json!({"vehicle":"ussr:R11_MS-1","chassis":"T-18Bis","engine":"GAZ-M1",
+        "fuel_tank":"Small","radio":"_71-TK-1","turrets":[{"turret":"T-18_mod","gun":"_37mm_Gochkins"}]});
+    client.send(json!({"type":"vehicle_query","request_id":1,"selection":selection}));
+    let drive = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(drive["bare_drive"]["mass_kg"], 4759.0);
+    assert_eq!(drive["bare_drive"]["scope"], "default_mode_bare_modules");
+    selection["engine"] = "uninstallable-engine".into();
+    let invalid = json!({"type":"vehicle_query","request_id":2,"selection":selection});
+    client.send(invalid.clone());
+    let rejected = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(rejected["code"], "vehicle_component_not_installable");
+    client.send(invalid);
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 2),
+        rejected
+    );
+    client.send(json!({"type":"ping","request_id":3}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        true
+    );
+}
+
+#[test]
 fn mixed_map_resources_fail_before_accepting_a_room() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let result = transport::serve(
         listener,
         tagged_world(),
         Some(environment("13_erlenberg")),
+        None,
         Arc::new(AtomicBool::new(false)),
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);

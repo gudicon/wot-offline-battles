@@ -258,8 +258,14 @@ split at horizontal turning points and solve face contacts analytically.
 Hole footprints remain open; clear-cell edges are closed collision surfaces.
 This is the standalone collision model, not native BigWorld traversal parity.
 
+Default-mode bare-module drive data can also be loaded from the pinned client:
+mass, engine power, speed limits, traverse rate and terrain resistance are
+resolved from an explicit installed-module selection. This is a partial vehicle
+data contract; it does not establish equipment/crew effects, art availability
+or native movement.
+
 The next required work is native collision parity and water-alpha semantics,
-runtime collision-mask decoding, vehicle descriptors and dynamics,
+runtime collision-mask decoding, complete vehicle descriptors and dynamics,
 vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
 is replaced with a flat map, guessed vehicle parameters or client-owned damage.
@@ -348,6 +354,38 @@ and reference files remain local; normal CI uses synthetic contract and TCP
 fixtures. Inspect one
 export without starting a network listener with
 `wot-offline-server.exe --inspect-environment <environment JSON>`.
+
+To load the vehicle drive catalogue, export it once and add
+`--vehicles server-rust/target/vehicles.json` to the server command:
+
+```powershell
+python -B tools/bake_vehicles_0922.py --client "$env:WOT_0922_CLIENT" --output server-rust/target/vehicles.json
+```
+
+The optional capability `bare_vehicle_query_v1` accepts `vehicle_query` with
+`request_id` and an explicit `selection`: `vehicle`, `chassis`, `engine`,
+`fuel_tank`, `radio` and `turrets` (one `{turret, gun}` pair per slot). Names
+must belong to that vehicle and gun names to the selected turret. No stock
+module is substituted for an invalid selection. Replies contain `bare_drive`
+with scope `default_mode_bare_modules` and SI units. A zero-mass casemate turret
+is legal. Equipment, crew, siege mode and detailed engine overrides are outside
+this query; it neither spawns a tank nor changes the room's readiness.
+
+The optional local mass-composition audit uses CPython 2.7 to execute only
+`VehicleDescriptor.__computeWeight` from the pinned package, with bare module
+objects and no equipment. It does not import game modules or start the game:
+
+```powershell
+# Use an installed CPython 2.7 interpreter for the bytecode audit.
+& $env:WOT_0922_PYTHON27 -E -B tools/audit_vehicle_mass_0922.py --client "$env:WOT_0922_CLIENT" --catalogue server-rust/target/vehicles.json --output server-rust/target/vehicle-mass-references.json
+$env:WOT_0922_VEHICLE_CORPUS = (Resolve-Path server-rust/target).Path
+cargo test --manifest-path server-rust/Cargo.toml --test vehicle_corpus -- --ignored --nocapture
+```
+
+This compares every available definition and every module option against the
+original mass composer, varying one slot at a time. It does not independently
+validate resource parsing or the native DataSection float boundary. Generated
+vehicle data and audit references remain local build artifacts.
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`

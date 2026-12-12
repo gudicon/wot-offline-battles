@@ -236,9 +236,10 @@ pub fn serve(
     listener: TcpListener,
     world: World,
     environment: Option<Environment>,
+    vehicles: Option<crate::vehicle::Catalogue>,
     stop: Arc<AtomicBool>,
 ) -> io::Result<()> {
-    let mut room = Room::new(world, environment)
+    let mut room = Room::new(world, environment, vehicles)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     listener.set_nonblocking(true)?;
     let (sender, receiver) = mpsc::sync_channel(1024);
