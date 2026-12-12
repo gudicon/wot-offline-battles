@@ -246,13 +246,14 @@ a fixed 30 Hz simulation clock, coalesced 15 Hz snapshots, reliable projectile
 launch/terminal events, BVH-accelerated triangle queries and constant-acceleration
 point-projectile flight. Repeated request IDs cannot launch a second projectile.
 Socket writes are isolated from the simulation; a stalled peer affects only
-its own connection. Resource-backed bilinear terrain-height/normal queries and
-bounded, rotated BWWa water-cell queries are also available. Missing terrain and
-unreviewed hole masks produce explicit unknown states. This prototype has no
+its own connection. Base-LOD terrain-height queries use the pinned client's
+checkerboard triangles, float32 pixel conversion and point-hole lookup;
+bounded, rotated BWWa water-cell queries are also available. Terrain holes and
+missing terrain produce distinct outcomes. This prototype has no
 accounts or gameplay rewards.
 
-The next required work is native terrain topology/hole/water-alpha semantics
-and runtime collision-mask decoding, vehicle descriptors and dynamics,
+The next required work is terrain collision traversal and water-alpha semantics,
+runtime collision-mask decoding, vehicle descriptors and dynamics,
 vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
 is replaced with a flat map, guessed vehicle parameters or client-owned damage.
@@ -290,12 +291,19 @@ render meshes never substitute for missing collision. The server reports
 `gameplay_ready: false` and does not accept the existing protocol-5 mod.
 
 Environment resources preserve signed 32-bit millimetre height samples, the
-two-sample terrain borders and bounded water-cell transforms. Bilinear sampling
-matches the navigation adapter's explicit sampling law; it is not yet a native
-ground-support or projectile-terrain collision implementation. Hole-mask bytes
-are preserved without guessing bit order. `environment_query` returns
-`unreviewed_holes` for those chunks and `missing_terrain` outside decoded chunks;
-in both cases `water_depth` is `null`, not a dry-ground result. Water depth is
+two-sample terrain borders and bounded water-cell transforms. The point-height
+and point-hole kernels were inspected in the exact #1513 executable and audited
+in a bounded x86 emulator. Height sampling alternates cell diagonals and uses
+the client's scalar float32 arithmetic, including the PNG reader's int32-to-float
+conversion followed by a float32 `0.001` multiply. Hole bits are row-major and
+least-significant-bit first. Face normals describe the selected triangle; they
+are not the stock smoothed-normal API. This does not yet implement native
+ground support or projectile-terrain collision traversal. `environment_query`
+advertises `environment_query_v2` and reports `terrain_surface`, `terrain_hole`
+or `missing_terrain`. Holes and missing chunks return `terrain: null` and
+`water_depth: null`. A clear point in a chunk containing holes remains usable.
+JSON numbers are parsed with exact float roundtripping so a coordinate does not
+move across a float32 rounding boundary during transport. Water depth is
 measured above the sampled terrain, so it does not establish depth above a
 bridge or another supporting static surface. Native water alpha edges remain
 unreviewed.
@@ -304,13 +312,21 @@ To export all supported maps and run the optional local resource audit:
 
 ```powershell
 python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --all --output server-rust/target/environment
+python -m pip install --target server-rust/target/native-audit-deps -r tools/requirements-native-terrain-audit.txt
+$env:PYTHONPATH = (Resolve-Path server-rust/target/native-audit-deps).Path
+python -B tools/audit_native_terrain_0922.py --client "$env:WOT_0922_CLIENT" --environments server-rust/target/environment --output server-rust/target/environment/references.json
 $env:WOT_0922_ENVIRONMENT_CORPUS = (Resolve-Path server-rust/target/environment).Path
 cargo test --manifest-path server-rust/Cargo.toml --test environment_corpus -- --ignored --nocapture
 ```
 
-The audit compares Rust sampling with Python reference queries across terrain
-chunk interiors, seams and water cells. Generated resources and reference files
-remain local; normal CI uses synthetic contract and TCP fixtures. Inspect one
+The audit executes only the reviewed native point kernels and their small
+getters, in read-only emulated code with a private scratch heap/stack and an
+instruction budget. It never launches the game. It compares Rust sampling with
+these independent kernel results across cell diagonals, terrain seams, hole
+bits and water cells. This proves the isolated kernel contract, not full native
+collision, suspension, driving feel or Windows frame pacing. Generated resources
+and reference files remain local; normal CI uses synthetic contract and TCP
+fixtures. Inspect one
 export without starting a network listener with
 `wot-offline-server.exe --inspect-environment <environment JSON>`.
 

@@ -13,6 +13,52 @@ root layout, including `client_overlay/`, `server/`, `src/`, `tools/` and
 `tests/`. Paths under `mods/` and `res_mods/` below describe the installed
 client or package layout.
 
+## Standalone Rust base-LOD terrain point kernels
+
+The standalone server's terrain sampler is checked against the exact #1513
+executable without starting a game process. `tools/audit_native_terrain_0922.py`
+validates RTTI/vtable identities and reviewed instruction anchors, then executes
+only the following small routines in an isolated x86 emulator. PE memory is
+read/execute-only, scratch objects and stack are private, control flow is fenced
+to the reviewed procedures, and each call has an instruction budget. This is
+isolated client-kernel evidence, not a Ghidra decompilation or Windows gameplay
+acceptance result.
+
+- `TerrainHeightMap2` vtable `0x0150d2ac`, slot 20, points to `0x00ad4d80`.
+  It divides local X/Z by float32 grid spacing, adds the base-LOD two-sample
+  border, floors the image coordinates and tests `(ix ^ iz) & 1`. Even cells
+  use the `00 -> 11` diagonal; odd cells use `01 -> 10`. Each side is a plane,
+  not a bilinear patch. The constructor at `0x00ad3980` selects the border by
+  LOD; the v4 load path at `0x00ad69d2` computes cell counts as image dimensions
+  minus twice the border minus one. The server exports only base `terrain2/heights`
+  images, not lower-LOD files.
+- The v4 PNG consumer at `0x00ae89f0` reads packed signed int32 pixels. The
+  SIMD loop at `0x00ae8c04` and scalar tail at `0x00ae8c52` convert int32 to
+  float32, then multiply by the float32 `0.001` constant at `0x014b24fc` and
+  `0x0150de90`. Double division by 1000 is not bit equivalent. Height-plane
+  operations remain separate scalar float32 additions/multiplications, without FMA.
+- `TerrainHoleMap2` vtable `0x0150d9c0`, slot 11, points to `0x00ae09c0`.
+  Its point lookup truncates `dimension * ((1.0f / block_size) * local_position)`.
+  Helper `0x00ae0960` clamps each index, uses row stride `ceil(width / 8)` and
+  tests `1 << (x & 7)` in byte `row * stride + x / 8`. Load code at
+  `0x00ae10a0` copies row bytes from the decoded `hol` image into that layout;
+  all-hole/no-hole flags are cached optimizations of the same bitmap.
+
+The Rust environment query capability is `environment_query_v2`. It returns a
+selected triangle and geometric face normal at a clear point, `terrain_hole`
+with no support/depth at a hole, and `missing_terrain` when the chunk is absent.
+The face normal does not claim to reproduce the client's smoothed normal API.
+Water depth is relative to this terrain face, not a bridge or other static body.
+Native water-alpha edges, terrain collision traversal, suspension, complete
+vehicle support, movement and timing remain outside this kernel audit.
+
+An actual Redshire water-cell centre exposed a transport precision defect:
+the approximate JSON decoder changed `-167.43717765808105` by one binary64 ULP,
+which crossed a local float32 rounding tie and changed the height result. Exact
+float roundtripping is enabled globally for both resources and LAN commands.
+The optional resource corpus contains independently emulated client results;
+the exporter no longer emits bilinear reference answers.
+
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
 the original sketches, using #1513 arena-decoded team starts for orientation

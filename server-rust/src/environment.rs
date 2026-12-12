@@ -1,6 +1,7 @@
-//! Resource-backed terrain heightfield and bounded BWWa water-cell queries.
-//! Bilinear sampling is explicit; native terrain topology, support and water-alpha parity
-//! are not inferred. A chunk with unreviewed holes never reports reliable water depth.
+//! Resource-backed terrain and bounded BWWa water queries.
+//! Point-height triangles and hole lookup follow isolated #1513 machine-code kernels.
+//! Facet normals describe these triangles, not the client's smoothed normal API.
+//! Native collision traversal, vehicle support and water-alpha parity remain separate.
 use crate::assets::MapIdentity;
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};
@@ -16,7 +17,7 @@ const MAX_SAMPLES: usize = 8_000_000;
 pub struct HoleMask {
     pub width: usize,
     pub height: usize,
-    /// Original row-packed bytes; bit order and native point lookup are unreviewed.
+    /// Row-major bytes, least-significant bit first: #1513 0x00ae0960.
     pub bytes: Vec<u8>,
 }
 
@@ -73,7 +74,8 @@ pub struct HeightSample {
     pub height: f64,
     pub normal: Vec3,
     pub chunk: [i32; 2],
-    pub holes_unreviewed: bool,
+    pub cell: [usize; 2],
+    pub triangle: u8,
 }
 
 #[derive(Debug, Serialize)]
@@ -82,7 +84,7 @@ pub struct EnvironmentSample {
     pub interpolation: &'static str,
     pub terrain: Option<HeightSample>,
     pub water_surface: Option<f64>,
-    /// Depth above the sampled heightfield. None when terrain or hole semantics are unknown.
+    /// Depth above the sampled terrain face. None over a terrain hole or missing chunk.
     pub water_depth: Option<f64>,
 }
 
@@ -199,57 +201,119 @@ impl Environment {
             (x / self.chunk_size).floor() as i32,
             (z / self.chunk_size).floor() as i32,
         ];
-        let terrain = self.chunks.get(&coordinate).map(|chunk| {
-            let cells_x = (chunk.width - 5) as f64;
-            let cells_z = (chunk.height - 5) as f64;
-            let local_x = x - f64::from(coordinate[0]) * self.chunk_size;
-            let local_z = z - f64::from(coordinate[1]) * self.chunk_size;
-            let image_x = 2.0 + local_x * cells_x / self.chunk_size;
-            let image_z = 2.0 + local_z * cells_z / self.chunk_size;
-            let ix = image_x.floor() as usize;
-            let iz = image_z.floor() as usize;
-            let fx = image_x - ix as f64;
-            let fz = image_z - iz as f64;
-            let height =
-                |x: usize, z: usize| f64::from(chunk.heights_mm[z * chunk.width + x]) / 1000.0;
-            let h00 = height(ix, iz);
-            let h10 = height(ix + 1, iz);
-            let h01 = height(ix, iz + 1);
-            let h11 = height(ix + 1, iz + 1);
-            let value =
-                (h00 * (1.0 - fx) + h10 * fx) * (1.0 - fz) + (h01 * (1.0 - fx) + h11 * fx) * fz;
-            let dx = ((h10 - h00) * (1.0 - fz) + (h11 - h01) * fz) * cells_x / self.chunk_size;
-            let dz = ((h01 - h00) * (1.0 - fx) + (h11 - h10) * fx) * cells_z / self.chunk_size;
-            let normal = Vec3([-dx, 1.0, -dz]);
-            HeightSample {
-                height: value,
-                normal: normal * (1.0 / normal.length()),
-                chunk: coordinate,
-                holes_unreviewed: chunk.holes.is_some(),
-            }
+        let chunk = self.chunks.get(&coordinate);
+        let local_x = (x - f64::from(coordinate[0]) * self.chunk_size) as f32;
+        let local_z = (z - f64::from(coordinate[1]) * self.chunk_size) as f32;
+        let hole = chunk.is_some_and(|chunk| {
+            chunk
+                .holes
+                .as_ref()
+                .is_some_and(|mask| mask.contains(local_x, local_z, self.chunk_size as f32))
         });
+        let terrain = chunk
+            .filter(|_| !hole)
+            .map(|chunk| chunk.surface(local_x, local_z, self.chunk_size as f32));
         let water_surface = self
             .water_cells
             .iter()
             .filter(|cell| cell.contains(x, z))
             .map(|cell| cell.position.0[1])
             .max_by(f64::total_cmp);
-        let status = match &terrain {
-            None => "missing_terrain",
-            Some(sample) if sample.holes_unreviewed => "unreviewed_holes",
-            Some(_) => "heightfield_sample",
+        let status = if chunk.is_none() {
+            "missing_terrain"
+        } else if hole {
+            "terrain_hole"
+        } else {
+            "terrain_surface"
         };
         let water_depth = terrain
             .as_ref()
-            .filter(|sample| !sample.holes_unreviewed)
             .map(|sample| water_surface.map_or(0.0, |surface| (surface - sample.height).max(0.0)));
         Ok(EnvironmentSample {
             status,
-            interpolation: "bilinear_heightfield_v1",
+            interpolation: "checkerboard_triangles_1513_v1",
             terrain,
             water_surface,
             water_depth,
         })
+    }
+}
+
+impl HoleMask {
+    fn contains(&self, x: f32, z: f32, size: f32) -> bool {
+        // Preserve the native SSE operation order and truncation/clamping at cell boundaries.
+        // Point method 0x00ae09c0 -> packed-bit helper 0x00ae0960.
+        let inverse = 1.0f32 / size;
+        let ix =
+            ((self.width as f32 * (inverse * x)) as i32).clamp(0, self.width as i32 - 1) as usize;
+        let iz =
+            ((self.height as f32 * (inverse * z)) as i32).clamp(0, self.height as i32 - 1) as usize;
+        self.bytes[iz * self.width.div_ceil(8) + ix / 8] & (1 << (ix & 7)) != 0
+    }
+}
+
+impl HeightChunk {
+    fn surface(&self, x: f32, z: f32, size: f32) -> HeightSample {
+        // TerrainHeightMap2 point-height slot 20, #1513 0x00ad4d80.
+        // The two-pixel border participates in parity (its even offset cancels).
+        let spacing_x = size / (self.width - 5) as f32;
+        let spacing_z = size / (self.height - 5) as f32;
+        let image_x = x / spacing_x + 2.0;
+        let image_z = z / spacing_z + 2.0;
+        let ix = image_x.floor() as usize;
+        let iz = image_z.floor() as usize;
+        let fx = image_x - ix as f32;
+        let fz = image_z - iz as f32;
+        // PNG reader 0x00ae8c04/0x00ae8c52: signed int32 -> float32 -> float32 * 0.001.
+        let h = |x: usize, z: usize| self.heights_mm[z * self.width + x] as f32 * 0.001f32;
+        let h00 = h(ix, iz);
+        let h10 = h(ix + 1, iz);
+        let h01 = h(ix, iz + 1);
+        let h11 = h(ix + 1, iz + 1);
+        // Keep each add/multiply separate: the original uses scalar SSE, without FMA.
+        let (height, dx, dz, triangle) = if (ix ^ iz) & 1 != 0 {
+            if 1.0 - fx > fz {
+                (
+                    (h10 - h00) * fx + h00 + (h01 - h00) * fz,
+                    h10 - h00,
+                    h01 - h00,
+                    0,
+                )
+            } else {
+                (
+                    (h01 - h11) * (1.0 - fx) + h11 + (h10 - h11) * (1.0 - fz),
+                    h11 - h01,
+                    h11 - h10,
+                    1,
+                )
+            }
+        } else if fx > fz {
+            (
+                (h00 - h10) * (1.0 - fx) + h10 + (h11 - h10) * fz,
+                h10 - h00,
+                h11 - h10,
+                0,
+            )
+        } else {
+            (
+                (h11 - h01) * fx + h01 + (h00 - h01) * (1.0 - fz),
+                h11 - h01,
+                h01 - h00,
+                1,
+            )
+        };
+        let normal = Vec3([
+            -f64::from(dx) / f64::from(spacing_x),
+            1.0,
+            -f64::from(dz) / f64::from(spacing_z),
+        ]);
+        HeightSample {
+            height: f64::from(height),
+            normal: normal * (1.0 / normal.length()),
+            chunk: self.coordinate,
+            cell: [ix - 2, iz - 2],
+            triangle,
+        }
     }
 }
 
@@ -309,14 +373,11 @@ mod tests {
         let sample = environment.query(-25.0, -75.0).unwrap();
         let ground = sample.terrain.unwrap();
         assert_eq!(ground.chunk, [-1, -1]);
-        assert_eq!(ground.height, -75.0);
-        assert_eq!(
-            ground.normal,
-            Vec3([-1.0, 1.0, -2.0]) * (1.0 / 6.0f64.sqrt())
-        );
-        let left = environment.query(-0.000001, 25.0).unwrap().terrain.unwrap();
+        assert_eq!(ground.height, -75.00000762939453); // Isolated native kernel, including PNG float conversion.
+        assert!((ground.normal - Vec3([-1.0, 1.0, -2.0]) * (1.0 / 6.0f64.sqrt())).length() < 1e-6);
+        let left = environment.query(-0.25, 25.0).unwrap().terrain.unwrap();
         let right = environment.query(0.0, 25.0).unwrap().terrain.unwrap();
-        assert!((left.height - right.height + 0.000001).abs() < 1e-10);
+        assert_eq!(left.height - right.height, -0.25);
         assert_eq!(right.chunk, [0, 0]);
         let missing = environment.query(100.0, 0.0).unwrap();
         assert_eq!(missing.status, "missing_terrain");
@@ -331,7 +392,7 @@ mod tests {
         let environment = Environment::new(data).unwrap();
         let wet = environment.query(20.0, 20.0).unwrap();
         assert_eq!(wet.water_surface, Some(170.0));
-        assert_eq!(wet.water_depth, Some(10.0));
+        assert_eq!(wet.water_depth, Some(9.999984741210938));
         let outside = environment.query(20.0, -20.0).unwrap();
         assert_eq!(outside.water_surface, None);
         assert_eq!(outside.water_depth, None); // The terrain chunk is also absent.
@@ -340,22 +401,69 @@ mod tests {
     }
 
     #[test]
-    fn unreviewed_holes_and_absent_ground_never_become_dry_land() {
+    fn hole_and_clear_points_in_one_chunk_are_distinct() {
         let mut data = asset();
         data.chunks[2].holes = Some(HoleMask {
             width: 8,
             height: 8,
-            bytes: vec![0; 8],
+            bytes: vec![0, 0, 0, 0, 16, 0, 0, 0],
         });
         data.water_cells = vec![water(170.0)];
         let environment = Environment::new(data).unwrap();
         let unknown = environment.query(20.0, 20.0).unwrap();
-        assert_eq!(unknown.status, "unreviewed_holes");
-        assert_eq!(unknown.terrain.unwrap().height, 160.0); // Diagnostic height, not a support verdict.
-        assert_eq!(unknown.water_depth, None);
+        assert_eq!(unknown.status, "terrain_surface");
+        assert_eq!(unknown.water_depth, Some(9.999984741210938));
+        let hole = environment.query(50.0, 50.0).unwrap();
+        assert_eq!(hole.status, "terrain_hole");
+        assert!(hole.terrain.is_none());
+        assert_eq!(hole.water_depth, None);
         let absent = environment.query(110.0, 110.0).unwrap();
         assert_eq!(absent.status, "missing_terrain");
         assert_eq!(absent.water_depth, None);
+    }
+
+    #[test]
+    fn checkerboard_faces_match_isolated_1513_height_kernel_golden_values() {
+        let mut data = asset();
+        data.chunks = vec![chunk([0, 0])];
+        data.chunks[0].heights_mm.fill(0);
+        data.chunks[0].heights_mm[3 * 7 + 3] = 10000;
+        let environment = Environment::new(data).unwrap();
+        // Native 0x00ad4d80 with spacing=50, border=2 and this seven-by-seven image.
+        // A bilinear surface would return 0.625 at the first point, rather than 2.5.
+        for (x, z, expected) in [
+            (12.5, 12.5, 2.5),
+            (37.5, 12.5, 2.5),
+            (12.5, 37.5, 2.5),
+            (37.5, 37.5, 7.5),
+            (62.5, 12.5, 2.5),
+            (87.5, 37.5, 2.5),
+        ] {
+            assert_eq!(
+                environment.query(x, z).unwrap().terrain.unwrap().height,
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn hole_bits_follow_native_row_stride_lsb_order_and_edge_clamping() {
+        let mask = HoleMask {
+            width: 16,
+            height: 2,
+            bytes: vec![1, 128, 128, 1],
+        };
+        for (x, z, hole) in [
+            (0., 0., true),
+            (6.25, 0., false),
+            (93.75, 0., true),
+            (43.75, 50., true),
+            (50., 50., true),
+            (0., 50., false),
+            (100., 0., true),
+        ] {
+            assert_eq!(mask.contains(x, z, 100.), hole);
+        }
     }
 
     #[test]

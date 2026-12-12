@@ -9,7 +9,7 @@ description = "Standalone LAN server rewrite for the pinned WoT #1513 offline cl
 
 [dependencies]
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 
 [profile.release]
 lto = "thin"

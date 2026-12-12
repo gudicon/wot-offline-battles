@@ -152,7 +152,7 @@ impl Room {
             let mut capabilities =
                 vec!["room_v1", "static_collision_query_v1", "ballistic_query_v1"];
             if self.environment.is_some() {
-                capabilities.push("environment_query_v1");
+                capabilities.push("environment_query_v2");
             }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
@@ -351,4 +351,24 @@ impl Room {
 
 fn error(request_id: u64, code: &str) -> Value {
     json!({"type":"reply", "request_id":request_id, "ok":false, "code":code})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_coordinates_preserve_float32_boundary_ties() {
+        // A BWWa cell centre from #1513 Redshire. An approximate decimal parser
+        // used to move this f64 by one ULP, changing its local float32 coordinate
+        // and the native point-height result. This applies to network commands,
+        // not just the optional resource-audit reader.
+        let raw = r#"{"type":"environment_query","request_id":1,"x":-167.43717765808105,"z":-556.1445083618164}"#;
+        let Command::EnvironmentQuery { x, z, .. } = serde_json::from_str(raw).unwrap() else {
+            panic!("wrong command")
+        };
+        assert_eq!(x.to_bits(), (-167.43717765808105f64).to_bits());
+        assert_eq!(z.to_bits(), (-556.1445083618164f64).to_bits());
+        assert_eq!(((x + 200.0) as f32).to_bits(), 0x42024054);
+    }
 }

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Export #1513 integer terrain samples, preserved holes and bounded BWWa cells.
 
-The Rust sampler uses explicit bilinear interpolation. This export does not
-establish native terrain topology, hole-bit lookup or water-alpha semantics.
+Point-kernel semantics are audited separately by audit_native_terrain_0922.py.
+This exporter preserves data; it does not emit reference sampling answers or
+establish complete native terrain collision or water-alpha semantics.
 """
 import argparse
 import importlib.util
@@ -18,7 +19,7 @@ import zipfile
 import zlib
 
 from PIL import Image
-from bake_navigation_0922 import VENDOR_ROOT, processed_height_chunks, bwwa_contains
+from bake_navigation_0922 import VENDOR_ROOT, processed_height_chunks
 from inspect_client import inspect_client
 from space_bin_0922 import CompiledSpace
 
@@ -143,64 +144,21 @@ def export_environment(client_root, map_name, output):
     return asset
 
 
-def reference_queries(asset):
-    """Independent Python-side sampling law for local Rust interoperability audits.
-
-    Height interpolation follows the existing #1513 navigation-bake adapter;
-    water uses its reviewed record-local predicate. Neither proves native parity.
-    """
-    chunks = {tuple(c['coordinate']): c for c in asset['chunks']}
-
-    def query(x, z):
-        coordinate = math.floor(x/100), math.floor(z/100)
-        chunk = chunks.get(coordinate)
-        height, surface, status = None, None, 'missing_terrain'
-        if chunk:
-            width, rows = chunk['width'], chunk['height']
-            ix = 2 + (x-coordinate[0]*100)*(width-5)/100
-            iz = 2 + (z-coordinate[1]*100)*(rows-5)/100
-            x0, z0 = math.floor(ix), math.floor(iz)
-            fx, fz = ix-x0, iz-z0
-            def sample(x, z):
-                return chunk['heights_mm'][z*width+x]/1000
-            height = ((sample(x0,z0)*(1-fx)+sample(x0+1,z0)*fx)*(1-fz)
-                      +(sample(x0,z0+1)*(1-fx)+sample(x0+1,z0+1)*fx)*fz)
-            status = 'unreviewed_holes' if chunk['holes'] is not None else 'heightfield_sample'
-        for cell in asset['water_cells']:
-            bounds = tuple(cell['bounds'][0])+tuple(cell['bounds'][1])
-            if bwwa_contains(cell, bounds, x, z):
-                surface = cell['position'][1] if surface is None else max(surface, cell['position'][1])
-        depth = None if status != 'heightfield_sample' else (0 if surface is None else max(0, surface-height))
-        return {'map': asset['identity']['map'], 'x': x, 'z': z, 'height': height,
-                'status': status, 'water_surface': surface, 'water_depth': depth}
-
-    for chunk in asset['chunks']:
-        for dx, dz in ((0,0),(31.25,68.75),(99.999,0.001)):
-            yield query(chunk['coordinate'][0]*100+dx,chunk['coordinate'][1]*100+dz)
-    for cell in asset['water_cells']:
-        cosine, sine = math.cos(cell['orientation']), math.sin(cell['orientation'])
-        x = (cell['bounds'][0][0]+cell['bounds'][1][0])/2
-        z = (cell['bounds'][0][2]+cell['bounds'][1][2])/2
-        yield query(cell['position'][0]+x*cosine-z*sine,cell['position'][2]+x*sine+z*cosine)
-
-
 def export_all_environment(client_root, output):
     schema_path = Path(__file__).resolve().parents[1] / 'src/res/scripts/client/gui/mods/offline_lan_0922/navigation_graph_schema.py'
     spec = importlib.util.spec_from_file_location('_environment_map_schema', schema_path)
     schema = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(schema)
     output = Path(output)
-    report, cases = [], []
+    report = []
     for map_name in schema.SUPPORTED_MAPS:
         asset = export_environment(client_root, map_name, output/(map_name+'.json'))
-        cases.extend(reference_queries(asset))
         entry = {'map': map_name, 'chunks': len(asset['chunks']),
                  'hole_chunks': sum(c['holes'] is not None for c in asset['chunks']),
                  'water_cells': len(asset['water_cells'])}
         report.append(entry)
         print(json.dumps(entry), flush=True)
-    (output/'references.json').write_text(json.dumps({'cases': cases}, separators=(',', ':'), allow_nan=False)+'\n', encoding='utf-8')
-    (output/'audit.json').write_text(json.dumps({'maps': report, 'cases': len(cases)}, indent=2)+'\n', encoding='utf-8')
+    (output/'audit.json').write_text(json.dumps({'maps': report}, indent=2)+'\n', encoding='utf-8')
 
 
 def main():
@@ -216,7 +174,7 @@ def main():
         return
     asset = export_environment(args.client, args.map, args.output)
     print(json.dumps({'identity': asset['identity'], 'height_chunks': len(asset['chunks']),
-                      'hole_chunks_unreviewed': sum(c['holes'] is not None for c in asset['chunks']),
+                      'hole_chunks': sum(c['holes'] is not None for c in asset['chunks']),
                       'water_cells': len(asset['water_cells']), 'gameplay_ready': False}))
 
 

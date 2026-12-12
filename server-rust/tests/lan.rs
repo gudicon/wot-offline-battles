@@ -56,7 +56,7 @@ fn environment(map: &str) -> Environment {
     let asset = json!({"format":"wot-environment-prototype-v1","identity":{"client_build":CLIENT_BUILD,"map":map},
         "chunk_size":100,"bounds":[0,1,0,0],"chunks":[
             {"coordinate":[0,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":null},
-            {"coordinate":[1,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":{"width":8,"height":8,"bytes":vec![0;8]}}
+            {"coordinate":[1,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":{"width":8,"height":8,"bytes":vec![0,0,16,0,0,0,0,0]}}
         ],"water_cells":[{"record_id":0,"cell_id":0,"position":[0,2,0],"orientation":0,"bounds":[[0,0,0],[200,0.1,100]]}]});
     Environment::read(serde_json::to_vec(&asset).unwrap().as_slice()).unwrap()
 }
@@ -198,7 +198,7 @@ fn environment_queries_distinguish_heightfield_holes_and_missing_terrain_over_tc
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("environment_query_v1"))
+            .contains(&json!("environment_query_v2"))
     );
     client.send(json!({"type":"environment_query","request_id":1,"x":25,"z":25}));
     let wet = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
@@ -207,7 +207,7 @@ fn environment_queries_distinguish_heightfield_holes_and_missing_terrain_over_tc
     assert_eq!(wet["map_identity"]["map"], "06_ensk");
     client.send(json!({"type":"environment_query","request_id":2,"x":150,"z":25}));
     let holes = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
-    assert_eq!(holes["environment"]["status"], "unreviewed_holes");
+    assert_eq!(holes["environment"]["status"], "terrain_hole");
     assert!(holes["environment"]["water_depth"].is_null());
     client.send(json!({"type":"environment_query","request_id":3,"x":250,"z":25}));
     let missing = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
