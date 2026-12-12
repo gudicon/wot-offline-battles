@@ -181,6 +181,51 @@ grounded state, spring force, contact persistence or authoritative vehicle pose.
 Native collision masks/material mapping, COM-vector rounding, contact patches,
 spring-force integration and driving acceptance remain unresolved.
 
+## Standalone Rust native spring arithmetic
+
+Static analysis of the exact x86 image identifies the TrackChassis vtable at
+`0x0174dd08` (setup slot `0x00f87e90`). The configuration reader at
+`0x00f824b9`/`0x00f82524` narrows the stiffness/damping settings to float32:
+settings offsets `+0x7c` (stiffness0), `+0x80` (stiffness1), `+0x84` (damping),
+with per-pair factors at `+0x2c`. Ghidra analysis used an analysis-only PE
+slice preserving original addresses and source bytes; it is not an executable
+game build. Emulated references below execute bytes from the original image.
+
+`spring::Spring::static_compression` follows `0x00f82200`:
+
+- Load is the float32 product of chassis field `+0x64` and the supplied share.
+  The producer and physical units of that chassis field remain unresolved;
+  neither mass nor mass times gravity is substituted.
+- Linear and quadratic coefficients multiply each stiffness by the pair factor.
+  The quadratic branch tests **unscaled** stiffness1 against float32 `0.01`.
+- In that branch the discriminant is `((quadratic*4)*load)+(linear*linear)`;
+  compression is `(sqrt(discriminant)-linear)*(0.5/quadratic)`, in that order.
+  Small-load cancellation is retained. The other branch uses x87 division,
+  narrowed to float32 on return.
+
+`constraint_terms` follows the isolated range `0x00f87cf1..0x00f87dc0` within
+`0x00f87bf0`. Its input is the already-computed compression residual. Positive
+compression selects `stiffness1*compression+stiffness0`; otherwise stiffness0.
+Multiply by the wheel factor **before** multiplying by dt. The row stores
+`inverse=1/(damping+timed)` and `bias=timed*inverse` at offsets `+0x30/+0x34`.
+These are implicit solver coefficients, not an applied force in newtons.
+Non-finite inputs/results produce local Rust errors without fallback values.
+
+`tools/audit_native_suspension_0922.py` validates the client, vtable, reviewed
+instruction anchors and constants, maps the original PE read/execute-only and
+uses private emulated objects/stack. An instruction fence and budget permit
+only these arithmetic ranges and a private result-store bridge. No game,
+allocator, callbacks or contact solver run. Its deterministic corpus compares
+617 static and 532 coefficient cases bit-for-bit in Rust debug/release,
+including both sides of the native threshold, zero/nonpositive compression
+and zero dt with nonzero damping. Selected native cases also run in normal CI.
+
+No protocol capability or authoritative motion is added by these kernels.
+Native COM-relative mounts, compression construction, hull aiming, contact
+Jacobians, warm starting, load scaling and rigid-body integration still need
+their producers/consumers resolved. Existing footprint hit fractions are not
+passed off as native residuals. Windows driving and FPS remain unproved.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

@@ -466,6 +466,23 @@ the native COM-relative float32 spring layout, hull-aiming support, a contact
 patch, spring forces, contact memory or vehicle movement. The query does not
 create a tank or update an authoritative pose.
 
+The Rust `spring` module now implements two isolated native float32 kernels:
+static compression and implicit spring-row coefficients. These preserve the
+original nonlinear threshold, operation order and small-load cancellation.
+They are library kernels, with no LAN capability or inferred conversion from
+probe fractions or vehicle weight. Contact construction, body integration and
+applied suspension forces remain unresolved.
+
+With `pefile` and `unicorn` available to the audit interpreter, generate local
+references without launching the game, then compare exact float32 bits:
+
+```powershell
+python -B tools/audit_native_suspension_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/spring-references.json
+$env:WOT_0922_SPRING_CORPUS = (Resolve-Path server-rust/target/spring-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test spring_corpus -- --ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test spring_corpus -- --ignored
+```
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:
