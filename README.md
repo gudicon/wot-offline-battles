@@ -579,9 +579,29 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test orientation_c
 The 2,051 primitive and 518 frame cases compare exact float32 bits. Hardware
 approximation references remain local. Non-x86_64 normalization/trigonometry
 and unsupported x87 control states fail explicitly. Complete force-buffer
-lifecycle, native flags/history, vehicle inertia-resource production and world
+lifecycle across world phases, vehicle inertia-resource production and world
 phase ownership remain external. Frame candidates are not LAN vehicle gameplay;
 `gameplay_ready` remains false and no FPS improvement has been measured.
+
+`body::lifecycle::RigidBody` composes an accepted motion/frame step and owns
+the reviewed three-slot history. Successful steps clear only split corrections;
+external forces, torque and main corrections persist until the caller invokes
+`clear_forces_and_main`. That clear leaves split corrections intact. History
+records the old basis, center and physical velocities. A rewind clamps to
+three slots and restores only those fields, retaining forces, selected dt and
+the normalization counter. Errors leave the complete Rust body unchanged.
+
+This is a body transition library, not a native world phase scheduler. Its
+896 local transitions across 64 native sequences match exact bits, including
+history disabled, ring wrap, zero/oversized rewind requests, split consumption
+and the separate force clear. Audit it with the same optional x86 helper:
+
+```powershell
+python -B tools/audit_native_lifecycle_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/lifecycle-references.json
+$env:WOT_0922_LIFECYCLE_CORPUS = (Resolve-Path server-rust/target/lifecycle-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test lifecycle_corpus -- --ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test lifecycle_corpus -- --ignored
+```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`

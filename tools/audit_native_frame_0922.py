@@ -26,9 +26,11 @@ MEMSET=0x13dac1d
 
 
 class NativeFrame(NativeSolver):
-    def __init__(self,executable,oracle):
-        ranges=[MAGNITUDE,FRAME,INERTIA,MULTIPLY,INVERSE,(MEMSET,MEMSET+6)]
-        ranges.extend((address,address+6) for address in THUNKS)
+    def __init__(self,executable,oracle,extra_ranges=(),extra_thunks=None):
+        thunks=dict(THUNKS)
+        if extra_thunks:thunks.update(extra_thunks)
+        ranges=[MAGNITUDE,FRAME,INERTIA,MULTIPLY,INVERSE,(MEMSET,MEMSET+6)]+list(extra_ranges)
+        ranges.extend((address,address+6) for address in thunks)
         super().__init__(executable,ranges)
         self.oracle=oracle
         import pefile,unicorn
@@ -38,7 +40,7 @@ class NativeFrame(NativeSolver):
             if p.get_data(address-0x400000,len(bytes.fromhex(value)))!=bytes.fromhex(value):
                 raise ValueError('frame kernel anchor mismatch: %x'%address)
         def external(uc,address,size,_):
-            if address not in THUNKS and address!=MEMSET:return
+            if address not in thunks and address!=MEMSET:return
             r=self.reg;sp=uc.reg_read(r.UC_X86_REG_ESP)
             args=struct.unpack('<4I',uc.mem_read(sp,16));return_ip=args[0]
             if address==MEMSET:
@@ -46,8 +48,9 @@ class NativeFrame(NativeSolver):
                 if value!=0 or count!=64:raise ValueError('unexpected frame scratch initialization')
                 self.write(output,bytes(count));argc=0
             else:
-                op=THUNKS[address];output=args[1]
-                if op==1:values=self.read_floats(args[2],3);argc=2
+                op=thunks[address];output=args[1]
+                if op==0:values=self.read_floats(args[2],3)+self.read_floats(args[3],16);argc=3
+                elif op==1:values=self.read_floats(args[2],3);argc=2
                 elif op==2:values=self.read_floats(args[2],3)+floats([args[3]]);argc=3
                 else:values=self.read_floats(args[2],4);argc=2
                 result=self.oracle.call(op,values)

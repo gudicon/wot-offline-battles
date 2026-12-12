@@ -500,11 +500,62 @@ hardware approximation tables and native binaries are not shipped.
 `FrameState::body_input` closes the supplied torque-transform boundary for
 this profile; the raw supplied-result API remains available for diagnostics.
 `StepBodies::frame_candidate` uses the pose-driving velocities, preserving
-split correction separation. Body flags/history, full force-buffer lifecycle,
+split correction separation. Cross-body phase ownership, full force-buffer lifecycle,
 minimum dt/phase policy, native contacts and vehicle inertia-resource
 composition remain unresolved. No authoritative tank pose is committed by the
 room, no new LAN gameplay capability is advertised, and no Windows FPS claim
 is made.
+
+## Standalone Rust body buffers and motion history
+
+`body::lifecycle::RigidBody` now composes the reviewed motion/frame arithmetic
+into accepted body transitions. The full integration prefix starts at
+`0x00f70010`; when body flag `+0x1dc` is set it first calls `0x00f70780`
+to save the old frame and physical velocities. It then records selected dt at
+`+0x1c0`, updates motion and frame, and clears only the six split-correction
+floats `+0xf8..+0x10c` at `0x00f70570..0x00f705a5`. The wrapper subsequently
+recomputes world inverse inertia. External force/torque and main corrections
+survive accepted integration; clearing all buffers here would change behavior.
+
+The separate `0x00f4e330` clears twelve floats at `+0xc8..+0xf4`: force,
+torque and main correction. It leaves split corrections intact. Vehicle callers
+at `0x00f8599e` and `0x00f89746` call it separately from integration. Rust
+exposes `ForceBuffers::clear_forces_and_main` for the eventual phase owner;
+it does not infer a whole-world clearing schedule from these local calls.
+
+The native constructor seeds all three history frames/velocities from its
+initial state and sets cursor `+0x2e8` to zero. Saving at `0x00f70780`
+writes the frame at `+0x1e0 + cursor*64`, linear velocity at
+`+0x2c4 + cursor*12`, angular velocity at `+0x2a0 + cursor*12`, then advances
+the cursor modulo three. Rust takes explicit body properties and an explicit
+recording flag; it does not invent a vehicle inertia tensor or initial pose.
+
+Rewind `0x00f70670` does nothing for disabled recording or request zero.
+Otherwise `selected=(cursor+3-min(request,3))%3`, and the new cursor is
+`(selected+1)%3`. It restores basis/center, recomputes inverse inertia from
+the current local tensor, and restores physical velocities. It does not restore
+the normalization counter, selected dt, external/main/split buffers, or the
+history slots themselves. This is motion history, not whole-world rollback.
+
+`tools/audit_native_lifecycle_0922.py` executes the original accepted-step
+prefix (stopping before the cookie-check epilogue), clear, history-save and
+rewind routines in fenced x86 emulation. The existing owned system-D3DX helper
+services the four reviewed math imports; only private heap/stack outputs are
+writable. The corpus covers 64 multi-step sequences and 896 transitions,
+including 512 steps, 256 rewind requests and 128 force clears. It compares
+frame, world tensor, physical velocities, all force/correction buffers, selected
+dt, all recorded motion slots, normalization counter and history cursor by
+exact bits in debug/release. Six normal-CI tests cover persistence, one-use
+split corrections, partial rewind, ring selection and transactional failure.
+No game process, game callbacks or original executable epilogue runs natively.
+
+Rust deliberately reports invalid arithmetic/extreme motion without mutating
+the body or history. The native failure branch instead zeroes velocities and
+all correction/force buffers and, when enabled, records a second history entry;
+that recovery policy is not replayed as a plausible stationary tank. Invalid
+state remains a local explicit failure. Full vehicle/world phase scheduling,
+minimum dt selection, contact/friction passes and LAN tank ownership remain
+unimplemented; `gameplay_ready` remains false and no FPS result is claimed.
 
 ## Standalone Rust base-LOD terrain point kernels
 

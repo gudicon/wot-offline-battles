@@ -4,6 +4,8 @@
 use crate::solver::{BodyAccumulator, Error, prepare::BodyProperties};
 use std::collections::BTreeMap;
 
+pub mod lifecycle;
+
 #[derive(Clone, Debug)]
 pub struct BodyInput {
     pub center: [f32; 3],
