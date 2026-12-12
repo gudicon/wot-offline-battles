@@ -221,6 +221,40 @@ temporary output and diff it before replacing tracked catalogs.
 
 ## Runtime lessons from Windows playtesting
 
+### Standalone Rust continuation
+
+- The active rewrite branch is `feature/standalone-rust-simulation`, reviewed
+  in draft PR #1 against `win7-classic-launcher`. Continue on that branch;
+  verify its current worktree and remote state before relying on a handoff.
+- Discuss this user's work in Russian. Keep source, comments, documentation
+  and commits in English.
+- Implemented library boundaries include native row preparation/sweeps,
+  body registration and motion arithmetic, reviewed orientation/inertia math,
+  force-buffer lifecycle, three-slot motion history, and callback-free two-body
+  solver passes. Read `server-rust/src/solver/passes.rs`,
+  `server-rust/src/body/lifecycle.rs` and their canonical evidence in
+  `COMPATIBILITY_REVIEW.md` before continuing.
+- Next physics work: one-body/static-surface constraints, friction and type-2
+  split rows, actual intermediate callbacks, and complete world phase ownership.
+  Vehicle resource/contact production and LAN tank integration remain incomplete.
+  Keep `gameplay_ready: false`; the installed launcher retains its existing
+  playable implementation. Do not claim an FPS gain without client measurements.
+- Solver dt and body dt are distinct contracts. The reviewed solver owner
+  clamps its timestep while forwarding the original timestep to object/body
+  updates. Preserve that distinction, explicit iteration settings, stable row
+  bucket order and transactional failures.
+- Local native audits use bounded read-only-image x86 emulation. Optional
+  D3DX math oracles run only in an owned helper; the Rust runtime has no D3DX
+  dependency. Installed-system DLL/CPU profile evidence does not prove which
+  profile the stock game loads. Keep native binaries, resource exports and
+  generated reference corpora under ignored `server-rust/target/`.
+- Never launch or terminate `WorldOfTanks.exe` without asking the user, who
+  may be playing. Read-only executable inspection and owned audit helpers do
+  not require launching the game. Never modify the online `D:\\Games\\Tanki`.
+- REA MCP transport was unavailable during this investigation. Existing offline
+  REA CLI/Ghidra analysis is available; do not repeat stale transport calls or
+  alter tool registration merely to resume known static analysis.
+
 ### Bot motion and navigation
 
 - Planning cadence and motion cadence are separate. When no new decision
