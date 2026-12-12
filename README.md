@@ -398,6 +398,33 @@ original mass composer, varying one slot at a time. It does not independently
 validate resource parsing or the native DataSection float boundary. Generated
 vehicle data and audit references remain local build artifacts.
 
+Pinned chassis scalar helpers are available with an additional `--physics`
+resource. First validate the client, then use CPython 2.7 to export the reviewed
+constants and original helper results:
+
+```powershell
+python -B tools/inspect_client.py "$env:WOT_0922_CLIENT"
+& $env:WOT_0922_PYTHON27 -E -B tools/bake_physics_0922.py --client "$env:WOT_0922_CLIENT" --output server-rust/target/physics.json --references server-rust/target/physics-references.json
+$env:WOT_0922_PHYSICS_CORPUS = (Resolve-Path server-rust/target).Path
+cargo test --manifest-path server-rust/Cargo.toml --test physics_corpus -- --ignored --nocapture
+```
+
+Add `--physics server-rust/target/physics.json` alongside `--vehicles` to expose
+`chassis_geometry_query_v1`. Its `chassis_geometry_query` command takes
+`request_id`, an explicit module `selection`, and `geometry` containing
+`chassis_bounds` (minimum/maximum XYZ), `hull_min_y` and `hull_position_y`.
+The server uses the selected vehicle's bare mass and the query's dimensions
+to compute clearance, static compression, spring length, track length and
+hard-contact ratio. Replies explicitly mark `geometry_source: query_input`
+and scope `native_scalar_helpers`. Invalid geometry fails only that request.
+
+This is a diagnostic data contract. Dimensions are not yet loaded from verified
+vehicle collision bounds; the query does not create an authoritative vehicle,
+sample ground contacts, integrate suspension forces or implement hull aiming.
+The original default physics dictionary is preserved in the local resource for
+future configuration assembly; it is not yet applied as a complete solver
+configuration. Python is used only for extraction/audits, never by Rust at runtime.
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:

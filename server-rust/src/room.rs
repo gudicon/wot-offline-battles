@@ -3,6 +3,7 @@
 use crate::collision::CollisionScene;
 use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
+use crate::physics::{Geometry, Parameters};
 use crate::projectile::{Launch, Projectiles};
 use crate::transport::Peer;
 use crate::vehicle::{Catalogue, Selection};
@@ -53,6 +54,11 @@ pub enum Command {
         request_id: u64,
         selection: Selection,
     },
+    ChassisGeometryQuery {
+        request_id: u64,
+        selection: Selection,
+        geometry: Box<Geometry>,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -76,6 +82,7 @@ impl Command {
             | Self::CollisionQuery { request_id, .. }
             | Self::VehicleQuery { request_id, .. }
             | Self::ClientPhysicsQuery { request_id, .. }
+            | Self::ChassisGeometryQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -94,6 +101,7 @@ struct Player {
 pub struct Room {
     scene: CollisionScene,
     vehicles: Option<Catalogue>,
+    physics: Option<Parameters>,
     players: BTreeMap<u64, Player>,
     host_id: Option<u64>,
     projectiles: Projectiles,
@@ -106,11 +114,13 @@ impl Room {
         world: World,
         environment: Option<Environment>,
         vehicles: Option<Catalogue>,
+        physics: Option<Parameters>,
     ) -> Result<Self, &'static str> {
         let scene = CollisionScene::new(world, environment)?;
         Ok(Self {
             scene,
             vehicles,
+            physics,
             players: BTreeMap::new(),
             host_id: None,
             projectiles: Projectiles::default(),
@@ -176,6 +186,9 @@ impl Room {
             if self.vehicles.is_some() {
                 capabilities.push("bare_vehicle_query_v1");
                 capabilities.push("client_physics_query_v1");
+                if self.physics.is_some() {
+                    capabilities.push("chassis_geometry_query_v1");
+                }
             }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
@@ -258,6 +271,22 @@ impl Room {
                 Some(environment) => match environment.query(*x, *z) {
                     Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
                         "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
+            Command::ChassisGeometryQuery {
+                selection,
+                geometry,
+                ..
+            } => match (&self.vehicles, &self.physics) {
+                (None, _) => error(request_id, "vehicle_catalogue_not_loaded"),
+                (_, None) => error(request_id, "physics_parameters_not_loaded"),
+                (Some(catalogue), Some(parameters)) => match catalogue
+                    .resolve(selection)
+                    .and_then(|drive| parameters.geometry(drive.mass_kg, **geometry))
+                {
+                    Ok(layout) => json!({"type":"reply","request_id":request_id,"ok":true,
+                        "geometry_source":"query_input","selection":selection,"chassis_geometry":layout}),
                     Err(message) => error(request_id, message),
                 },
             },

@@ -3,6 +3,7 @@ pub mod assets;
 pub mod collision;
 pub mod environment;
 pub mod geometry;
+pub mod physics;
 pub mod projectile;
 pub mod room;
 pub mod transport;

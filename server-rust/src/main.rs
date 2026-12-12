@@ -12,8 +12,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut environment = None;
     let mut inspect_environment = None;
     let mut vehicles = None;
+    let mut physics = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--physics" => physics = Some(args.next().ok_or("--physics requires a path")?),
             "--vehicles" => vehicles = Some(args.next().ok_or("--vehicles requires a path")?),
             "--bind" => bind = args.next().ok_or("--bind requires an address")?,
             "--collision" => collision = Some(args.next().ok_or("--collision requires a path")?),
@@ -26,9 +28,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--bind 127.0.0.1:28783]\n\
+                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
-                    Development protocol 6: rooms and static/ballistic/environment queries.\n\
+                    Development protocol 6: rooms, map, vehicle and chassis scalar queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
                 return Ok(());
@@ -37,7 +39,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(path) = inspect_environment {
-        if collision.is_some() || environment.is_some() || vehicles.is_some() {
+        if collision.is_some() || environment.is_some() || vehicles.is_some() || physics.is_some() {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
         let asset = Environment::read(File::open(path)?)?;
@@ -62,6 +64,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .transpose()?;
     let world = World::read(File::open(collision)?)?;
+    let physics = physics
+        .map(|path| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(wot_offline_server::physics::Parameters::read(File::open(
+                path,
+            )?)?)
+        })
+        .transpose()?;
     if let Some(environment) = &environment {
         if world.identity() != Some(environment.identity()) {
             return Err("collision/environment map identities disagree".into());
@@ -78,6 +87,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         world,
         environment,
         vehicles,
+        physics,
         Arc::new(AtomicBool::new(false)),
     )?;
     Ok(())

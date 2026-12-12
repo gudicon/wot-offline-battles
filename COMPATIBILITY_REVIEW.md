@@ -83,6 +83,45 @@ coverage for every mass selection, but this does not independently audit its
 native DataSection parsing. Full `_readXPhysics`/`configurePhysicsMode` assembly,
 surface-material mapping and dynamics remain required for autonomous driving.
 
+## Standalone Rust scalar chassis kernels
+
+The exact `scripts/common/physics_shared.pyc` contains
+`g_defaultTankXPhysicsCfg` (source lines 161–367), not merely references to
+missing external XML. `tools/bake_physics_0922.py` locates its 43-section literal
+initializer and evaluates only maps, tuples, constants, reviewed names and
+the original pure `_cosDeg`/`_sinDeg` helpers. It does not import/execute the
+client module. Unexpected initializer opcodes or calls fail closed. The
+dictionary is retained as data, not treated as an assembled native configuration.
+
+The scalar port follows these original functions:
+
+- `linearInterpolate`, lines 847–855: subtract/divide, clamp to [0,1], then
+  multiply/add in the original order; mass endpoints are intentionally reversed.
+- `_computeSuspCompression`, lines 874–882: interpolate from 60 tonnes/0.85
+  to 30 tonnes/0.88. `initVehiclePhysicsClient` line 732 first multiplies the
+  descriptor's kilogram mass by `WEIGHT_SCALE=0.001`.
+- `_computeTrackLength`, lines 885–895, and `_computeHardRatio`, lines 898–905:
+  interpolate over clearance/length; track-length ratios run from MAX to MIN,
+  while hard-contact ratios run from MIN to MAX.
+- `initVehiclePhysicsClient`, lines 734–737: clearance starts at
+  `(hullPosition.y + hullMin.y) * CLEARANCE`, then clamps to
+  `[CLEARANCE_MIN * chassis_height, CLEARANCE_MAX * chassis_height]`.
+  Static carrying-spring length is clearance divided by suspension compression.
+
+The exporter writes independent reference results by executing only the reviewed
+original scalar code objects with controlled globals. Opcode/dependency fences
+exclude module imports and native calls. Rust debug/release comparisons require
+exact binary64 values; they do not exercise native vector arithmetic or the
+rigid-body solver. The retained package identity matches the archive inventory
+recorded above.
+
+`chassis_geometry_query_v1` combines mounted bare mass with explicitly supplied
+geometry. Responses identify `geometry_source: query_input` and scope
+`native_scalar_helpers`; they are not authoritative native model bounds, a tank
+spawn, a support/contact verdict or a suspension-force integration. Full native
+collision bounds, descriptor-specific configuration assembly, hull aiming,
+surface mapping and the rigid-body solver remain separate unresolved boundaries.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513
