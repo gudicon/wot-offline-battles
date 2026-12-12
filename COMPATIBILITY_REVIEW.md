@@ -153,6 +153,34 @@ moving rigid body. BSP-derived bounds are not asserted to be the native loader's
 exact padded bounds. Turret/gun presentation, complete vehicle collision and
 suspension contact/force integration remain unresolved boundaries.
 
+## Standalone Rust chassis collision candidates
+
+The regular client footprint follows `physics_shared.initVehiclePhysicsClient`
+lines 802–805: `stepZ=trackLen/(pairs-1)`, `begZ=-trackLen*0.5`, and left/right
+X at `-/+width*0.45`. The exact module defines both NUM_SPRINGS_LONG and
+NUM_SPRINGS_NORMAL as five (lines 44–45). The Rust prototype expresses these
+five pairs at scalar clearance in the model frame and traces for the computed
+spring length along negative local Y. YPR transforms follow the repository's
+reviewed `tank_collision.pose_axes` rotation order.
+
+This is a standalone model-space probe pattern. Native lines 806–823 instead
+construct float32 mount vectors in the COM-relative physics frame, with a
+collision-box height, indent and hull-aiming branches. No bit-equivalent native
+mount coordinates or hull-aiming behavior are claimed by this probe API.
+
+`chassis_probe_query_v1` requires terrain coverage resources and resolves every
+module and BSP bound on the server. It accepts only an explicit diagnostic pose,
+not spring dimensions. Each probe uses the combined static/terrain scene;
+`hit`, `clear`, `unknown_terrain` and local `query_failed` remain distinct.
+One missing tile or failed trace cannot discard the other probes' results.
+Hit sources, normals and normalized segment fractions are retained, without
+interpreting two-sided collision hits as valid supporting surfaces.
+
+Scope `five_pair_collision_candidates` deliberately does not publish a
+grounded state, spring force, contact persistence or authoritative vehicle pose.
+Native collision masks/material mapping, COM-vector rounding, contact patches,
+spring-force integration and driving acceptance remain unresolved.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

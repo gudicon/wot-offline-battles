@@ -450,6 +450,22 @@ substitute for collision resources. This still does not prove the native
 loader's exact bounding-box contract, full vehicle art availability, a finite
 moving-hull collider, ground contacts or motion.
 
+With environment, vehicle, physics and vehicle-geometry resources loaded,
+`chassis_probe_query_v1` adds `chassis_probe_query` with `request_id`, module
+`selection` and `pose` (`position` XYZ plus `yaw`, `pitch`, `roll` in radians).
+The server samples five pairs of model-space segments, using the reviewed
+track-length pattern and lateral offset, the computed clearance and spring
+length, and the supplied orientation. Each segment reports its own `hit`,
+`clear`, `unknown_terrain` or `query_failed`. Hits retain terrain/static source
+identity and `length_fraction` along the segment. A hole can leave one side
+clear while the other side hits terrain; missing data remains unknown.
+
+The report scope is `five_pair_collision_candidates`. These are geometric
+candidates from a regular model-space footprint, not a grounded-state verdict,
+the native COM-relative float32 spring layout, hull-aiming support, a contact
+patch, spring forces, contact memory or vehicle movement. The query does not
+create a tank or update an authoritative pose.
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:

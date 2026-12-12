@@ -64,6 +64,11 @@ pub enum Command {
         request_id: u64,
         selection: Selection,
     },
+    ChassisProbeQuery {
+        request_id: u64,
+        selection: Selection,
+        pose: Box<crate::support::Pose>,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -89,6 +94,7 @@ impl Command {
             | Self::ClientPhysicsQuery { request_id, .. }
             | Self::ChassisGeometryQuery { request_id, .. }
             | Self::VehicleChassisQuery { request_id, .. }
+            | Self::ChassisProbeQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -199,6 +205,9 @@ impl Room {
                     capabilities.push("chassis_geometry_query_v1");
                     if self.vehicle_geometry.is_some() {
                         capabilities.push("vehicle_chassis_query_v1");
+                        if self.scene.environment().is_some() {
+                            capabilities.push("chassis_probe_query_v1");
+                        }
                     }
                 }
             }
@@ -283,6 +292,22 @@ impl Room {
                 Some(environment) => match environment.query(*x, *z) {
                     Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
                         "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
+            Command::ChassisProbeQuery {
+                selection, pose, ..
+            } => match (&self.vehicles, &self.physics, &self.vehicle_geometry) {
+                (None, _, _) => error(request_id, "vehicle_catalogue_not_loaded"),
+                (_, None, _) => error(request_id, "physics_parameters_not_loaded"),
+                (_, _, None) => error(request_id, "vehicle_geometry_not_loaded"),
+                (Some(catalogue), Some(parameters), Some(geometries)) => match geometries
+                    .resolve(catalogue, selection)
+                    .and_then(|geometry| {
+                        crate::support::probe(&self.scene, &geometry, parameters, **pose)
+                    }) {
+                    Ok(report) => json!({"type":"reply","request_id":request_id,"ok":true,
+                                "geometry_source":"authored_bsp_bounds","report":report}),
                     Err(message) => error(request_id, message),
                 },
             },

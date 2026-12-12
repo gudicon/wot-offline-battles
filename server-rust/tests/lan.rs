@@ -424,6 +424,60 @@ fn authored_chassis_query_uses_server_resources_and_rejects_client_dimensions() 
 }
 
 #[test]
+fn chassis_probes_keep_holes_and_missing_coverage_distinct_over_tcp() {
+    let vehicles = wot_offline_server::vehicle::Catalogue::read(
+        include_bytes!("fixtures/bare-vehicles.json").as_slice(),
+    )
+    .unwrap();
+    let physics = wot_offline_server::physics::Parameters::read(
+        include_bytes!("fixtures/physics.json").as_slice(),
+    )
+    .unwrap();
+    let geometry = wot_offline_server::vehicle_geometry::GeometryCatalogue::read(
+        include_bytes!("fixtures/vehicle-geometry.json").as_slice(),
+    )
+    .unwrap();
+    let server = Server::start_full(
+        Some(environment("06_ensk")),
+        Some(vehicles),
+        Some(physics),
+        Some(geometry),
+    );
+    let (mut client, welcome) = Client::connect(&server, "Footprint probes");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("chassis_probe_query_v1"))
+    );
+    let selection = json!({"vehicle":"ussr:R11_MS-1","chassis":"T-18Bis","engine":"GAZ-M1","fuel_tank":"Small","radio":"_71-TK-1","turrets":[{"turret":"T-18_mod","gun":"_37mm_Gochkins"}]});
+    for (request_id, x, right_status) in [(1, 150.4, "clear"), (2, 200.0, "unknown_terrain")] {
+        client.send(
+            json!({"type":"chassis_probe_query","request_id":request_id,"selection":selection,
+            "pose":{"position":[x,-1.4,30],"yaw":0,"pitch":0,"roll":0}}),
+        );
+        let reply = client.until(|v| v["type"] == "reply" && v["request_id"] == request_id);
+        assert_eq!(reply["ok"], true);
+        assert_eq!(reply["report"]["scope"], "five_pair_collision_candidates");
+        let probes = reply["report"]["probes"].as_array().unwrap();
+        assert_eq!(probes.len(), 10);
+        for probe in probes {
+            if probe["side"] == "left" {
+                assert_eq!(probe["trace"]["status"], "hit");
+                assert_eq!(probe["trace"]["hit"]["kind"], "terrain");
+            } else {
+                assert_eq!(probe["trace"]["status"], right_status);
+            }
+        }
+    }
+    client.send(json!({"type":"ping","request_id":3}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        true
+    );
+}
+
+#[test]
 fn mixed_map_resources_fail_before_accepting_a_room() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let result = transport::serve(
