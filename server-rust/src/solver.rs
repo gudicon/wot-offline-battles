@@ -140,6 +140,7 @@ pub enum Error {
     UnsupportedArchitecture,
     InvalidTimeStep,
     NativeMotionLimit,
+    UnsupportedFpuState,
 }
 
 /// Execute the host's RCPPS approximation, including native special values.

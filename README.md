@@ -527,8 +527,8 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test row_prepare_c
 `body::StepBodies` owns each step's registration IDs and correction buffers.
 The first registration composes native `velocity/dt + force*inverse_mass`
 terms; duplicate IDs retain that snapshot and existing corrections. Angular
-registration requires an explicit transformed torque response. The native
-D3DX transform and its dispatch/rounding are not substituted by another formula.
+registration takes an explicit transformed torque response; alternatively,
+`orientation::FrameState::body_input` computes it with the reviewed math profile.
 
 `motion_terms` applies forces and solver acceleration corrections with the
 native float32 `dt` order, separately computes the split-correction terms used
@@ -545,6 +545,43 @@ $env:WOT_0922_BODY_CORPUS = (Resolve-Path server-rust/target/body-references.jso
 cargo test --manifest-path server-rust/Cargo.toml --test body_corpus -- --include-ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test body_corpus -- --include-ignored
 ```
+
+`orientation::FrameState` now produces a rotation/translation candidate and
+world inverse inertia from an explicitly supplied basis and local tensor.
+`StepBodies::frame_candidate` couples this to the pose-driving motion terms.
+The reviewed profile reproduces SSE transform/normalization and PC53 x87
+quaternion construction without a DLL dependency in the Rust runtime. Native
+periodic orthonormalization resets its counter to 200, then decrements it;
+normalization therefore repeats after 201 accepted calls.
+
+The optional oracle loads only the installed x86 system `d3dx9_43.dll`
+9.29.952.3111 in an owned math helper. Its observed CPU dispatch and FPU state
+define the tested profile; this does not prove which module/profile the stock
+game loads. Build the helper from an **x86 MSVC Developer Prompt**, at repository
+root (the target directory must exist):
+
+```cmd
+cl /nologo /O2 /MT /W4 /WX /Fe:server-rust\target\d3dx_probe.exe /Fo:server-rust\target\d3dx_probe.obj tools\audit_d3dx_math_0922.c /link /MACHINE:X86 kernel32.lib
+```
+
+Capture and compare the profile on the same host, using Python with `pefile`
+and, for the frame audit, `unicorn` installed:
+
+```powershell
+python -B tools/audit_d3dx_math_0922.py --helper server-rust/target/d3dx_probe.exe --output server-rust/target/d3dx-references.json
+python -B tools/audit_native_frame_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/frame-references.json
+$env:WOT_0922_D3DX_CORPUS = (Resolve-Path server-rust/target/d3dx-references.json).Path
+$env:WOT_0922_FRAME_CORPUS = (Resolve-Path server-rust/target/frame-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test orientation_corpus --test frame_corpus -- --ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test orientation_corpus --test frame_corpus -- --ignored
+```
+
+The 2,051 primitive and 518 frame cases compare exact float32 bits. Hardware
+approximation references remain local. Non-x86_64 normalization/trigonometry
+and unsupported x87 control states fail explicitly. Complete force-buffer
+lifecycle, native flags/history, vehicle inertia-resource production and world
+phase ownership remain external. Frame candidates are not LAN vehicle gameplay;
+`gameplay_ready` remains false and no FPS improvement has been measured.
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`

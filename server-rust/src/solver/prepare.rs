@@ -8,7 +8,7 @@ use super::{BodyAccumulator, Error, Limits, Row, native_reciprocal};
 pub struct BodyProperties {
     pub center: [f32; 3],
     pub inverse_mass: f32,
-    /// Three columns, corresponding to native +0x88, +0x98 and +0xa8.
+    /// Three native row-major lanes at +0x88, +0x98 and +0xa8.
     pub inverse_inertia: [[f32; 3]; 3],
     /// Native registration terms at +0x44..+0x58: velocity*inverse_dt plus
     /// force response. body::StepBodies assembles these; this is not velocity.
@@ -54,9 +54,9 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-fn inertia(columns: [[f32; 3]; 3], angular: [f32; 3]) -> [f32; 3] {
+fn inertia(rows: [[f32; 3]; 3], angular: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| {
-        ((angular[2] * columns[2][i]) + (angular[1] * columns[1][i])) + (angular[0] * columns[0][i])
+        ((angular[2] * rows[2][i]) + (angular[1] * rows[1][i])) + (angular[0] * rows[0][i])
     })
 }
 

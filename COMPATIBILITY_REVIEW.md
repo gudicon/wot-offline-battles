@@ -348,7 +348,7 @@ at `+0x44..+0x58`; passing an ordinary velocity here is not equivalent.
 
 Lever arms are `anchor-center`. Linear Jacobians are `-axis/+axis`; angular
 Jacobians are `axis cross armA` and `armB cross axis`. Inverse inertia uses
-three native columns at body `+0x88/+0x98/+0xa8`, multiplying and adding the
+three native row-major lanes at body `+0x88/+0x98/+0xa8`, multiplying and adding the
 Z, Y, X terms in that order. The resulting response and Jacobian arrays use
 the same four-lane dot reduction as the sweep. Add `softness*inverse_dt` to
 the response/Jacobian diagonal. An absolute diagonal at or below float32
@@ -406,7 +406,7 @@ The native body correspondence is:
 
 | Input / output | Body offset |
 | --- | --- |
-| inverse mass / inverse inertia columns | `+4` / `+0x88/+0x98/+0xa8` |
+| inverse mass / inverse inertia row-major lanes | `+4` / `+0x88/+0x98/+0xa8` |
 | linear force / torque input | `+0xc8..+0xd0` / `+0xd4..+0xdc` |
 | solver linear/angular acceleration corrections | `+0xe0..+0xf4` |
 | split linear/angular corrections | `+0xf8..+0x10c` |
@@ -439,8 +439,8 @@ inventing a stationary body. Motion prediction commits no pose or input mutation
 
 Both registration and motion call executable thunk `0x011c3c06`, bound through
 IAT `0x0149214c` to `d3dx9_43.dll!D3DXVec3TransformNormal`. This import is a
-numerical boundary: the required `torque_response` is supplied explicitly,
-and no D3DX dispatch choice or substitute matrix implementation is claimed.
+numerical boundary in this arithmetic audit: `torque_response` is supplied
+explicitly. The separately reviewed profile below can now produce this value.
 `tools/audit_native_body_0922.py` validates this binding, source anchors and
 guard constants. It executes the original arithmetic in read-only-image x86
 emulation, with private preallocated objects/stack. The excluded stdcall receives
@@ -454,10 +454,57 @@ references also run in normal CI, with registration-to-row-to-motion coupling,
 split/physical separation, duplicate ownership and transactional failure tests.
 This proves the supplied-transform arithmetic boundary, not native D3DX parity.
 
-Orientation/orthonormalization, rotated inertia production, body flags, full
-force-buffer lifecycle, minimum dt/phase policy, native contacts and vehicle
-resource composition remain unresolved. Translation candidates are not complete
-body poses, and no new LAN gameplay capability or Windows FPS claim is made.
+## Standalone Rust orientation and installed-system math profile
+
+`orientation::FrameState` composes motion into an immutable frame candidate.
+The original #1513 magnitude prefix `0x00f70248..0x00f702b1` and orientation
+prefix `0x00f70377..0x00f7056b` establish the strict float32 `1e-6` rotation
+threshold, divided axis, angle `dt*magnitude`, and `old_basis*delta_basis`.
+The axis-quaternion function normalizes the divided axis again. Body `+0x1d8`
+resets from zero to 200 and otherwise decrements: normalization repeats after
+201 accepted calls. It normalizes row 2, rebuilds/normalizes row 0 from
+`cross(row1,row2)`, then rebuilds row 1 from `cross(row2,row0)`.
+
+The wrapper `0x00f6ffc7..0x00f6fffa`, rigid affine inverse
+`0x011bb940..0x011bba2b`, and matrix multiply `0x00f705c0..0x00f70661`
+produce `world_inverse_inertia = transpose(basis)*local_inverse_inertia*basis`.
+This uses the native transpose operation, not a general inverse. Products
+preserve SSE Y+X then Z order and row-major lane layout.
+
+The original executable's D3DX imports alone do not establish math dispatch.
+An owned x86 helper instead loads only the installed system math DLL,
+`SysWOW64/d3dx9_43.dll` version 9.29.952.3111. After warming lazy dispatch,
+the observed transform/normalize targets are RVAs `0x1baf1a`/`0x1bca21`,
+axis-quaternion/matrix targets `0x332d6`/`0x31d96`, with x87 control word
+`0x027f` and MXCSR control bits `0x1f80`. The audit rejects other profiles.
+This is installed-system-DLL evidence, not stock-game loader acceptance.
+
+Rust implements that profile without loading D3DX: normalization uses hardware
+RSQRTSS and the original Newton step, including the small-vector cutoff
+`0x28800000`. Axis quaternions use FSINCOS with PC53, narrowing sine/cosine to
+float32. Quaternion matrix products narrow to float32; diagonal subtractions
+retain the reviewed wider intermediate. The x87 wrapper restores the caller's
+control word and balances its stack on success and C2 range failure. Unsupported
+control states/architectures and invalid arithmetic return explicit local errors.
+
+`audit_d3dx_math_0922.py` compares 512 transforms, 515 normalizations,
+512 axis quaternions and 512 matrices against actual helper execution.
+`audit_native_frame_0922.py` executes the reviewed original client prefixes in
+bounded read-only-image x86 emulation; only the D3DX imports are serviced by
+that helper, plus a private zero-fill stub. Its 518 cases compare frame,
+center, rotated tensor and torque-response bits, including rotation-threshold
+neighbors and normalization-counter edges. No game process is launched.
+Both corpora match in debug and optimized release on the audited host;
+hardware approximation tables and native binaries are not shipped.
+
+`FrameState::body_input` closes the supplied torque-transform boundary for
+this profile; the raw supplied-result API remains available for diagnostics.
+`StepBodies::frame_candidate` uses the pose-driving velocities, preserving
+split correction separation. Body flags/history, full force-buffer lifecycle,
+minimum dt/phase policy, native contacts and vehicle inertia-resource
+composition remain unresolved. No authoritative tank pose is committed by the
+room, no new LAN gameplay capability is advertised, and no Windows FPS claim
+is made.
 
 ## Standalone Rust base-LOD terrain point kernels
 

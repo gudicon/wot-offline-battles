@@ -1,6 +1,6 @@
 //! Native registration arithmetic and pre-orientation motion terms.
-//! D3DX torque transformation, orientation/matrix updates and the native world
-//! scheduler remain external. No authoritative pose is advanced by this module.
+//! The orientation module supplies reviewed-profile torque and frame candidates.
+//! The native world scheduler remains external; no authoritative pose is committed.
 use crate::solver::{BodyAccumulator, Error, prepare::BodyProperties};
 use std::collections::BTreeMap;
 
@@ -13,7 +13,7 @@ pub struct BodyInput {
     pub angular_velocity: [f32; 3],
     pub force: [f32; 3],
     /// Required output of the native torque/inverse-inertia transform. This
-    /// module does not choose a D3DX dispatch path or synthesize this value.
+    /// value can be supplied by orientation::FrameState::body_input.
     pub torque_response: [f32; 3],
 }
 
@@ -118,6 +118,20 @@ impl StepBodies {
 
     pub fn buffers_mut(&mut self) -> (&[BodyProperties], &mut [BodyAccumulator]) {
         (&self.properties, &mut self.accumulators)
+    }
+
+    /// Rotation/inertia candidate after motion_terms, using the reviewed math
+    /// profile. Full world pose acceptance and body-flag handling remain external.
+    pub fn frame_candidate(
+        &self,
+        frame: &crate::orientation::FrameState,
+        motion: &MotionTerms,
+    ) -> Result<crate::orientation::FrameState, Error> {
+        frame.advance(
+            motion.pose_angular_velocity,
+            motion.center_candidate,
+            self.dt,
+        )
     }
 
     /// Reviewed arithmetic within 0x00f70040..0x00f703c5, given an already
