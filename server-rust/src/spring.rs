@@ -1,7 +1,8 @@
 //! Isolated #1513 spring arithmetic, not a contact or rigid-body solver.
 //!
-//! Inputs are the native float32 fields/residuals, with no inferred conversion
-//! from kilograms, probe fractions or gravity. See COMPATIBILITY_REVIEW.md.
+//! Inputs are native float32 fields in the physics frame. Mass is in tonnes
+//! after the Python boundary's WEIGHT_SCALE conversion. These kernels do not
+//! assemble vehicle settings or interpret probe fractions as compression.
 
 #[derive(Clone, Copy, Debug)]
 pub struct Spring {
@@ -22,6 +23,113 @@ pub enum Error {
     UndefinedResult,
 }
 
+fn finite(values: impl IntoIterator<Item = f32>) -> Result<(), Error> {
+    if values.into_iter().all(f32::is_finite) {
+        Ok(())
+    } else {
+        Err(Error::NonFiniteInput)
+    }
+}
+
+fn result(value: f32) -> Result<f32, Error> {
+    value
+        .is_finite()
+        .then_some(value)
+        .ok_or(Error::UndefinedResult)
+}
+
+/// 0x00f8554c..0x00f85591: carrying load in native tonne-based units.
+/// Inputs are already narrowed mode settings, not bare descriptor kilograms.
+pub fn load_scale(
+    full_mass_tonnes: f32,
+    gravity: f32,
+    chassis_mass_fraction: f32,
+) -> Result<f32, Error> {
+    finite([full_mass_tonnes, gravity, chassis_mass_fraction])?;
+    result(((1.0 - chassis_mass_fraction) * full_mass_tonnes) * gravity)
+}
+
+/// 0x00f837f0 and the setup blocks at 0x00f87f95/0x00f87ff8. Native order
+/// sums five weights, doubles the sum, takes its reciprocal, then multiplies.
+/// Each returned share belongs to ONE wheel, with the same share on both sides.
+pub fn load_shares(weights: [f32; 5]) -> Result<[f32; 5], Error> {
+    finite(weights)?;
+    let sum = weights.into_iter().fold(0.0_f32, |a, b| a + b);
+    result(sum)?;
+    let inverse = 1.0 / (sum + sum);
+    result(sum + sum)?;
+    let shares = weights.map(|weight| weight * inverse);
+    if shares.iter().all(|value| value.is_finite()) && inverse.is_finite() {
+        Ok(shares)
+    } else {
+        Err(Error::UndefinedResult)
+    }
+}
+
+/// 0x00f8802e..0x00f8805e: ten equal native wheel masses. chassisMass is
+/// composed separately in Python and narrowed; do not recompute it by
+/// multiplying already-narrowed fullMass and chassisMassFraction.
+pub fn wheel_mass(chassis_mass_tonnes: f32) -> Result<f32, Error> {
+    finite([chassis_mass_tonnes])?;
+    result(chassis_mass_tonnes / 10.0)
+}
+
+/// Raw inputs consumed after native anchor transformation. All vectors must
+/// already share the native physics frame; no YPR or contact interpretation
+/// is supplied here. Field correspondence is recorded in the compatibility doc.
+#[derive(Clone, Copy, Debug)]
+pub struct CompressionGeometry {
+    pub mount_axis: f32,
+    pub reference_axis: f32,
+    pub axis_factor: f32,
+    pub penetration: f32,
+    pub clearance: f32,
+    pub radius: f32,
+    pub rest_compression: f32,
+    pub anchor: [f32; 3],
+    pub wheel_point: [f32; 3],
+    pub axis: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Compression {
+    pub offset: f32,
+    pub residual: f32,
+}
+
+impl CompressionGeometry {
+    /// 0x00f87c1f..0x00f87cf1: spring offset and projected residual, before
+    /// the nonlinear stiffness branch. Does not normalize or flip the axis.
+    pub fn compression(self) -> Result<Compression, Error> {
+        finite(
+            [
+                self.mount_axis,
+                self.reference_axis,
+                self.axis_factor,
+                self.penetration,
+                self.clearance,
+                self.radius,
+                self.rest_compression,
+            ]
+            .into_iter()
+            .chain(self.anchor)
+            .chain(self.wheel_point)
+            .chain(self.axis),
+        )?;
+        let geometry = (self.penetration + self.clearance) - self.radius;
+        let aiming = (self.mount_axis - self.reference_axis) * self.axis_factor;
+        let offset = (aiming + geometry) + self.rest_compression;
+        let delta = std::array::from_fn::<_, 3, _>(|i| self.anchor[i] - self.wheel_point[i]);
+        // The native instructions add component 1's product to component 0's
+        // product, then add component 2. Retain that order and float32 rounding.
+        let projected =
+            ((self.axis[1] * delta[1]) + (self.axis[0] * delta[0])) + (self.axis[2] * delta[2]);
+        let residual = result(offset - projected)?;
+        result(offset)?;
+        Ok(Compression { offset, residual })
+    }
+}
+
 impl Spring {
     fn validate(self, extra: &[f32]) -> Result<(), Error> {
         if [self.stiffness0, self.stiffness1, self.factor]
@@ -36,8 +144,8 @@ impl Spring {
     }
 
     /// 0x00f82200: native static compression, narrowed to float32 on return.
-    /// `load_scale` is the caller's field at this+0x64; its physical units and
-    /// producer are unresolved. Do not substitute vehicle mass or weight.
+    /// `load_scale` is the caller's field at this+0x64, computed by load_scale().
+    /// Do not substitute bare descriptor mass or an unscaled SI weight.
     pub fn static_compression(self, load_scale: f32, load_share: f32) -> Result<f32, Error> {
         self.validate(&[load_scale, load_share])?;
         let load = load_scale * load_share;
@@ -127,6 +235,105 @@ mod tests {
         assert_eq!(
             [terms.inverse.to_bits(), terms.bias.to_bits()],
             [1057785738, 1035560364]
+        );
+    }
+
+    #[test]
+    fn native_load_and_wheel_share_outputs_match_exact_bits() {
+        assert_eq!(
+            load_scale(
+                f32::from_bits(0x42c3265d),
+                f32::from_bits(0x417c2892),
+                f32::from_bits(0x3df5802d)
+            )
+            .unwrap()
+            .to_bits(),
+            1151938016
+        );
+        assert_eq!(
+            wheel_mass(f32::from_bits(0x4217f038)).unwrap().to_bits(),
+            1081285107
+        );
+        let weights =
+            [0x40023876, 0x3fa40aca, 0x407f3aac, 0x40528156, 0x3f4474c0].map(f32::from_bits);
+        assert_eq!(
+            load_shares(weights).unwrap().map(f32::to_bits),
+            [1035429255, 1030162308, 1043577339, 1041513375, 1024087805]
+        );
+    }
+
+    #[test]
+    fn native_anchor_projection_outputs_match_exact_bits() {
+        let geometry = CompressionGeometry {
+            mount_axis: f32::from_bits(0xc01c65b4),
+            reference_axis: f32::from_bits(0x3e556b43),
+            axis_factor: f32::from_bits(0xbed6ff9c),
+            penetration: f32::from_bits(0x3dba35c9),
+            clearance: f32::from_bits(0x3ec8a0d5),
+            radius: f32::from_bits(0x3e234b50),
+            rest_compression: f32::from_bits(0x3f0c37db),
+            anchor: [0x42b0dd99, 0x42437f5b, 0xc1a15090].map(f32::from_bits),
+            wheel_point: [0xc21f3dfe, 0x41fd63c7, 0x42994f9f].map(f32::from_bits),
+            axis: [0xbd85db10, 0xbe4d985e, 0xbe92095b].map(f32::from_bits),
+        };
+        let actual = geometry.compression().unwrap();
+        assert_eq!(
+            [actual.offset.to_bits(), actual.residual.to_bits()],
+            [1073613582, 3244079824]
+        );
+        // No axis normalization, frame conversion or positive-residual clamp.
+        assert!(actual.residual < 0.);
+    }
+
+    #[test]
+    fn shares_are_per_wheel_and_chassis_mass_is_separately_supplied() {
+        assert_eq!(load_shares([1.; 5]).unwrap(), [0.1; 5]);
+        assert_eq!(
+            load_shares([0., 1., 1., 1., 1.]).unwrap(),
+            [0., 0.125, 0.125, 0.125, 0.125]
+        );
+        assert_eq!(wheel_mass(3.).unwrap(), 0.3);
+        assert_eq!(load_scale(10., 10., 0.25).unwrap(), 75.);
+        assert_eq!(load_scale(10., 10., 1.).unwrap(), 0.);
+    }
+
+    #[test]
+    fn malformed_loads_and_geometry_fail_without_inventing_a_result() {
+        assert_eq!(load_shares([0.; 5]), Err(Error::UndefinedResult));
+        assert_eq!(load_shares([f32::MAX; 5]), Err(Error::UndefinedResult));
+        assert_eq!(
+            load_scale(10., f32::INFINITY, 0.3),
+            Err(Error::NonFiniteInput)
+        );
+        assert_eq!(wheel_mass(f32::NAN), Err(Error::NonFiniteInput));
+        let geometry = CompressionGeometry {
+            mount_axis: 0.,
+            reference_axis: 0.,
+            axis_factor: 0.,
+            penetration: 0.,
+            clearance: 0.5,
+            radius: 0.1,
+            rest_compression: 0.2,
+            anchor: [0.; 3],
+            wheel_point: [0.; 3],
+            axis: [0., 0., 1.],
+        };
+        assert_eq!(
+            CompressionGeometry {
+                anchor: [f32::NAN; 3],
+                ..geometry
+            }
+            .compression(),
+            Err(Error::NonFiniteInput)
+        );
+        assert_eq!(
+            CompressionGeometry {
+                clearance: f32::MAX,
+                penetration: f32::MAX,
+                ..geometry
+            }
+            .compression(),
+            Err(Error::UndefinedResult)
         );
     }
 

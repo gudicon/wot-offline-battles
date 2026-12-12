@@ -466,12 +466,16 @@ the native COM-relative float32 spring layout, hull-aiming support, a contact
 patch, spring forces, contact memory or vehicle movement. The query does not
 create a tank or update an authoritative pose.
 
-The Rust `spring` module now implements two isolated native float32 kernels:
-static compression and implicit spring-row coefficients. These preserve the
-original nonlinear threshold, operation order and small-load cancellation.
-They are library kernels, with no LAN capability or inferred conversion from
-probe fractions or vehicle weight. Contact construction, body integration and
-applied suspension forces remain unresolved.
+The Rust `spring` module implements isolated native float32 arithmetic for
+carrying load, per-wheel load shares/mass, projected compression, static
+compression and implicit spring-row coefficients. These preserve the original
+nonlinear threshold, operation order and small-load cancellation. Mode mass
+inputs are in tonnes after the original Python conversion; wheel mass uses
+the separately composed chassis mass. Projected compression requires already
+transformed points and an axis in the native physics frame. These are library
+kernels, with no LAN capability or conversion from probe fractions. Vehicle
+settings assembly, native transforms, contact construction, body integration
+and applied suspension forces remain unresolved.
 
 With `pefile` and `unicorn` available to the audit interpreter, generate local
 references without launching the game, then compare exact float32 bits:

@@ -2,7 +2,8 @@
 """Execute isolated #1513 spring arithmetic in read-only x86 emulation.
 
 No game launch, allocation, contact solver or native callback is executed.
-Constraint terms start after the caller has computed its compression residual.
+Anchor geometry starts after the caller's native transform. No transform or
+collision query is substituted by this audit.
 """
 import argparse
 import json
@@ -17,6 +18,12 @@ EXIT = 0x60000000
 STATIC = 0xf82200
 TERMS = 0xf87cf1
 TERMS_END = 0xf87dc0
+LOAD = (0xf8554c, 0xf85591)
+WEIGHTS = (0xf837f0, 0xf8382e)
+INVERSE = (0xf87f95, 0xf87fa4)
+SHARE = (0xf87ff8, 0xf88007)
+MASS = (0xf8802e, 0xf8805e)
+COMPRESSION = (0xf87c1f, TERMS)
 
 
 def f32(value):
@@ -47,6 +54,14 @@ class NativeSpring:
             0xf87dbb:'f30f115b34',
             0xf824b9:'681cd87401',
             0xf82524:'683c744d01',
+            LOAD[0]:'8b8f38060000',
+            0xf8557e:'f30f5c4068',
+            WEIGHTS[0]:'558bec5183c140',
+            INVERSE[0]:'f30f100d60e24a01',
+            SHARE[0]:'f30f10449040',
+            MASS[0]:'8b819c010000',
+            COMPRESSION[0]:'8b8ec0000000',
+            0xf87ced:'f30f5ce9',
         }
         for va,expected in anchors.items():
             if read(va,len(bytes.fromhex(expected))) != bytes.fromhex(expected):
@@ -66,7 +81,8 @@ class NativeSpring:
         self.uc.mem_map(EXIT,0x1000)
         self.uc.mem_write(EXIT,b'\xd9\x1d'+struct.pack('<I',HEAP+0x9000)+b'\xf4')
         self.uc.mem_protect(EXIT,0x1000,unicorn.UC_PROT_READ|unicorn.UC_PROT_EXEC)
-        allowed=[(STATIC,0xf82296),(TERMS,TERMS_END),(EXIT,EXIT+7)]
+        allowed=[(STATIC,0xf82296),(TERMS,TERMS_END),(EXIT,EXIT+7),
+                 LOAD,WEIGHTS,INVERSE,SHARE,MASS,COMPRESSION]
         def fence(uc,va,size,_):
             if not any(a<=va and va+size<=b for a,b in allowed):
                 raise ValueError('spring code escaped reviewed interval: %x'%va)
@@ -77,6 +93,11 @@ class NativeSpring:
 
     def scalar(self,va,value):
         self.uc.mem_write(va,struct.pack('<f',value))
+
+    def run(self, interval, budget=200):
+        self.uc.emu_start(*interval, count=budget)
+        if self.uc.reg_read(self.reg.UC_X86_REG_EIP) != interval[1]:
+            raise ValueError('spring arithmetic instruction budget exhausted')
 
     def setup(self,k0,k1,factor,damping):
         r=self.reg
@@ -131,6 +152,72 @@ class NativeSpring:
             raise ValueError('spring terms instruction budget exhausted')
         return list(struct.unpack('<2I',u.mem_read(HEAP+0x4000+0x30,8)))
 
+    def load(self, full_mass_tonnes, gravity, chassis_mass_fraction, chassis_mass_tonnes):
+        self.setup(1,1,1,0)
+        r=self.reg
+        u=self.uc
+        self.word(HEAP+0x6000+0x1b8,HEAP)
+        self.word(HEAP+0x6000+0x63c,HEAP+0x7000)
+        self.word(HEAP+0x7000,HEAP+0x8000)
+        self.scalar(HEAP+0x8000,gravity)
+        self.scalar(HEAP+0x8004,full_mass_tonnes)
+        self.scalar(HEAP+0x2000+0x68,chassis_mass_fraction)
+        u.reg_write(r.UC_X86_REG_EDI,HEAP+0x6000)
+        self.run(LOAD)
+        load_bits=struct.unpack('<I',u.mem_read(HEAP+0x64,4))[0]
+        self.word(HEAP+0x2000+0x19c,5)
+        self.scalar(HEAP+0x2000+0x64,chassis_mass_tonnes)
+        u.reg_write(r.UC_X86_REG_ECX,HEAP+0x2000)
+        self.run(MASS)
+        return [load_bits,u.reg_read(r.UC_X86_REG_XMM1)&0xffffffff]
+
+    def shares(self, weights):
+        self.setup(1,1,1,0)
+        r=self.reg
+        u=self.uc
+        for i,value in enumerate(weights):
+            self.scalar(HEAP+0x2000+0x40+i*4,value)
+        self.word(STACK,EXIT)
+        u.reg_write(r.UC_X86_REG_ECX,HEAP+0x2000)
+        self.run((WEIGHTS[0],EXIT+7))
+        total=struct.unpack('<f',u.mem_read(HEAP+0x9000,4))[0]
+        u.reg_write(r.UC_X86_REG_EBP,STACK+0x1000)
+        self.scalar(STACK+0x1000-0x24,total)
+        self.run(INVERSE)
+        output=[]
+        for i in range(5):
+            u.reg_write(r.UC_X86_REG_EAX,HEAP+0x2000)
+            u.reg_write(r.UC_X86_REG_EDX,i)
+            self.run(SHARE)
+            address=u.reg_read(r.UC_X86_REG_ESP)
+            output.append(struct.unpack('<I',u.mem_read(address,4))[0])
+        return output
+
+    def compression(self, mount_axis, reference_axis, axis_factor, penetration,
+                    clearance, radius, rest_compression, anchor, wheel_point, axis):
+        self.setup(1,1,1,0)
+        r=self.reg
+        u=self.uc
+        settings=HEAP+0x2000
+        wheel=HEAP+0x3000
+        output=HEAP+0x4000
+        for offset,value in [(0x1b8,reference_axis),(0x74,penetration),
+                             (0x6c,clearance),(0x60,radius)]:
+            self.scalar(settings+offset,value)
+        for offset,value in [(0x340,mount_axis),(0x3bc,axis_factor),(8,rest_compression)]:
+            self.scalar(wheel+offset,value)
+        for i in range(3):
+            self.scalar(STACK+0x1000-0x78+i*4,anchor[i])
+            self.scalar(wheel+0x18c+i*4,wheel_point[i])
+            self.scalar(HEAP+0x5000+i*4,axis[i])
+        self.word(STACK+0x1000+0x10,HEAP+0x5000)
+        for register,value in [(r.UC_X86_REG_ESI,HEAP),(r.UC_X86_REG_EDI,wheel),
+                               (r.UC_X86_REG_EBX,output)]:
+            u.reg_write(register,value)
+        self.run(COMPRESSION)
+        offset_bits=struct.unpack('<I',u.mem_read(output+0x2c,4))[0]
+        return [offset_bits,u.reg_read(r.UC_X86_REG_XMM5)&0xffffffff]
+
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -157,8 +244,29 @@ def main():
         for dt in [0.,1/30,1/60,.1]:
             row=dict(k0=1.,k1=1.,factor=1.,damping=.2,compression=compression,dt=dt)
             terms.append(dict(**row,result_bits=kernel.terms(**row)))
-    args.output.write_text(json.dumps(dict(format='wot-native-spring-reference-v1',static=static,terms=terms),allow_nan=False),encoding='utf-8')
+    loads=[]
+    shares=[]
+    compression=[]
+    for _ in range(512):
+        row=dict(full_mass_tonnes=rng.uniform(.5,200),gravity=rng.uniform(0,20),
+                 chassis_mass_fraction=rng.uniform(0,1),chassis_mass_tonnes=rng.uniform(.1,50))
+        loads.append(dict(**row,result_bits=kernel.load(**row)))
+        row=dict(weights=[rng.uniform(0,5) for _ in range(5)])
+        shares.append(dict(**row,result_bits=kernel.shares(**row)))
+        row=dict(mount_axis=rng.uniform(-5,5),reference_axis=rng.uniform(-2,2),
+                 axis_factor=rng.uniform(-1,1),penetration=rng.uniform(0,.1),
+                 clearance=rng.uniform(.1,2),radius=rng.uniform(.1,1),
+                 rest_compression=rng.uniform(0,2),
+                 anchor=[rng.uniform(-100,100) for _ in range(3)],
+                 wheel_point=[rng.uniform(-100,100) for _ in range(3)],
+                 axis=[rng.uniform(-1,1) for _ in range(3)])
+        compression.append(dict(**row,result_bits=kernel.compression(**row)))
+    args.output.write_text(json.dumps(dict(format='wot-native-spring-reference-v2',
+        static=static,terms=terms,loads=loads,shares=shares,compression=compression),
+        allow_nan=False),encoding='utf-8')
     print('Executed %d static and %d constraint-term native spring cases'%(len(static),len(terms)))
+    print('Executed %d load/mass, %d share and %d compression cases'%(
+        len(loads),len(shares),len(compression)))
 
 
 if __name__=='__main__':

@@ -194,8 +194,8 @@ game build. Emulated references below execute bytes from the original image.
 `spring::Spring::static_compression` follows `0x00f82200`:
 
 - Load is the float32 product of chassis field `+0x64` and the supplied share.
-  The producer and physical units of that chassis field remain unresolved;
-  neither mass nor mass times gravity is substituted.
+  The producer is the carrying-load block described below; descriptor mass in
+  kilograms or an SI weight must not be substituted directly.
 - Linear and quadratic coefficients multiply each stiffness by the pair factor.
   The quadratic branch tests **unscaled** stiffness1 against float32 `0.01`.
 - In that branch the discriminant is `((quadratic*4)*load)+(linear*linear)`;
@@ -220,9 +220,56 @@ allocator, callbacks or contact solver run. Its deterministic corpus compares
 including both sides of the native threshold, zero/nonpositive compression
 and zero dt with nonzero damping. Selected native cases also run in normal CI.
 
+The carrying-load producer `0x00f8554c..0x00f85591`, within `0x00f84e80`,
+writes chassis `+0x64` as `((1-chassisMassFraction)*fullMass)*gravity`, with
+float32 rounding at each step. `0x00f846c0` reads gravity and fullMass into
+mode offsets `+0/+4`; `0x00f822a0` reads chassisMassFraction at chassis-settings
+`+0x68` and chassisMass at `+0x64`. Original
+`physics_shared.configurePhysicsMode` lines 554 and 656 first compose
+`fullMass=typeDesc.physics['weight']*WEIGHT_SCALE` and
+`chassisMass=fullMass*chassisMassFraction` in Python. WEIGHT_SCALE is `0.001`:
+native mass is in tonnes. Each composed field is narrowed separately by its
+native reader; recomputing chassisMass from narrowed fullMass/fraction can
+change its bits. Library inputs retain this distinction.
+
+The five-weight sum at `0x00f837f0` adds in order and doubles its result;
+setup `0x00f87f95` takes the reciprocal before `0x00f87ff8` multiplies each
+weight. These are per-wheel shares, duplicated on both sides, not five pair
+totals. Weights at settings `+0x40` are separate from stiffness factors at
+`+0x2c`; their native constructor initializes both arrays to ones. The helpers
+accept explicit weights rather than infer them from stiffness or geometry.
+`0x00f8802e..0x00f8805e` divides separately composed chassisMass by ten
+(five pairs) for the individual native wheel mass.
+
+`CompressionGeometry` reproduces `0x00f87c1f..0x00f87cf1`, after native anchor
+transformation. Its raw correspondence is:
+
+| Rust input | Native source |
+| --- | --- |
+| mount_axis / reference_axis / axis_factor | wheel `+0x340` / settings `+0x1b8` / wheel `+0x3bc` |
+| penetration / clearance / radius | settings `+0x74` / `+0x6c` / `+0x60` |
+| rest_compression | wheel `+8`, populated from the static-compression helper |
+| anchor | transformed local mount returned before this arithmetic range |
+| wheel_point | native wheel body vector `+0x18c..+0x194` |
+| axis | caller's three-component constraint axis |
+
+Offset is `((mount_axis-reference_axis)*axis_factor +
+((penetration+clearance)-radius)) + rest_compression`. Subtract the projected
+anchor-to-wheel-point displacement to obtain the residual consumed by the
+stiffness branch. Product component 1 is added to component 0, then component
+2, preserving float32 rounding. The axis is neither normalized nor flipped;
+negative residuals are retained. The library supplies no native frame
+conversion, transform, contact-axis selection or hull-aiming state.
+
+The v2 audit corpus additionally executes 512 load/mass, 512 share and 512
+compression cases against the original image in the same bounded emulator.
+All outputs compare by exact float32 bits in debug/release. Selected load,
+share and geometry outputs also run in normal CI; invalid arithmetic returns
+explicit errors rather than substitute support data.
+
 No protocol capability or authoritative motion is added by these kernels.
-Native COM-relative mounts, compression construction, hull aiming, contact
-Jacobians, warm starting, load scaling and rigid-body integration still need
+Complete per-vehicle mode settings, COM-relative mounts/transforms, hull-aiming
+state, contact Jacobians, warm starting and rigid-body integration still need
 their producers/consumers resolved. Existing footprint hit fractions are not
 passed off as native residuals. Windows driving and FPS remain unproved.
 
