@@ -487,6 +487,23 @@ cargo test --manifest-path server-rust/Cargo.toml --test spring_corpus -- --igno
 cargo test --manifest-path server-rust/Cargo.toml --release --test spring_corpus -- --ignored
 ```
 
+The Rust `solver` module adds one bounded or unbounded prepared-row impulse
+update for two distinct bodies. It preserves native float32 reduction order,
+accumulated impulse limits and signed-zero clamp behavior. Rows update both
+linear and angular velocity corrections; subsequent rows see these accumulators.
+Invalid rows leave their bodies and cached impulse unchanged. This library
+does not yet prepare rows from contacts, initialize warm starts, schedule the
+native solver phases or integrate poses, and adds no gameplay capability.
+
+Audit these row kernels without launching the game:
+
+```powershell
+python -B tools/audit_native_solver_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/solver-references.json
+$env:WOT_0922_SOLVER_CORPUS = (Resolve-Path server-rust/target/solver-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test solver_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test solver_corpus -- --include-ignored
+```
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:

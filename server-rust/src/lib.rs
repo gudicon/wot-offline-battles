@@ -6,6 +6,7 @@ pub mod geometry;
 pub mod physics;
 pub mod projectile;
 pub mod room;
+pub mod solver;
 pub mod spring;
 pub mod support;
 pub mod transport;

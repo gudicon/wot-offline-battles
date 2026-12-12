@@ -273,6 +273,67 @@ state, contact Jacobians, warm starting and rigid-body integration still need
 their producers/consumers resolved. Existing footprint hit fractions are not
 passed off as native residuals. Windows driving and FPS remain unproved.
 
+## Standalone Rust prepared two-body row sweeps
+
+`solver::Row::solve` reproduces the isolated bounded range
+`0x00f73d70..0x00f73e65` and unbounded range `0x00f73ea0..0x00f73f79`
+inside world solver `0x00f73c20`. Static Ghidra analysis used a derived PE
+slice with original addresses/source bytes; instruction and emulation audits
+read the original client image. These are one-row updates, excluding outer
+loop traversal and world-phase scheduling.
+
+Native prepared rows have stride `0x9c`. The exposed correspondence is:
+
+| Rust field | Native row offset |
+| --- | --- |
+| velocity_coefficients (12 float32 values) | `+0x00..+0x2c` |
+| impulse_response (12 float32 values) | `+0x30..+0x5c` |
+| lower / upper (bounded only) | `+0x60/+0x64` |
+| rhs / feedback / cached impulse | `+0x80/+0x84/+0x88` |
+| body_a / body_b indices | `+0x90/+0x94` |
+
+Both arrays pack A.linear, A.angular, B.linear, B.angular. Body accumulator
+records have stride 100 bytes and six velocity-correction components at
+`+0..+0x14`, initialized to zero by registration `0x00f711a0` before warm-start
+impulses. Original/external velocity terms are held separately for row setup.
+Rust calls these accumulators `VelocityDelta`; unused packed-store padding is
+not body state. The SSE loop
+multiplies three groups of four coefficients by the corresponding velocities,
+adds group 2 to group 0, then group 1, and reduces with SHUFPS `0x4e/0xb1`.
+The resulting scalar sum is `(lane3+lane1)+(lane2+lane0)`.
+
+The candidate impulse is `(rhs+oldImpulse*feedback)+sum`. Bounded rows apply
+MINSS with upper, then MAXSS with lower; each returns operand 2 for ties,
+including opposite signed zeros. Unbounded rows skip these clamps. Apply only
+`newImpulse-oldImpulse` through the impulse-response arrays, updating both
+linear/angular correction accumulators. Later rows observe earlier updates.
+The caller must supply already-prepared coefficients and velocity/cache state;
+these APIs do not manufacture a native warm start or normalize raw Jacobians.
+
+Rust rejects invalid indices, self-body rows, non-finite inputs, invalid bounds
+and non-finite arithmetic. Validation/updates are transactional per row; a
+failure preserves both velocities and the cached impulse. These error paths
+are standalone containment behavior, not native invalid-memory acceptance.
+Two distinct body records are the audited numerical domain.
+
+`tools/audit_native_solver_0922.py` validates the pinned client and reviewed
+anchors, maps the original image read/execute-only and initializes private row,
+body and stack buffers. Its instruction fence/budget permits only the two
+arithmetic ranges. It executes 1,024 deterministic synthetic prepared rows
+(both bounded and unbounded), plus two signed-zero clamp cases. All thirteen
+outputs (twelve velocities and cached impulse) compare by exact float32 bits
+in Rust debug/release. Four small synthetic native-reference cases run in
+normal CI, alongside momentum, accumulated-limit, sequential-coupling and
+failure-containment tests.
+
+The native row builder `0x00f71ed0` registers bodies, forms lever-arm Jacobians,
+applies inverse inertia/mass and uses RCPPS at `0x00f722ac`. Replacing that
+approximate reciprocal with ordinary division is not established as equivalent.
+That builder, body registration, warm-start lifecycle, split-position passes,
+phase/iteration policy, friction coupling and pose integration remain outside
+this kernel. No protocol capability, complete contact solver, authoritative
+tank motion, Windows driving acceptance or FPS gain is claimed.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513
