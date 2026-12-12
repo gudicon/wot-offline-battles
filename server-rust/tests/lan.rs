@@ -7,11 +7,7 @@ use std::sync::{
 };
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use wot_offline_server::{
-    CLIENT_BUILD,
-    geometry::{Triangle, Vec3, World},
-    transport,
-};
+use wot_offline_server::{CLIENT_BUILD, environment::Environment, geometry::World, transport};
 
 struct Server {
     address: std::net::SocketAddr,
@@ -21,27 +17,48 @@ struct Server {
 
 impl Server {
     fn start() -> Self {
+        Self::start_with(None)
+    }
+
+    fn start_with(environment: Option<Environment>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
-        let world = World::new(vec![Triangle {
-            vertices: [
-                Vec3([-5.0, -5.0, 5.0]),
-                Vec3([5.0, -5.0, 5.0]),
-                Vec3([0.0, 5.0, 5.0]),
-            ],
-            instance_id: 12,
-            material_index: 3,
-        }])
-        .unwrap();
-        let thread = thread::spawn(move || transport::serve(listener, world, stopping).unwrap());
+        let world = tagged_world();
+        let thread = thread::spawn(move || {
+            transport::serve(listener, world, environment, stopping).unwrap()
+        });
         Self {
             address,
             stop,
             thread: Some(thread),
         }
     }
+}
+
+fn tagged_world() -> World {
+    let mut bytes = b"WOTCOLL2".to_vec();
+    bytes.extend_from_slice(&1u64.to_le_bytes());
+    let identity =
+        serde_json::to_vec(&json!({"client_build":CLIENT_BUILD,"map":"06_ensk"})).unwrap();
+    bytes.extend_from_slice(&(identity.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&identity);
+    for value in [-5f32, -5., 5., 5., -5., 5., 0., 5., 5.] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend_from_slice(&12u32.to_le_bytes());
+    bytes.extend_from_slice(&3u32.to_le_bytes());
+    World::read(bytes.as_slice()).unwrap()
+}
+
+fn environment(map: &str) -> Environment {
+    let asset = json!({"format":"wot-environment-prototype-v1","identity":{"client_build":CLIENT_BUILD,"map":map},
+        "chunk_size":100,"bounds":[0,1,0,0],"chunks":[
+            {"coordinate":[0,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":null},
+            {"coordinate":[1,0],"width":7,"height":7,"heights_mm":vec![-1000;49],"holes":{"width":8,"height":8,"bytes":vec![0;8]}}
+        ],"water_cells":[{"record_id":0,"cell_id":0,"position":[0,2,0],"orientation":0,"bounds":[[0,0,0],[200,0.1,100]]}]});
+    Environment::read(serde_json::to_vec(&asset).unwrap().as_slice()).unwrap()
 }
 
 impl Drop for Server {
@@ -171,4 +188,41 @@ fn bad_peer_and_old_protocol_do_not_break_a_healthy_room() {
     );
     healthy.send(json!({"type":"ping","request_id":2}));
     assert_eq!(healthy.until(|v| v["type"] == "reply")["ok"], true);
+}
+
+#[test]
+fn environment_queries_distinguish_heightfield_holes_and_missing_terrain_over_tcp() {
+    let server = Server::start_with(Some(environment("06_ensk")));
+    let (mut client, welcome) = Client::connect(&server, "Terrain probe");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("environment_query_v1"))
+    );
+    client.send(json!({"type":"environment_query","request_id":1,"x":25,"z":25}));
+    let wet = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(wet["environment"]["terrain"]["height"], -1.0);
+    assert_eq!(wet["environment"]["water_depth"], 3.0);
+    assert_eq!(wet["map_identity"]["map"], "06_ensk");
+    client.send(json!({"type":"environment_query","request_id":2,"x":150,"z":25}));
+    let holes = client.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(holes["environment"]["status"], "unreviewed_holes");
+    assert!(holes["environment"]["water_depth"].is_null());
+    client.send(json!({"type":"environment_query","request_id":3,"x":250,"z":25}));
+    let missing = client.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(missing["environment"]["status"], "missing_terrain");
+    assert!(missing["environment"]["water_depth"].is_null());
+}
+
+#[test]
+fn mixed_map_resources_fail_before_accepting_a_room() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let result = transport::serve(
+        listener,
+        tagged_world(),
+        Some(environment("13_erlenberg")),
+        Arc::new(AtomicBool::new(false)),
+    );
+    assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
 }

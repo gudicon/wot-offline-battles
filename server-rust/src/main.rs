@@ -3,20 +3,30 @@ use std::fs::File;
 use std::net::TcpListener;
 use std::process::ExitCode;
 use std::sync::{Arc, atomic::AtomicBool};
-use wot_offline_server::{geometry::World, transport};
+use wot_offline_server::{environment::Environment, geometry::World, transport};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args().skip(1);
     let mut bind = "127.0.0.1:28783".to_owned();
     let mut collision = None;
+    let mut environment = None;
+    let mut inspect_environment = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--bind" => bind = args.next().ok_or("--bind requires an address")?,
             "--collision" => collision = Some(args.next().ok_or("--collision requires a path")?),
+            "--environment" => {
+                environment = Some(args.next().ok_or("--environment requires a path")?)
+            }
+            "--inspect-environment" => {
+                inspect_environment =
+                    Some(args.next().ok_or("--inspect-environment requires a path")?)
+            }
             "--help" | "-h" => {
                 println!(
-                    "wot-offline-server --collision <WOTCOLL1 file> [--bind 127.0.0.1:28783]\n\
-                    Development protocol 6: rooms and static/ballistic queries.\n\
+                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--bind 127.0.0.1:28783]\n\
+                    wot-offline-server --inspect-environment <environment JSON>\n\
+                    Development protocol 6: rooms and static/ballistic/environment queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
                 return Ok(());
@@ -24,16 +34,42 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             _ => return Err(format!("unknown argument: {arg}").into()),
         }
     }
+    if let Some(path) = inspect_environment {
+        if collision.is_some() || environment.is_some() {
+            return Err("--inspect-environment cannot be combined with server resources".into());
+        }
+        let asset = Environment::read(File::open(path)?)?;
+        println!(
+            "{}",
+            serde_json::json!({"identity":asset.identity(),"height_chunks":asset.chunk_count(),"water_cells":asset.water_cell_count(),"gameplay_ready":false})
+        );
+        return Ok(());
+    }
+    let environment = environment
+        .map(|path| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(Environment::read(File::open(path)?)?)
+        })
+        .transpose()?;
     let collision =
         collision.ok_or("--collision is required; an absent map is not an empty world")?;
     let world = World::read(File::open(collision)?)?;
+    if let Some(environment) = &environment {
+        if world.identity() != Some(environment.identity()) {
+            return Err("collision/environment map identities disagree".into());
+        }
+    }
     let count = world.triangle_count();
     let listener = TcpListener::bind(bind)?;
     eprintln!(
         "Rust development server listening on {}; triangles={count}; protocol=6; gameplay_ready=false",
         listener.local_addr()?
     );
-    transport::serve(listener, world, Arc::new(AtomicBool::new(false)))?;
+    transport::serve(
+        listener,
+        world,
+        environment,
+        Arc::new(AtomicBool::new(false)),
+    )?;
     Ok(())
 }
 

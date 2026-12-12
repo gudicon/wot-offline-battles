@@ -246,10 +246,14 @@ a fixed 30 Hz simulation clock, coalesced 15 Hz snapshots, reliable projectile
 launch/terminal events, BVH-accelerated triangle queries and constant-acceleration
 point-projectile flight. Repeated request IDs cannot launch a second projectile.
 Socket writes are isolated from the simulation; a stalled peer affects only
-its own connection. This prototype has no accounts or gameplay rewards.
+its own connection. Resource-backed bilinear terrain-height/normal queries and
+bounded, rotated BWWa water-cell queries are also available. Missing terrain and
+unreviewed hole masks produce explicit unknown states. This prototype has no
+accounts or gameplay rewards.
 
-The next required work is terrain/water and runtime collision-mask decoding,
-vehicle descriptors and dynamics, vehicle collision and armour, the existing
+The next required work is native terrain topology/hole/water-alpha semantics
+and runtime collision-mask decoding, vehicle descriptors and dynamics,
+vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
 is replaced with a flat map, guessed vehicle parameters or client-owned damage.
 Only then can the hidden worker be removed from normal play. FPS improvement
@@ -263,12 +267,19 @@ cargo build --manifest-path server-rust/Cargo.toml --release --locked
 ```
 
 To inspect real authored static geometry locally, first validate the pinned
-client and export a map. The exporter also validates the supplied client:
+client and export a map. The exporters also validate the supplied client.
+The environment exporter uses the existing pinned Pillow tooling dependency:
 
 ```powershell
 python -B tools/bake_collision_0922.py --client "$env:WOT_0922_CLIENT" --map 06_ensk --output server-rust/target/06_ensk.wotcoll
-server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll
+python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --map 06_ensk --output server-rust/target/06_ensk.environment.json
+server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll --environment server-rust/target/06_ensk.environment.json
 ```
+
+Collision assets now use `WOTCOLL2`, which embeds the client build and map
+identity. Re-export files made by the earlier prototype. The server rejects a
+collision/environment pair for different maps or builds. `--environment` may
+be omitted for static-only queries; no environment capability is then advertised.
 
 The generated collision file and its JSON inspection sidecar are local build
 artifacts. They contain authored static BSP triangles with placement identities,
@@ -278,13 +289,39 @@ not verified. Unresolved resources and invalid faces are counted in the sidecar;
 render meshes never substitute for missing collision. The server reports
 `gameplay_ready: false` and does not accept the existing protocol-5 mod.
 
+Environment resources preserve signed 32-bit millimetre height samples, the
+two-sample terrain borders and bounded water-cell transforms. Bilinear sampling
+matches the navigation adapter's explicit sampling law; it is not yet a native
+ground-support or projectile-terrain collision implementation. Hole-mask bytes
+are preserved without guessing bit order. `environment_query` returns
+`unreviewed_holes` for those chunks and `missing_terrain` outside decoded chunks;
+in both cases `water_depth` is `null`, not a dry-ground result. Water depth is
+measured above the sampled terrain, so it does not establish depth above a
+bridge or another supporting static surface. Native water alpha edges remain
+unreviewed.
+
+To export all supported maps and run the optional local resource audit:
+
+```powershell
+python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --all --output server-rust/target/environment
+$env:WOT_0922_ENVIRONMENT_CORPUS = (Resolve-Path server-rust/target/environment).Path
+cargo test --manifest-path server-rust/Cargo.toml --test environment_corpus -- --ignored --nocapture
+```
+
+The audit compares Rust sampling with Python reference queries across terrain
+chunk interiors, seams and water cells. Generated resources and reference files
+remain local; normal CI uses synthetic contract and TCP fixtures. Inspect one
+export without starting a network listener with
+`wot-offline-server.exe --inspect-environment <environment JSON>`.
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
-`launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
+`environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:
 
 ```json
 {"type":"hello","protocol":6,"client_build":"wot-0.9.22.0.1-cn-1513","name":"Player"}
 {"type":"raycast","request_id":1,"start":[0,100,0],"end":[0,-100,0]}
+{"type":"environment_query","request_id":2,"x":0,"z":0}
 ```
 
 After `hello`, request IDs must increase. Retrying a recent identical request

@@ -1,4 +1,6 @@
 //! Standalone server foundations. No Python runtime or BigWorld dependency.
+pub mod assets;
+pub mod environment;
 pub mod geometry;
 pub mod projectile;
 pub mod room;

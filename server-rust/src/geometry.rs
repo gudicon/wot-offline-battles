@@ -1,5 +1,6 @@
 //! Two-sided segment queries over explicit collision triangles, accelerated by a BVH.
 //! This is geometry, not a claim of parity with BigWorld's collision masks/materials.
+use crate::assets::MapIdentity;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read};
 use std::ops::{Add, Mul, Sub};
@@ -131,6 +132,7 @@ enum Contents {
 }
 
 pub struct World {
+    identity: Option<MapIdentity>,
     triangles: Vec<Triangle>,
     order: Vec<usize>,
     nodes: Vec<Node>,
@@ -152,6 +154,7 @@ impl World {
             }
         }
         let mut world = Self {
+            identity: None,
             order: (0..triangles.len()).collect(),
             triangles,
             nodes: Vec::new(),
@@ -163,14 +166,15 @@ impl World {
     }
 
     /// Read the development collision interchange format, not a game resource.
-    /// Header: WOTCOLL1 + u64 count; each record: 9*f32 + u32 instance + u32 material.
+    /// Header: WOTCOLL2 + u64 count + u32 identity JSON length + identity JSON;
+    /// each record: 9*f32 + u32 instance + u32 material. Re-export old prototype assets.
     pub fn read(mut source: impl Read) -> io::Result<Self> {
         let mut header = [0u8; 16];
         source.read_exact(&mut header)?;
-        if &header[..8] != b"WOTCOLL1" {
+        if &header[..8] != b"WOTCOLL2" {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "invalid collision header",
+                "unsupported collision header; re-export with bake_collision_0922.py",
             ));
         }
         let count = u64::from_le_bytes(header[8..].try_into().unwrap());
@@ -180,6 +184,22 @@ impl World {
                 "invalid triangle count",
             ));
         }
+        let mut length = [0u8; 4];
+        source.read_exact(&mut length)?;
+        let length = u32::from_le_bytes(length) as usize;
+        if length == 0 || length > 4096 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid collision identity length",
+            ));
+        }
+        let mut metadata = vec![0; length];
+        source.read_exact(&mut metadata)?;
+        let identity: MapIdentity = serde_json::from_slice(&metadata)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        identity
+            .validate()
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         // Grow only as records are read: a truncated header must not preallocate gigabytes.
         let mut triangles = Vec::new();
         for _ in 0..count {
@@ -204,7 +224,14 @@ impl World {
                 "trailing collision data",
             ));
         }
-        Self::new(triangles).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        let mut world = Self::new(triangles)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        world.identity = Some(identity);
+        Ok(world)
+    }
+
+    pub fn identity(&self) -> Option<&MapIdentity> {
+        self.identity.as_ref()
     }
 
     pub fn triangle_count(&self) -> usize {
@@ -558,8 +585,15 @@ mod tests {
 
     #[test]
     fn binary_asset_contract_preserves_raw_material_and_rejects_trailing_data() {
-        let mut bytes = b"WOTCOLL1".to_vec();
+        let mut bytes = b"WOTCOLL2".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
+        let metadata = serde_json::to_vec(&crate::assets::MapIdentity {
+            client_build: crate::CLIENT_BUILD.into(),
+            map: "06_ensk".into(),
+        })
+        .unwrap();
+        bytes.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&metadata);
         for value in [-5f32, -5., 1., 5., -5., 1., 0., 5., 1.] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }

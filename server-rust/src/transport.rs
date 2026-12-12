@@ -1,4 +1,5 @@
 //! Bounded newline-JSON TCP transport. One thread owns the room; socket I/O never holds it.
+use crate::environment::Environment;
 use crate::geometry::World;
 use crate::room::{Command, Room};
 use serde_json::{Value, json};
@@ -231,11 +232,17 @@ fn read_commands(id: u64, mut socket: TcpStream, peer: &Peer, events: &mpsc::Syn
 }
 
 /// Serve until the caller sets stop. No subprocesses, game installation or Python imports.
-pub fn serve(listener: TcpListener, world: World, stop: Arc<AtomicBool>) -> io::Result<()> {
+pub fn serve(
+    listener: TcpListener,
+    world: World,
+    environment: Option<Environment>,
+    stop: Arc<AtomicBool>,
+) -> io::Result<()> {
+    let mut room = Room::new(world, environment)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     listener.set_nonblocking(true)?;
     let (sender, receiver) = mpsc::sync_channel(1024);
     let mut connections: Vec<Connection> = Vec::new();
-    let mut room = Room::new(world);
     let mut next_id = 0u64;
     let start = Instant::now();
     let mut tick = 0u64;

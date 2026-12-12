@@ -19,7 +19,7 @@ from bw_primitives_geometry import _sections
 from inspect_client import inspect_client
 
 
-HEADER = struct.Struct('<8sQ')
+HEADER = struct.Struct('<8sQI')
 RECORD = struct.Struct('<9fII')
 MAX_TRIANGLES = 10_000_000
 
@@ -74,6 +74,7 @@ def export_collision(client_root, map_name, output):
         raise ValueError('map must be a geometry name, not a path')
     # Validate the actual supplied installation, rather than trusting its folder name.
     inspection = inspect_client(client_root)
+    identity = json.dumps({'client_build': 'wot-0.9.22.0.1-cn-1513', 'map': map_name}, sort_keys=True, separators=(',', ':')).encode('utf-8')
     packages = client_root / 'res' / 'packages'
     with zipfile.ZipFile(packages / (map_name + '.pkg')) as archive:
         unused_world, compiled = _compiled_models(archive.read('spaces/%s/space.bin' % map_name))
@@ -88,7 +89,7 @@ def export_collision(client_root, map_name, output):
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     manifest = {
-        'format': 'wot-static-collision-prototype-v1',
+        'format': 'wot-static-collision-prototype-v2',
         'client_build': 'wot-0.9.22.0.1-cn-1513',
         'map': map_name,
         'gameplay_ready': False,
@@ -108,7 +109,8 @@ def export_collision(client_root, map_name, output):
     try:
         with tempfile.NamedTemporaryFile(mode='w+b', dir=output.parent, prefix=output.name + '.', suffix='.tmp', delete=False) as handle:
             temporary = Path(handle.name)
-            handle.write(HEADER.pack(b'WOTCOLL1', 0))
+            handle.write(HEADER.pack(b'WOTCOLL2', 0, len(identity)))
+            handle.write(identity)
             for instance_id, (model_id, transform, mask) in enumerate(zip(model_ids, transforms, masks)):
                 if not mask & 1:  # Compiled CTF visibility; other modes are not exported.
                     continue
@@ -171,7 +173,7 @@ def export_collision(client_root, map_name, output):
             if not manifest['triangle_count']:
                 raise ValueError('map has no decoded authored collision triangles')
             handle.seek(0)
-            handle.write(HEADER.pack(b'WOTCOLL1', manifest['triangle_count']))
+            handle.write(HEADER.pack(b'WOTCOLL2', manifest['triangle_count'], len(identity)))
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, output)

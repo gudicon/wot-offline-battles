@@ -15,7 +15,7 @@ class CollisionExportTest(unittest.TestCase):
         data = header + triangle + bytes(40)
         records = list(bsp_records(data))
         self.assertEqual(records, [(((0., 0., 0.), (1., 0., 0.), (0., 1., 0.)), 18816)])
-        self.assertEqual(HEADER.size, 16)
+        self.assertEqual(HEADER.size, 20)
         self.assertEqual(RECORD.size, 44)
         packed = RECORD.pack(*(v for point in records[0][0] for v in point), 19, records[0][1])
         self.assertEqual(struct.unpack_from('<II', packed, 36), (19, 18816))

@@ -1,5 +1,6 @@
 //! Single-owner development room. Protocol 6 deliberately does not advertise v5 compatibility.
 //! Vehicle simulation and gameplay readiness are not fabricated from collision-query results.
+use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
 use crate::projectile::{Launch, Projectiles};
 use crate::transport::Peer;
@@ -32,6 +33,11 @@ pub enum Command {
         start: Vec3,
         end: Vec3,
     },
+    EnvironmentQuery {
+        request_id: u64,
+        x: f64,
+        z: f64,
+    },
     LaunchQuery {
         request_id: u64,
         position: Vec3,
@@ -51,6 +57,7 @@ impl Command {
             Self::Ping { request_id }
             | Self::SetTeam { request_id, .. }
             | Self::Raycast { request_id, .. }
+            | Self::EnvironmentQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -68,6 +75,7 @@ struct Player {
 
 pub struct Room {
     world: World,
+    environment: Option<Environment>,
     players: BTreeMap<u64, Player>,
     host_id: Option<u64>,
     projectiles: Projectiles,
@@ -76,15 +84,21 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new(world: World) -> Self {
-        Self {
+    pub fn new(world: World, environment: Option<Environment>) -> Result<Self, &'static str> {
+        if let Some(environment) = &environment {
+            if world.identity() != Some(environment.identity()) {
+                return Err("collision/environment map identities disagree");
+            }
+        }
+        Ok(Self {
             world,
+            environment,
             players: BTreeMap::new(),
             host_id: None,
             projectiles: Projectiles::default(),
             tick: 0,
             time_us: 0,
-        }
+        })
     }
 
     pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
@@ -135,10 +149,16 @@ impl Room {
             if self.host_id.is_none() {
                 self.host_id = Some(id);
             }
+            let mut capabilities =
+                vec!["room_v1", "static_collision_query_v1", "ballistic_query_v1"];
+            if self.environment.is_some() {
+                capabilities.push("environment_query_v1");
+            }
             peer.send(
                 json!({"type":"welcome", "protocol":PROTOCOL_VERSION, "client_build":CLIENT_BUILD,
                 "player_id":id, "simulation":"rust", "gameplay_ready":false,
-                "capabilities":["room_v1", "static_collision_query_v1", "ballistic_query_v1"],
+                "capabilities":capabilities,
+                "map_identity":self.world.identity(),
                 "collision_triangles":self.world.triangle_count()}),
             );
             self.broadcast(self.lobby());
@@ -209,6 +229,14 @@ impl Room {
                     }
                 }
             }
+            Command::EnvironmentQuery { x, z, .. } => match &self.environment {
+                None => error(request_id, "environment_not_loaded"),
+                Some(environment) => match environment.query(*x, *z) {
+                    Ok(sample) => json!({"type":"reply", "request_id":request_id, "ok":true,
+                        "map_identity":environment.identity(), "environment":sample}),
+                    Err(message) => error(request_id, message),
+                },
+            },
             Command::LaunchQuery {
                 position,
                 velocity,
