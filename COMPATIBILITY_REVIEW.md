@@ -122,6 +122,37 @@ spawn, a support/contact verdict or a suspension-force integration. Full native
 collision bounds, descriptor-specific configuration assembly, hull aiming,
 surface mapping and the rigid-body solver remain separate unresolved boundaries.
 
+## Standalone Rust authored chassis bounds
+
+`tools/bake_vehicle_geometry_0922.py` resolves each default-mode hull and chassis
+`hitTester/collisionModelClient` through its `.model` `nodelessVisual` reference,
+checks the processed visual's root transform is identity, and reads the
+associated `.primitives_processed` `bsp2` faces. Explicit primitive-resource
+overrides and unsupported transforms fail locally rather than being guessed.
+Finite nondegenerate authored triangles establish the component-local AABB;
+render vertices, visibility boxes and visual AABBs are not proxy inputs.
+
+The source chassis offset comes from `hullPosition`, which `_readChassis` in
+`scripts/common/items/vehicles.pyc` lines 3990–3991 reads with `_xml.readVector3`
+and stores on the chassis descriptor. Shared-component resolution follows the
+already reviewed default-mode reader. Vector data preserve float32 resource
+values widened to JSON numbers. Missing resources and retired R00_Placeholder
+models remain explicit unavailable records per hull/chassis. Identical package
+duplicates are accepted; conflicting payloads have no guessed precedence.
+
+`vehicle_chassis_query_v1` validates every selected bare module, uses the
+server-owned BSP bounds and hull offset, and applies the scalar chassis helpers.
+It accepts no geometry dimensions in the command. Responses label the source
+`authored_bsp_bounds`, expose source model paths/triangle counts, and retain the
+scalar-only scope. Resource failure affects only that query.
+
+The local corpus exercises all mass-reference module selections against real
+geometry resources, including unavailable cases. It does not compare against
+`WGBspCollisionModel.getBoundingBox`, native DataSection/vector arithmetic or a
+moving rigid body. BSP-derived bounds are not asserted to be the native loader's
+exact padded bounds. Turret/gun presentation, complete vehicle collision and
+suspension contact/force integration remain unresolved boundaries.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

@@ -36,13 +36,31 @@ impl Server {
         vehicles: Option<wot_offline_server::vehicle::Catalogue>,
         physics: Option<wot_offline_server::physics::Parameters>,
     ) -> Self {
+        Self::start_full(environment, vehicles, physics, None)
+    }
+
+    fn start_full(
+        environment: Option<Environment>,
+        vehicles: Option<wot_offline_server::vehicle::Catalogue>,
+        physics: Option<wot_offline_server::physics::Parameters>,
+        geometry: Option<wot_offline_server::vehicle_geometry::GeometryCatalogue>,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
         let world = tagged_world();
         let thread = thread::spawn(move || {
-            transport::serve(listener, world, environment, vehicles, physics, stopping).unwrap()
+            transport::serve(
+                listener,
+                world,
+                environment,
+                vehicles,
+                physics,
+                geometry,
+                stopping,
+            )
+            .unwrap()
         });
         Self {
             address,
@@ -357,12 +375,62 @@ fn chassis_geometry_queries_use_mounted_mass_and_contain_invalid_geometry() {
 }
 
 #[test]
+fn authored_chassis_query_uses_server_resources_and_rejects_client_dimensions() {
+    let vehicles = wot_offline_server::vehicle::Catalogue::read(
+        include_bytes!("fixtures/bare-vehicles.json").as_slice(),
+    )
+    .unwrap();
+    let physics = wot_offline_server::physics::Parameters::read(
+        include_bytes!("fixtures/physics.json").as_slice(),
+    )
+    .unwrap();
+    let geometry = wot_offline_server::vehicle_geometry::GeometryCatalogue::read(
+        include_bytes!("fixtures/vehicle-geometry.json").as_slice(),
+    )
+    .unwrap();
+    let server = Server::start_full(None, Some(vehicles), Some(physics), Some(geometry));
+    let (mut client, welcome) = Client::connect(&server, "Authored chassis");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("vehicle_chassis_query_v1"))
+    );
+    let mut selection = json!({"vehicle":"ussr:R11_MS-1","chassis":"T-18Bis","engine":"GAZ-M1",
+        "fuel_tank":"Small","radio":"_71-TK-1","turrets":[{"turret":"T-18_mod","gun":"_37mm_Gochkins"}]});
+    client.send(json!({"type":"vehicle_chassis_query","request_id":1,"selection":selection,"geometry":{"chassis_bounds":[[-99,-99,-99],[99,99,99]]}}));
+    assert_eq!(
+        client.until(|v| v["type"] == "error")["code"],
+        "invalid_message"
+    );
+    client.send(json!({"type":"vehicle_chassis_query","request_id":1,"selection":selection}));
+    let result = client.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(result["geometry_source"], "authored_bsp_bounds");
+    assert_eq!(result["geometry"]["mass_kg"], 4759.0);
+    assert_eq!(result["geometry"]["hull"]["triangles"], 228);
+    assert_eq!(result["geometry"]["chassis"]["triangles"], 368);
+    assert_eq!(result["chassis_geometry"]["compression"], 0.88);
+    selection["engine"] = "unknown-engine".into();
+    client.send(json!({"type":"vehicle_chassis_query","request_id":2,"selection":selection}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 2)["code"],
+        "vehicle_component_not_installable"
+    );
+    client.send(json!({"type":"ping","request_id":3}));
+    assert_eq!(
+        client.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        true
+    );
+}
+
+#[test]
 fn mixed_map_resources_fail_before_accepting_a_room() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let result = transport::serve(
         listener,
         tagged_world(),
         Some(environment("13_erlenberg")),
+        None,
         None,
         None,
         Arc::new(AtomicBool::new(false)),

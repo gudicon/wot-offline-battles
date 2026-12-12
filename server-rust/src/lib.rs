@@ -8,6 +8,7 @@ pub mod projectile;
 pub mod room;
 pub mod transport;
 pub mod vehicle;
+pub mod vehicle_geometry;
 
 pub const PROTOCOL_VERSION: u32 = 6;
 pub const CLIENT_BUILD: &str = "wot-0.9.22.0.1-cn-1513";

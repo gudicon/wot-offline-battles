@@ -13,8 +13,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut inspect_environment = None;
     let mut vehicles = None;
     let mut physics = None;
+    let mut vehicle_geometry = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--vehicle-geometry" => {
+                vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
+            }
             "--physics" => physics = Some(args.next().ok_or("--physics requires a path")?),
             "--vehicles" => vehicles = Some(args.next().ok_or("--vehicles requires a path")?),
             "--bind" => bind = args.next().ok_or("--bind requires an address")?,
@@ -28,7 +32,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--bind 127.0.0.1:28783]\n\
+                    "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
                     Development protocol 6: rooms, map, vehicle and chassis scalar queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
@@ -39,7 +43,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if let Some(path) = inspect_environment {
-        if collision.is_some() || environment.is_some() || vehicles.is_some() || physics.is_some() {
+        if collision.is_some()
+            || environment.is_some()
+            || vehicles.is_some()
+            || physics.is_some()
+            || vehicle_geometry.is_some()
+        {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
         let asset = Environment::read(File::open(path)?)?;
@@ -64,6 +73,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .transpose()?;
     let world = World::read(File::open(collision)?)?;
+    let vehicle_geometry = vehicle_geometry
+        .map(|path| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(wot_offline_server::vehicle_geometry::GeometryCatalogue::read(File::open(path)?)?)
+        })
+        .transpose()?;
     let physics = physics
         .map(|path| -> Result<_, Box<dyn std::error::Error>> {
             Ok(wot_offline_server::physics::Parameters::read(File::open(
@@ -88,6 +102,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         environment,
         vehicles,
         physics,
+        vehicle_geometry,
         Arc::new(AtomicBool::new(false)),
     )?;
     Ok(())

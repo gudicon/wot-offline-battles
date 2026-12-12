@@ -418,12 +418,37 @@ to compute clearance, static compression, spring length, track length and
 hard-contact ratio. Replies explicitly mark `geometry_source: query_input`
 and scope `native_scalar_helpers`. Invalid geometry fails only that request.
 
-This is a diagnostic data contract. Dimensions are not yet loaded from verified
-vehicle collision bounds; the query does not create an authoritative vehicle,
+This is a diagnostic data contract using explicit query dimensions. The query
+does not create an authoritative vehicle,
 sample ground contacts, integrate suspension forces or implement hull aiming.
 The original default physics dictionary is preserved in the local resource for
 future configuration assembly; it is not yet applied as a complete solver
 configuration. Python is used only for extraction/audits, never by Rust at runtime.
+
+Server-owned chassis dimensions can instead be loaded from authored collision
+BSP resources:
+
+```powershell
+python -B tools/bake_vehicle_geometry_0922.py --client "$env:WOT_0922_CLIENT" --output server-rust/target/vehicle-geometry.json
+cargo test --manifest-path server-rust/Cargo.toml --test vehicle_geometry_corpus -- --ignored --nocapture
+```
+
+The optional corpus uses the existing `WOT_0922_VEHICLE_CORPUS` directory with
+the vehicle, physics and mass-reference exports. Add
+`--vehicle-geometry server-rust/target/vehicle-geometry.json` alongside
+`--vehicles` and `--physics` to advertise `vehicle_chassis_query_v1`.
+`vehicle_chassis_query` takes only `request_id` and module `selection`;
+the server resolves hull/chassis bounds and the chassis's hull-position offset,
+then computes its scalar layout. Replies mark
+`geometry_source: authored_bsp_bounds` and include source model paths and face
+counts. Extra client-supplied dimensions are rejected.
+
+The exporter computes bounds from authored BSP faces, rejects missing collision,
+placeholder models, unsupported transforms and conflicting package duplicates,
+and preserves unavailable components explicitly. Visual visibility boxes do not
+substitute for collision resources. This still does not prove the native
+loader's exact bounding-box contract, full vehicle art availability, a finite
+moving-hull collider, ground contacts or motion.
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
