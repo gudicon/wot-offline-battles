@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Export authored #1513 static BSP triangles for the Rust geometry prototype.
+
+This is not a complete gameplay map. Terrain, water, collision-mask semantics,
+and destructible lifecycle are intentionally reported as missing, not replaced
+by empty geometry or render-model proxies. Output stays local to the user.
+"""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import tempfile
+import zipfile
+
+from bake_navigation_0922 import PackageVFS, _compiled_models, _transform_0922
+from bw_primitives_geometry import _sections
+from inspect_client import inspect_client
+
+
+HEADER = struct.Struct('<8sQ')
+RECORD = struct.Struct('<9fII')
+MAX_TRIANGLES = 10_000_000
+
+
+def bsp_records(data):
+    """Keep authored material indices; they are not runtime collision flags."""
+    if len(data) < 16:
+        raise ValueError('truncated BSP header')
+    magic = struct.unpack_from('<I', data)[0]
+    if magic & 0x00FFFFFF != 0x00505342:
+        raise ValueError('invalid BSP magic')
+    version = magic >> 24
+    if version == 0:
+        count = struct.unpack_from('<I', data, 4)[0]
+        offset = 16
+        if offset + count * 40 > len(data):
+            raise ValueError('truncated BSP v0 triangles')
+    elif version == 2:
+        if len(data) < 60 or struct.unpack_from('<3I', data, 4) != (16, 40, 40):
+            raise ValueError('invalid BSP v2 ABI')
+        count, nodes, shared = struct.unpack_from('<3I', data, 16)
+        offset = 60
+        if not nodes or offset + count * 40 + shared * 4 + nodes * 40 != len(data):
+            raise ValueError('invalid BSP v2 size')
+        bounds = struct.unpack_from('<6f', data, 28)
+        if not all(math.isfinite(v) for v in bounds) or any(bounds[i] > bounds[i + 3] for i in range(3)):
+            raise ValueError('invalid BSP v2 bounds')
+    else:
+        raise ValueError('unsupported BSP version %d' % version)
+    if count > MAX_TRIANGLES:
+        raise ValueError('BSP triangle count exceeds the resource limit')
+    for index in range(count):
+        values = struct.unpack_from('<9fHH', data, offset + index * 40)
+        yield (values[:3], values[3:6], values[6:9]), values[9]
+
+
+def valid_triangle(vertices):
+    if not all(math.isfinite(v) for p in vertices for v in p):
+        return False
+    a, b, c = vertices
+    u = [b[i] - a[i] for i in range(3)]
+    v = [c[i] - a[i] for i in range(3)]
+    cross = (u[1] * v[2] - u[2] * v[1],
+             u[2] * v[0] - u[0] * v[2],
+             u[0] * v[1] - u[1] * v[0])
+    return any(value != 0.0 for value in cross)
+
+
+def export_collision(client_root, map_name, output):
+    client_root = Path(client_root).resolve()
+    if not map_name or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789_' for c in map_name):
+        raise ValueError('map must be a geometry name, not a path')
+    # Validate the actual supplied installation, rather than trusting its folder name.
+    inspection = inspect_client(client_root)
+    packages = client_root / 'res' / 'packages'
+    with zipfile.ZipFile(packages / (map_name + '.pkg')) as archive:
+        unused_world, compiled = _compiled_models(archive.read('spaces/%s/space.bin' % map_name))
+    bsmo = compiled.sections['BSMO']._data
+    bsmi = compiled.sections['BSMI']
+    strings = compiled.sections['BWST']
+    transforms = bsmi._data['transforms']
+    model_ids = list(bsmi.model_ids())
+    masks = bsmi._data['visibility_masks']
+    if len(transforms) != len(model_ids) or len(masks) != len(model_ids):
+        raise ValueError('BSMI identity/transform/visibility counts disagree')
+    output = Path(output).resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        'format': 'wot-static-collision-prototype-v1',
+        'client_build': 'wot-0.9.22.0.1-cn-1513',
+        'map': map_name,
+        'gameplay_ready': False,
+        'missing': ['terrain', 'water', 'runtime_collision_masks', 'destructible_lifecycle', 'vehicle_geometry'],
+        'triangle_count': 0,
+        'invalid_triangle_count': 0,
+        'no_authored_collision_count': 0,
+        'material_mapping_verified': False,
+        'material_indices_outside_compiled_table': 0,
+        'unresolved': [],
+        'instances': [],
+        'client_version': inspection['version'],
+    }
+    vfs = PackageVFS(str(packages))
+    cache = {}
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w+b', dir=output.parent, prefix=output.name + '.', suffix='.tmp', delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(HEADER.pack(b'WOTCOLL1', 0))
+            for instance_id, (model_id, transform, mask) in enumerate(zip(model_ids, transforms, masks)):
+                if not mask & 1:  # Compiled CTF visibility; other modes are not exported.
+                    continue
+                if model_id < 0 or model_id >= len(bsmo['models_colliders']):
+                    raise ValueError('BSMI references an invalid collider')
+                collider = bsmo['models_colliders'][model_id]
+                resource = strings.get(collider['bsp_section_name_fnv'])
+                if not resource:
+                    manifest['no_authored_collision_count'] += 1
+                    continue
+                if not resource.endswith('.primitives'):
+                    raise ValueError('unsupported collider resource: %s' % resource)
+                resource = resource[:-len('.primitives')] + '.primitives_processed'
+                if resource not in cache:
+                    try:
+                        sections = _sections(vfs.read(resource))
+                    except KeyError:
+                        cache[resource] = None
+                        manifest['unresolved'].append({'resource': resource, 'reason': 'missing_resource'})
+                    else:
+                        if 'bsp2' not in sections:
+                            cache[resource] = None
+                            manifest['unresolved'].append({'resource': resource, 'reason': 'missing_bsp2'})
+                        else:
+                            cache[resource] = list(bsp_records(sections['bsp2']))
+                records = cache[resource]
+                if records is None:
+                    continue
+                first = int(collider['bsp_material_kind_begin'])
+                last = int(collider['bsp_material_kind_end'])
+                if first < 0 or last < first or last >= len(bsmo['bsp_material_kinds']):
+                    raise ValueError('invalid collider material range')
+                materials = bsmo['bsp_material_kinds'][first:last + 1]
+                start = manifest['triangle_count']
+                for local, material in records:
+                    if material >= len(materials):
+                        # Preserve evidence. These values cannot yet be treated as
+                        # offsets into BSMO's per-model table or as runtime masks.
+                        manifest['material_indices_outside_compiled_table'] += 1
+                    transformed = tuple(_transform_0922(transform, p) for p in local)
+                    if not valid_triangle(transformed):
+                        manifest['invalid_triangle_count'] += 1
+                        continue
+                    # Validate the serialized float32 vertices as well: quantization can collapse a tiny face.
+                    record = RECORD.pack(*(v for p in transformed for v in p), instance_id, material)
+                    quantized = struct.unpack_from('<9f', record)
+                    if not valid_triangle((quantized[:3], quantized[3:6], quantized[6:9])):
+                        manifest['invalid_triangle_count'] += 1
+                        continue
+                    handle.write(record)
+                    manifest['triangle_count'] += 1
+                    if manifest['triangle_count'] > MAX_TRIANGLES:
+                        raise ValueError('map triangle count exceeds the Rust reader limit')
+                manifest['instances'].append({
+                    'id': instance_id, 'model_id': model_id, 'resource': resource,
+                    'model_type': bsmo['model_info_items'][model_id]['type'],
+                    'first_triangle': start, 'triangle_count': manifest['triangle_count'] - start,
+                    'materials': materials,
+                })
+            if not manifest['triangle_count']:
+                raise ValueError('map has no decoded authored collision triangles')
+            handle.seek(0)
+            handle.write(HEADER.pack(b'WOTCOLL1', manifest['triangle_count']))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, output)
+        temporary = None
+        # Sidecar is inspection evidence, not a gameplay completeness certificate.
+        output.with_suffix(output.suffix + '.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    finally:
+        vfs.close()
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--client', required=True)
+    parser.add_argument('--map', required=True)
+    parser.add_argument('--output', required=True)
+    args = parser.parse_args()
+    result = export_collision(args.client, args.map, args.output)
+    print(json.dumps({key: value for key, value in result.items() if key != 'instances'}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

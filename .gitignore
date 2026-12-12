@@ -19,3 +19,8 @@ deliverables/
 
 # The developer-supplied client package a source checkout reads.
 /client/
+
+# Standalone Rust server build products and locally extracted client geometry.
+/server-rust/target/
+*.wotcoll
+*.wotcoll.json

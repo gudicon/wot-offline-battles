@@ -1,0 +1,16 @@
+[package]
+name = "wot-offline-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "GPL-3.0-only"
+description = "Standalone LAN server rewrite for the pinned WoT #1513 offline client"
+
+[dependencies]
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

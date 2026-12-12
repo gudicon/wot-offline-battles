@@ -233,6 +233,67 @@ physics and frame pacing can only be judged in the Windows client.
 
 ## Build it yourself
 
+### Standalone Rust server rewrite
+
+`server-rust/` is the beginning of the standalone server rewrite. It runs
+without Python, BigWorld or a hidden game process. The existing launcher still
+uses the Python/native-worker implementation described above; the Rust server
+is **not yet a playable replacement** and deliberately uses development
+protocol 6 on a different default port, `28783`.
+
+Implemented: a TCP room for up to 30 connections, balanced teams, host handoff,
+a fixed 30 Hz simulation clock, coalesced 15 Hz snapshots, reliable projectile
+launch/terminal events, BVH-accelerated triangle queries and constant-acceleration
+point-projectile flight. Repeated request IDs cannot launch a second projectile.
+Socket writes are isolated from the simulation; a stalled peer affects only
+its own connection. This prototype has no accounts or gameplay rewards.
+
+The next required work is terrain/water and runtime collision-mask decoding,
+vehicle descriptors and dynamics, vehicle collision and armour, the existing
+combat/spotting/Bot rules, then the client and launcher adapter. None of these
+is replaced with a flat map, guessed vehicle parameters or client-owned damage.
+Only then can the hidden worker be removed from normal play. FPS improvement
+has not been measured.
+
+Build and check the Rust server with an installed Rust toolchain:
+
+```powershell
+cargo test --manifest-path server-rust/Cargo.toml --locked
+cargo build --manifest-path server-rust/Cargo.toml --release --locked
+```
+
+To inspect real authored static geometry locally, first validate the pinned
+client and export a map. The exporter also validates the supplied client:
+
+```powershell
+python -B tools/bake_collision_0922.py --client "$env:WOT_0922_CLIENT" --map 06_ensk --output server-rust/target/06_ensk.wotcoll
+server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll
+```
+
+The generated collision file and its JSON inspection sidecar are local build
+artifacts. They contain authored static BSP triangles with placement identities,
+not terrain or a complete collision world. Authored material indices are
+preserved separately from compiled material tables: their runtime mapping is
+not verified. Unresolved resources and invalid faces are counted in the sidecar;
+render meshes never substitute for missing collision. The server reports
+`gameplay_ready: false` and does not accept the existing protocol-5 mod.
+
+Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
+`launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
+and send one JSON object per line:
+
+```json
+{"type":"hello","protocol":6,"client_build":"wot-0.9.22.0.1-cn-1513","name":"Player"}
+{"type":"raycast","request_id":1,"start":[0,100,0],"end":[0,-100,0]}
+```
+
+After `hello`, request IDs must increase. Retrying a recent identical request
+returns its original acknowledgement. `launch_query` requires explicit
+`position`, `velocity`, `acceleration` vectors and `lifetime_us` (1..120000000);
+it is a geometry probe, not a vehicle shot or an ammunition transaction.
+
+### Existing Windows launcher
+
 The `Build Windows launcher` GitHub Actions workflow builds the server, client
 package and x64 launcher together and publishes the complete ZIP as one
 artifact. For a local build, use this order from the repository root:
