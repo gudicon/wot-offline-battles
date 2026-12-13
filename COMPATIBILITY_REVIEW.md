@@ -745,8 +745,19 @@ empty Vehicle helper list. Representative portable cases run in normal CI.
 All these audits run bounded original bytes with a read-only executable image,
 private synthetic state and no game process.
 
+`solver::helpers::Anchor` follows helper `0x00f98060`, reached through the
+actual Vehicle helper thunk `0x00f91010`. Disabled/unbound helpers skip numeric
+reads. Native `0x00f82de0` sums even and odd track-load lanes separately in
+float32, excluding an unmatched final lane; the helper combines those side
+sums, applies its supplied gain/offset/cap and rewrites one constraint's bounds.
+`TrackPhaseState::anchors` preserves per-Vehicle order after that Vehicle's
+chassis callback. `audit_native_helpers_0922.py` compares 512 isolated cases;
+`audit_native_track_passes_0922.py --with-anchors` additionally compares 256
+complete executor/Vehicle/TrackChassis/Anchor sequences in debug/release.
+The audit runs the actual virtual wrapper and thunk, not an injected bound write.
+
 This is complete prepared-bucket support, not a complete Vehicle/world owner.
-Anchor/Gimlet/Rail helper callbacks, selected-mode/resource composition, contact
+Gimlet/Rail helper callbacks, selected-mode/resource composition, contact
 production and the optional owner post pass remain under investigation.
 The launcher retains the existing playable implementation, Rust still reports
 `gameplay_ready: false`, and no Windows driving/FPS result is claimed.

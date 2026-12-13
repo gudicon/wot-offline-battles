@@ -647,7 +647,8 @@ dt; complete vehicle phase timing remains under review.
 `solve_constraints_without_callbacks` requires an empty callback list;
 the older two-body/surface convenience calls use the same scheduler.
 `solve_with_track_callbacks` executes reviewed report-group and TrackChassis
-grip updates between publication and main-buffer clearing. Helper callbacks and
+grip updates between publication and main-buffer clearing. Per-Vehicle Anchor
+helpers follow the chassis callback. Gimlet/Rail helper callbacks and
 complete world phase ownership remain external. Iteration underflow, exhausted
 caller-supplied work budget and numeric failures leave the whole batch unchanged,
 including callback state and row-limit changes. This is not LAN tank gameplay.
@@ -680,6 +681,10 @@ $env:WOT_0922_TRACK_PASSES_CORPUS = (Resolve-Path server-rust/target/track-passe
 cargo test --manifest-path server-rust/Cargo.toml --test constraints_corpus -- --include-ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test constraints_corpus -- --include-ignored
 ```
+
+The same composed audit accepts `--with-anchors` to exercise native Anchor
+helpers after the chassis callback. Its output uses the same corpus reader;
+point `WOT_0922_TRACK_PASSES_CORPUS` to that output to compare the full sequence.
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`

@@ -76,7 +76,7 @@ def install_track_callback(kernel,case,world,constraint_base,constraint_addresse
         write(address+0x430,[track['impulse_constant']])
         source=track['impulse_constraint']
         write(address+0x434,[0xffffffff if source is None else source,world],'I')
-    return dict(tracks=tracks,groups=groups,track_count=len(case['tracks']),group_count=len(case['groups']))
+    return dict(tracks=tracks,groups=groups,owner=owner,track_count=len(case['tracks']),group_count=len(case['groups']))
 
 
 def capture_track_callback(kernel,installation):

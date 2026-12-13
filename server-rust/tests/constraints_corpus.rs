@@ -1,5 +1,6 @@
 //! All prepared buckets against the original callback-free #1513 executor.
 use serde::Deserialize;
+use wot_offline_server::solver::helpers::Anchor;
 use wot_offline_server::{
     body::lifecycle::ForceBuffers,
     solver::{
@@ -129,6 +130,17 @@ struct CallbackInput {
     paired_mode: bool,
     brake_factors: [f32; 2],
     tracks: Vec<TrackInput>,
+    #[serde(default)]
+    anchors: Vec<AnchorInput>,
+}
+#[derive(Deserialize)]
+struct AnchorInput {
+    active: bool,
+    constraint: Option<usize>,
+    factor: f32,
+    gain: f32,
+    offset: f32,
+    cap: f32,
 }
 impl CallbackInput {
     fn rust(&self) -> TrackPhaseState {
@@ -169,6 +181,19 @@ impl CallbackInput {
                     .collect(),
             }],
             report_sums: vec![0.; self.groups.len()],
+            anchors: vec![
+                self.anchors
+                    .iter()
+                    .map(|a| Anchor {
+                        active: a.active,
+                        constraint: a.constraint,
+                        factor: a.factor,
+                        gain: a.gain,
+                        offset: a.offset,
+                        cap: a.cap,
+                    })
+                    .collect(),
+            ],
             track_loads: vec![vec![0.; self.tracks.len()]],
         }
     }
@@ -373,4 +398,8 @@ fn native_vehicle_track_passes() {
 #[test]
 fn included_native_vehicle_track_passes() {
     check(serde_json::from_slice(include_bytes!("fixtures/track-passes-golden.json")).unwrap());
+}
+#[test]
+fn included_native_vehicle_anchor_passes() {
+    check(serde_json::from_slice(include_bytes!("fixtures/anchor-passes-golden.json")).unwrap());
 }

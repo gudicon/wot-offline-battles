@@ -11,6 +11,7 @@ from pathlib import Path
 
 from audit_native_callbacks_0922 import CALLBACK_RANGES, NativeCallbacks
 from audit_native_constraints_0922 import NativeConstraints
+from audit_native_helpers_0922 import HELPER_RANGES
 from inspect_client import inspect_client
 
 
@@ -20,11 +21,12 @@ def main():
     parser.add_argument('--constraints', type=Path, required=True)
     parser.add_argument('--callbacks', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--with-anchors',action='store_true')
     args = parser.parse_args()
     inspect_client(args.client)
     validation = NativeCallbacks(args.client)
     del validation
-    kernel = NativeConstraints(args.client, [*CALLBACK_RANGES, (0xf893ea, 0xf893f0)])
+    kernel = NativeConstraints(args.client, [*CALLBACK_RANGES,*HELPER_RANGES])
     constraints = json.loads(args.constraints.read_text(encoding='utf-8'))
     callbacks = json.loads(args.callbacks.read_text(encoding='utf-8'))
     if constraints['format'] != 'wot-constraints-reference-v1' or callbacks['format'] != 'wot-track-callback-reference-v1':
@@ -45,6 +47,9 @@ def main():
             if item['impulse_constraint'] is not None:
                 item['impulse_constraint'] = eligible[j]
         case['track_callback'] = track
+        if args.with_anchors:
+            track['anchors']=[dict(active=i%7!=0,constraint=eligible[0] if i%11 else None,
+                factor=0.5+(i%5),gain=0.2+(i%3),offset=0.1,cap=1.5)]
         cases.append(dict(input=case, **kernel.solve(case)))
     args.output.write_text(json.dumps(dict(format='wot-track-passes-reference-v1', cases=cases),
                                      allow_nan=False), encoding='utf-8')

@@ -68,6 +68,9 @@ class NativeConstraints(NativePasses):
             from audit_native_callbacks_0922 import install_track_callback
             installation = install_track_callback(self, case['track_callback'], WORLD,
                                                   self.constraint_base, addresses)
+            if case['track_callback'].get('anchors'):
+                from audit_native_helpers_0922 import install_anchor_helpers
+                install_anchor_helpers(self,case['track_callback']['anchors'],WORLD,installation)
         self.uc.reg_write(self.reg.UC_X86_REG_ESP, STACK)
         self.uc.reg_write(self.reg.UC_X86_REG_ECX, WORLD)
         self.run(SOLVE)

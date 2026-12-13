@@ -3,6 +3,7 @@
 //! contacts or run stock vehicle callbacks.
 use super::callbacks::{ReportGroup, TrackChassis, report_sums};
 use super::friction::{PairFrictionRow, SurfaceFrictionRow};
+use super::helpers::Anchor;
 use super::split::{SplitRow, SplitSurfaceRow};
 use super::surface::SurfaceRow;
 use super::{BodyAccumulator, Error, Limits, Row};
@@ -124,18 +125,30 @@ pub struct TrackPhaseState {
     pub chassis: Vec<TrackChassis>,
     pub report_sums: Vec<f32>,
     pub track_loads: Vec<Vec<f32>>,
+    /// Per-Vehicle Anchor helper list, after that Vehicle's TrackChassis callback.
+    pub anchors: Vec<Vec<Anchor>>,
 }
 
 impl TrackPhaseState {
     fn intermediate(&mut self, caches: &[f32], rows: &mut [ConstraintRow]) -> Result<(), Error> {
+        if self.anchors.len() != self.chassis.len() {
+            return Err(Error::InvalidBody);
+        }
         self.report_sums = report_sums(&self.groups, caches)?;
         let mut loads = Vec::with_capacity(self.chassis.len());
-        for chassis in &self.chassis {
+        for (index, chassis) in self.chassis.iter().enumerate() {
             let result = chassis.evaluate(&self.groups, caches)?;
             for update in result.limits {
                 rows.get_mut(update.constraint)
                     .ok_or(Error::InvalidConstraint)?
                     .set_limits(update.lower, update.upper)?;
+            }
+            for anchor in self.anchors.get(index).into_iter().flatten() {
+                if let Some(update) = anchor.evaluate(&result.track_loads)? {
+                    rows.get_mut(update.constraint)
+                        .ok_or(Error::InvalidConstraint)?
+                        .set_limits(update.lower, update.upper)?;
+                }
             }
             loads.push(result.track_loads);
         }
@@ -513,6 +526,7 @@ mod tests {
                     lateral_constraint: 1,
                 }],
             }],
+            anchors: vec![vec![]],
             report_sums: vec![99.],
             track_loads: vec![vec![99.]],
         }

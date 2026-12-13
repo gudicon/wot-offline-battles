@@ -242,10 +242,11 @@ temporary output and diff it before replacing tracked catalogs.
   cache ownership and complete world phase ownership are still missing.
 - Friction and type-2 preparation/sweeps are in `solver/friction.rs` and
   `solver/split.rs`; `solver/callbacks.rs` covers report groups and TrackChassis
-  grip updates. The composed native oracle uses actual Vehicle dispatch with
-  an explicitly empty helper list. Preserve frozen friction limits and the
+  grip updates; `solver/helpers.rs` adds the Anchor helper. The composed native
+  oracle uses actual Vehicle dispatch with an explicitly empty helper list or
+  `--with-anchors`. Preserve frozen friction limits and the
   two-body split executor's zero-feedback behavior.
-- Next physics work: Anchor/Gimlet/Rail helpers, selected-mode/resource
+- Next physics work: Gimlet/Rail helpers, selected-mode/resource
   assembly, contact production and complete world phase ownership, including
   the optional additional solver pass.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
