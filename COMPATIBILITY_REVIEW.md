@@ -614,6 +614,36 @@ or body-buffer change. Full world scheduling still needs one-body constraints,
 friction, type-2 split passes, the actual intermediate callbacks and vehicle
 contact/resource production. No new LAN capability or FPS claim is made.
 
+## Standalone Rust prepared one-body surface rows
+
+`solver::surface::SurfaceRow` implements the bounded one-body main-correction
+kernel at `0x00f73ca0..0x00f73d33` in the `world+0x40` bucket. It consumes an
+already prepared row and a registered body; it does not create contacts,
+prepare coefficients, seed warm starts or extend `PassSettings` scheduling.
+The six physical coefficients occupy row `+0x00..+0x14`, RHS is `+0x18`,
+feedback is `+0x1c`, response starts at `+0x30`, bounds at `+0x60`, cached
+impulse at `+0x88`, and the body index at `+0x90`.
+
+The native eight-lane projection uses `[linear.xyz, angular.xyz, 1, impulse]`.
+Four products from the second group are added to the first group before the
+SHUFPS `0x4e`/`0xb1` reduction. Folding RHS and feedback into the two-body
+kernel's scalar expression changes rounding. Bounds use MAXSS then MINSS,
+choosing the second operand on equality, including signed zero. Delta impulse
+updates only the selected body's six main-correction lanes. Body padding is
+not a physical input. Rust rejects invalid indices, nonfinite arithmetic and
+inverted bounds transactionally rather than publishing invalid body state.
+
+`tools/audit_native_surface_0922.py` checks the exact client, instruction
+anchors and the packed-one constant at `0x014b0590`, then executes only this
+kernel in bounded x86 emulation with read-only executable memory and private
+scratch state. Its 1028 cases each execute four consecutive sweeps; all six
+body lanes and cached impulse match by exact bits in Rust debug and release.
+Sixteen representative cases are included in normal CI, including all four
+signed-zero bound combinations. Unit tests also cover unchanged unrelated
+bodies, cache continuity and rollback after invalid input or overflow. This
+does not establish contact production, complete world phases or Windows
+vehicle behavior; `gameplay_ready` remains false.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

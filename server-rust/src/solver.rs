@@ -1,11 +1,13 @@
-//! #1513 two-body prepared-row impulse sweeps, not a complete world solver.
+//! #1513 prepared-row impulse sweeps, not a complete world solver.
 //!
 //! The prepare module covers reviewed type-0/type-1 row construction. Body
 //! registration arithmetic is in body. Full warm-start lifecycle, split-position
 //! passes and pose integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
+//! Surface rows have a separate one-body kernel; pass scheduling is two-body only.
 pub mod passes;
 pub mod prepare;
+pub mod surface;
 
 /// Native linear/angular acceleration corrections. The body motion arithmetic
 /// multiplies these by dt; these are not world velocities or poses.

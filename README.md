@@ -605,6 +605,19 @@ cargo test --manifest-path server-rust/Cargo.toml --test lifecycle_corpus -- --i
 cargo test --manifest-path server-rust/Cargo.toml --release --test lifecycle_corpus -- --ignored
 ```
 
+`solver::surface::SurfaceRow` provides the reviewed prepared one-body bounded
+row update for static-surface constraints. It preserves the native eight-lane
+projection and clamp order, with exact-bit native-emulation coverage. Contact
+production, row preparation and integration into the world pass schedule remain
+external; this kernel does not make the standalone server gameplay-ready.
+
+```powershell
+python tools/audit_native_surface_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/surface-references.json
+$env:WOT_0922_SURFACE_CORPUS = (Resolve-Path server-rust/target/surface-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test surface_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test surface_corpus -- --include-ignored
+```
+
 `solver::passes::PassSettings` adds the callback-free two-body pass sequence.
 It selects solver dt with the native `0.0001` minimum, takes explicit first/total
 iteration counts and computes `second=max(total-first,2)`. Each pass processes
