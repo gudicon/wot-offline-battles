@@ -235,9 +235,11 @@ temporary output and diff it before replacing tracked catalogs.
   `server-rust/src/body/lifecycle.rs` and their canonical evidence in
   `COMPATIBILITY_REVIEW.md` before continuing.
 - Prepared one-body/static-surface sweeps are in `solver/surface.rs`; their
-  native oracle is `tools/audit_native_surface_0922.py`. Contact preparation,
-  warm seeding and inclusion in the world pass schedule are still missing.
-- Next physics work: one-body/static-surface preparation and scheduling, friction and type-2
+  native oracle is `tools/audit_native_surface_0922.py`. Type-0/type-1
+  preparation and cached seeding use `SurfaceConstraint::prepare`, with oracle
+  `tools/audit_native_surface_prepare_0922.py`. Contact production, cross-frame
+  cache ownership and inclusion in the world pass schedule are still missing.
+- Next physics work: one-body/static-surface scheduling, friction and type-2
   split rows, actual intermediate callbacks, and complete world phase ownership.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
   Keep `gameplay_ready: false`; the installed launcher retains its existing

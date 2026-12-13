@@ -607,15 +607,30 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test lifecycle_cor
 
 `solver::surface::SurfaceRow` provides the reviewed prepared one-body bounded
 row update for static-surface constraints. It preserves the native eight-lane
-projection and clamp order, with exact-bit native-emulation coverage. Contact
-production, row preparation and integration into the world pass schedule remain
-external; this kernel does not make the standalone server gameplay-ready.
+projection and clamp order, with exact-bit native-emulation coverage.
+`SurfaceConstraint::prepare` supplies type-0/type-1 coefficients and cached
+impulse seeding using the reviewed D3DX transform profile, scalar diagonal sum
+and ordinary division. It takes explicit native-frame body properties and
+registered free-motion terms. Contact production, cross-frame cache ownership
+and integration into the world pass schedule remain external; these kernels
+do not make the standalone server gameplay-ready.
 
 ```powershell
 python tools/audit_native_surface_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/surface-references.json
 $env:WOT_0922_SURFACE_CORPUS = (Resolve-Path server-rust/target/surface-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test surface_corpus -- --include-ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test surface_corpus -- --include-ignored
+```
+
+Preparation can be audited with the owned x86 math helper described above.
+This validates the selected installed D3DX profile, not the stock game's loaded
+module or driving behavior; the Rust server itself does not load D3DX.
+
+```powershell
+python tools/audit_native_surface_prepare_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/surface-prepare-references.json
+$env:WOT_0922_SURFACE_PREPARE_CORPUS = (Resolve-Path server-rust/target/surface-prepare-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test surface_prepare_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test surface_prepare_corpus -- --include-ignored
 ```
 
 `solver::passes::PassSettings` adds the callback-free two-body pass sequence.

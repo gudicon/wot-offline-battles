@@ -644,6 +644,42 @@ bodies, cache continuity and rollback after invalid input or overflow. This
 does not establish contact production, complete world phases or Windows
 vehicle behavior; `gameplay_ready` remains false.
 
+`SurfaceConstraint::prepare` now follows `0x00f72770..0x00f72c00` for type 0
+and type 1. It takes one already registered body, an axis and one world-space
+anchor in the native physics frame, explicit softness/inverse dt/bounds and a
+cached impulse. The linear Jacobian is `-axis`; the angular Jacobian is
+`axis cross (anchor-center)`. Linear response is inverse mass times Jacobian.
+Angular response calls the existing reviewed `orientation::transform_normal`
+profile, using the native row-major inverse inertia. No DLL loads in Rust.
+
+This producer differs from two-body preparation: its diagonal is a sequential
+six-term scalar dot, starting with Y plus X, then Z and the angular terms.
+It adds `softness*inverse_dt`, uses ordinary scalar `1/diagonal` when absolute
+diagonal exceeds float32 `0.0001`, and otherwise selects positive zero.
+It does not use RCPPS or a SIMD dot reduction. Free-motion projection follows
+the same scalar order and is negated. Type 1 adds the position-bias term only
+when absolute error strictly exceeds absolute deadzone. Type 2 is not accepted.
+Cached response is added to the selected body's six main lanes even when the
+diagonal threshold disables solving; registration/reset and exactly-once
+preparation remain caller responsibilities. Invalid arithmetic, properties or
+bounds fail without publishing any warm-start contribution.
+
+`tools/audit_native_surface_prepare_0922.py` executes the original preparation
+prefix/suffix and four original one-body sweeps in fenced read-only-image x86
+emulation. Registration is preseeded; allocation is fenced out. The transform
+call at `0x00f729a0` is bound through thunk `0x011c3c06`/IAT `0x0149214c` to
+`D3DXVec3TransformNormal`. Only that call runs in the owned system-D3DX helper,
+validated against the previously reviewed x86 9.29.952.3111 dispatch profile.
+All 522 preparations compare six coefficients, six responses, RHS/feedback,
+cached impulse and six seeded lanes by exact bits, then compare all six lanes
+and impulse after each of four sweeps, in debug/release. Fourteen representative
+cases run in normal CI. Coverage includes threshold neighbors, zero diagonal,
+negative diagonal, strict deadzone, nonzero inertia coupling and cached impulse.
+Four additional unit tests cover preparation/sweep composition, scalar division,
+selected-body ownership, disabled-row seeding and transactional early/late
+failures. This is installed-math-profile evidence, not stock-game dispatch,
+contact generation, full world scheduling or native Windows driving acceptance.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513
