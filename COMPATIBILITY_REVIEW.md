@@ -786,8 +786,45 @@ body buffers, reports and track loads. Thirty-two isolated and four composed
 cases run in normal CI. Unit tests include rollback of earlier chassis/Anchor
 bound changes when a later Gimlet fails.
 
+`solver::rail::Rail` follows `0x00f983e0..0x00f9860d`, reached through helper
+thunk `0x00f91030` after Gimlet. It uses the Vehicle's `+0x31c` scalar and two
+explicit runtime globals for its reverse blend. The control byte-`+0xd` fold
+guards material lookup. Native `0x00f96860` maps configured material records of
+stride `0x78`: category 3 selects `+0`, 2 selects `+0x28`, and other categories
+select `+0x50`. Invalid mapped indices select configured record zero; Rust
+reports a missing record zero rather than manufacturing coefficients.
+
+Rail uses a float32 Y+X+Z projection, unlike Gimlet's widened x87 projection.
+Its material interpolation preserves COMISS/CMOVBE's unordered behavior: a
+zero-span `0/0` selects the upper normalized endpoint. Intermediate division
+infinities/NaNs that the native clamp consumes are not rejected prematurely.
+The fixed branch and disabled-control branch do not require unused numeric
+material/projection inputs. All final published limits must remain finite and
+ordered; missing required material data is an explicit local failure.
+
+The composed audit exposed a producer/consumer gap in the earlier callback
+model: TrackChassis writes native track factors `+0x38c/+0x390` as well as row
+bounds. Rail then sums the CURRENT `+0x390` values. `Track::friction` and
+`TrackCallbackResult::track_friction` now retain both factors; active tracks
+replace them and inactive tracks preserve them. The phase commits those writes
+before Rail evaluates. Callback errors roll back these fields together with
+reports, helper state, row limits/caches and body buffers. Replaying Rail against
+its pre-callback input array is not equivalent to the native helper sequence.
+
+`audit_native_rail_0922.py` executes original Rail and material-selection code
+for 780 cases. Only the two runtime-global float MOV reads and the selected
+material-ID mapping MOV read are supplied at their exact instruction boundaries;
+the executable remains read-only and all table/track/owner state is private.
+This proves arithmetic around supplied runtime state, not those globals' or
+the material map's production. `audit_native_track_passes_0922.py --with-anchors
+--gimlets <corpus> --rails <corpus>` additionally checks 256 full native
+solver/Vehicle/TrackChassis/Anchor/Gimlet/Rail sequences, including stored track
+factors. Both corpora match exact bits in Rust debug/release; 28 isolated and
+four composed cases run normally in CI. The isolated TrackChassis audit now
+also compares factor writes and preservation of inactive tracks.
+
 This is complete prepared-bucket support, not a complete Vehicle/world owner.
-Rail helper callbacks, selected-mode/resource composition, contact
+Selected-mode/resource composition, runtime global/material-map production, contact
 production and the optional owner post pass remain under investigation.
 The launcher retains the existing playable implementation, Rust still reports
 `gameplay_ready: false`, and no Windows driving/FPS result is claimed.

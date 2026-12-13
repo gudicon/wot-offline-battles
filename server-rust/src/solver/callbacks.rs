@@ -32,6 +32,9 @@ impl ImpulseSource {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
+    /// Persisted native +0x38c/+0x390 values. Active tracks replace both;
+    /// inactive tracks retain them for later consumers such as Rail.
+    pub friction: [f32; 2],
     /// Track +0x3b4, resolved against the world's report-group array.
     pub report_group: usize,
     pub active: bool,
@@ -77,6 +80,7 @@ pub struct LimitUpdate {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrackCallbackResult {
+    pub track_friction: Vec<[f32; 2]>,
     /// Values copied from report groups to track +0x3a0, including inactive tracks.
     pub track_loads: Vec<f32>,
     /// Longitudinal then lateral for each active track in native order.
@@ -111,7 +115,7 @@ fn minss(a: f32, b: f32) -> f32 {
 }
 
 impl TrackChassis {
-    /// Compute the actual reviewed TrackChassis callback's row-limit writes.
+    /// Compute the reviewed TrackChassis callback's stored factors and row limits.
     /// The phase owner applies these actions transactionally before clearing body
     /// main buffers and entering the second phase. All indices refer to published
     /// constraint identity, not a bucket's transient position.
@@ -122,6 +126,7 @@ impl TrackChassis {
     ) -> Result<TrackCallbackResult, Error> {
         let sums = report_sums(groups, caches)?;
         let mut result = TrackCallbackResult {
+            track_friction: self.tracks.iter().map(|t| t.friction).collect(),
             track_loads: Vec::new(),
             limits: Vec::new(),
         };
@@ -180,6 +185,7 @@ impl TrackChassis {
             if long_bound < 0. || side_bound < 0. {
                 return Err(Error::InvalidLimits);
             }
+            result.track_friction[i] = [longitudinal, lateral];
             result.limits.push(LimitUpdate {
                 constraint: track.longitudinal_constraint,
                 lower: -long_bound,
@@ -198,6 +204,16 @@ impl TrackChassis {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn active_tracks_publish_factors_and_inactive_tracks_retain_previous_values() {
+        let mut c = chassis();
+        c.tracks[0].active = false;
+        c.tracks[0].friction = [7., 11.];
+        let result = c.evaluate(&groups(), &[1., 2.]).unwrap();
+        assert_eq!(result.track_friction[0], [7., 11.]);
+        assert_ne!(result.track_friction[1], [0.; 2]);
+        assert_eq!(result.track_loads, [1., 2.]);
+    }
     fn chassis() -> TrackChassis {
         TrackChassis {
             owner_mode_0: 20.,
@@ -212,6 +228,7 @@ mod tests {
             brake_factors: [0.5, 2.],
             tracks: (0..2)
                 .map(|i| Track {
+                    friction: [0.; 2],
                     report_group: i,
                     active: true,
                     impulse: ImpulseSource::Constraint(i),

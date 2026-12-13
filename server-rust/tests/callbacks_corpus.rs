@@ -6,6 +6,8 @@ use wot_offline_server::solver::callbacks::{
 
 #[derive(Deserialize)]
 struct TrackInput {
+    #[serde(default)]
+    initial_friction: [f32; 2],
     report_group: usize,
     active: bool,
     impulse_constraint: Option<usize>,
@@ -32,6 +34,7 @@ struct Input {
 }
 #[derive(Deserialize)]
 struct Case {
+    friction_bits: Option<Vec<[u32; 2]>>,
     input: Input,
     report_bits: Vec<u32>,
     load_bits: Vec<u32>,
@@ -69,6 +72,7 @@ fn check(references: References) {
                 .into_iter()
                 .enumerate()
                 .map(|(i, t)| Track {
+                    friction: t.initial_friction,
                     report_group: t.report_group,
                     active: t.active,
                     impulse: t.impulse_constraint.map_or(
@@ -93,6 +97,17 @@ fn check(references: References) {
             "reports {index}"
         );
         let result = chassis.evaluate(&groups, &input.caches).unwrap();
+        if let Some(expected) = case.friction_bits {
+            assert_eq!(
+                result
+                    .track_friction
+                    .iter()
+                    .map(|v| v.map(f32::to_bits))
+                    .collect::<Vec<_>>(),
+                expected,
+                "friction {index}"
+            );
+        }
         assert_eq!(
             result
                 .track_loads

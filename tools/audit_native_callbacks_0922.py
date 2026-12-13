@@ -70,6 +70,7 @@ def install_track_callback(kernel,case,world,constraint_base,constraint_addresse
         address=tracks+i*0x4b4
         write(address+0x348,[track['factor_index']],'I')
         write(address+0x394,[track['longitudinal_scale'],track['lateral_scale']])
+        write(address+0x38c,track.get('initial_friction',[0.,0.]))
         write(address+0x3b4,[track['report_group']],'I')
         u.mem_write(address+0x3c8,bytes([track['active']]))
         write(address+0x428,[track.get('longitudinal_constraint',i*2),track.get('lateral_constraint',i*2+1)],'I')
@@ -81,6 +82,7 @@ def install_track_callback(kernel,case,world,constraint_base,constraint_addresse
 
 def capture_track_callback(kernel,installation):
     return dict(load_bits=[kernel.words(installation['tracks']+i*0x4b4+0x3a0,1)[0] for i in range(installation['track_count'])],
+        friction_bits=[kernel.words(installation['tracks']+i*0x4b4+0x38c,2) for i in range(installation['track_count'])],
         report_bits=[kernel.words(installation['groups']+i*0x14+0x10,1)[0] for i in range(installation['group_count'])])
 
 
@@ -140,6 +142,7 @@ class NativeCallbacks(NativeSolver):
             address=TRACKS+i*0x4b4
             self.write(address+0x348,[track['factor_index']],'I')
             self.write(address+0x394,[track['longitudinal_scale'],track['lateral_scale']])
+            self.write(address+0x38c,track.get('initial_friction',[0.,0.]))
             self.write(address+0x3b4,[track['report_group']],'I')
             u.mem_write(address+0x3c8,bytes([track['active']]))
             self.write(address+0x428,[i*2,i*2+1],'I')
@@ -154,6 +157,7 @@ class NativeCallbacks(NativeSolver):
         self.write(STACK,[0],'I');u.reg_write(r.UC_X86_REG_ECX,CHASSIS)
         self.run(CALLBACK)
         return dict(report_bits=[self.words(GROUPS+i*0x14+0x10,1)[0] for i in range(len(case['groups']))],
+            friction_bits=[self.words(TRACKS+i*0x4b4+0x38c,2) for i in range(len(case['tracks']))],
             load_bits=[self.words(TRACKS+i*0x4b4+0x3a0,1)[0] for i in range(len(case['tracks']))],
             limit_bits=[self.words(ROWS+i*0x9c+0x60,2) for i in range(len(case['tracks'])*2)])
 
@@ -167,6 +171,7 @@ def main():
         tracks=[dict(report_group=j,active=(i+j)%5!=0,impulse_constraint=None if i%3==0 else 4+j,
             impulse_constant=rng.uniform(-100,100),factor_index=j,
             longitudinal_scale=rng.uniform(.01,3),lateral_scale=rng.uniform(.01,3)) for j in range(2)]
+        for j,track in enumerate(tracks):track['initial_friction']=[.125*(i+1),.25*(j+1)]
         case=dict(caches=[rng.uniform(-100,100) for _ in range(6)],groups=[[0,2,0],[1,3],[]],
             owner_mode_0=rng.uniform(1,80),owner_mode_4=rng.uniform(.1,2),load_divisor=[1,2,3,0xffffffff][i%4],
             impulse_cap_scale=3.,impulse_gain=rng.uniform(.1,2),load_gain=rng.uniform(.01,1),

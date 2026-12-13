@@ -74,6 +74,9 @@ class NativeConstraints(NativePasses):
             if case['track_callback'].get('gimlets'):
                 from audit_native_gimlet_0922 import install_gimlet_helpers
                 install_gimlet_helpers(self,case['track_callback']['gimlets'],installation)
+            if case['track_callback'].get('rail') is not None:
+                from audit_native_rail_0922 import install_rail_helper
+                install_rail_helper(self,case['track_callback']['rail'],installation)
         self.uc.reg_write(self.reg.UC_X86_REG_ESP, STACK)
         self.uc.reg_write(self.reg.UC_X86_REG_ECX, WORLD)
         self.run(SOLVE)

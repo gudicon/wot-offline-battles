@@ -1,10 +1,11 @@
 //! Reviewed prepared-row buckets of native 0x00f73c20.
 //! Prepared rows/seeded accumulators are supplied; this does not generate
-//! contacts or run stock vehicle callbacks.
+//! contacts or implement complete native world ownership.
 use super::callbacks::{ReportGroup, TrackChassis, report_sums};
 use super::friction::{PairFrictionRow, SurfaceFrictionRow};
 use super::gimlet::Gimlet;
 use super::helpers::Anchor;
+use super::rail::Rail;
 use super::split::{SplitRow, SplitSurfaceRow};
 use super::surface::SurfaceRow;
 use super::{BodyAccumulator, Error, Limits, Row};
@@ -130,17 +131,25 @@ pub struct TrackPhaseState {
     pub anchors: Vec<Vec<Anchor>>,
     /// Per-Vehicle Gimlet helpers, after the Anchor helpers in native order.
     pub gimlets: Vec<Option<Gimlet>>,
+    /// Per-Vehicle Rail helper, after Gimlet in the native helper list.
+    pub rails: Vec<Option<Rail>>,
 }
 
 impl TrackPhaseState {
     fn intermediate(&mut self, caches: &[f32], rows: &mut [ConstraintRow]) -> Result<(), Error> {
-        if self.anchors.len() != self.chassis.len() || self.gimlets.len() != self.chassis.len() {
+        if self.anchors.len() != self.chassis.len()
+            || self.gimlets.len() != self.chassis.len()
+            || self.rails.len() != self.chassis.len()
+        {
             return Err(Error::InvalidBody);
         }
         self.report_sums = report_sums(&self.groups, caches)?;
         let mut loads = Vec::with_capacity(self.chassis.len());
-        for (index, chassis) in self.chassis.iter().enumerate() {
+        for (index, chassis) in self.chassis.iter_mut().enumerate() {
             let result = chassis.evaluate(&self.groups, caches)?;
+            for (track, friction) in chassis.tracks.iter_mut().zip(&result.track_friction) {
+                track.friction = *friction;
+            }
             for update in result.limits {
                 rows.get_mut(update.constraint)
                     .ok_or(Error::InvalidConstraint)?
@@ -159,6 +168,16 @@ impl TrackPhaseState {
                         .ok_or(Error::InvalidConstraint)?
                         .set_limits(update.lower, update.upper)?;
                 }
+            }
+            if let Some(rail) = &mut self.rails[index] {
+                if rail.track_values.len() != result.track_loads.len() {
+                    return Err(Error::InvalidBody);
+                }
+                rail.track_values = result.track_friction.iter().map(|v| v[1]).collect();
+                let update = rail.evaluate()?;
+                rows.get_mut(update.constraint)
+                    .ok_or(Error::InvalidConstraint)?
+                    .set_limits(update.lower, update.upper)?;
             }
             loads.push(result.track_loads);
         }
@@ -526,6 +545,7 @@ mod tests {
                 paired_mode: false,
                 brake_factors: [1.; 2],
                 tracks: vec![Track {
+                    friction: [0.; 2],
                     report_group: 0,
                     active: true,
                     impulse: ImpulseSource::Constant(1.),
@@ -538,6 +558,7 @@ mod tests {
             }],
             anchors: vec![vec![]],
             gimlets: vec![None],
+            rails: vec![None],
             report_sums: vec![99.],
             track_loads: vec![vec![99.]],
         }
@@ -576,6 +597,81 @@ mod tests {
         assert_eq!(split, [correction(3.)]);
         assert_eq!(buffers[0].main, correction(0.));
         assert_eq!(buffers[0].split, correction(3.));
+    }
+    #[test]
+    fn rail_consumes_newly_published_track_friction_and_failure_preserves_it() {
+        use super::super::rail::RailMaterial;
+        let mut rows = [
+            ConstraintRow::Surface(surface(10., 0.)),
+            ConstraintRow::Surface(surface(10., 0.)),
+        ];
+        let mut phase = track_phase();
+        phase.chassis[0].tracks[0].friction = [7., 10.];
+        phase.rails[0] = Some(Rail {
+            constraint: 1,
+            blend_start: 0.,
+            blend_end: 1.,
+            vehicle_scalar_31c: 0.,
+            vehicle_word_04: 1,
+            vehicle_flag_20: false,
+            vehicle_flag_610: false,
+            projection_vector: [0.; 3],
+            projection_axis: [0.; 3],
+            owner_mode_44: 1.,
+            helper_factor_10: 1.,
+            material: Some(RailMaterial {
+                start: 0.,
+                first: 0.,
+                end: 1.,
+                last: 0.,
+                fixed: 2.,
+            }),
+            control_bits: vec![true],
+            track_values: vec![10.],
+        });
+        let original_phase = phase.clone();
+        let mut main = [correction(0.)];
+        let mut split = [correction(3.)];
+        let mut buffers = [ForceBuffers::default()];
+        PassSettings::from_owner(0.02, 1, 3)
+            .unwrap()
+            .solve_with_track_callbacks(
+                &mut rows,
+                &mut main,
+                &mut split,
+                &mut buffers,
+                &mut phase,
+                6,
+            )
+            .unwrap();
+        assert_eq!(phase.chassis[0].tracks[0].friction, [1., 1.]);
+        assert_eq!(phase.rails[0].as_ref().unwrap().track_values, [1.]);
+        assert_eq!(rows[1].impulse(), 2.);
+        let mut failed = original_phase;
+        failed.rails[0].as_mut().unwrap().material = None;
+        let expected = failed.clone();
+        let original_rows = format!("{rows:?}");
+        let original_main = main;
+        let original_split = split;
+        let original_buffers = buffers.clone();
+        assert_eq!(
+            PassSettings::from_owner(0.02, 1, 3)
+                .unwrap()
+                .solve_with_track_callbacks(
+                    &mut rows,
+                    &mut main,
+                    &mut split,
+                    &mut buffers,
+                    &mut failed,
+                    6
+                ),
+            Err(Error::MissingMaterial)
+        );
+        assert_eq!(failed, expected);
+        assert_eq!(format!("{rows:?}"), original_rows);
+        assert_eq!(main, original_main);
+        assert_eq!(split, original_split);
+        assert_eq!(buffers, original_buffers);
     }
     #[test]
     fn skipped_callback_preserves_track_loads_and_failure_rolls_back_phase_state() {

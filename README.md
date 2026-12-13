@@ -648,9 +648,10 @@ dt; complete vehicle phase timing remains under review.
 the older two-body/surface convenience calls use the same scheduler.
 `solve_with_track_callbacks` executes reviewed report-group and TrackChassis
 grip updates between publication and main-buffer clearing. Per-Vehicle Anchor
-helpers follow the chassis callback; the reviewed Gimlet callback follows Anchor.
-Rail helper callbacks and
-complete world phase ownership remain external. Iteration underflow, exhausted
+helpers follow the chassis callback; Gimlet and Rail follow in native order.
+Stored track friction factors flow from TrackChassis into Rail in that same
+phase. Complete resource/control/global production and world phase ownership
+remain external. Iteration underflow, exhausted
 caller-supplied work budget and numeric failures leave the whole batch unchanged,
 including callback state and row-limit changes. This is not LAN tank gameplay.
 
@@ -701,6 +702,20 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test gimlet_corpus
 
 Add `--gimlets server-rust/target/gimlet-references.json` to the composed audit
 command above to execute the actual Vehicle Gimlet helper thunk as well.
+
+Rail material selection and callback arithmetic have a separate optional audit:
+
+```powershell
+python -B tools/audit_native_rail_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/rail-references.json
+$env:WOT_0922_RAIL_CORPUS = (Resolve-Path server-rust/target/rail-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test rail_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test rail_corpus -- --include-ignored
+```
+
+Add `--rails server-rust/target/rail-references.json` to the composed audit to
+exercise Rail after Gimlet, including the updated friction fields. This audit
+supplies mutable global reads at exact MOV boundaries; it does not claim the
+production of those runtime globals or a complete material catalogue.
 
 `modes::build_configurations` reproduces the client's independent mode copies
 and recursive mapping overrides on explicit JSON-shaped configuration input.

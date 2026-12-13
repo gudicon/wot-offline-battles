@@ -11,6 +11,7 @@ pub mod gimlet;
 pub mod helpers;
 pub mod passes;
 pub mod prepare;
+pub mod rail;
 pub mod split;
 pub mod surface;
 
@@ -142,6 +143,7 @@ pub struct Row {
 pub enum Error {
     InvalidBody,
     InvalidConstraint,
+    MissingMaterial,
     SameBody,
     InvalidLimits,
     NonFiniteInput,

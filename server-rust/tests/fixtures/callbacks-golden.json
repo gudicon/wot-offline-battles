@@ -44,7 +44,11 @@
             "impulse_constant": 9.136145886429304,
             "factor_index": 0,
             "longitudinal_scale": 0.9025167192175123,
-            "lateral_scale": 0.3170076950526626
+            "lateral_scale": 0.3170076950526626,
+            "initial_friction": [
+              0.125,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -53,7 +57,11 @@
             "impulse_constant": -33.184636869502796,
             "factor_index": 1,
             "longitudinal_scale": 1.6758632276229304,
-            "lateral_scale": 2.2778251374091982
+            "lateral_scale": 2.2778251374091982,
+            "initial_friction": [
+              0.125,
+              0.5
+            ]
           }
         ]
       },
@@ -61,6 +69,16 @@
         1117323352,
         1121616863,
         0
+      ],
+      "friction_bits": [
+        [
+          1040187392,
+          1048576000
+        ],
+        [
+          1106019307,
+          1106019307
+        ]
       ],
       "load_bits": [
         1117323352,
@@ -128,7 +146,11 @@
             "impulse_constant": 83.89271041908003,
             "factor_index": 0,
             "longitudinal_scale": 0.7810861955340318,
-            "lateral_scale": 1.2597073778586232
+            "lateral_scale": 1.2597073778586232,
+            "initial_friction": [
+              0.25,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -137,7 +159,11 @@
             "impulse_constant": 92.90287271643177,
             "factor_index": 1,
             "longitudinal_scale": 1.2573523999767295,
-            "lateral_scale": 1.4239990373025264
+            "lateral_scale": 1.4239990373025264,
+            "initial_friction": [
+              0.25,
+              0.5
+            ]
           }
         ]
       },
@@ -145,6 +171,16 @@
         1116959799,
         1101020094,
         0
+      ],
+      "friction_bits": [
+        [
+          1098620158,
+          1098620158
+        ],
+        [
+          1094022877,
+          1094022877
+        ]
       ],
       "load_bits": [
         1116959799,
@@ -212,7 +248,11 @@
             "impulse_constant": -40.978374960900624,
             "factor_index": 0,
             "longitudinal_scale": 2.9439658429268736,
-            "lateral_scale": 0.6013632320913682
+            "lateral_scale": 0.6013632320913682,
+            "initial_friction": [
+              0.375,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -221,7 +261,11 @@
             "impulse_constant": -59.901379732825255,
             "factor_index": 1,
             "longitudinal_scale": 1.1978503520320463,
-            "lateral_scale": 1.4595760278543335
+            "lateral_scale": 1.4595760278543335,
+            "initial_friction": [
+              0.375,
+              0.5
+            ]
           }
         ]
       },
@@ -229,6 +273,16 @@
         1128538578,
         1119736182,
         0
+      ],
+      "friction_bits": [
+        [
+          1075537941,
+          1075537941
+        ],
+        [
+          1075537941,
+          1075537941
+        ]
       ],
       "load_bits": [
         1128538578,
@@ -296,7 +350,11 @@
             "impulse_constant": 48.141249719904096,
             "factor_index": 0,
             "longitudinal_scale": 0.24143498575634662,
-            "lateral_scale": 2.3188455818517384
+            "lateral_scale": 2.3188455818517384,
+            "initial_friction": [
+              0.5,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -305,7 +363,11 @@
             "impulse_constant": 75.86548716177626,
             "factor_index": 1,
             "longitudinal_scale": 1.1840772536360977,
-            "lateral_scale": 2.4085200313294224
+            "lateral_scale": 2.4085200313294224,
+            "initial_friction": [
+              0.5,
+              0.5
+            ]
           }
         ]
       },
@@ -313,6 +375,16 @@
         1129855581,
         1124463568,
         0
+      ],
+      "friction_bits": [
+        [
+          839285142,
+          839285142
+        ],
+        [
+          839285142,
+          839285142
+        ]
       ],
       "load_bits": [
         1129855581,
@@ -380,7 +452,11 @@
             "impulse_constant": 38.228247784959365,
             "factor_index": 0,
             "longitudinal_scale": 1.8113701888758211,
-            "lateral_scale": 0.9905514972291599
+            "lateral_scale": 0.9905514972291599,
+            "initial_friction": [
+              0.625,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -389,7 +465,11 @@
             "impulse_constant": 44.14723161491159,
             "factor_index": 1,
             "longitudinal_scale": 1.0295750589443347,
-            "lateral_scale": 2.588799795511683
+            "lateral_scale": 2.588799795511683,
+            "initial_friction": [
+              0.625,
+              0.5
+            ]
           }
         ]
       },
@@ -397,6 +477,16 @@
         1130365794,
         1112106213,
         0
+      ],
+      "friction_bits": [
+        [
+          1113239377,
+          1113239377
+        ],
+        [
+          1059061760,
+          1056964608
+        ]
       ],
       "load_bits": [
         1130365794,
@@ -464,7 +554,11 @@
             "impulse_constant": -49.15674970785939,
             "factor_index": 0,
             "longitudinal_scale": 2.849593956994057,
-            "lateral_scale": 2.4921204640250676
+            "lateral_scale": 2.4921204640250676,
+            "initial_friction": [
+              0.75,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -473,7 +567,11 @@
             "impulse_constant": 27.39663391303722,
             "factor_index": 1,
             "longitudinal_scale": 1.7696711882106337,
-            "lateral_scale": 0.47464991368269915
+            "lateral_scale": 0.47464991368269915,
+            "initial_friction": [
+              0.75,
+              0.5
+            ]
           }
         ]
       },
@@ -481,6 +579,16 @@
         1118278889,
         1123947424,
         0
+      ],
+      "friction_bits": [
+        [
+          1061158912,
+          1048576000
+        ],
+        [
+          1093995463,
+          1093995463
+        ]
       ],
       "load_bits": [
         1118278889,
@@ -548,7 +656,11 @@
             "impulse_constant": 64.9742049882864,
             "factor_index": 0,
             "longitudinal_scale": 0.07384353287490021,
-            "lateral_scale": 2.043046234462453
+            "lateral_scale": 2.043046234462453,
+            "initial_friction": [
+              0.875,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -557,7 +669,11 @@
             "impulse_constant": 7.935260822248466,
             "factor_index": 1,
             "longitudinal_scale": 1.2738963324376615,
-            "lateral_scale": 2.725091541489948
+            "lateral_scale": 2.725091541489948,
+            "initial_friction": [
+              0.875,
+              0.5
+            ]
           }
         ]
       },
@@ -565,6 +681,16 @@
         1127226582,
         1100732510,
         0
+      ],
+      "friction_bits": [
+        [
+          1113318235,
+          1113318235
+        ],
+        [
+          1100233832,
+          1100233832
+        ]
       ],
       "load_bits": [
         1127226582,
@@ -632,7 +758,11 @@
             "impulse_constant": -78.82676051585503,
             "factor_index": 0,
             "longitudinal_scale": 1.1184170712254955,
-            "lateral_scale": 2.85919085319802
+            "lateral_scale": 2.85919085319802,
+            "initial_friction": [
+              1.0,
+              0.25
+            ]
           },
           {
             "report_group": 1,
@@ -641,7 +771,11 @@
             "impulse_constant": -95.47282046819217,
             "factor_index": 1,
             "longitudinal_scale": 1.4388458998757232,
-            "lateral_scale": 0.10345816254895425
+            "lateral_scale": 0.10345816254895425,
+            "initial_friction": [
+              1.0,
+              0.5
+            ]
           }
         ]
       },
@@ -649,6 +783,16 @@
         1125519716,
         1117832714,
         0
+      ],
+      "friction_bits": [
+        [
+          852903126,
+          852903126
+        ],
+        [
+          852903126,
+          852903126
+        ]
       ],
       "load_bits": [
         1125519716,

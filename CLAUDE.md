@@ -243,15 +243,19 @@ temporary output and diff it before replacing tracked catalogs.
 - Friction and type-2 preparation/sweeps are in `solver/friction.rs` and
   `solver/split.rs`; `solver/callbacks.rs` covers report groups and TrackChassis
   grip updates; `solver/helpers.rs` adds Anchor and `solver/gimlet.rs` adds
-  Gimlet. The composed native
+  Gimlet; `solver/rail.rs` adds Rail. The composed native
   oracle uses actual Vehicle dispatch with an explicitly empty helper list or
-  `--with-anchors` and optional `--gimlets <corpus>`. Preserve frozen friction limits and the
+  `--with-anchors`, `--gimlets <corpus>` and `--rails <corpus>`. Preserve frozen friction limits and the
   two-body split executor's zero-feedback behavior.
 - Gimlet's two independent profiles feed its third interpolation. Preserve
   descending ranges, the strict small-span midpoint and the audited PC53
   projection/narrowing. Its raw configured fields are explicit inputs, not
   substitutes for selected-mode/control assembly.
-- Next physics work: Rail helper, selected-mode/resource
+- TrackChassis also publishes track factors `+0x38c/+0x390`. Preserve inactive
+  values and let Rail consume the updated `+0x390` in the same callback phase.
+  Row-bound-only callback tests do not prove this producer/consumer contract.
+  Rail's supplied runtime globals/material map are not yet resource producers.
+- Next physics work: selected-mode/resource and runtime global/material-map
   assembly, contact production and complete world phase ownership, including
   the optional additional solver pass.
   `modes::build_configurations` implements only JSON-shaped mode copying and

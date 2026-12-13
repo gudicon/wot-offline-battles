@@ -2,6 +2,7 @@
 use serde::Deserialize;
 use wot_offline_server::solver::gimlet::Gimlet;
 use wot_offline_server::solver::helpers::Anchor;
+use wot_offline_server::solver::rail::{Rail, RailMaterial, select_material};
 use wot_offline_server::{
     body::lifecycle::ForceBuffers,
     solver::{
@@ -107,6 +108,8 @@ struct Input {
 }
 #[derive(Deserialize)]
 struct TrackInput {
+    #[serde(default)]
+    initial_friction: [f32; 2],
     report_group: usize,
     active: bool,
     impulse_constraint: Option<usize>,
@@ -135,6 +138,76 @@ struct CallbackInput {
     anchors: Vec<AnchorInput>,
     #[serde(default)]
     gimlets: Vec<GimletInput>,
+    rail: Option<RailInput>,
+}
+#[derive(Deserialize)]
+struct RailInput {
+    constraint: usize,
+    blend_start: f32,
+    blend_end: f32,
+    vehicle_scalar_31c: f32,
+    vehicle_word_04: u32,
+    vehicle_flag_20: bool,
+    vehicle_flag_610: bool,
+    projection_vector: [f32; 3],
+    projection_axis: [f32; 3],
+    owner_mode_44: f32,
+    helper_factor_10: f32,
+    control_bits: Vec<bool>,
+    track_values: Vec<f32>,
+    mapped_index: i32,
+    material_id: u32,
+    category: u32,
+    materials: Vec<[[f32; 5]; 3]>,
+}
+impl RailInput {
+    fn rust(&self) -> Rail {
+        let records: Vec<_> = self
+            .materials
+            .iter()
+            .map(|record| {
+                record.map(|[start, first, end, last, fixed]| RailMaterial {
+                    start,
+                    first,
+                    end,
+                    last,
+                    fixed,
+                })
+            })
+            .collect();
+        let material = if self.control_bits.iter().all(|&b| b) {
+            Some(
+                select_material(
+                    &records,
+                    if self.material_id > 255 {
+                        -1
+                    } else {
+                        self.mapped_index
+                    },
+                    self.category,
+                )
+                .unwrap(),
+            )
+        } else {
+            None
+        };
+        Rail {
+            constraint: self.constraint,
+            blend_start: self.blend_start,
+            blend_end: self.blend_end,
+            vehicle_scalar_31c: self.vehicle_scalar_31c,
+            vehicle_word_04: self.vehicle_word_04,
+            vehicle_flag_20: self.vehicle_flag_20,
+            vehicle_flag_610: self.vehicle_flag_610,
+            projection_vector: self.projection_vector,
+            projection_axis: self.projection_axis,
+            owner_mode_44: self.owner_mode_44,
+            helper_factor_10: self.helper_factor_10,
+            material,
+            control_bits: self.control_bits.clone(),
+            track_values: self.track_values.clone(),
+        }
+    }
 }
 #[derive(Deserialize)]
 struct GimletInput {
@@ -205,7 +278,14 @@ impl CallbackInput {
                 tracks: self
                     .tracks
                     .iter()
-                    .map(|t| Track {
+                    .enumerate()
+                    .map(|(index, t)| Track {
+                        friction: [
+                            t.initial_friction[0],
+                            self.rail
+                                .as_ref()
+                                .map_or(t.initial_friction[1], |r| r.track_values[index]),
+                        ],
                         report_group: t.report_group,
                         active: t.active,
                         impulse: t.impulse_constraint.map_or(
@@ -222,6 +302,7 @@ impl CallbackInput {
             }],
             report_sums: vec![0.; self.groups.len()],
             gimlets: vec![self.gimlets.first().map(GimletInput::rust)],
+            rails: vec![self.rail.as_ref().map(RailInput::rust)],
             anchors: vec![
                 self.anchors
                     .iter()
@@ -241,6 +322,7 @@ impl CallbackInput {
 }
 #[derive(Deserialize)]
 struct TrackState {
+    friction_bits: Option<Vec<[u32; 2]>>,
     load_bits: Vec<u32>,
     report_bits: Vec<u32>,
 }
@@ -331,6 +413,17 @@ fn check(references: References) {
         };
         match (phase, case.track_state) {
             (Some(actual), Some(expected)) => {
+                if let Some(friction) = expected.friction_bits {
+                    assert_eq!(
+                        actual
+                            .chassis
+                            .iter()
+                            .flat_map(|c| c.tracks.iter().map(|t| t.friction.map(f32::to_bits)))
+                            .collect::<Vec<_>>(),
+                        friction,
+                        "stored friction {index}"
+                    );
+                }
                 assert_eq!(
                     actual
                         .track_loads
@@ -447,4 +540,8 @@ fn included_native_vehicle_anchor_passes() {
 #[test]
 fn included_native_vehicle_gimlet_passes() {
     check(serde_json::from_slice(include_bytes!("fixtures/gimlet-passes-golden.json")).unwrap());
+}
+#[test]
+fn included_native_vehicle_rail_passes() {
+    check(serde_json::from_slice(include_bytes!("fixtures/rail-passes-golden.json")).unwrap());
 }
