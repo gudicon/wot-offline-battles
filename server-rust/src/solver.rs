@@ -6,9 +6,11 @@
 //! All vectors and coefficients must already be in the native physics frame.
 //! Surface rows have a separate one-body kernel; pass scheduling is two-body only.
 pub mod callbacks;
+pub mod contact;
 pub mod friction;
 pub mod gimlet;
 pub mod helpers;
+pub mod owner;
 pub mod passes;
 pub mod prepare;
 pub mod rail;

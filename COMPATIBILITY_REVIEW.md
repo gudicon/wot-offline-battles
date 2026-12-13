@@ -855,10 +855,115 @@ nested mode overrides, arrays, nulls, normal override, mapping conflicts and the
 original extracted default configuration with and without supplied overrides.
 Rust debug/release output matches the complete JSON result or local failure;
 sixteen synthetic cases run normally in CI. This proves mode expansion only.
-`updatePhysicsCfg`, descriptor/module/equipment/crew projection,
-`configurePhysicsMode`, material IDs and native settings-reader conversion still
-require their own reviewed resource assembly. Rust runtime has no Python or game
-dependency, and the server's gameplay capability remains unchanged.
+The additional scalar/configuration boundary below does not establish native
+geometry or complete descriptor/equipment/crew production. Rust runtime has no
+Python or game dependency, and the gameplay capability remains unchanged.
+
+## Standalone Rust scalar vehicle-mode projection
+
+`vehicle_modes.rs` ports `updatePhysicsCfg`, `applyRotationAndPowerFactors`
+and the scalar/configuration part of `configurePhysicsMode`. Explicit inputs
+include selected engine/chassis names, configuration mappings, material-name
+IDs, descriptor mass/name/siege/hull-aiming fields and gravity factor. It
+preserves Python double arithmetic before the native settings-reader boundary,
+including power/rotation factors, speed/overspeed limits, engine-torque gravity
+scaling, native tonne conversion, chassis mass and wheel dry-friction settings.
+Values are copied transactionally; Python object alias identities and destructive
+partial-write exception handling are outside this JSON-shaped boundary.
+Duplicate material IDs are rejected because JSON map ordering does not prove
+CPython 2.7 dictionary collision precedence.
+
+The caller supplies `GeometryProjection`: float32 hull size, hull-box Z offset,
+turret-top position, and scalar turret-top width. The oracle executes the exact
+CPython 2.7 code objects with two explicitly skipped native-Math blocks
+`[692,864)` and `[952,1166)`, preseeded with those same projection outputs.
+It does not implement or fake Math.Vector3 or claim that BSP AABBs are native
+padded hitTester bounds. `tools/audit_vehicle_modes_0922.py` checks 256 scalar
+mode projections, 256 unmodified module updates and 256 unmodified factor
+projections. Complete JSON values match in debug/release. Genuine geometry
+production, full selected descriptor/equipment/crew data and native settings
+conversion still remain before this can assemble a playable vehicle.
+
+## Standalone Rust initial runtime globals and explicit overrides
+
+`tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
+with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
+initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry
+material map at `0x021316f8` lie in that section's virtual zero-filled tail;
+group count `0x01a5b968` is initialized to 1. This is not a separate `.bss`
+section and is NOT evidence of effective configuration after game startup.
+
+`physics_runtime::RuntimeParameters` requires this explicitly exported resource,
+validates the pinned initial values/provenance, and has no Default fallback.
+Typed overrides implement the two reviewed `wg_setupPhysicsParam` keys and
+the valid integer-domain `wg_setupGroundMaterialsMap` publication: replace
+the map with -1, assign each material ID to its outer group index in order,
+and let later groups overwrite repeated IDs. IDs above 255 fail. Lookup
+`0x00f600d0` returns -1 outside that domain. Rail receives ARG_ONE as blend
+start and ARG_ZERO as blend end, and existing material selection uses the
+mapped record index. Rust invalid overrides preserve prior state; native
+invalid-call reset/decref and Python sequence conversion are not reproduced.
+
+The native audit executes fenced original group-count/assignment/lookup
+instructions and the native scalar-narrowing suffix. Global data pages are
+private writable shadows with a write-address fence; executable pages remain
+immutable. The native memset call's arguments are checked and its clear is
+seeded explicitly. It checks 133 group publications and 522 narrowings.
+Later dynamic/configuration callers remain an unresolved boundary: absence of
+literal Rail/map names in scripts.pkg is not proof that no override occurs.
+
+## Standalone Rust owner timing and reset boundary
+
+`solver::owner::OwnerTimeSteps` preserves the outer owner's float32 frame-dt
+division by its explicit `+0xdc` substep count (`0x00f57cbb`). The primary
+solver clamps each requested substep. Object update `0x00f7cc00` passes the
+unclamped substep to its body, while Vehicle/Tank wrapper `0x00f51610`
+dispatches through `wrapper+0x910`, vtable slot `+0x18`, to `0x00f855c0`.
+RTTI identifies vtables `0x0174de74/0x0174deb4` as WGPhysics Vehicle/Tank,
+not TrackChassis. Their core loads solver `+0x20` through core `+0x1ac`
+and forwards that clamped dt to core body `+0x1c8`. Internal TrackChassis
+(`0x0174dd08`, slot `+0x14`, `0x00f893f0`) likewise reads solver dt and
+forwards it to each track's `0x00f80430`. Track-body integration contains
+additional cross-axis alignment beyond the generic body kernel; timing parity
+does not establish that missing behavior.
+
+The last outer substep requests an additional phase. Its header reconstructs
+dt as float32(substeps)*requested_substep_dt (`0x00f5841e`), which may differ
+from the original frame request by rounding. Its solver uses zero first-phase
+iterations and the explicit total count. Additional helper-body integration
+also reads this additional solver's clamped dt. The timing API does not drive
+these owner phases or prove their eligibility/contact inputs.
+
+Registration reset `0x00f718e0` runs before ordinary body updates and after
+the optional pass. It clears body/constraint/bucket/report-group registration
+and sets registered body `+0x1c4` to -1, preserving physical/main/split body
+buffers. The callback list is cleared separately. The additional phase creates
+fresh registrations and constraints, including the separate core `+0x740`
+helper body via `0x00f8e060`; solving primary rows a second time is incorrect.
+The native owner audit fences original timing, vtable dispatch and reset code
+before integration/contact calls. This remains an ownership contract rather
+than a complete world driver or Windows driving acceptance.
+
+## Standalone Rust track contact tangent frame
+
+`solver::contact::tangents` ports `0x00f8839c..0x00f884a5` within the
+TrackChassis contact-row producer. Inputs are the existing track direction at
+`+0x15c` and contact normal at `+0x3e4`, already in the same physics frame.
+The first tangent (`+0x374`) normalizes the cross of direction and negated
+normal. The second (`+0x380`) crosses the first tangent with the negated normal
+WITHOUT another normalization. Nonunit normals therefore retain their scale
+in the second direction. Parallel and small-vector cases use the reviewed
+D3DX zero-vector branch; Rust does not invent a replacement axis.
+
+`tools/audit_native_contact_tangents_0922.py` executes only this instruction
+interval with private track/stack storage and an immutable executable image.
+It verifies the imported normalization thunk and services that call using the
+previously reviewed owned x86 system-D3DX helper. All 532 cases match exact
+float32 bits in debug/release, including signed zero, parallel directions,
+nonunit normals and tiny crosses; 36 cases run in ordinary CI. This is the
+same installed-D3DX profile boundary as orientation, not evidence of the stock
+game's actual DLL dispatch. Contact acquisition, spring/drive preparation,
+cached row ownership and full track-body integration remain separate work.
 
 ## Standalone Rust base-LOD terrain point kernels
 

@@ -1,0 +1,485 @@
+{
+  "format": "wot-owner-reference-v1",
+  "cases": [
+    {
+      "frame_dt": 0.05456852726248522,
+      "substeps": 1,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 1029669695,
+      "primary": {
+        "dt_bits": 1029669695,
+        "inverse_dt_bits": 1100126923,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 1029669695,
+        "inverse_dt_bits": 1100126923,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 1029669695,
+      "track_dt_bits": 1029669695,
+      "object_dt_bits": 1029669695,
+      "engine_dt_bits": 1029669695,
+      "post_dt_bits": 1029669695
+    },
+    {
+      "frame_dt": 0.029850758998338466,
+      "substeps": 2,
+      "first": 1,
+      "total": 2,
+      "substep_bits": 1014270356,
+      "primary": {
+        "dt_bits": 1014270356,
+        "inverse_dt_bits": 1116078076,
+        "first": 1,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 1022658964,
+        "inverse_dt_bits": 1107689468,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 1014270356,
+      "track_dt_bits": 1014270356,
+      "object_dt_bits": 1014270356,
+      "engine_dt_bits": 1014270356,
+      "post_dt_bits": 1022658964
+    },
+    {
+      "frame_dt": 0.010268713209890033,
+      "substeps": 3,
+      "first": 2,
+      "total": 4,
+      "substep_bits": 996168399,
+      "primary": {
+        "dt_bits": 996168399,
+        "inverse_dt_bits": 1133646628,
+        "first": 2,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 1009270299,
+        "inverse_dt_bits": 1120060465,
+        "first": 0,
+        "second": 4
+      },
+      "vehicle_dt_bits": 996168399,
+      "track_dt_bits": 996168399,
+      "object_dt_bits": 996168399,
+      "engine_dt_bits": 996168399,
+      "post_dt_bits": 1009270299
+    },
+    {
+      "frame_dt": 0.03340834748843295,
+      "substeps": 4,
+      "first": 3,
+      "total": 6,
+      "substep_bits": 1007212337,
+      "primary": {
+        "dt_bits": 1007212337,
+        "inverse_dt_bits": 1122989579,
+        "first": 3,
+        "second": 3
+      },
+      "additional": {
+        "dt_bits": 1023989553,
+        "inverse_dt_bits": 1106212363,
+        "first": 0,
+        "second": 6
+      },
+      "vehicle_dt_bits": 1007212337,
+      "track_dt_bits": 1007212337,
+      "object_dt_bits": 1007212337,
+      "engine_dt_bits": 1007212337,
+      "post_dt_bits": 1023989553
+    },
+    {
+      "frame_dt": 0.05571493207326603,
+      "substeps": 5,
+      "first": 4,
+      "total": 8,
+      "substep_bits": 1010209042,
+      "primary": {
+        "dt_bits": 1010209042,
+        "inverse_dt_bits": 1119058992,
+        "first": 4,
+        "second": 4
+      },
+      "additional": {
+        "dt_bits": 1029977430,
+        "inverse_dt_bits": 1099929229,
+        "first": 0,
+        "second": 8
+      },
+      "vehicle_dt_bits": 1010209042,
+      "track_dt_bits": 1010209042,
+      "object_dt_bits": 1010209042,
+      "engine_dt_bits": 1010209042,
+      "post_dt_bits": 1029977430
+    },
+    {
+      "frame_dt": 0.07584723609223493,
+      "substeps": 6,
+      "first": 0,
+      "total": 5,
+      "substep_bits": 1011817744,
+      "primary": {
+        "dt_bits": 1011817744,
+        "inverse_dt_bits": 1117664887,
+        "first": 0,
+        "second": 5
+      },
+      "additional": {
+        "dt_bits": 1033590220,
+        "inverse_dt_bits": 1095955273,
+        "first": 0,
+        "second": 5
+      },
+      "vehicle_dt_bits": 1011817744,
+      "track_dt_bits": 1011817744,
+      "object_dt_bits": 1011817744,
+      "engine_dt_bits": 1011817744,
+      "post_dt_bits": 1033590220
+    },
+    {
+      "frame_dt": 0.03846857211282986,
+      "substeps": 7,
+      "first": 1,
+      "total": 7,
+      "substep_bits": 1001657263,
+      "primary": {
+        "dt_bits": 1001657263,
+        "inverse_dt_bits": 1127610235,
+        "first": 1,
+        "second": 6
+      },
+      "additional": {
+        "dt_bits": 1025347897,
+        "inverse_dt_bits": 1104148035,
+        "first": 0,
+        "second": 7
+      },
+      "vehicle_dt_bits": 1001657263,
+      "track_dt_bits": 1001657263,
+      "object_dt_bits": 1001657263,
+      "engine_dt_bits": 1001657263,
+      "post_dt_bits": 1025347897
+    },
+    {
+      "frame_dt": 0.08225273871031509,
+      "substeps": 8,
+      "first": 2,
+      "total": 9,
+      "substep_bits": 1009284128,
+      "primary": {
+        "dt_bits": 1009284128,
+        "inverse_dt_bits": 1120044476,
+        "first": 2,
+        "second": 7
+      },
+      "additional": {
+        "dt_bits": 1034449952,
+        "inverse_dt_bits": 1094878652,
+        "first": 0,
+        "second": 9
+      },
+      "vehicle_dt_bits": 1009284128,
+      "track_dt_bits": 1009284128,
+      "object_dt_bits": 1009284128,
+      "engine_dt_bits": 1009284128,
+      "post_dt_bits": 1034449952
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 1,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3212836864,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3212836864,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 2,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3204448256,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3204448256,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 3,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3198855851,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3198855851,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 7,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3188869413,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3188869413,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 16777215,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3011510273,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3011510273,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 16777217,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 3011510272,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 3011510272,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 2147483647,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 2952790016,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 2952790016,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 2147483648,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 2952790016,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 2952790016,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": -1.0,
+      "substeps": 4294967295,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 2944401408,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 2944401408,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 953267991
+    },
+    {
+      "frame_dt": 1.0,
+      "substeps": 2147483648,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 805306368,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 1065353216,
+        "inverse_dt_bits": 1065353216,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 805306368,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 1065353216
+    },
+    {
+      "frame_dt": 1.0,
+      "substeps": 4294967295,
+      "first": 0,
+      "total": 0,
+      "substep_bits": 796917760,
+      "primary": {
+        "dt_bits": 953267991,
+        "inverse_dt_bits": 1176256512,
+        "first": 0,
+        "second": 2
+      },
+      "additional": {
+        "dt_bits": 1065353216,
+        "inverse_dt_bits": 1065353216,
+        "first": 0,
+        "second": 2
+      },
+      "vehicle_dt_bits": 953267991,
+      "track_dt_bits": 953267991,
+      "object_dt_bits": 796917760,
+      "engine_dt_bits": 953267991,
+      "post_dt_bits": 1065353216
+    }
+  ],
+  "reset": {
+    "registration_bits": [
+      4294967295,
+      4294967295
+    ],
+    "counts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "report_members_reset": true,
+    "report_sum_bits": 0,
+    "callbacks_preserved": true,
+    "buffers_preserved": true
+  }
+}

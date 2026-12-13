@@ -254,21 +254,29 @@ temporary output and diff it before replacing tracked catalogs.
 - TrackChassis also publishes track factors `+0x38c/+0x390`. Preserve inactive
   values and let Rail consume the updated `+0x390` in the same callback phase.
   Row-bound-only callback tests do not prove this producer/consumer contract.
-  Rail's supplied runtime globals/material map are not yet resource producers.
+  `physics_runtime.rs` consumes an explicitly exported PE-loader initial state
+  and explicit later overrides. Initial image values do not prove effective
+  game configuration. Never silently replace an unknown later override.
 - Next physics work: selected-mode/resource and runtime global/material-map
   assembly, contact production and complete world phase ownership, including
   the optional additional solver pass.
-  `modes::build_configurations` implements only JSON-shaped mode copying and
-  recursive overrides; descriptor projection, derived mode arithmetic and native
-  settings conversion are still required. Do not substitute raw defaults for
-  the complete selected-mode assembly.
+  `modes::build_configurations` implements JSON-shaped mode copying and recursive
+  overrides. `vehicle_modes.rs` adds reviewed scalar/configuration projection
+  using explicit descriptor and preprojected native geometry inputs; its oracle
+  skips the two native-vector geometry blocks. Native padded bounds, complete
+  descriptor/equipment/crew projection and settings conversion remain required.
+  Do not substitute raw defaults for the complete selected-mode assembly.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
   Keep `gameplay_ready: false`; the installed launcher retains its existing
   playable implementation. Do not claim an FPS gain without client measurements.
 - Solver dt and body dt are distinct contracts. The reviewed solver owner
   clamps its timestep while forwarding the original timestep to the reviewed
-  object/body update path. The vehicle entry `0x00f51610` does not read its dt
-  argument; trace the chassis timestep producer separately. Preserve explicit
+  object/body update path. `solver/owner.rs` traces the Vehicle/Tank dispatch:
+  core and internal track bodies consume clamped solver dt. The final additional
+  pass reconstructs frame dt from float32(substeps)*requested_substep_dt;
+  it uses freshly prepared bodies/rows after registration reset, not the primary
+  arrays twice. Full track integration also has a separate alignment step.
+  Preserve explicit
   iteration settings, stable row
   bucket order and transactional failures.
 - Local native audits use bounded read-only-image x86 emulation. Optional

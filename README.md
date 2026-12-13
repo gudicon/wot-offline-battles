@@ -722,6 +722,10 @@ and recursive mapping overrides on explicit JSON-shaped configuration input.
 The CPython 2.7 audit runs the original two helper code objects without importing
 game modules. Descriptor projection, derived mode arithmetic and native settings
 conversion remain separate from this copying/merging boundary.
+`vehicle_modes` adds the scalar configuration arithmetic using explicit
+descriptor fields and preprojected native geometry. Its CPython 2.7 oracle
+skips two documented Math.Vector3 blocks; genuine geometry and native settings
+conversion are still required.
 
 ```powershell
 python -B tools/inspect_client.py $env:WOT_0922_CLIENT
@@ -729,6 +733,35 @@ python -B tools/inspect_client.py $env:WOT_0922_CLIENT
 $env:WOT_0922_MODES_CORPUS = (Resolve-Path server-rust/target/mode-assembly-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test modes_corpus -- --include-ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test modes_corpus -- --include-ignored
+```
+
+Additional mode, owner-timing and runtime-global audits are available:
+
+```powershell
+& $env:PY27 tools/audit_vehicle_modes_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/vehicle-modes-references.json
+python -B tools/audit_native_owner_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/owner-references.json
+python -B tools/bake_physics_runtime_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/physics-runtime-initial.json
+python -B tools/audit_native_physics_runtime_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/physics-runtime-references.json
+$env:WOT_0922_VEHICLE_MODES_CORPUS = (Resolve-Path server-rust/target/vehicle-modes-references.json).Path
+$env:WOT_0922_OWNER_CORPUS = (Resolve-Path server-rust/target/owner-references.json).Path
+$env:WOT_0922_PHYSICS_RUNTIME_CORPUS = (Resolve-Path server-rust/target/physics-runtime-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test vehicle_modes_corpus --test owner_corpus --test physics_runtime_corpus -- --include-ignored
+```
+
+The runtime resource is explicitly PE-loader initial state, with typed later
+overrides. It does not prove effective game configuration. Owner timing covers
+the distinct object/Vehicle/track timestep paths and the final additional-pass
+request; additional bodies and rows require fresh preparation after reset.
+
+Track contact tangent construction has an isolated native audit. It preserves
+the second tangent's normal scale and uses the reviewed D3DX normalization
+profile; it does not produce contacts or complete suspension rows.
+
+```powershell
+python -B tools/audit_native_contact_tangents_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/contact-tangents-references.json
+$env:WOT_0922_CONTACT_TANGENTS_CORPUS = (Resolve-Path server-rust/target/contact-tangents-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test contact_tangents_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test contact_tangents_corpus -- --include-ignored
 ```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
