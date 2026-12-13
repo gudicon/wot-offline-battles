@@ -3,6 +3,7 @@
 //! contacts or run stock vehicle callbacks.
 use super::callbacks::{ReportGroup, TrackChassis, report_sums};
 use super::friction::{PairFrictionRow, SurfaceFrictionRow};
+use super::gimlet::Gimlet;
 use super::helpers::Anchor;
 use super::split::{SplitRow, SplitSurfaceRow};
 use super::surface::SurfaceRow;
@@ -127,11 +128,13 @@ pub struct TrackPhaseState {
     pub track_loads: Vec<Vec<f32>>,
     /// Per-Vehicle Anchor helper list, after that Vehicle's TrackChassis callback.
     pub anchors: Vec<Vec<Anchor>>,
+    /// Per-Vehicle Gimlet helpers, after the Anchor helpers in native order.
+    pub gimlets: Vec<Option<Gimlet>>,
 }
 
 impl TrackPhaseState {
     fn intermediate(&mut self, caches: &[f32], rows: &mut [ConstraintRow]) -> Result<(), Error> {
-        if self.anchors.len() != self.chassis.len() {
+        if self.anchors.len() != self.chassis.len() || self.gimlets.len() != self.chassis.len() {
             return Err(Error::InvalidBody);
         }
         self.report_sums = report_sums(&self.groups, caches)?;
@@ -145,6 +148,13 @@ impl TrackPhaseState {
             }
             for anchor in self.anchors.get(index).into_iter().flatten() {
                 if let Some(update) = anchor.evaluate(&result.track_loads)? {
+                    rows.get_mut(update.constraint)
+                        .ok_or(Error::InvalidConstraint)?
+                        .set_limits(update.lower, update.upper)?;
+                }
+            }
+            if let Some(gimlet) = &self.gimlets[index] {
+                if let Some(update) = gimlet.evaluate(&result.track_loads)? {
                     rows.get_mut(update.constraint)
                         .ok_or(Error::InvalidConstraint)?
                         .set_limits(update.lower, update.upper)?;
@@ -527,6 +537,7 @@ mod tests {
                 }],
             }],
             anchors: vec![vec![]],
+            gimlets: vec![None],
             report_sums: vec![99.],
             track_loads: vec![vec![99.]],
         }
@@ -613,6 +624,61 @@ mod tests {
         assert_eq!(main, original_main);
         assert_eq!(split, original_split);
         assert_eq!(buffers, original_buffers);
+    }
+    #[test]
+    fn a_gimlet_failure_rolls_back_earlier_chassis_and_anchor_bound_changes() {
+        let mut rows = [
+            ConstraintRow::Surface(surface(10., 0.)),
+            ConstraintRow::Surface(surface(10., 0.)),
+        ];
+        let mut phase = track_phase();
+        phase.anchors[0].push(Anchor {
+            active: true,
+            constraint: Some(0),
+            factor: 1.,
+            gain: 1.,
+            offset: 0.,
+            cap: 1.,
+        });
+        phase.gimlets[0] = Some(Gimlet {
+            constraint: Some(1),
+            coefficients: [1.; 13],
+            vehicle_flags: [false; 5],
+            vehicle_word_04: 0,
+            vehicle_scalar_08: 0.,
+            projection_vector: [0.; 3],
+            projection_axis: [0.; 3],
+            owner_mode_3c: 1.,
+            chassis_flag_111: false,
+            chassis_scalar_118: 0.,
+            chassis_mode_1cc: 1.,
+            chassis_mode_1bc: 1.,
+            track_factors: vec![],
+            control_bits: vec![],
+        });
+        let initial_rows = format!("{rows:?}");
+        let initial_phase = phase.clone();
+        let mut main = [correction(0.)];
+        let mut split = [correction(3.)];
+        let mut buffers = [ForceBuffers::default()];
+        assert_eq!(
+            PassSettings::from_owner(0.02, 1, 3)
+                .unwrap()
+                .solve_with_track_callbacks(
+                    &mut rows,
+                    &mut main,
+                    &mut split,
+                    &mut buffers,
+                    &mut phase,
+                    6
+                ),
+            Err(Error::InvalidBody)
+        );
+        assert_eq!(format!("{rows:?}"), initial_rows);
+        assert_eq!(phase, initial_phase);
+        assert_eq!(main, [correction(0.)]);
+        assert_eq!(split, [correction(3.)]);
+        assert_eq!(buffers, [ForceBuffers::default()]);
     }
     #[test]
     fn friction_uses_published_caches_and_freezes_them_for_the_second_phase() {

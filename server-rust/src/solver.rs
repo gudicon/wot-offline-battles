@@ -7,6 +7,7 @@
 //! Surface rows have a separate one-body kernel; pass scheduling is two-body only.
 pub mod callbacks;
 pub mod friction;
+pub mod gimlet;
 pub mod helpers;
 pub mod passes;
 pub mod prepare;

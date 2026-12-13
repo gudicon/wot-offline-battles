@@ -648,7 +648,8 @@ dt; complete vehicle phase timing remains under review.
 the older two-body/surface convenience calls use the same scheduler.
 `solve_with_track_callbacks` executes reviewed report-group and TrackChassis
 grip updates between publication and main-buffer clearing. Per-Vehicle Anchor
-helpers follow the chassis callback. Gimlet/Rail helper callbacks and
+helpers follow the chassis callback; the reviewed Gimlet callback follows Anchor.
+Rail helper callbacks and
 complete world phase ownership remain external. Iteration underflow, exhausted
 caller-supplied work budget and numeric failures leave the whole batch unchanged,
 including callback state and row-limit changes. This is not LAN tank gameplay.
@@ -685,6 +686,21 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test constraints_c
 The same composed audit accepts `--with-anchors` to exercise native Anchor
 helpers after the chassis callback. Its output uses the same corpus reader;
 point `WOT_0922_TRACK_PASSES_CORPUS` to that output to compare the full sequence.
+
+Gimlet control/interpolation arithmetic uses explicit build-specific state,
+including distinct report loads and track factors. Its native audit also checks
+the controlled PC53 projection/midpoint profile; this does not establish the
+stock game's loaded FPU state or complete vehicle-mode assembly.
+
+```powershell
+python -B tools/audit_native_gimlet_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/gimlet-references.json
+$env:WOT_0922_GIMLET_CORPUS = (Resolve-Path server-rust/target/gimlet-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test gimlet_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test gimlet_corpus -- --include-ignored
+```
+
+Add `--gimlets server-rust/target/gimlet-references.json` to the composed audit
+command above to execute the actual Vehicle Gimlet helper thunk as well.
 
 `modes::build_configurations` reproduces the client's independent mode copies
 and recursive mapping overrides on explicit JSON-shaped configuration input.

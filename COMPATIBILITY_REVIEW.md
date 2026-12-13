@@ -756,8 +756,38 @@ chassis callback. `audit_native_helpers_0922.py` compares 512 isolated cases;
 complete executor/Vehicle/TrackChassis/Anchor sequences in debug/release.
 The audit runs the actual virtual wrapper and thunk, not an injected bound write.
 
+`solver::gimlet::Gimlet` follows `0x00f98100..0x00f983d8`, reached by the
+Vehicle helper thunk `0x00f91020`. The caller supplies the thirteen helper
+coefficients at `+0x18..+0x48`, exact Vehicle/chassis flags and selected-mode
+scalars; the API does not invent their resource/control producers. It runs
+after Anchor for that Vehicle and rewrites one constraint's limits. Unbound
+helpers read no numeric state. The locked branch bypasses interpolation and
+track-factor averaging. Other paths preserve the three control coefficient
+branches, the all-controls byte-`+0xd` fold, and one-sided direction-dependent
+limits. Track factors at `+0x3b0` are averaged separately from report loads.
+
+`0x00f979a0` supports ascending/descending intervals and a strict small-span
+threshold of float32 `1e-8`. The small-span branch uses the PC53 x87 midpoint,
+then narrows at the caller's FSTP. Two independent scalar profiles feed the
+third, projected-velocity interpolation. `0x00f97940` sums Y/X/Z products at
+the reviewed PC53 width before float32 narrowing. The Rust implementation
+reproduces that explicit profile without an x87 or DLL runtime dependency.
+The emulation audits set FPCW `0x027f` and MXCSR `0x1f80`; stock-game control
+word acceptance is not inferred from this controlled audit profile.
+
+`audit_native_gimlet_0922.py` executes original bytes, records every interpolation
+argument list and compares 780 complete callbacks, including 118 interpolating
+cases. Coverage includes control branches, signed-zero limits, descending
+intervals, threshold neighbors, zero spans and wide finite midpoints.
+`audit_native_track_passes_0922.py --with-anchors --gimlets <corpus>` additionally
+executes 256 complete solver/Vehicle/TrackChassis/Anchor/Gimlet sequences.
+Debug/release compare exact constraint limits/caches, both solver channels,
+body buffers, reports and track loads. Thirty-two isolated and four composed
+cases run in normal CI. Unit tests include rollback of earlier chassis/Anchor
+bound changes when a later Gimlet fails.
+
 This is complete prepared-bucket support, not a complete Vehicle/world owner.
-Gimlet/Rail helper callbacks, selected-mode/resource composition, contact
+Rail helper callbacks, selected-mode/resource composition, contact
 production and the optional owner post pass remain under investigation.
 The launcher retains the existing playable implementation, Rust still reports
 `gameplay_ready: false`, and no Windows driving/FPS result is claimed.

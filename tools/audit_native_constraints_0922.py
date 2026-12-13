@@ -71,6 +71,9 @@ class NativeConstraints(NativePasses):
             if case['track_callback'].get('anchors'):
                 from audit_native_helpers_0922 import install_anchor_helpers
                 install_anchor_helpers(self,case['track_callback']['anchors'],WORLD,installation)
+            if case['track_callback'].get('gimlets'):
+                from audit_native_gimlet_0922 import install_gimlet_helpers
+                install_gimlet_helpers(self,case['track_callback']['gimlets'],installation)
         self.uc.reg_write(self.reg.UC_X86_REG_ESP, STACK)
         self.uc.reg_write(self.reg.UC_X86_REG_ECX, WORLD)
         self.run(SOLVE)

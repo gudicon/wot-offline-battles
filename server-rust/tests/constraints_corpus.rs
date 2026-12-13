@@ -1,5 +1,6 @@
 //! All prepared buckets against the original callback-free #1513 executor.
 use serde::Deserialize;
+use wot_offline_server::solver::gimlet::Gimlet;
 use wot_offline_server::solver::helpers::Anchor;
 use wot_offline_server::{
     body::lifecycle::ForceBuffers,
@@ -132,6 +133,45 @@ struct CallbackInput {
     tracks: Vec<TrackInput>,
     #[serde(default)]
     anchors: Vec<AnchorInput>,
+    #[serde(default)]
+    gimlets: Vec<GimletInput>,
+}
+#[derive(Deserialize)]
+struct GimletInput {
+    constraint: Option<usize>,
+    coefficients: [f32; 13],
+    vehicle_flags: [bool; 5],
+    vehicle_word_04: u32,
+    vehicle_scalar_08: f32,
+    projection_vector: [f32; 3],
+    projection_axis: [f32; 3],
+    owner_mode_3c: f32,
+    chassis_flag_111: bool,
+    chassis_scalar_118: f32,
+    chassis_mode_1cc: f32,
+    chassis_mode_1bc: f32,
+    track_factors: Vec<f32>,
+    control_bits: Vec<bool>,
+}
+impl GimletInput {
+    fn rust(&self) -> Gimlet {
+        Gimlet {
+            constraint: self.constraint,
+            coefficients: self.coefficients,
+            vehicle_flags: self.vehicle_flags,
+            vehicle_word_04: self.vehicle_word_04,
+            vehicle_scalar_08: self.vehicle_scalar_08,
+            projection_vector: self.projection_vector,
+            projection_axis: self.projection_axis,
+            owner_mode_3c: self.owner_mode_3c,
+            chassis_flag_111: self.chassis_flag_111,
+            chassis_scalar_118: self.chassis_scalar_118,
+            chassis_mode_1cc: self.chassis_mode_1cc,
+            chassis_mode_1bc: self.chassis_mode_1bc,
+            track_factors: self.track_factors.clone(),
+            control_bits: self.control_bits.clone(),
+        }
+    }
 }
 #[derive(Deserialize)]
 struct AnchorInput {
@@ -181,6 +221,7 @@ impl CallbackInput {
                     .collect(),
             }],
             report_sums: vec![0.; self.groups.len()],
+            gimlets: vec![self.gimlets.first().map(GimletInput::rust)],
             anchors: vec![
                 self.anchors
                     .iter()
@@ -402,4 +443,8 @@ fn included_native_vehicle_track_passes() {
 #[test]
 fn included_native_vehicle_anchor_passes() {
     check(serde_json::from_slice(include_bytes!("fixtures/anchor-passes-golden.json")).unwrap());
+}
+#[test]
+fn included_native_vehicle_gimlet_passes() {
+    check(serde_json::from_slice(include_bytes!("fixtures/gimlet-passes-golden.json")).unwrap());
 }

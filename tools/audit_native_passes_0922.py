@@ -50,6 +50,7 @@ class NativePasses(NativeSolver):
     def settings(self,dt,first,total):
         self.uc.mem_write(HEAP,bytes(0x1000))
         self.uc.reg_write(self.reg.UC_X86_REG_MXCSR,0x1f80)
+        self.uc.reg_write(self.reg.UC_X86_REG_FPCW,0x027f)
         self.write(STACK+4,[dt]);self.word(OWNER+0x10c,first);self.word(OWNER+0xe0,total)
         self.uc.reg_write(self.reg.UC_X86_REG_ESP,STACK)
         self.uc.reg_write(self.reg.UC_X86_REG_ECX,OWNER)
