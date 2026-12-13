@@ -2,6 +2,7 @@
 //! geometry boundary. This does not derive padded hitTester bounds, emulate
 //! Math.Vector3, or call the native physics.configure settings reader.
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -9,6 +10,7 @@ pub enum Error {
     InvalidNumber,
     UndefinedResult,
     MissingMaterial,
+    MissingGeometry,
 }
 
 #[derive(Clone, Debug)]
@@ -418,6 +420,29 @@ pub fn configure_mode(
     let aiming = field(&cfg, "hullAiming")?.clone();
     put(nested_mut(&mut cfg, "chassis")?, "hullAiming", aiming)?;
     Ok(cfg)
+}
+
+/// configurePhysics bytecode 246..307: expand independent modes, then project
+/// each with the same supplied type descriptor. Earlier default/selected/siege
+/// resource assembly and later native configure/center-of-mass writes are not
+/// performed here. Every resulting mode requires its own explicit geometry.
+pub fn configure_modes(
+    configuration: &Value,
+    descriptor: &ModeDescriptor,
+    geometry: &BTreeMap<String, GeometryProjection>,
+    gravity_factor: f64,
+) -> Result<Value, Error> {
+    let mut expanded = crate::modes::build_configurations(configuration)
+        .map_err(|_| Error::InvalidConfiguration)?;
+    let modes = expanded
+        .get_mut("modes")
+        .and_then(Value::as_object_mut)
+        .ok_or(Error::InvalidConfiguration)?;
+    for (name, mode) in modes {
+        let projection = geometry.get(name).ok_or(Error::MissingGeometry)?;
+        *mode = configure_mode(mode, descriptor, projection, gravity_factor)?;
+    }
+    Ok(expanded)
 }
 
 #[cfg(test)]

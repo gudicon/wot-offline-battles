@@ -22,6 +22,7 @@ import zipfile
 
 from audit_client_abi import _instructions
 from bake_physics_0922 import extract
+from audit_mode_assembly_0922 import functions as mode_functions
 
 
 class Object(object):
@@ -101,7 +102,8 @@ def main():
                 and rows[3]['value']==rows[6]['value']):
             forwarded.append(rows[3]['value'])
     if len(forwarded)!=27:raise ValueError('unreviewed chassis forwarding count')
-    rng=random.Random(1513);mode_cases=[];update_cases=[];factor_cases=[]
+    build_modes=mode_functions(code)
+    rng=random.Random(1513);mode_cases=[];update_cases=[];factor_cases=[];composed_cases=[]
     for i in range(256):
         cfg=copy.deepcopy(asset['default_tank'])
         # These are explicit supplied selected-mode values, not resource defaults.
@@ -139,6 +141,22 @@ def main():
         configure(cfg,desc,gravity)
         if errors:raise ValueError('unexpected factor exception')
         mode_cases.append(dict(input=input_,result=cfg))
+        if i<64:
+            configuration=copy.deepcopy(input_['configuration'])
+            configuration['modes']={'siegeMode':{'chassis':{'wheelRadius':rng.uniform(.1,2),
+                'bodyHeight':rng.uniform(.5,2)},'engine':{'powerFactor':rng.uniform(.1,3)}}}
+            if i%3==0:configuration['modes']['normal']={'engine':{'rotationFactor':rng.uniform(.1,3)}}
+            expanded=build_modes(configuration)
+            projections={}
+            for name,mode in expanded['modes'].iteritems():
+                projection=copy.deepcopy(geometry)
+                projection['hull_size'][1]=f32(mode['chassis']['bodyHeight'])
+                projections[name]=projection
+                mode.update(hullSize=projection['hull_size'],hullBoxOffsetZ=projection['hull_box_offset_z'],
+                    turretTopPos=projection['turret_top_position'],turretTopWidth=projection['turret_top_width'])
+                configure(mode,desc,gravity)
+            composed_cases.append(dict(input=dict(configuration=configuration,descriptor=descriptor,
+                geometry=projections,gravity_factor=gravity),result=expanded))
         factor_input=copy.deepcopy(cfg)
         globals_['applyRotationAndPowerFactors'](factor_input)
         factor_cases.append(dict(input=cfg,result=factor_input))
@@ -159,8 +177,9 @@ def main():
         update_cases.append(dict(input=before,result=dict(detailed=detailed,configuration=output_cfg)))
     with open(args.output,'wb') as output:
         json.dump(dict(format='wot-vehicle-modes-reference-v1',geometry_blocks_skipped=[[692,864],[952,1166]],
-            modes=mode_cases,updates=update_cases,factors=factor_cases),output,allow_nan=False)
-    print('Executed %d scalar-mode projections, %d module updates and %d factor projections'%(len(mode_cases),len(update_cases),len(factor_cases)))
+            modes=mode_cases,updates=update_cases,factors=factor_cases,composed=composed_cases),output,allow_nan=False)
+    print('Executed %d scalar modes, %d module updates, %d factor projections and %d composed mode sets'%
+        (len(mode_cases),len(update_cases),len(factor_cases),len(composed_cases)))
 
 
 if __name__=='__main__':main()

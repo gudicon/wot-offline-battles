@@ -266,9 +266,14 @@ temporary output and diff it before replacing tracked catalogs.
   skips the two native-vector geometry blocks. Native padded bounds, complete
   descriptor/equipment/crew projection and settings conversion remain required.
   Do not substitute raw defaults for the complete selected-mode assembly.
+  `vehicle_modes::configure_modes` joins mode expansion and projection only;
+  it requires explicit geometry for every resulting mode.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
   Keep `gameplay_ready: false`; the installed launcher retains its existing
   playable implementation. Do not claim an FPS gain without client measurements.
+- D3DX normalization uses processor-dependent RSQRTSS estimates. Exact-bit
+  orientation/contact corpora are same-host evidence; ordinary contact CI uses
+  a documented geometry tolerance. Do not claim cross-CPU bit identity.
 - Solver dt and body dt are distinct contracts. The reviewed solver owner
   clamps its timestep while forwarding the original timestep to the reviewed
   object/body update path. `solver/owner.rs` traces the Vehicle/Tank dispatch:

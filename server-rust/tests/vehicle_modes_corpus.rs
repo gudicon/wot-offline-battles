@@ -1,6 +1,7 @@
 //! Original CPython 2.7 configuration arithmetic with native geometry preprojected.
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use wot_offline_server::vehicle_modes::{self, GeometryProjection, ModeDescriptor};
 
 #[derive(Deserialize)]
@@ -49,12 +50,25 @@ struct FactorCase {
     result: Value,
 }
 #[derive(Deserialize)]
+struct ComposedInput {
+    configuration: Value,
+    descriptor: Descriptor,
+    geometry: BTreeMap<String, Geometry>,
+    gravity_factor: f64,
+}
+#[derive(Deserialize)]
+struct ComposedCase {
+    input: ComposedInput,
+    result: Value,
+}
+#[derive(Deserialize)]
 struct References {
     format: String,
     geometry_blocks_skipped: Vec<[usize; 2]>,
     modes: Vec<ModeCase>,
     updates: Vec<UpdateCase>,
     factors: Vec<FactorCase>,
+    composed: Vec<ComposedCase>,
 }
 
 fn difference(actual: &Value, expected: &Value, path: &str) -> String {
@@ -144,6 +158,54 @@ fn check(references: References) {
             case.result,
             "update {index}"
         );
+    }
+    for (index, case) in references.composed.into_iter().enumerate() {
+        let input = case.input;
+        let descriptor = ModeDescriptor {
+            vehicle_name: input.descriptor.vehicle_name,
+            weight_kg: input.descriptor.weight_kg,
+            has_siege_mode: input.descriptor.has_siege_mode,
+            hull_aiming: input.descriptor.hull_aiming,
+        };
+        let mut geometry: BTreeMap<_, _> = input
+            .geometry
+            .into_iter()
+            .map(|(name, g)| {
+                (
+                    name,
+                    GeometryProjection {
+                        hull_size: g.hull_size,
+                        hull_box_offset_z: g.hull_box_offset_z,
+                        turret_top_position: g.turret_top_position,
+                        turret_top_width: g.turret_top_width,
+                    },
+                )
+            })
+            .collect();
+        let before = input.configuration.clone();
+        let actual = vehicle_modes::configure_modes(
+            &input.configuration,
+            &descriptor,
+            &geometry,
+            input.gravity_factor,
+        )
+        .unwrap();
+        assert!(
+            actual == case.result,
+            "composed modes {index}: {}",
+            difference(&actual, &case.result, "cfg")
+        );
+        geometry.remove("normal");
+        assert_eq!(
+            vehicle_modes::configure_modes(
+                &input.configuration,
+                &descriptor,
+                &geometry,
+                input.gravity_factor
+            ),
+            Err(vehicle_modes::Error::MissingGeometry)
+        );
+        assert_eq!(input.configuration, before);
     }
     for (index, case) in references.factors.into_iter().enumerate() {
         assert_eq!(

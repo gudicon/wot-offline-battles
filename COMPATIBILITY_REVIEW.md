@@ -880,7 +880,11 @@ CPython 2.7 code objects with two explicitly skipped native-Math blocks
 It does not implement or fake Math.Vector3 or claim that BSP AABBs are native
 padded hitTester bounds. `tools/audit_vehicle_modes_0922.py` checks 256 scalar
 mode projections, 256 unmodified module updates and 256 unmodified factor
-projections. Complete JSON values match in debug/release. Genuine geometry
+projections. `configure_modes` also composes independent mode expansion with
+per-mode scalar projection in the reviewed `configurePhysics` 246..307 order;
+every resulting mode requires explicit geometry. Another 64 composed sets
+check complete outputs, normal overrides, independent engine/radius changes
+and missing-geometry rollback. Complete JSON values match in debug/release. Genuine geometry
 production, full selected descriptor/equipment/crew data and native settings
 conversion still remain before this can assemble a playable vehicle.
 
@@ -959,8 +963,11 @@ D3DX zero-vector branch; Rust does not invent a replacement axis.
 interval with private track/stack storage and an immutable executable image.
 It verifies the imported normalization thunk and services that call using the
 previously reviewed owned x86 system-D3DX helper. All 532 cases match exact
-float32 bits in debug/release, including signed zero, parallel directions,
-nonunit normals and tiny crosses; 36 cases run in ordinary CI. This is the
+float32 bits in debug/release on the capture host, including signed zero,
+parallel directions, nonunit normals and tiny crosses. Ordinary CI checks 36
+reference geometries with a 2e-6 absolute/relative tolerance because hardware
+RSQRTSS estimates differ between processors. It does not assert cross-host bit
+identity. This is the
 same installed-D3DX profile boundary as orientation, not evidence of the stock
 game's actual DLL dispatch. Contact acquisition, spring/drive preparation,
 cached row ownership and full track-body integration remain separate work.

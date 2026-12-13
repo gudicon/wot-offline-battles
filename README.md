@@ -726,6 +726,9 @@ conversion remain separate from this copying/merging boundary.
 descriptor fields and preprojected native geometry. Its CPython 2.7 oracle
 skips two documented Math.Vector3 blocks; genuine geometry and native settings
 conversion are still required.
+`configure_modes` joins expansion and per-mode projection, requiring explicit
+geometry for every resulting mode and publishing no partial configuration on
+failure.
 
 ```powershell
 python -B tools/inspect_client.py $env:WOT_0922_CLIENT
@@ -756,6 +759,8 @@ request; additional bodies and rows require fresh preparation after reset.
 Track contact tangent construction has an isolated native audit. It preserves
 the second tangent's normal scale and uses the reviewed D3DX normalization
 profile; it does not produce contacts or complete suspension rows.
+Exact-bit replay requires a corpus captured on the same processor; ordinary CI
+checks geometry with a documented tolerance for processor-dependent RSQRTSS.
 
 ```powershell
 python -B tools/audit_native_contact_tangents_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/contact-tangents-references.json
