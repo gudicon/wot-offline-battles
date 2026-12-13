@@ -4,6 +4,7 @@ pub mod body;
 pub mod collision;
 pub mod environment;
 pub mod geometry;
+pub mod modes;
 pub mod orientation;
 pub mod physics;
 pub mod projectile;

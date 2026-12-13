@@ -249,6 +249,10 @@ temporary output and diff it before replacing tracked catalogs.
 - Next physics work: Gimlet/Rail helpers, selected-mode/resource
   assembly, contact production and complete world phase ownership, including
   the optional additional solver pass.
+  `modes::build_configurations` implements only JSON-shaped mode copying and
+  recursive overrides; descriptor projection, derived mode arithmetic and native
+  settings conversion are still required. Do not substitute raw defaults for
+  the complete selected-mode assembly.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
   Keep `gameplay_ready: false`; the installed launcher retains its existing
   playable implementation. Do not claim an FPS gain without client measurements.

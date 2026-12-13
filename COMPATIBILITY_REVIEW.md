@@ -762,6 +762,37 @@ production and the optional owner post pass remain under investigation.
 The launcher retains the existing playable implementation, Rust still reports
 `gameplay_ready: false`, and no Windows driving/FPS result is claimed.
 
+## Standalone Rust JSON-shaped mode expansion
+
+`modes::build_configurations` ports `physics_shared.__buildConfigurations`
+and `__deepUpdate` from the pinned CPython 2.7 module. It takes an explicit
+configuration, creates independent deep copies and returns the original
+`vehicleType` plus a `modes` mapping. A non-null source `modes` mapping is removed
+only from the initially created normal copy. Each named override starts from
+the complete original configuration, recursively merges mapping entries and
+retains the original `modes` field in that copy. A named `normal` override
+replaces the initial normal entry. Null/absent/empty modes follow their distinct
+Python branches; arrays/scalars replace values rather than merging elements.
+
+The source helper has an important empty-map edge: merging an empty mapping
+over an existing scalar returns that scalar unchanged. A nonempty mapping over
+a scalar instead raises. Rust preserves the resulting value/error distinction
+without modifying its input. JSON values do not represent Python object aliases,
+cycles, arbitrary Mapping subclasses or non-string dictionary keys; those are
+outside this boundary.
+
+`tools/audit_mode_assembly_0922.py` runs only the original two function code
+objects with closed reviewed globals/opcodes, plain JSON inputs and standard
+copy/collections helpers. No client module is imported. Its 522 cases include
+nested mode overrides, arrays, nulls, normal override, mapping conflicts and the
+original extracted default configuration with and without supplied overrides.
+Rust debug/release output matches the complete JSON result or local failure;
+sixteen synthetic cases run normally in CI. This proves mode expansion only.
+`updatePhysicsCfg`, descriptor/module/equipment/crew projection,
+`configurePhysicsMode`, material IDs and native settings-reader conversion still
+require their own reviewed resource assembly. Rust runtime has no Python or game
+dependency, and the server's gameplay capability remains unchanged.
+
 ## Standalone Rust base-LOD terrain point kernels
 
 The standalone server's terrain sampler is checked against the exact #1513

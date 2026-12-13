@@ -686,6 +686,20 @@ The same composed audit accepts `--with-anchors` to exercise native Anchor
 helpers after the chassis callback. Its output uses the same corpus reader;
 point `WOT_0922_TRACK_PASSES_CORPUS` to that output to compare the full sequence.
 
+`modes::build_configurations` reproduces the client's independent mode copies
+and recursive mapping overrides on explicit JSON-shaped configuration input.
+The CPython 2.7 audit runs the original two helper code objects without importing
+game modules. Descriptor projection, derived mode arithmetic and native settings
+conversion remain separate from this copying/merging boundary.
+
+```powershell
+python -B tools/inspect_client.py $env:WOT_0922_CLIENT
+& $env:PY27 tools/audit_mode_assembly_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/mode-assembly-references.json
+$env:WOT_0922_MODES_CORPUS = (Resolve-Path server-rust/target/mode-assembly-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test modes_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test modes_corpus -- --include-ignored
+```
+
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:
