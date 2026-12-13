@@ -1,9 +1,9 @@
-//! Exact-client callback-free two-body pass sequences, not full-world acceptance.
+//! Exact-client callback-free one/two-body pass sequences, not full-world acceptance.
 use serde::Deserialize;
 use std::fs::File;
 use wot_offline_server::{
     body::lifecycle::ForceBuffers,
-    solver::{BodyAccumulator, Limits, Row, passes::PassSettings},
+    solver::{BodyAccumulator, Limits, Row, passes::PassSettings, surface::SurfaceRow},
 };
 
 #[derive(Deserialize)]
@@ -18,11 +18,24 @@ struct NativeRow {
     limits: Option<[f32; 2]>,
 }
 #[derive(Deserialize)]
+struct NativeSurface {
+    body: usize,
+    velocity_coefficients: [f32; 6],
+    impulse_response: [f32; 6],
+    rhs: f32,
+    feedback: f32,
+    impulse: f32,
+    lower: f32,
+    upper: f32,
+}
+#[derive(Deserialize)]
 struct Input {
     requested_dt: f32,
     first: u32,
     total: u32,
     rows: Vec<NativeRow>,
+    #[serde(default)]
+    surfaces: Vec<NativeSurface>,
     accumulators: Vec<[f32; 6]>,
     split_accumulators: Vec<[f32; 6]>,
     buffers: Vec<[f32; 18]>,
@@ -89,6 +102,15 @@ fn check_settings(actual: PassSettings, expected: &Settings) {
 fn native_callback_free_two_body_passes() {
     let path = std::env::var_os("WOT_0922_PASSES_CORPUS").expect("set WOT_0922_PASSES_CORPUS");
     let refs: References = serde_json::from_reader(File::open(path).unwrap()).unwrap();
+    check(refs);
+}
+
+#[test]
+fn included_native_mixed_passes() {
+    check(serde_json::from_slice(include_bytes!("fixtures/passes-golden.json")).unwrap());
+}
+
+fn check(refs: References) {
     assert_eq!(refs.format, "wot-passes-reference-v1");
     assert!(!refs.cases.is_empty() && !refs.headers.is_empty());
     for header in &refs.headers {
@@ -102,6 +124,20 @@ fn native_callback_free_two_body_passes() {
         let settings =
             PassSettings::from_owner(input.requested_dt, input.first, input.total).unwrap();
         check_settings(settings, &case.settings);
+        let mut surfaces: Vec<_> = input
+            .surfaces
+            .iter()
+            .map(|r| SurfaceRow {
+                body: r.body,
+                velocity_coefficients: r.velocity_coefficients,
+                impulse_response: r.impulse_response,
+                rhs: r.rhs,
+                feedback: r.feedback,
+                impulse: r.impulse,
+                lower: r.lower,
+                upper: r.upper,
+            })
+            .collect();
         let mut rows: Vec<_> = input
             .rows
             .iter()
@@ -144,7 +180,14 @@ fn native_callback_free_two_body_passes() {
             })
             .collect();
         let report = settings
-            .solve_without_callbacks(&mut rows, &mut accumulators, &split, &mut buffers, 1000)
+            .solve_with_surfaces_without_callbacks(
+                &mut surfaces,
+                &mut rows,
+                &mut accumulators,
+                &split,
+                &mut buffers,
+                1000,
+            )
             .unwrap();
         match (&report.first_boundary, &case.boundary) {
             (Some(actual), Some(expected)) => {
@@ -155,8 +198,9 @@ fn native_callback_free_two_body_passes() {
                 );
                 assert_eq!(
                     actual
-                        .impulses
+                        .surface_impulses
                         .iter()
+                        .chain(actual.impulses.iter())
                         .map(|x| x.to_bits())
                         .collect::<Vec<_>>(),
                     expected.impulse_bits,
@@ -167,7 +211,11 @@ fn native_callback_free_two_body_passes() {
             _ => panic!("first-boundary mismatch in batch {index}"),
         }
         assert_eq!(
-            rows.iter().map(|r| r.impulse.to_bits()).collect::<Vec<_>>(),
+            surfaces
+                .iter()
+                .map(|r| r.impulse.to_bits())
+                .chain(rows.iter().map(|r| r.impulse.to_bits()))
+                .collect::<Vec<_>>(),
             case.impulse_bits,
             "impulses batch {index}"
         );

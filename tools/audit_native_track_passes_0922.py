@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Compose the original seven-bucket executor and Vehicle/TrackChassis callback.
+
+Uses private prepared constraints/mode/contact inputs, fenced read-only-image
+x86 emulation and an empty Vehicle helper list. Never launches the game.
+"""
+import argparse
+import copy
+import json
+from pathlib import Path
+
+from audit_native_callbacks_0922 import CALLBACK_RANGES, NativeCallbacks
+from audit_native_constraints_0922 import NativeConstraints
+from inspect_client import inspect_client
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--client', type=Path, required=True)
+    parser.add_argument('--constraints', type=Path, required=True)
+    parser.add_argument('--callbacks', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    inspect_client(args.client)
+    validation = NativeCallbacks(args.client)
+    del validation
+    kernel = NativeConstraints(args.client, [*CALLBACK_RANGES, (0xf893ea, 0xf893f0)])
+    constraints = json.loads(args.constraints.read_text(encoding='utf-8'))
+    callbacks = json.loads(args.callbacks.read_text(encoding='utf-8'))
+    if constraints['format'] != 'wot-constraints-reference-v1' or callbacks['format'] != 'wot-track-callback-reference-v1':
+        raise ValueError('unexpected native input corpus format')
+    cases = []
+    for i, callback in enumerate(callbacks['cases']):
+        base = constraints['cases'][(i % 48) * 8 + 1]['input']
+        case = copy.deepcopy(base)
+        first = i % 4
+        case['first'], case['total'] = first, first + 2 + i % 5
+        track = copy.deepcopy(callback['input'])
+        del track['caches']
+        eligible = [j for j, row in enumerate(case['rows']) if row['kind'] in
+                    ('surface', 'pair', 'split_surface', 'split_pair')]
+        track['groups'] = [[eligible[0], eligible[2], eligible[0]], [eligible[1], eligible[3]], []]
+        for j, item in enumerate(track['tracks']):
+            item['longitudinal_constraint'], item['lateral_constraint'] = eligible[j * 2:j * 2 + 2]
+            if item['impulse_constraint'] is not None:
+                item['impulse_constraint'] = eligible[j]
+        case['track_callback'] = track
+        cases.append(dict(input=case, **kernel.solve(case)))
+    args.output.write_text(json.dumps(dict(format='wot-track-passes-reference-v1', cases=cases),
+                                     allow_nan=False), encoding='utf-8')
+    print('Captured %d original executor/Vehicle/TrackChassis batches' % len(cases))
+
+
+if __name__ == '__main__':
+    main()

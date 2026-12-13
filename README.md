@@ -612,7 +612,7 @@ projection and clamp order, with exact-bit native-emulation coverage.
 impulse seeding using the reviewed D3DX transform profile, scalar diagonal sum
 and ordinary division. It takes explicit native-frame body properties and
 registered free-motion terms. Contact production, cross-frame cache ownership
-and integration into the world pass schedule remain external; these kernels
+and complete world phase ownership remain external; these kernels
 do not make the standalone server gameplay-ready.
 
 ```powershell
@@ -633,20 +633,31 @@ cargo test --manifest-path server-rust/Cargo.toml --test surface_prepare_corpus 
 cargo test --manifest-path server-rust/Cargo.toml --release --test surface_prepare_corpus -- --include-ignored
 ```
 
-`solver::passes::PassSettings` adds the callback-free two-body pass sequence.
+`solver::passes::PassSettings` schedules all seven prepared constraint buckets.
 It selects solver dt with the native `0.0001` minimum, takes explicit first/total
-iteration counts and computes `second=max(total-first,2)`. Each pass processes
-bounded rows before unbounded rows while preserving order inside each group.
+iteration counts and computes `second=max(total-first,2)`. The first phase runs
+surface, bounded pair, unbounded pair, split surface and split pair buckets.
+The second phase adds surface and pair friction, preserving order in each bucket.
 An enabled first phase publishes corrections then clears the body's main buffer;
 solver accumulators and cached impulses carry into the second phase. Final
-publication adds main and supplied split accumulators. Forces/torque persist.
+publication adds main and split accumulators. Forces/torque persist.
 
-The owner passes its original dt to body integration, separately from clamped
-solver dt. `solve_without_callbacks` requires the intermediate callback list to
-be empty and accepts only the existing two-body row representation. One-body,
-friction and type-2 split-row solving, callbacks and contact production remain
-unimplemented. Iteration underflow, exhausted caller-supplied work budget and
-numeric failures leave the whole batch unchanged. This is not LAN tank gameplay.
+The reviewed object-body path uses original dt separately from clamped solver
+dt; complete vehicle phase timing remains under review.
+`solve_constraints_without_callbacks` requires an empty callback list;
+the older two-body/surface convenience calls use the same scheduler.
+`solve_with_track_callbacks` executes reviewed report-group and TrackChassis
+grip updates between publication and main-buffer clearing. Helper callbacks and
+complete world phase ownership remain external. Iteration underflow, exhausted
+caller-supplied work budget and numeric failures leave the whole batch unchanged,
+including callback state and row-limit changes. This is not LAN tank gameplay.
+
+`solver::split` prepares type-2 rows and advances both channels transactionally.
+The original two-body executor multiplies the old split impulse by positive
+zero; its prepared split feedback is not used. `solver::friction` prepares
+supplied-axis rows and freezes directional limits once from published normal
+caches at the beginning of the second phase. Later normal-row changes do not
+refresh those limits. Neither module invents contact axes or material settings.
 
 The optional audit executes original solver bytes without D3DX or a game process:
 
@@ -655,6 +666,19 @@ python -B tools/audit_native_passes_0922.py --client $env:WOT_0922_CLIENT --outp
 $env:WOT_0922_PASSES_CORPUS = (Resolve-Path server-rust/target/passes-references.json).Path
 cargo test --manifest-path server-rust/Cargo.toml --test passes_corpus -- --ignored
 cargo test --manifest-path server-rust/Cargo.toml --release --test passes_corpus -- --ignored
+```
+
+The all-bucket and composed Vehicle/TrackChassis audits also run entirely in
+bounded emulation, with an explicitly empty Vehicle helper list:
+
+```powershell
+python -B tools/audit_native_constraints_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/constraints-references.json
+python -B tools/audit_native_callbacks_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/callbacks-references.json
+python -B tools/audit_native_track_passes_0922.py --client $env:WOT_0922_CLIENT --constraints server-rust/target/constraints-references.json --callbacks server-rust/target/callbacks-references.json --output server-rust/target/track-passes-references.json
+$env:WOT_0922_CONSTRAINTS_CORPUS = (Resolve-Path server-rust/target/constraints-references.json).Path
+$env:WOT_0922_TRACK_PASSES_CORPUS = (Resolve-Path server-rust/target/track-passes-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test constraints_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --test constraints_corpus -- --include-ignored
 ```
 
 Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,

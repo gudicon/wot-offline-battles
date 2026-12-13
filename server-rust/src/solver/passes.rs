@@ -1,6 +1,10 @@
-//! Reviewed callback-free, two-body subset of native 0x00f73c20.
-//! Prepared rows/seeded accumulators are supplied; this does not generate contacts,
-//! implement one-body/friction/split rows, or run the stock vehicle callbacks.
+//! Reviewed prepared-row buckets of native 0x00f73c20.
+//! Prepared rows/seeded accumulators are supplied; this does not generate
+//! contacts or run stock vehicle callbacks.
+use super::callbacks::{ReportGroup, TrackChassis, report_sums};
+use super::friction::{PairFrictionRow, SurfaceFrictionRow};
+use super::split::{SplitRow, SplitSurfaceRow};
+use super::surface::SurfaceRow;
 use super::{BodyAccumulator, Error, Limits, Row};
 use crate::body::lifecycle::ForceBuffers;
 
@@ -12,7 +16,285 @@ pub struct PassSettings {
     second: u32,
 }
 
+/// Original constraint-list order is retained independently of solver buckets.
+/// Friction links index this list's published main caches, including split rows.
+#[derive(Clone, Debug)]
+pub enum ConstraintRow {
+    Surface(SurfaceRow),
+    Pair(Row),
+    SplitSurface(SplitSurfaceRow),
+    SplitPair(SplitRow),
+    FrictionSurface(SurfaceFrictionRow),
+    FrictionPair(PairFrictionRow),
+}
+
+impl ConstraintRow {
+    fn set_limits(&mut self, lower: f32, upper: f32) -> Result<(), Error> {
+        if !lower.is_finite() || !upper.is_finite() || lower > upper {
+            return Err(Error::InvalidLimits);
+        }
+        match self {
+            Self::Surface(r) => {
+                r.lower = lower;
+                r.upper = upper;
+            }
+            Self::Pair(r) if matches!(r.limits, Limits::Bounded { .. }) => {
+                r.limits = Limits::Bounded { lower, upper };
+            }
+            Self::SplitSurface(r) => {
+                r.main.lower = lower;
+                r.main.upper = upper;
+            }
+            Self::SplitPair(r) => {
+                r.main.limits = Limits::Bounded { lower, upper };
+            }
+            Self::FrictionSurface(r) => {
+                r.row.lower = lower;
+                r.row.upper = upper;
+            }
+            Self::FrictionPair(r) => {
+                r.row.limits = Limits::Bounded { lower, upper };
+            }
+            _ => return Err(Error::InvalidConstraint),
+        }
+        Ok(())
+    }
+    fn bucket(&self) -> usize {
+        match self {
+            Self::Surface(_) => 0,
+            Self::Pair(r) if matches!(r.limits, Limits::Bounded { .. }) => 1,
+            Self::Pair(_) => 2,
+            Self::SplitSurface(_) => 3,
+            Self::SplitPair(_) => 4,
+            Self::FrictionSurface(_) => 5,
+            Self::FrictionPair(_) => 6,
+        }
+    }
+    pub fn impulse(&self) -> f32 {
+        match self {
+            Self::Surface(r) => r.impulse,
+            Self::Pair(r) => r.impulse,
+            Self::SplitSurface(r) => r.main.impulse,
+            Self::SplitPair(r) => r.main.impulse,
+            Self::FrictionSurface(r) => r.row.impulse,
+            Self::FrictionPair(r) => r.row.impulse,
+        }
+    }
+    fn solve(
+        &mut self,
+        main: &mut [BodyAccumulator],
+        split: &mut [BodyAccumulator],
+    ) -> Result<(), Error> {
+        match self {
+            Self::Surface(r) => {
+                r.solve(main)?;
+            }
+            Self::Pair(r) => {
+                r.solve(main)?;
+            }
+            Self::SplitSurface(r) => {
+                r.solve(main, split)?;
+            }
+            Self::SplitPair(r) => {
+                r.solve(main, split)?;
+            }
+            Self::FrictionSurface(r) => {
+                r.solve(main)?;
+            }
+            Self::FrictionPair(r) => {
+                r.solve(main)?;
+            }
+        }
+        Ok(())
+    }
+    fn freeze_limits(&mut self, caches: &[f32]) -> Result<(), Error> {
+        match self {
+            Self::FrictionSurface(r) => r.freeze_limits(caches),
+            Self::FrictionPair(r) => r.freeze_limits(caches),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Reviewed report-group/TrackChassis subset of the intermediate callback list.
+/// Other Vehicle components and owner phases are not silently replaced with no-ops.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrackPhaseState {
+    pub groups: Vec<ReportGroup>,
+    pub chassis: Vec<TrackChassis>,
+    pub report_sums: Vec<f32>,
+    pub track_loads: Vec<Vec<f32>>,
+}
+
+impl TrackPhaseState {
+    fn intermediate(&mut self, caches: &[f32], rows: &mut [ConstraintRow]) -> Result<(), Error> {
+        self.report_sums = report_sums(&self.groups, caches)?;
+        let mut loads = Vec::with_capacity(self.chassis.len());
+        for chassis in &self.chassis {
+            let result = chassis.evaluate(&self.groups, caches)?;
+            for update in result.limits {
+                rows.get_mut(update.constraint)
+                    .ok_or(Error::InvalidConstraint)?
+                    .set_limits(update.lower, update.upper)?;
+            }
+            loads.push(result.track_loads);
+        }
+        self.track_loads = loads;
+        Ok(())
+    }
+}
+
 impl PassSettings {
+    /// Execute all reviewed prepared buckets without vehicle callbacks.
+    /// Split rows cost two channel updates per visit; friction runs only in the
+    /// second phase, using bounds frozen once from published constraint caches.
+    /// Every row/cache, both accumulator channels and body buffers commit together.
+    pub fn solve_constraints_without_callbacks(
+        &self,
+        rows: &mut [ConstraintRow],
+        main: &mut [BodyAccumulator],
+        split: &mut [BodyAccumulator],
+        buffers: &mut [ForceBuffers],
+        work_budget: u64,
+    ) -> Result<ConstraintPassReport, Error> {
+        self.solve_constraints(rows, main, split, buffers, None, work_budget)
+    }
+
+    /// Execute the reviewed TrackChassis callback between first publication and
+    /// main-buffer clearing. Report sums, copied track loads and bound writes
+    /// are included in the same transaction as solver state. A skipped first
+    /// phase leaves previous track loads untouched; final report sums still update.
+    pub fn solve_with_track_callbacks(
+        &self,
+        rows: &mut [ConstraintRow],
+        main: &mut [BodyAccumulator],
+        split: &mut [BodyAccumulator],
+        buffers: &mut [ForceBuffers],
+        phase: &mut TrackPhaseState,
+        work_budget: u64,
+    ) -> Result<ConstraintPassReport, Error> {
+        self.solve_constraints(rows, main, split, buffers, Some(phase), work_budget)
+    }
+
+    fn solve_constraints(
+        &self,
+        rows: &mut [ConstraintRow],
+        main: &mut [BodyAccumulator],
+        split: &mut [BodyAccumulator],
+        buffers: &mut [ForceBuffers],
+        phase: Option<&mut TrackPhaseState>,
+        work_budget: u64,
+    ) -> Result<ConstraintPassReport, Error> {
+        if main.len() != buffers.len() || split.len() != buffers.len() {
+            return Err(Error::InvalidBody);
+        }
+        if rows.is_empty() {
+            return Ok(ConstraintPassReport {
+                first_boundary: None,
+                channel_updates: 0,
+            });
+        }
+        let mut updates = 0_u64;
+        for row in rows.iter() {
+            let visits = if row.bucket() >= 5 {
+                u64::from(self.second)
+            } else {
+                u64::from(self.first) + u64::from(self.second)
+            };
+            let channels = if matches!(
+                row,
+                ConstraintRow::SplitSurface(_) | ConstraintRow::SplitPair(_)
+            ) {
+                2
+            } else {
+                1
+            };
+            updates = updates
+                .checked_add(
+                    visits
+                        .checked_mul(channels)
+                        .ok_or(Error::WorkBudgetExceeded)?,
+                )
+                .ok_or(Error::WorkBudgetExceeded)?;
+        }
+        if updates > work_budget {
+            return Err(Error::WorkBudgetExceeded);
+        }
+        let mut candidate_rows = rows.to_vec();
+        let mut candidate_main = main.to_vec();
+        let mut candidate_split = split.to_vec();
+        let mut candidate_buffers = buffers.to_vec();
+        let mut candidate_phase = phase.as_deref().cloned();
+        let mut published: Vec<_> = candidate_rows.iter().map(ConstraintRow::impulse).collect();
+        for _ in 0..self.first {
+            bucket_sweep(
+                &mut candidate_rows,
+                &mut candidate_main,
+                &mut candidate_split,
+                false,
+                None,
+            )?;
+        }
+        let first_boundary = if self.first != 0 {
+            // Friction caches are unchanged here; split caches publish main only.
+            published = candidate_rows.iter().map(ConstraintRow::impulse).collect();
+            for (buffer, correction) in candidate_buffers.iter_mut().zip(&candidate_main) {
+                buffer.main = add(buffer.main, *correction)?;
+            }
+            let boundary = ConstraintBoundary {
+                main: candidate_buffers.iter().map(|b| b.main).collect(),
+                impulses: published.clone(),
+            };
+            if let Some(state) = &mut candidate_phase {
+                state.intermediate(&published, &mut candidate_rows)?;
+            }
+            for buffer in &mut candidate_buffers {
+                buffer.main = BodyAccumulator {
+                    linear: [0.; 3],
+                    angular: [0.; 3],
+                };
+            }
+            Some(boundary)
+        } else {
+            None
+        };
+        for iteration in 0..self.second {
+            bucket_sweep(
+                &mut candidate_rows,
+                &mut candidate_main,
+                &mut candidate_split,
+                true,
+                if iteration == 0 {
+                    Some(&published)
+                } else {
+                    None
+                },
+            )?;
+        }
+        for ((buffer, correction), position) in candidate_buffers
+            .iter_mut()
+            .zip(&candidate_main)
+            .zip(&candidate_split)
+        {
+            buffer.main = add(buffer.main, *correction)?;
+            buffer.split = add(buffer.split, *position)?;
+        }
+        if let Some(state) = &mut candidate_phase {
+            let final_caches: Vec<_> = candidate_rows.iter().map(ConstraintRow::impulse).collect();
+            state.report_sums = report_sums(&state.groups, &final_caches)?;
+        }
+        rows.clone_from_slice(&candidate_rows);
+        main.copy_from_slice(&candidate_main);
+        split.copy_from_slice(&candidate_split);
+        buffers.clone_from_slice(&candidate_buffers);
+        if let (Some(destination), Some(candidate)) = (phase, candidate_phase) {
+            *destination = candidate;
+        }
+        Ok(ConstraintPassReport {
+            first_boundary,
+            channel_updates: updates,
+        })
+    }
     /// Owner prefix 0x00f57dc0: solver dt=max(requested, 0x38d1b717),
     /// first=owner+0x10c, second=max(total-first, 2). No resource defaults.
     /// A count underflow is an explicit Rust failure, not native u32 wrapping.
@@ -58,65 +340,92 @@ impl PassSettings {
         buffers: &mut [ForceBuffers],
         row_budget: u64,
     ) -> Result<PassReport, Error> {
-        if accumulators.len() != buffers.len() || split_accumulators.len() != buffers.len() {
-            return Err(Error::InvalidBody);
-        }
-        // Native +0xbc==0 returns before publication or any phase callbacks.
-        if rows.is_empty() {
-            return Ok(PassReport {
-                first_boundary: None,
-                row_updates: 0,
-            });
-        }
-        let updates = (u64::from(self.first) + u64::from(self.second))
-            .checked_mul(rows.len() as u64)
-            .ok_or(Error::WorkBudgetExceeded)?;
-        if updates > row_budget {
-            return Err(Error::WorkBudgetExceeded);
-        }
-        let mut candidate_rows = rows.to_vec();
-        let mut candidate_accumulators = accumulators.to_vec();
-        let mut candidate_buffers = buffers.to_vec();
-        for _ in 0..self.first {
-            sweep(&mut candidate_rows, &mut candidate_accumulators)?;
-        }
-        let first_boundary = if self.first != 0 {
-            for (buffer, correction) in candidate_buffers.iter_mut().zip(&candidate_accumulators) {
-                buffer.main = add(buffer.main, *correction)?;
+        self.solve_with_surfaces_without_callbacks(
+            &mut [],
+            rows,
+            accumulators,
+            split_accumulators,
+            buffers,
+            row_budget,
+        )
+    }
+
+    /// Native bucket order: one-body bounded, two-body bounded, then two-body
+    /// unbounded. Each bucket retains caller order. Surface caches and bodies
+    /// participate in the same publication boundaries and transaction.
+    pub fn solve_with_surfaces_without_callbacks(
+        &self,
+        surfaces: &mut [SurfaceRow],
+        rows: &mut [Row],
+        accumulators: &mut [BodyAccumulator],
+        split_accumulators: &[BodyAccumulator],
+        buffers: &mut [ForceBuffers],
+        row_budget: u64,
+    ) -> Result<PassReport, Error> {
+        let surface_count = surfaces.len();
+        let mut prepared: Vec<_> = surfaces
+            .iter()
+            .cloned()
+            .map(ConstraintRow::Surface)
+            .chain(rows.iter().cloned().map(ConstraintRow::Pair))
+            .collect();
+        let mut split = split_accumulators.to_vec();
+        let report = self.solve_constraints_without_callbacks(
+            &mut prepared,
+            accumulators,
+            &mut split,
+            buffers,
+            row_budget,
+        )?;
+        for (destination, candidate) in surfaces.iter_mut().zip(&prepared[..surface_count]) {
+            if let ConstraintRow::Surface(row) = candidate {
+                *destination = row.clone();
             }
-            let boundary = FirstBoundary {
-                main: candidate_buffers.iter().map(|b| b.main).collect(),
-                impulses: candidate_rows.iter().map(|r| r.impulse).collect(),
-            };
-            for buffer in &mut candidate_buffers {
-                buffer.main = BodyAccumulator {
-                    linear: [0.; 3],
-                    angular: [0.; 3],
-                };
+        }
+        for (destination, candidate) in rows.iter_mut().zip(&prepared[surface_count..]) {
+            if let ConstraintRow::Pair(row) = candidate {
+                *destination = row.clone();
             }
-            Some(boundary)
-        } else {
-            None
-        };
-        for _ in 0..self.second {
-            sweep(&mut candidate_rows, &mut candidate_accumulators)?;
         }
-        for ((buffer, correction), split) in candidate_buffers
-            .iter_mut()
-            .zip(&candidate_accumulators)
-            .zip(split_accumulators)
-        {
-            buffer.main = add(buffer.main, *correction)?;
-            buffer.split = add(buffer.split, *split)?;
-        }
-        rows.clone_from_slice(&candidate_rows);
-        accumulators.copy_from_slice(&candidate_accumulators);
-        buffers.clone_from_slice(&candidate_buffers);
         Ok(PassReport {
-            first_boundary,
-            row_updates: updates,
+            first_boundary: report.first_boundary.map(|boundary| FirstBoundary {
+                main: boundary.main,
+                surface_impulses: boundary.impulses[..surface_count].to_vec(),
+                impulses: boundary.impulses[surface_count..].to_vec(),
+            }),
+            row_updates: report.channel_updates,
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstraintBoundary {
+    pub main: Vec<BodyAccumulator>,
+    pub impulses: Vec<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstraintPassReport {
+    pub first_boundary: Option<ConstraintBoundary>,
+    pub channel_updates: u64,
+}
+
+fn bucket_sweep(
+    rows: &mut [ConstraintRow],
+    main: &mut [BodyAccumulator],
+    split: &mut [BodyAccumulator],
+    friction: bool,
+    freeze: Option<&[f32]>,
+) -> Result<(), Error> {
+    for bucket in 0..if friction { 7 } else { 5 } {
+        for row in rows.iter_mut().filter(|r| r.bucket() == bucket) {
+            if let Some(caches) = freeze {
+                row.freeze_limits(caches)?;
+            }
+            row.solve(main, split)?;
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,6 +433,7 @@ pub struct FirstBoundary {
     /// Main corrections visible to the native callback list, before clearing.
     pub main: Vec<BodyAccumulator>,
     pub impulses: Vec<f32>,
+    pub surface_impulses: Vec<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -159,20 +469,218 @@ fn add(a: BodyAccumulator, b: BodyAccumulator) -> Result<BodyAccumulator, Error>
     }
 }
 
-fn sweep(rows: &mut [Row], accumulators: &mut [BodyAccumulator]) -> Result<(), Error> {
-    for bounded in [true, false] {
-        for row in rows.iter_mut() {
-            if matches!(row.limits, Limits::Bounded { .. }) == bounded {
-                row.solve(accumulators)?;
+#[cfg(test)]
+mod tests {
+    use super::super::friction::FrictionLink;
+    use super::*;
+    fn surface(rhs: f32, impulse: f32) -> SurfaceRow {
+        SurfaceRow {
+            body: 0,
+            velocity_coefficients: [0.; 6],
+            impulse_response: [0.; 6],
+            feedback: 0.,
+            rhs,
+            impulse,
+            lower: -100.,
+            upper: 100.,
+        }
+    }
+    fn track_phase() -> TrackPhaseState {
+        use super::super::callbacks::{ImpulseSource, Track};
+        TrackPhaseState {
+            groups: vec![ReportGroup {
+                constraints: vec![0],
+            }],
+            chassis: vec![TrackChassis {
+                owner_mode_0: 2.,
+                owner_mode_4: 4.,
+                load_divisor: 2,
+                impulse_cap_scale: 3.,
+                impulse_gain: 1.,
+                load_gain: 0.,
+                bound_scale: 1.,
+                any_brake: false,
+                paired_mode: false,
+                brake_factors: [1.; 2],
+                tracks: vec![Track {
+                    report_group: 0,
+                    active: true,
+                    impulse: ImpulseSource::Constant(1.),
+                    factor_index: 0,
+                    longitudinal_scale: 0.5,
+                    lateral_scale: 0.25,
+                    longitudinal_constraint: 0,
+                    lateral_constraint: 1,
+                }],
+            }],
+            report_sums: vec![99.],
+            track_loads: vec![vec![99.]],
+        }
+    }
+    #[test]
+    fn track_callback_uses_first_phase_reports_and_changes_second_phase_limits() {
+        let mut rows = [
+            ConstraintRow::Surface(surface(10., 0.)),
+            ConstraintRow::Surface(surface(10., 0.)),
+        ];
+        let mut phase = track_phase();
+        let mut main = [correction(0.)];
+        let mut split = [correction(3.)];
+        let mut buffers = [ForceBuffers {
+            main: correction(4.),
+            ..ForceBuffers::default()
+        }];
+        let report = PassSettings::from_owner(0.02, 1, 3)
+            .unwrap()
+            .solve_with_track_callbacks(
+                &mut rows,
+                &mut main,
+                &mut split,
+                &mut buffers,
+                &mut phase,
+                6,
+            )
+            .unwrap();
+        assert_eq!(report.first_boundary.unwrap().impulses, [10., 10.]);
+        assert_eq!(
+            rows.iter().map(ConstraintRow::impulse).collect::<Vec<_>>(),
+            [0.5, 0.25]
+        );
+        assert_eq!(phase.track_loads, [vec![10.]]);
+        assert_eq!(phase.report_sums, [0.5]);
+        assert_eq!(split, [correction(3.)]);
+        assert_eq!(buffers[0].main, correction(0.));
+        assert_eq!(buffers[0].split, correction(3.));
+    }
+    #[test]
+    fn skipped_callback_preserves_track_loads_and_failure_rolls_back_phase_state() {
+        let mut rows = [
+            ConstraintRow::Surface(surface(10., 0.)),
+            ConstraintRow::Surface(surface(10., 0.)),
+        ];
+        let mut phase = track_phase();
+        let mut main = [correction(0.)];
+        let mut split = [correction(3.)];
+        let mut buffers = [ForceBuffers::default()];
+        PassSettings::from_owner(0.02, 0, 2)
+            .unwrap()
+            .solve_with_track_callbacks(
+                &mut rows,
+                &mut main,
+                &mut split,
+                &mut buffers,
+                &mut phase,
+                4,
+            )
+            .unwrap();
+        assert_eq!(phase.track_loads, [vec![99.]]);
+        assert_eq!(phase.report_sums, [10.]);
+        phase.chassis[0].tracks[0].lateral_constraint = 2;
+        let original_phase = phase.clone();
+        let original_rows = format!("{rows:?}");
+        let original_main = main;
+        let original_split = split;
+        let original_buffers = buffers.clone();
+        assert_eq!(
+            PassSettings::from_owner(0.02, 1, 3)
+                .unwrap()
+                .solve_with_track_callbacks(
+                    &mut rows,
+                    &mut main,
+                    &mut split,
+                    &mut buffers,
+                    &mut phase,
+                    6
+                ),
+            Err(Error::InvalidConstraint)
+        );
+        assert_eq!(phase, original_phase);
+        assert_eq!(format!("{rows:?}"), original_rows);
+        assert_eq!(main, original_main);
+        assert_eq!(split, original_split);
+        assert_eq!(buffers, original_buffers);
+    }
+    #[test]
+    fn friction_uses_published_caches_and_freezes_them_for_the_second_phase() {
+        for first in [0, 1] {
+            let mut friction = surface(100., 0.);
+            friction.impulse_response[0] = 1.;
+            let mut rows = [
+                ConstraintRow::FrictionSurface(SurfaceFrictionRow {
+                    row: friction,
+                    link: FrictionLink {
+                        normal_constraint: 1,
+                        negative_coefficient: 0.5,
+                        positive_coefficient: 0.5,
+                    },
+                }),
+                ConstraintRow::Surface(surface(10., 2.)),
+            ];
+            let mut main = [correction(0.)];
+            let mut split = [correction(3.)];
+            let mut buffers = [ForceBuffers::default()];
+            let report = PassSettings::from_owner(0.02, first, first + 4)
+                .unwrap()
+                .solve_constraints_without_callbacks(
+                    &mut rows,
+                    &mut main,
+                    &mut split,
+                    &mut buffers,
+                    20,
+                )
+                .unwrap();
+            let expected = if first == 0 { 1. } else { 5. };
+            assert_eq!(rows[0].impulse(), expected);
+            assert_eq!(rows[1].impulse(), 10.);
+            assert_eq!(main[0], correction(expected));
+            assert_eq!(split[0], correction(3.));
+            if let Some(boundary) = report.first_boundary {
+                assert_eq!(boundary.impulses, [0., 10.]);
+            }
+            if let ConstraintRow::FrictionSurface(r) = &rows[0] {
+                assert_eq!([r.row.lower, r.row.upper], [-expected, expected]);
             }
         }
     }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
+    #[test]
+    fn a_late_friction_link_failure_rolls_back_all_channels_and_publication() {
+        let mut rows = [
+            ConstraintRow::Surface(surface(10., 2.)),
+            ConstraintRow::FrictionSurface(SurfaceFrictionRow {
+                row: surface(100., 0.),
+                link: FrictionLink {
+                    normal_constraint: 2,
+                    negative_coefficient: 1.,
+                    positive_coefficient: 1.,
+                },
+            }),
+        ];
+        let original = format!("{rows:?}");
+        let mut main = [correction(2.)];
+        let mut split = [correction(3.)];
+        let mut buffers = [ForceBuffers {
+            main: correction(4.),
+            split: correction(5.),
+            ..ForceBuffers::default()
+        }];
+        let initial_buffers = buffers.clone();
+        assert_eq!(
+            PassSettings::from_owner(0.02, 1, 3)
+                .unwrap()
+                .solve_constraints_without_callbacks(
+                    &mut rows,
+                    &mut main,
+                    &mut split,
+                    &mut buffers,
+                    10
+                ),
+            Err(Error::InvalidConstraint)
+        );
+        assert_eq!(format!("{rows:?}"), original);
+        assert_eq!(main, [correction(2.)]);
+        assert_eq!(split, [correction(3.)]);
+        assert_eq!(buffers, initial_buffers);
+    }
     fn correction(x: f32) -> BodyAccumulator {
         BodyAccumulator {
             linear: [x, 0., 0.],

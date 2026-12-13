@@ -5,8 +5,11 @@
 //! passes and pose integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
 //! Surface rows have a separate one-body kernel; pass scheduling is two-body only.
+pub mod callbacks;
+pub mod friction;
 pub mod passes;
 pub mod prepare;
+pub mod split;
 pub mod surface;
 
 /// Native linear/angular acceleration corrections. The body motion arithmetic
@@ -136,6 +139,7 @@ pub struct Row {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidBody,
+    InvalidConstraint,
     SameBody,
     InvalidLimits,
     NonFiniteInput,

@@ -559,7 +559,8 @@ unimplemented; `gameplay_ready` remains false and no FPS result is claimed.
 
 ## Standalone Rust callback-free two-body solver phases
 
-`solver::passes::PassSettings` follows the owner header at
+The two-body convenience call `solver::passes::PassSettings::solve_without_callbacks`
+uses the owner header at
 `0x00f57dc0..0x00f57e20`. Solver dt is the float32 MAXSS of the request and
 `0x38d1b717` (`0.0001`, constant `0x014b24f4`); inverse dt is scalar division.
 First iterations come from owner `+0x10c`, and second iterations are
@@ -569,8 +570,8 @@ Negative/zero finite requests follow the original minimum-selection operation.
 No default iteration settings or vehicle resource settings are invented.
 
 The reviewed executor is `0x00f73c20..0x00f768a8`. The separate vtable executor
-`0x00f768b0` has different storage and is not substituted for it. The supported
-domain contains only the existing prepared two-body bounded (`world+0x58`)
+`0x00f768b0` has different storage and is not substituted for it. This convenience
+call accepts only prepared two-body bounded (`world+0x58`)
 and unbounded (`world+0xa0`) row buckets. Their stride is `0x9c`; they run in
 that order, preserving order inside each bucket. All other buckets, callback
 lists and impulse-report groups must be absent. Empty input represents no
@@ -592,10 +593,11 @@ are retained and added to the final solver corrections. External forces/torque
 are untouched throughout this subset. No split rows are generated or solved.
 
 Owner calls at `0x00f58318`/`0x00f583db` pass the original requested timestep
-to vehicle/object updates, separately from the solver's clamped dt. The latter
-update forwards that value to body integration at `0x00f7cc21`. The Rust APIs
-keep those values separate. Substituting the solver minimum into
-`RigidBody::advance` is not established as equivalent.
+to vehicle/object update entry points separately from the solver's clamped dt.
+The object update forwards it to body integration at `0x00f7cc21`. Vehicle
+entry `0x00f51610` does not read that argument; its actual chassis timestep
+producer is a separate contract. The Rust APIs keep body and solver timesteps
+explicit rather than asserting a single timestep for every owner phase.
 
 `tools/audit_native_passes_0922.py` validates native anchors and executes the
 owner header and complete executor prefix in fenced read-only-image x86
@@ -610,9 +612,9 @@ cache continuity, budget/error rollback and composition into body integration.
 
 The work budget is an explicit caller-supplied bound on row updates, not a
 physical parameter. A failed batch commits no row cache, solver accumulator
-or body-buffer change. Full world scheduling still needs one-body constraints,
-friction, type-2 split passes, the actual intermediate callbacks and vehicle
-contact/resource production. No new LAN capability or FPS claim is made.
+or body-buffer change. The full prepared-bucket API below extends this subset;
+complete world ownership and vehicle contact/resource production remain separate.
+No new LAN capability or FPS claim is made.
 
 ## Standalone Rust prepared one-body surface rows
 
@@ -679,6 +681,75 @@ Four additional unit tests cover preparation/sweep composition, scalar division,
 selected-body ownership, disabled-row seeding and transactional early/late
 failures. This is installed-math-profile evidence, not stock-game dispatch,
 contact generation, full world scheduling or native Windows driving acceptance.
+
+## Standalone Rust complete prepared buckets and TrackChassis boundary
+
+`solver::passes::ConstraintRow` retains original constraint-list identity while
+`PassSettings::solve_constraints_without_callbacks` sweeps native buckets in
+stable order: `+0x40,+0x58,+0xa0,+0x4c,+0x64` in the first phase, followed by
+`+0x7c,+0x88` only in the second phase. These are surface, bounded pair,
+unbounded pair, split surface, split pair, surface friction and pair friction.
+The existing main-row convenience calls use this same implementation.
+All caches, main/split accumulators and body buffers commit transactionally.
+The explicit work budget counts both channels of a split row and excludes
+friction from first-phase work. Only main impulses publish to constraint caches;
+split impulses remain local to the prepared rows. Intermediate clearing affects
+body main buffers only; solver main/split accumulators survive the boundary.
+
+`solver::split` prepares native type-2 rows and solves both channels. Main
+preparation receives free-motion forcing without position bias; split RHS gets
+the reviewed strict-deadzone bias and starts with zero split impulse. Main
+cached seeding is committed only after split preparation succeeds. One-body
+split uses its prepared feedback. In the two-body executor, MOVSS at
+`0x00f7424a` zeros the upper lanes before SHUFPS `0x55`, so the previous split
+impulse multiplies positive zero; row `+0x74` is not used by this executor.
+Native emulation verifies this behavior rather than substituting an expected
+solver formula. `audit_native_split_0922.py` covers 1035 rows, four sweeps each;
+`audit_native_split_prepare_0922.py` covers 278 type-2 preparations. Both match
+exact bits in debug/release; pair preparation retains the host-RCPPS boundary.
+
+`solver::friction` follows wrapper `0x00f73970`: supplied axes/anchors, type 0,
+zero cache/softness and provisional finite MAX bounds. It does not generate a
+tangent or contact. Initial second-phase producers `0x00f75280` and
+`0x00f75394` take the referenced constraint's PUBLISHED cache `+0x4c`, absolute
+it, multiply supplied directional coefficients and negate the lower product.
+They do not use the normal row's newer in-flight impulse. Bounds freeze once
+for all second-phase sweeps, including the final sweep. An absent first phase
+therefore uses the original cache. `audit_native_friction_0922.py` compares
+1088 prepared rows (including signed-zero combinations) and 512 complete native
+wrapper preparations, each followed by four sweeps, in debug/release. Only
+the transform and RCPPS boundaries use the previously reviewed owned helpers;
+CPU-specific reciprocal tables remain local artifacts.
+
+`solver::callbacks` and `solve_with_track_callbacks` implement the reviewed
+TrackChassis part of the intermediate Vehicle callback. Native callback-list
+dispatcher `0x00f74b50` invokes vtable slot 0; Vehicle/Tank tables `0x0174de74`
+and `0x0174deb4` resolve to wrapper `0x00f84e30`. The wrapper invokes chassis
+slot `+0x18`, TrackChassis `0x00f89250`, before its helper vector. Report groups
+sum absolute published caches sequentially, preserving repeated indices.
+Track `+0x3a0` copies that report sum; the grip calculation separately reads
+its impulse handle at `+0x430`. Native `0x00f89090` uses explicitly supplied
+selected modes, load divisor, control/brake flags and global coefficients to
+rewrite longitudinal/lateral limits before the second phase. Rust keeps these
+settings explicit and includes callback results in the solver transaction.
+Final report sums use final caches; skipped first phases preserve track loads.
+
+`audit_native_passes_0922.py` checks 513 one/two-body batches and 40 headers;
+`audit_native_constraints_0922.py` checks 384 all-bucket batches;
+`audit_native_callbacks_0922.py` checks 256 isolated callbacks. The composed
+`audit_native_track_passes_0922.py` executes the entire native executor plus
+actual Vehicle/TrackChassis dispatch on 256 batches, comparing intermediate
+main/cache publication, final caches, both accumulator channels, all body
+force/correction buffers, track loads and report sums. It uses an explicitly
+empty Vehicle helper list. Representative portable cases run in normal CI.
+All these audits run bounded original bytes with a read-only executable image,
+private synthetic state and no game process.
+
+This is complete prepared-bucket support, not a complete Vehicle/world owner.
+Anchor/Gimlet/Rail helper callbacks, selected-mode/resource composition, contact
+production and the optional owner post pass remain under investigation.
+The launcher retains the existing playable implementation, Rust still reports
+`gameplay_ready: false`, and no Windows driving/FPS result is claimed.
 
 ## Standalone Rust base-LOD terrain point kernels
 

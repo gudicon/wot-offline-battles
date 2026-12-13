@@ -230,23 +230,32 @@ temporary output and diff it before replacing tracked catalogs.
   and commits in English.
 - Implemented library boundaries include native row preparation/sweeps,
   body registration and motion arithmetic, reviewed orientation/inertia math,
-  force-buffer lifecycle, three-slot motion history, and callback-free two-body
-  solver passes. Read `server-rust/src/solver/passes.rs`,
+  force-buffer lifecycle, three-slot motion history, all seven prepared solver
+  buckets and the reviewed TrackChassis intermediate callback. Read
+  `server-rust/src/solver/passes.rs`,
   `server-rust/src/body/lifecycle.rs` and their canonical evidence in
   `COMPATIBILITY_REVIEW.md` before continuing.
 - Prepared one-body/static-surface sweeps are in `solver/surface.rs`; their
   native oracle is `tools/audit_native_surface_0922.py`. Type-0/type-1
   preparation and cached seeding use `SurfaceConstraint::prepare`, with oracle
   `tools/audit_native_surface_prepare_0922.py`. Contact production, cross-frame
-  cache ownership and inclusion in the world pass schedule are still missing.
-- Next physics work: one-body/static-surface scheduling, friction and type-2
-  split rows, actual intermediate callbacks, and complete world phase ownership.
+  cache ownership and complete world phase ownership are still missing.
+- Friction and type-2 preparation/sweeps are in `solver/friction.rs` and
+  `solver/split.rs`; `solver/callbacks.rs` covers report groups and TrackChassis
+  grip updates. The composed native oracle uses actual Vehicle dispatch with
+  an explicitly empty helper list. Preserve frozen friction limits and the
+  two-body split executor's zero-feedback behavior.
+- Next physics work: Anchor/Gimlet/Rail helpers, selected-mode/resource
+  assembly, contact production and complete world phase ownership, including
+  the optional additional solver pass.
   Vehicle resource/contact production and LAN tank integration remain incomplete.
   Keep `gameplay_ready: false`; the installed launcher retains its existing
   playable implementation. Do not claim an FPS gain without client measurements.
 - Solver dt and body dt are distinct contracts. The reviewed solver owner
-  clamps its timestep while forwarding the original timestep to object/body
-  updates. Preserve that distinction, explicit iteration settings, stable row
+  clamps its timestep while forwarding the original timestep to the reviewed
+  object/body update path. The vehicle entry `0x00f51610` does not read its dt
+  argument; trace the chassis timestep producer separately. Preserve explicit
+  iteration settings, stable row
   bucket order and transactional failures.
 - Local native audits use bounded read-only-image x86 emulation. Optional
   D3DX math oracles run only in an owned helper; the Rust runtime has no D3DX

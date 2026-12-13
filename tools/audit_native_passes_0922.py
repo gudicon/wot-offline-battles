@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit callback-free two-body pass ordering and native solver-step selection.
+"""Audit callback-free one/two-body pass ordering and native solver-step selection.
 
 Runs original client bytes only in bounded x86 emulation. Prepared coefficients,
 seeded buffers and explicit owner counts are synthetic inputs. No game process,
@@ -23,8 +23,8 @@ CONSTRAINTS=HEAP+0x7000
 
 
 class NativePasses(NativeSolver):
-    def __init__(self,client):
-        super().__init__(client/'WorldOfTanks.exe',[HEADER,SOLVE])
+    def __init__(self,client,extra_ranges=()):
+        super().__init__(client/'WorldOfTanks.exe',[HEADER,SOLVE,*extra_ranges])
         import pefile,unicorn
         p=pefile.PE(str(client/'WorldOfTanks.exe'))
         for address,value in [(HEADER[0],'558bec83ec08'),(SOLVE[0],'538bdc83ec08'),
@@ -32,10 +32,11 @@ class NativePasses(NativeSolver):
             if p.get_data(address-0x400000,len(bytes.fromhex(value)))!=bytes.fromhex(value):
                 raise ValueError('solver phase anchor mismatch: %x'%address)
         self.boundary=None
+        self.constraint_base=CONSTRAINTS
         def observe(uc,address,size,_):
             if address==0xf74b3c:
                 self.boundary=dict(main_bits=[self.words(self.body(i)+0xe0,6) for i in range(self.body_count)],
-                    impulse_bits=[self.words(CONSTRAINTS+i*0x90+0x4c,1)[0] for i in range(self.row_count)])
+                    impulse_bits=[self.words(self.constraint_base+i*0x90+0x4c,1)[0] for i in range(self.row_count)])
         self.uc.hook_add(unicorn.UC_HOOK_CODE,observe)
 
     def body(self,index):return HEAP+0x2000+index*0x300
@@ -59,7 +60,8 @@ class NativePasses(NativeSolver):
     def solve(self,case):
         self.uc.mem_write(HEAP,bytes(0x10000))
         settings=self.settings(case['requested_dt'],case['first'],case['total'])
-        self.body_count=len(case['accumulators']);self.row_count=len(case['rows']);self.boundary=None
+        surfaces=case.get('surfaces',[])
+        self.body_count=len(case['accumulators']);self.row_count=len(surfaces)+len(case['rows']);self.boundary=None
         for i,(main,split,buffers) in enumerate(zip(case['accumulators'],case['split_accumulators'],case['buffers'])):
             self.write(ACCUMULATORS+i*100,main)
             self.write(ACCUMULATORS+i*100+0x20,split)
@@ -67,25 +69,32 @@ class NativePasses(NativeSolver):
             self.write(self.body(i)+0xc8,buffers)
         self.word(WORLD+0xac,ACCUMULATORS);self.word(WORLD+0xb0,self.body_count)
         self.word(WORLD+0xb8,CONSTRAINTS);self.word(WORLD+0xbc,self.row_count)
-        buckets={0x58:[],0xa0:[]}
+        buckets={0x40:list(enumerate(surfaces)),0x58:[],0xa0:[]}
         for i,row in enumerate(case['rows']):
-            buckets[0x58 if row['limits'] is not None else 0xa0].append((i,row))
+            buckets[0x58 if row['limits'] is not None else 0xa0].append((i+len(surfaces),row))
         for bucket,items in buckets.items():
-            pointer=HEAP+(0x5000 if bucket==0x58 else 0x6000)
+            pointer=HEAP+{0x40:0x4000,0x58:0x5000,0xa0:0x6000}[bucket]
             self.word(WORLD+bucket,pointer);self.word(WORLD+bucket+4,len(items))
             for j,(index,row) in enumerate(items):
                 address=pointer+j*0x9c
-                self.write(address,row['velocity_coefficients']+row['impulse_response'])
-                if row['limits'] is not None:self.write(address+0x60,row['limits'])
-                self.write(address+0x80,[row['rhs'],row['feedback'],row['impulse']])
-                self.write(address+0x90,[row['body_a'],row['body_b'],index],'I')
+                if bucket==0x40:
+                    self.write(address,row['velocity_coefficients']+[row['rhs'],row['feedback']])
+                    self.write(address+0x30,row['impulse_response']+[0.,0.])
+                    self.write(address+0x60,[row['lower'],row['upper']])
+                    self.write(address+0x88,[row['impulse']])
+                    self.write(address+0x90,[row['body'],0,index],'I')
+                else:
+                    self.write(address,row['velocity_coefficients']+row['impulse_response'])
+                    if row['limits'] is not None:self.write(address+0x60,row['limits'])
+                    self.write(address+0x80,[row['rhs'],row['feedback'],row['impulse']])
+                    self.write(address+0x90,[row['body_a'],row['body_b'],index],'I')
                 self.write(CONSTRAINTS+index*0x90+0x4c,[row['impulse']])
         self.uc.reg_write(self.reg.UC_X86_REG_ESP,STACK)
         self.uc.reg_write(self.reg.UC_X86_REG_ECX,WORLD)
         self.run(SOLVE)
         impulses=[0]*self.row_count
         for bucket,items in buckets.items():
-            pointer=HEAP+(0x5000 if bucket==0x58 else 0x6000)
+            pointer=HEAP+{0x40:0x4000,0x58:0x5000,0xa0:0x6000}[bucket]
             for j,(index,_) in enumerate(items):impulses[index]=self.words(pointer+j*0x9c+0x88,1)[0]
         caches=[self.words(CONSTRAINTS+i*0x90+0x4c,1)[0] for i in range(self.row_count)]
         if impulses!=caches:raise ValueError('final row cache publication mismatch')
@@ -114,12 +123,24 @@ def main():
             split_accumulators=[[rng.uniform(-1,1) for _ in range(6)] for _ in range(count)],
             buffers=[[rng.uniform(-1,1) for _ in range(18)] for _ in range(count)])
         cases.append(dict(input=case,**kernel.solve(case)))
+    for i in range(256):
+        case=json.loads(json.dumps(cases[i]['input']))
+        case['surfaces']=[dict(body=rng.randrange(len(case['accumulators'])),
+            velocity_coefficients=[rng.uniform(-.1,.1) for _ in range(6)],
+            impulse_response=[rng.uniform(-.1,.1) for _ in range(6)],
+            rhs=rng.uniform(-1,1),feedback=rng.uniform(0,.8),impulse=rng.uniform(-1,1),
+            lower=-rng.uniform(0,1),upper=rng.uniform(0,1)) for _ in range(1+i%5)]
+        if i%8==0:case['rows']=[]
+        cases.append(dict(input=case,**kernel.solve(case)))
+    case=dict(requested_dt=.02,first=1,total=3,rows=[],surfaces=[],
+        accumulators=[[1.]*6],split_accumulators=[[2.]*6],buffers=[[3.]*18])
+    cases.append(dict(input=case,**kernel.solve(case)))
     headers=[]
     for dt in [-1.,-0.,0.,1e-12,*[struct.unpack('<f',struct.pack('<I',0x38d1b717+v))[0] for v in [-1,0,1]],.01,1.,1000.]:
         for first,total in [(0,0),(0,1),(1,1),(4,10)]:
             headers.append(dict(requested_dt=dt,first=first,total=total,result=kernel.settings(dt,first,total)))
     args.output.write_text(json.dumps(dict(format='wot-passes-reference-v1',cases=cases,headers=headers),allow_nan=False),encoding='utf-8')
-    print('Captured %d callback-free solver batches and %d owner headers'%(len(cases),len(headers)))
+    print('Captured %d callback-free one/two-body batches and %d owner headers'%(len(cases),len(headers)))
 
 
 if __name__=='__main__':main()

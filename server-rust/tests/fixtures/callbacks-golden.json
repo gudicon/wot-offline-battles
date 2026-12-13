@@ -1,0 +1,677 @@
+{
+  "format": "wot-track-callback-reference-v1",
+  "cases": [
+    {
+      "input": {
+        "caches": [
+          -23.06408641520443,
+          64.50512247185489,
+          30.372498647355314,
+          44.75243977001551,
+          62.35243771881659,
+          8.021663238391213
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 27.96255688867796,
+        "owner_mode_4": 1.279380541031676,
+        "load_divisor": 1,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 0.7406286788730269,
+        "load_gain": 0.2787955926166682,
+        "bound_scale": 0.17415748005319617,
+        "any_brake": true,
+        "paired_mode": true,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": false,
+            "impulse_constraint": null,
+            "impulse_constant": 9.136145886429304,
+            "factor_index": 0,
+            "longitudinal_scale": 0.9025167192175123,
+            "lateral_scale": 0.3170076950526626
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": null,
+            "impulse_constant": -33.184636869502796,
+            "factor_index": 1,
+            "longitudinal_scale": 1.6758632276229304,
+            "lateral_scale": 2.2778251374091982
+          }
+        ]
+      },
+      "report_bits": [
+        1117323352,
+        1121616863,
+        0
+      ],
+      "load_bits": [
+        1117323352,
+        1121616863
+      ],
+      "limit_bits": [
+        [
+          3246915584,
+          1100480512
+        ],
+        [
+          3246915584,
+          1100480512
+        ],
+        [
+          3238662024,
+          1091178376
+        ],
+        [
+          3241912000,
+          1094428352
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -14.606881829284106,
+          -18.31091265001055,
+          -44.51321844258689,
+          1.7182569081707726,
+          -78.74624311538838,
+          -12.939491329944119
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 64.96072144903513,
+        "owner_mode_4": 0.37739654440321113,
+        "load_divisor": 2,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 0.8048333120481904,
+        "load_gain": 0.15131146245071453,
+        "bound_scale": 1.2269386598997716,
+        "any_brake": false,
+        "paired_mode": false,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": 4,
+            "impulse_constant": 83.89271041908003,
+            "factor_index": 0,
+            "longitudinal_scale": 0.7810861955340318,
+            "lateral_scale": 1.2597073778586232
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": 5,
+            "impulse_constant": 92.90287271643177,
+            "factor_index": 1,
+            "longitudinal_scale": 1.2573523999767295,
+            "lateral_scale": 1.4239990373025264
+          }
+        ]
+      },
+      "report_bits": [
+        1116959799,
+        1101020094,
+        0
+      ],
+      "load_bits": [
+        1116959799,
+        1101020094
+      ],
+      "limit_bits": [
+        [
+          3245416924,
+          1097933276
+        ],
+        [
+          3250745812,
+          1103262164
+        ],
+        [
+          3247175891,
+          1099692243
+        ],
+        [
+          3248391686,
+          1100908038
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          51.40562128131157,
+          30.227151302854907,
+          93.32086808498681,
+          -64.68195476226373,
+          -68.42307995036717,
+          -93.8364291186585
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 11.957123970159016,
+        "owner_mode_4": 0.35488076112375844,
+        "load_divisor": 3,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 1.12966908349249,
+        "load_gain": 0.04444909954431124,
+        "bound_scale": 0.19163244602565319,
+        "any_brake": false,
+        "paired_mode": true,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": 4,
+            "impulse_constant": -40.978374960900624,
+            "factor_index": 0,
+            "longitudinal_scale": 2.9439658429268736,
+            "lateral_scale": 0.6013632320913682
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": 5,
+            "impulse_constant": -59.901379732825255,
+            "factor_index": 1,
+            "longitudinal_scale": 1.1978503520320463,
+            "lateral_scale": 1.4595760278543335
+          }
+        ]
+      },
+      "report_bits": [
+        1128538578,
+        1119736182,
+        0
+      ],
+      "load_bits": [
+        1128538578,
+        1119736182
+      ],
+      "limit_bits": [
+        [
+          3215939873,
+          1068456225
+        ],
+        [
+          3197060599,
+          1049576951
+        ],
+        [
+          3205411140,
+          1057927492
+        ],
+        [
+          3207454405,
+          1059970757
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -83.08082421622754,
+          37.79101998811049,
+          -50.06632769284318,
+          -96.16136633826116,
+          -18.637687390003705,
+          -49.91232401876125
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 48.701448665493416,
+        "owner_mode_4": 0.5385474488287129,
+        "load_divisor": 4294967295,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 0.5705581765683587,
+        "load_gain": 0.8518974403798663,
+        "bound_scale": 0.5435749018717269,
+        "any_brake": true,
+        "paired_mode": false,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": null,
+            "impulse_constant": 48.141249719904096,
+            "factor_index": 0,
+            "longitudinal_scale": 0.24143498575634662,
+            "lateral_scale": 2.3188455818517384
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": null,
+            "impulse_constant": 75.86548716177626,
+            "factor_index": 1,
+            "longitudinal_scale": 1.1840772536360977,
+            "lateral_scale": 2.4085200313294224
+          }
+        ]
+      },
+      "report_bits": [
+        1129855581,
+        1124463568,
+        0
+      ],
+      "load_bits": [
+        1129855581,
+        1124463568
+      ],
+      "limit_bits": [
+        [
+          2962042768,
+          814559120
+        ],
+        [
+          2989064267,
+          841580619
+        ],
+        [
+          2980911873,
+          833428225
+        ],
+        [
+          2989493852,
+          842010204
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -64.30419595482815,
+          12.760561706470781,
+          95.40481940974601,
+          -37.587966261756,
+          -88.91664798839511,
+          -55.389513792303966
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 33.03763927943046,
+        "owner_mode_4": 1.6620677065643226,
+        "load_divisor": 1,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 0.40240840654403576,
+        "load_gain": 0.7840483511387866,
+        "bound_scale": 1.4863120145545954,
+        "any_brake": false,
+        "paired_mode": true,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": 4,
+            "impulse_constant": 38.228247784959365,
+            "factor_index": 0,
+            "longitudinal_scale": 1.8113701888758211,
+            "lateral_scale": 0.9905514972291599
+          },
+          {
+            "report_group": 1,
+            "active": false,
+            "impulse_constraint": 5,
+            "impulse_constant": 44.14723161491159,
+            "factor_index": 1,
+            "longitudinal_scale": 1.0295750589443347,
+            "lateral_scale": 2.588799795511683
+          }
+        ]
+      },
+      "report_bits": [
+        1130365794,
+        1112106213,
+        0
+      ],
+      "load_bits": [
+        1130365794,
+        1112106213
+      ],
+      "limit_bits": [
+        [
+          3272814702,
+          1125331054
+        ],
+        [
+          3265329981,
+          1117846333
+        ],
+        [
+          3246915584,
+          1100480512
+        ],
+        [
+          3246915584,
+          1100480512
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -25.198751075382546,
+          54.310320380822446,
+          -33.393338103148224,
+          -72.72801023415387,
+          -78.24487477378948,
+          -2.3241989764082547
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 55.96326482722985,
+        "owner_mode_4": 1.4574844301726742,
+        "load_divisor": 2,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 0.3584454996590667,
+        "load_gain": 0.5140539042965694,
+        "bound_scale": 1.1561852500621077,
+        "any_brake": false,
+        "paired_mode": false,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": false,
+            "impulse_constraint": 4,
+            "impulse_constant": -49.15674970785939,
+            "factor_index": 0,
+            "longitudinal_scale": 2.849593956994057,
+            "lateral_scale": 2.4921204640250676
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": 5,
+            "impulse_constant": 27.39663391303722,
+            "factor_index": 1,
+            "longitudinal_scale": 1.7696711882106337,
+            "lateral_scale": 0.47464991368269915
+          }
+        ]
+      },
+      "report_bits": [
+        1118278889,
+        1123947424,
+        0
+      ],
+      "load_bits": [
+        1118278889,
+        1123947424
+      ],
+      "limit_bits": [
+        [
+          3246915584,
+          1100480512
+        ],
+        [
+          3246915584,
+          1100480512
+        ],
+        [
+          3250141017,
+          1102657369
+        ],
+        [
+          3234248132,
+          1086764484
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -80.80604960733304,
+          0.38989804469689204,
+          -14.500537031367372,
+          19.09074931281829,
+          60.509395690023695,
+          -27.40343250716863
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 43.57018729523974,
+        "owner_mode_4": 1.3810302203970326,
+        "load_divisor": 3,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 1.6452155050014523,
+        "load_gain": 0.5458655725389501,
+        "bound_scale": 1.0262246411453828,
+        "any_brake": true,
+        "paired_mode": true,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": null,
+            "impulse_constant": 64.9742049882864,
+            "factor_index": 0,
+            "longitudinal_scale": 0.07384353287490021,
+            "lateral_scale": 2.043046234462453
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": null,
+            "impulse_constant": 7.935260822248466,
+            "factor_index": 1,
+            "longitudinal_scale": 1.2738963324376615,
+            "lateral_scale": 2.725091541489948
+          }
+        ]
+      },
+      "report_bits": [
+        1127226582,
+        1100732510,
+        0
+      ],
+      "load_bits": [
+        1127226582,
+        1100732510
+      ],
+      "limit_bits": [
+        [
+          3229961752,
+          1082478104
+        ],
+        [
+          3269886698,
+          1122403050
+        ],
+        [
+          3250702872,
+          1103219224
+        ],
+        [
+          3259975275,
+          1112491627
+        ]
+      ]
+    },
+    {
+      "input": {
+        "caches": [
+          -71.45639122375971,
+          -21.11955083998656,
+          7.155143969551318,
+          -59.26724557522074,
+          65.25404708582704,
+          70.02456261929689
+        ],
+        "groups": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          []
+        ],
+        "owner_mode_0": 28.551499986352265,
+        "owner_mode_4": 1.3997977771702341,
+        "load_divisor": 4294967295,
+        "impulse_cap_scale": 3.0,
+        "impulse_gain": 1.4595589836556868,
+        "load_gain": 0.9825585184378587,
+        "bound_scale": 1.137662373548096,
+        "any_brake": false,
+        "paired_mode": false,
+        "brake_factors": [
+          1.0,
+          1.0
+        ],
+        "tracks": [
+          {
+            "report_group": 0,
+            "active": true,
+            "impulse_constraint": 4,
+            "impulse_constant": -78.82676051585503,
+            "factor_index": 0,
+            "longitudinal_scale": 1.1184170712254955,
+            "lateral_scale": 2.85919085319802
+          },
+          {
+            "report_group": 1,
+            "active": true,
+            "impulse_constraint": 5,
+            "impulse_constant": -95.47282046819217,
+            "factor_index": 1,
+            "longitudinal_scale": 1.4388458998757232,
+            "lateral_scale": 0.10345816254895425
+          }
+        ]
+      },
+      "report_bits": [
+        1125519716,
+        1117832714,
+        0
+      ],
+      "load_bits": [
+        1125519716,
+        1117832714
+      ],
+      "limit_bits": [
+        [
+          3003666650,
+          856183002
+        ],
+        [
+          3014540863,
+          867057215
+        ],
+        [
+          3006226144,
+          858742496
+        ],
+        [
+          2974400930,
+          826917282
+        ]
+      ]
+    }
+  ]
+}
