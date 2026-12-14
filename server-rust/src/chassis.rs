@@ -368,8 +368,17 @@ mod tests {
             .unwrap();
         assert!(matches!(report.hit, CollisionHit::Terrain { .. }));
         let contact = report.contact.unwrap();
-        assert_eq!(contact.point_a, [10., -0.25, 10.]);
-        assert_eq!(contact.point_b, [10., 0., 10.]);
+        // Terrain normal normalization uses the host's RSQRTSS estimate.
+        // This cross-CPU scene check tests geometry to one micrometre;
+        // native captured bit comparisons remain same-host audit evidence.
+        for (actual, expected) in contact
+            .point_a
+            .into_iter()
+            .chain(contact.point_b)
+            .zip([10., -0.25, 10., 10., 0., 10.])
+        {
+            assert!((actual - expected).abs() < 0.000001);
+        }
         assert!((contact.normal[1] - 1.).abs() < 0.000001);
     }
 
