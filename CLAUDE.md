@@ -223,6 +223,22 @@ temporary output and diff it before replacing tracked catalogs.
 
 ### Standalone Rust continuation
 
+- December 14 continuation supersedes the older missing-contact/track notes
+  below: `machine::State::advance` now owns current map contacts, ten springs,
+  sliding wheel joints, angular axle rows, report groups, substep caches and
+  whole-frame rollback. `track.rs` implements alignment after core motion;
+  the owner dispatches separately produced additional phases. `motor.rs`
+  implements torque/loss curves, speed rows, resets and post-step compensation;
+  `rust_client.py` provides an engine-free Python 2 protocol-6 connection.
+  Do not rebuild these kernels as the next milestone. The next missing chain
+  is actual transmission/lock/brake planning, native material composition,
+  selected machine construction, then room input/snapshots and presentation.
+  `Dynamics`/`Materials` remain mandatory implementations, not empty defaults.
+  The one-controllable-tank path is still unfinished and `gameplay_ready` false.
+- Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
+  kind at `+0x44=2` selects split-position solving. Sliding and angular axle
+  restraints are ordinary rows with correction kind 1. Preserve this distinction
+  and the separate wheel report groups at `+0x3b4` and `+0x3b8`.
 - The active rewrite branch is `feature/standalone-rust-simulation`, reviewed
   in draft PR #1 against `win7-classic-launcher`. Continue on that branch;
   verify its current worktree and remote state before relying on a handoff.

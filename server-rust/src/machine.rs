@@ -16,7 +16,7 @@ use crate::{
         rail::Rail,
     },
     suspension::{SpringMount, transform_mount},
-    wheel_joint::SlidingJoint,
+    wheel_joint::{SlidingJoint, axle_rows},
 };
 
 pub const WHEEL_COUNT: usize = 10;
@@ -98,6 +98,7 @@ pub struct WheelMemory {
     pub contact_caches: ContactCaches,
     pub spring_cache: f32,
     pub joint_caches: [f32; 3],
+    pub axle_caches: [f32; 2],
     pub friction: [f32; 2],
 }
 
@@ -146,14 +147,12 @@ pub struct WheelContext<'a> {
 }
 
 /// Required native dynamics owner. Implementations apply engine/control forces,
-/// produce lock/drive and axle-alignment rows in native call order, and explicitly
+/// produce lock/drive rows in native call order, and explicitly
 /// establish the additional helper phase. No implementation is supplied here
 /// that returns empty work for an unknown native operation.
 pub trait Dynamics: Clone {
     fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<(), Error>;
     fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<Vec<Constraint>, Error>;
-    fn wheel_alignment_rows(&mut self, context: WheelContext<'_>)
-    -> Result<Vec<Constraint>, Error>;
     fn finish_primary(
         &mut self,
         bodies: &mut [RigidBody],
@@ -186,6 +185,7 @@ struct Producer<'a, D, M> {
     springs: [usize; WHEEL_COUNT],
     joints: [[usize; 2]; WHEEL_COUNT],
     joint_limits: [Option<usize>; WHEEL_COUNT],
+    axles: [[usize; 2]; WHEEL_COUNT],
 }
 
 impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
@@ -325,13 +325,16 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 .constraints
                 .extend([first, first + 1]);
             constraints.extend(joint);
-            constraints.extend(self.dynamics.wheel_alignment_rows(WheelContext {
-                wheel,
-                bodies,
-                contact: native_contact,
-                first_constraint: constraints.len(),
+            let first = constraints.len();
+            constraints.extend(axle_rows(
+                CORE_BODY,
+                body_index,
+                &bodies[CORE_BODY].frame,
+                &bodies[body_index].frame,
+                self.wheels[wheel].axle_caches,
                 settings,
-            })?);
+            )?);
+            self.axles[wheel] = [first, first + 1];
             let spring = wheel_settings.spring.produce(
                 CORE_BODY,
                 body_index,
@@ -392,6 +395,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 }
                 if let Some(index) = self.joint_limits[wheel] {
                     self.wheels[wheel].joint_caches[2] = impulse(index)?;
+                }
+                for (slot, index) in self.axles[wheel].into_iter().enumerate() {
+                    self.wheels[wheel].axle_caches[slot] = impulse(index)?;
                 }
                 if let Some([normal, lateral, longitudinal]) = self.contacts[wheel] {
                     self.wheels[wheel].contact_caches = ContactCaches {
@@ -456,6 +462,7 @@ impl State {
             springs: [0; WHEEL_COUNT],
             joints: [[0; 2]; WHEEL_COUNT],
             joint_limits: [None; WHEEL_COUNT],
+            axles: [[0; 2]; WHEEL_COUNT],
         };
         let report = timing.advance_frame(
             &mut bodies,
@@ -508,6 +515,7 @@ mod tests {
             },
             spring_cache: 0.,
             joint_caches: [0.; 3],
+            axle_caches: [0.; 2],
             friction: [0.; 2],
         };
         let track = Track {
@@ -606,9 +614,6 @@ mod tests {
         fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
             Ok(vec![])
         }
-        fn wheel_alignment_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
-            Ok(vec![])
-        }
         fn finish_primary(
             &mut self,
             _: &mut [RigidBody],
@@ -690,6 +695,7 @@ mod tests {
                 assert_eq!(actual.contact, saved.contact);
                 assert_eq!(actual.spring_cache, saved.spring_cache);
                 assert_eq!(actual.joint_caches, saved.joint_caches);
+                assert_eq!(actual.axle_caches, saved.axle_caches);
                 assert_eq!(actual.friction, saved.friction);
                 assert_eq!(actual.contact_caches.normal, saved.contact_caches.normal);
                 assert_eq!(

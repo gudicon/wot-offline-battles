@@ -632,9 +632,9 @@ motor coupling that cannot be represented by a point anchor. Full drivetrain,
 locking/braking and detailed vehicle assembly are still being connected.
 
 `machine::State::advance` assembles map contacts, ten current-pose spring rows,
-sliding wheel joints, their separate load-report groups, track callbacks,
+sliding wheel joints, angular axle restraints, separate load-report groups, track callbacks,
 substeps and accepted caches atomically. Its required
-`Dynamics` and `Materials` implementations must supply actual drive/axle rows
+`Dynamics` and `Materials` implementations must supply actual drive/lock rows
 and native material composition; neither has an empty/default production
 implementation. This module is not wired into room input or snapshots yet.
 `motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
@@ -645,8 +645,10 @@ torque and limiter cases plus 128 accepted body steps on the audit host.
 `wheel_joint::SlidingJoint` reproduces the two unbounded ordinary transverse rows
 and the unilateral suspension-travel stop at `0xf71360`. All 192 captured native
 descriptor sets match by exact bits in debug/release, including both closed
-travel boundaries. This does not supply the remaining angular axle restraints
-or transmission.
+travel boundaries. `axle_rows` adds both angular restraints at
+`0xf877d4..0xf87994`, retaining native float32 dot products and the FPATAN
+input/narrowing boundary. All 256 captured descriptor pairs match in debug and
+release. Transmission and lock/brake planning remain separate.
 
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,

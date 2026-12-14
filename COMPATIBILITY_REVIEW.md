@@ -16,15 +16,21 @@ client or package layout.
 ## Standalone Rust bare-module drive catalogue
 
 The current machine assembler couples the core and ten wheel bodies to current
-map queries, spring rows, sliding wheel joints and TrackChassis callbacks on every substep. Whole-frame
-failure also rolls back wheel caches, motion history and controller state,
+map queries, spring rows, sliding wheel joints, angular axle restraints and
+TrackChassis callbacks on every substep. Whole-frame failure also rolls back
+wheel caches, motion history and controller state,
 including a failure in the additional phase after successful primary phases.
 Sliding joints reproduce `0xf71360`'s two transverse unbounded ordinary rows and
 optional ordinary travel-limit row, with 192 native descriptor sets matching
 by exact bits in debug/release. Their first two caches enter the wheel's separate
 `+0x3b8` report group, not its contact `+0x3b4` group.
-It requires explicit `Dynamics` and `Materials` implementations. Angular axle restraints,
-transmission, lock/brake planning and native material composition are still
+The two angular axle rows at `0xf877d4..0xf87994` are also assembled from the
+current core/wheel frames, and preserve separate caches. Native descriptor
+initialization and angle fragments yield 256 matching pairs in debug/release.
+Both transverse and angular restraints use ordinary unbounded rows: descriptor
+`+0x5c=2` is a storage flag, distinct from the correction kind at `+0x44`.
+It requires explicit `Dynamics` and `Materials` implementations. Transmission,
+lock/brake planning and native material composition are still
 required before this assembler can drive a tank; room input/snapshots do not
 call it yet. No production implementation supplies empty drive/joint work.
 

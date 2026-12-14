@@ -2,13 +2,74 @@
 //! Two unbounded ordinary rows retain the wheel on its suspension line. A separate
 //! unilateral ordinary row enforces a violated travel bound.
 use crate::{
+    orientation::FrameState,
     simulation::Constraint,
     solver::{
         Error, Limits,
+        mixed::MixedPairConstraint,
         passes::PassSettings,
         prepare::{Constraint as Pair, Correction},
     },
 };
+
+/// Angular axle restraints at 0xf877d4..0xf87994. These are ordinary
+/// unbounded mixed rows; descriptor +0x5c=2 is an unbounded-storage flag,
+/// not the correction-kind field that selects split-position solving.
+pub fn axle_rows(
+    core: usize,
+    wheel: usize,
+    core_frame: &FrameState,
+    wheel_frame: &FrameState,
+    caches: [f32; 2],
+    settings: PassSettings,
+) -> Result<[Constraint; 2], Error> {
+    if core == wheel {
+        return Err(Error::SameBody);
+    }
+    if !core_frame
+        .basis
+        .into_iter()
+        .flatten()
+        .chain(wheel_frame.basis[0])
+        .chain(caches)
+        .all(f32::is_finite)
+    {
+        return Err(Error::NonFiniteInput);
+    }
+    let axis = wheel_frame.basis[0];
+    let denominator = dot(axis, core_frame.basis[0]);
+    let forward = dot(axis, core_frame.basis[2]);
+    let up = dot(axis, core_frame.basis[1]);
+    if ![denominator, forward, up].into_iter().all(f32::is_finite) {
+        return Err(Error::UndefinedResult);
+    }
+    // FPATAN consumes already-rounded float32 projections, then narrows its
+    // angle to float32. No normalized-axis or asin substitute is equivalent.
+    let errors = [
+        (forward as f64).atan2(denominator as f64) as f32,
+        -((up as f64).atan2(denominator as f64) as f32),
+    ];
+    Ok(std::array::from_fn(|i| {
+        let axis = core_frame.basis[i + 1];
+        let mut coefficients = [0.; 12];
+        coefficients[3..6].copy_from_slice(&axis);
+        coefficients[9..12].copy_from_slice(&axis);
+        Constraint::MixedPair(MixedPairConstraint {
+            body_a: core,
+            body_b: wheel,
+            coefficients,
+            inverse_dt: settings.inverse_dt(),
+            softness: 0.,
+            cached_impulse: caches[i],
+            correction: Correction::Position {
+                factor: 0.9,
+                deadzone: 0.,
+                error: errors[i],
+            },
+            limits: Limits::Unbounded,
+        })
+    }))
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct SlidingJoint {
