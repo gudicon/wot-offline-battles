@@ -634,8 +634,9 @@ locking/braking and detailed vehicle assembly are still being connected.
 `machine::State::advance` assembles map contacts, ten current-pose spring rows,
 sliding wheel joints, angular axle restraints, separate load-report groups, track callbacks,
 substeps and accepted caches atomically. Its required
-`Dynamics` and `Materials` implementations must supply actual drive/lock rows
-and native material composition; neither has an empty/default production
+`Dynamics` and `Materials` implementations must supply actual lock rows, motor
+forces, transmission control records and native material composition;
+neither has an empty/default production
 implementation. This module is not wired into room input or snapshots yet.
 `motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
 reset and post-integration compensation. An external phase owner can publish
@@ -648,7 +649,19 @@ descriptor sets match by exact bits in debug/release, including both closed
 travel boundaries. `axle_rows` adds both angular restraints at
 `0xf877d4..0xf87994`, retaining native float32 dot products and the FPATAN
 input/narrowing boundary. All 256 captured descriptor pairs match in debug and
-release. Transmission and lock/brake planning remain separate.
+release. Control and lock/brake planning remain separate.
+
+`transmission::Plan` now produces the native motor/wheel links at `0xf8de60`.
+The machine appends them after chassis rows, in axle/side order, retains each
+wheel's own cache, and applies the selected both-contacts admission rule.
+All 256 captured native descriptor/admission cases match in debug/release.
+The ordinary unbounded storage flag is preserved even though the native
+descriptor carries torque-limit fields; no synthetic bounded clamp is added.
+An integration test advances 20 synthetic machine frames through actual map
+contacts, springs, wheel joints and motor links, confirming core displacement
+and cache publication. This is not a stock-vehicle driving acceptance: motor
+forces, control planning and material composition still require their genuine
+producers before room input/snapshots can call this path.
 
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,

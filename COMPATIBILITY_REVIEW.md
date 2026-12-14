@@ -29,8 +29,21 @@ current core/wheel frames, and preserve separate caches. Native descriptor
 initialization and angle fragments yield 256 matching pairs in debug/release.
 Both transverse and angular restraints use ordinary unbounded rows: descriptor
 `+0x5c=2` is a storage flag, distinct from the correction kind at `+0x44`.
-It requires explicit `Dynamics` and `Materials` implementations. Transmission,
-lock/brake planning and native material composition are still
+Motor/wheel transmission links at `0xf8de60` now follow chassis constraints,
+matching the call order at `0xf91870..0xf91877`. They select each wheel's actual
+control record and maintain its own `+0x648`-array cache. Mode `+0x99` gates a
+whole axle on both contact flags using the original `0xf87e60` predicate.
+Native audits cover 256 descriptor/admission cases, including zero/negative
+ratios, zero/finite/MAX torque fields, independent control indices, empty
+axle lists and asymmetric contacts. The links have correction kind zero and
+unbounded storage flag 2. Inactive bias fields and descriptor torque bounds do
+not become invented active corrections or bounded solver clamps.
+An explicit synthetic assembly advances 20 complete frames with motor torque,
+contacts, springs, wheel joints and transmission links. It publishes drive and
+normal caches and moves the core; failure tests preserve all state, including
+drive caches, after a late additional-phase error.
+It requires explicit `Dynamics` and `Materials` implementations. Motor/control
+and lock/brake planning and native material composition are still
 required before this assembler can drive a tank; room input/snapshots do not
 call it yet. No production implementation supplies empty drive/joint work.
 

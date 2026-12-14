@@ -16,6 +16,7 @@ use crate::{
         rail::Rail,
     },
     suspension::{SpringMount, transform_mount},
+    transmission::{self, Plan as Transmission},
     wheel_joint::{SlidingJoint, axle_rows},
 };
 
@@ -46,6 +47,8 @@ pub struct WheelSettings {
     pub joint_limit_deadzone: f32,
     /// Native wheel +0x3b8, distinct from contact report group +0x3b4.
     pub joint_report_group: usize,
+    /// Native wheel +0x348; selects the current side control record.
+    pub drive_control: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -99,6 +102,7 @@ pub struct WheelMemory {
     pub spring_cache: f32,
     pub joint_caches: [f32; 3],
     pub axle_caches: [f32; 2],
+    pub drive_cache: f32,
     pub friction: [f32; 2],
 }
 
@@ -128,6 +132,7 @@ pub struct Helpers {
     pub anchors: Vec<Anchor>,
     pub gimlet: Option<Gimlet>,
     pub rail: Option<Rail>,
+    pub transmission: Transmission,
 }
 
 pub struct PrimaryContext<'a> {
@@ -186,6 +191,7 @@ struct Producer<'a, D, M> {
     joints: [[usize; 2]; WHEEL_COUNT],
     joint_limits: [Option<usize>; WHEEL_COUNT],
     axles: [[usize; 2]; WHEEL_COUNT],
+    drives: [Option<usize>; WHEEL_COUNT],
 }
 
 impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
@@ -349,6 +355,36 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         let helpers =
             self.dynamics
                 .finish_primary(bodies, settings, &mut constraints, &mut chassis)?;
+        let drive = &helpers.transmission;
+        if drive.motor_body <= WHEEL_COUNT
+            || drive.motor_body >= bodies.len()
+            || !matches!(
+                self.config
+                    .auxiliary_roles
+                    .get(drive.motor_body - WHEEL_COUNT - 1),
+                Some(BodyRole::Vehicle)
+            )
+            || self
+                .config
+                .wheels
+                .iter()
+                .any(|wheel| wheel.drive_control >= drive.controls.len())
+        {
+            return Err(Error::InvalidLayout);
+        }
+        let wheels: [transmission::Wheel; WHEEL_COUNT] =
+            std::array::from_fn(|wheel| transmission::Wheel {
+                body: wheel + 1,
+                control: self.config.wheels[wheel].drive_control,
+                contact: self.contacts[wheel].is_some(),
+                axis: bodies[wheel + 1].frame.basis[0],
+                cached_impulse: self.wheels[wheel].drive_cache,
+            });
+        self.drives = [None; WHEEL_COUNT];
+        for link in drive.rows(&wheels, settings)? {
+            self.drives[link.wheel] = Some(constraints.len());
+            constraints.push(Constraint::MixedPair(link.constraint));
+        }
         let callbacks = TrackPhaseState {
             groups,
             chassis: vec![chassis],
@@ -398,6 +434,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 }
                 for (slot, index) in self.axles[wheel].into_iter().enumerate() {
                     self.wheels[wheel].axle_caches[slot] = impulse(index)?;
+                }
+                if let Some(index) = self.drives[wheel] {
+                    self.wheels[wheel].drive_cache = impulse(index)?;
                 }
                 if let Some([normal, lateral, longitudinal]) = self.contacts[wheel] {
                     self.wheels[wheel].contact_caches = ContactCaches {
@@ -463,6 +502,7 @@ impl State {
             joints: [[0; 2]; WHEEL_COUNT],
             joint_limits: [None; WHEEL_COUNT],
             axles: [[0; 2]; WHEEL_COUNT],
+            drives: [None; WHEEL_COUNT],
         };
         let report = timing.advance_frame(
             &mut bodies,
@@ -516,6 +556,7 @@ mod tests {
             spring_cache: 0.,
             joint_caches: [0.; 3],
             axle_caches: [0.; 2],
+            drive_cache: 0.,
             friction: [0.; 2],
         };
         let track = Track {
@@ -531,7 +572,7 @@ mod tests {
         };
         (
             State {
-                bodies: vec![body; 11],
+                bodies: vec![body; 12],
                 wheels: [wheel; 10],
                 accepted_frames: 7,
             },
@@ -556,9 +597,10 @@ mod tests {
                     joint_offset: 0.,
                     joint_limit_deadzone: 0.02,
                     joint_report_group: 0,
+                    drive_control: 0,
                 }; 10],
-                gravity_forces: vec![[0., -1., 0.]; 11],
-                auxiliary_roles: vec![],
+                gravity_forces: vec![[0., -1., 0.]; 12],
+                auxiliary_roles: vec![BodyRole::Vehicle],
                 squared_alignment_threshold: 1e-8,
                 static_normal_policy: NormalPolicy::CoreUp,
                 chassis: TrackChassis {
@@ -605,10 +647,13 @@ mod tests {
     struct TransactionProbe {
         produced: usize,
         accepted: usize,
+        reject_additional: bool,
+        motor_torque: f32,
     }
     impl Dynamics for TransactionProbe {
-        fn begin_primary(&mut self, _: PrimaryContext<'_>) -> Result<(), Error> {
+        fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<(), Error> {
             self.produced += 1;
+            context.bodies[11].buffers.torque[0] = self.motor_torque;
             Ok(())
         }
         fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
@@ -625,6 +670,14 @@ mod tests {
                 anchors: vec![],
                 gimlet: None,
                 rail: None,
+                transmission: Transmission {
+                    motor_body: 11,
+                    controls: vec![transmission::Control {
+                        ratio: 1.,
+                        torque_limit: f32::MAX,
+                    }],
+                    require_both_contacts: false,
+                },
             })
         }
         fn additional(
@@ -632,6 +685,10 @@ mod tests {
             _: &mut [RigidBody],
             _: PassSettings,
         ) -> Result<Option<PhaseInput>, Error> {
+            if !self.reject_additional {
+                return Ok(None);
+            }
+            assert!(self.accepted > 0);
             Err(Error::MissingDynamics(
                 "test rejects additional phase after primary acceptance",
             ))
@@ -657,6 +714,8 @@ mod tests {
             let mut dynamics = TransactionProbe {
                 produced: 0,
                 accepted: 0,
+                reject_additional: true,
+                motor_torque: 12.,
             };
             let error = state
                 .advance(
@@ -688,7 +747,9 @@ mod tests {
                 dynamics,
                 TransactionProbe {
                     produced: 0,
-                    accepted: 0
+                    accepted: 0,
+                    reject_additional: true,
+                    motor_torque: 12.,
                 }
             );
             for (actual, saved) in state.wheels.iter().zip(original.wheels) {
@@ -696,6 +757,7 @@ mod tests {
                 assert_eq!(actual.spring_cache, saved.spring_cache);
                 assert_eq!(actual.joint_caches, saved.joint_caches);
                 assert_eq!(actual.axle_caches, saved.axle_caches);
+                assert_eq!(actual.drive_cache, saved.drive_cache);
                 assert_eq!(actual.friction, saved.friction);
                 assert_eq!(actual.contact_caches.normal, saved.contact_caches.normal);
                 assert_eq!(
@@ -708,5 +770,59 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn successive_machine_frames_transfer_motor_torque_through_supported_wheels() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, mut settings) = fixture();
+        // Start the synthetic assembly at wheel-radius clearance, with each
+        // mount below the wheel center so the native lower stop is satisfied.
+        for body in &mut state.bodies {
+            body.frame.center[1] = 0.9;
+        }
+        for wheel in &mut settings.wheels {
+            wheel.spring.local_mount[1] = -0.3;
+        }
+        settings.gravity_forces[11] = [0.; 3];
+        let mut dynamics = TransactionProbe {
+            produced: 0,
+            accepted: 0,
+            reject_additional: false,
+            motor_torque: 12.,
+        };
+        let initial_z = state.bodies[CORE_BODY].frame.center[2];
+        let timing = OwnerTimeSteps::from_owner(0.01, 2, 4, 20).unwrap();
+        for frame in 0..20 {
+            state
+                .advance(
+                    &scene,
+                    &settings,
+                    &mut dynamics,
+                    &TestMaterials { reject: None },
+                    timing,
+                    Budgets {
+                        phases: 3,
+                        channel_updates: 100000,
+                    },
+                )
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "frame {frame}: {error:?}; core {:?}",
+                        state.bodies[0].frame.center
+                    )
+                });
+        }
+        assert_eq!(state.accepted_frames, 27);
+        assert_eq!(dynamics.accepted, 40);
+        assert!(state.bodies[11].angular_velocity[0].abs() > 0.01);
+        assert!((state.bodies[CORE_BODY].frame.center[2] - initial_z).abs() > 0.00001);
+        assert!(state.wheels.iter().any(|wheel| wheel.drive_cache != 0.));
+        assert!(
+            state
+                .wheels
+                .iter()
+                .any(|wheel| wheel.contact_caches.normal != 0.)
+        );
     }
 }

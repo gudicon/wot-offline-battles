@@ -19,6 +19,7 @@ pub mod spring;
 pub mod support;
 pub mod suspension;
 pub mod track;
+pub mod transmission;
 pub mod transport;
 pub mod vehicle;
 pub mod vehicle_geometry;
