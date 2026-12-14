@@ -508,8 +508,9 @@ pub struct ContactRows {
 
 impl NativeContact {
     /// Ordinary (unlocked) track branch of 0xf881a0 and 0xf87a00.
-    /// Tangent bounds are initially unbounded; TrackChassis's reviewed first
-    /// boundary callback sets the current load-dependent bounds before phase 2.
+    /// Tangent bounds start as wide descriptors. The owner must apply 0xf899f0's
+    /// warm-cache grip bounds before the first sweep, then the first-boundary
+    /// callback updates bounds from newly published normal caches for phase 2.
     /// Locked/braked anchor branches require their separate owner state.
     pub fn rows(
         self,

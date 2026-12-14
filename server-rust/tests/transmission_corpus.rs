@@ -48,6 +48,8 @@ fn check(bytes: &[u8]) {
                 .map(|c| Control {
                     ratio: c.ratio,
                     torque_limit: c.torque_limit,
+                    brake: 0.,
+                    brake_flag: false,
                 })
                 .collect(),
         };
@@ -127,6 +129,8 @@ fn motor_torque_reaches_both_wheels_without_a_chassis_force() {
         controls: vec![Control {
             ratio: 2.,
             torque_limit: f32::MAX,
+            brake: 0.,
+            brake_flag: false,
         }],
         require_both_contacts: false,
     };

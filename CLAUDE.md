@@ -231,13 +231,24 @@ temporary output and diff it before replacing tracked catalogs.
   implements torque/loss curves, speed rows, resets and post-step compensation;
   `rust_client.py` provides an engine-free Python 2 protocol-6 connection.
   Do not rebuild these kernels as the next milestone. The next missing chain
-  is actual motor/control/lock/brake planning, native material composition,
+  is complete motor phase ownership, remaining drive/lock effects, native material composition,
   selected machine construction, then room input/snapshots and presentation.
   `Dynamics`/`Materials` remain mandatory implementations, not empty defaults.
   `transmission::Plan` now adds genuine motor/wheel links after chassis rows,
   including two-contact axle admission, explicit side records and per-wheel
   cache publication. A synthetic 20-frame integration test moves the core via
   these links and actual map contacts; it is not stock vehicle acceptance.
+  `drive_control` now implements Tank side planning/reversal guards, motor
+  actions and held-input restart ownership, with 1,024 native plans. Native
+  bounded wheel brakes are assembled before other wheel rows. Warm-cache grip
+  bounds are mandatory BEFORE the first sweep (`0xf899f0`/`0xf89090`); the later
+  TrackChassis callback alone was insufficient and caused an unstable synthetic
+  pivot trial. `TrackChassis::grip` now supplies this first publication. Do not
+  regress it to initially unlimited friction. Twenty-frame synthetic checks
+  cover forward/reverse, opposite skid pivots and neutral, not stock handling.
+  Next native drive work includes `0xf88e90` velocity-dependent friction scale
+  production and the remaining `0xf899f0` wheel torque effects. Existing
+  material scales are explicit inputs, not a substitute for those producers.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle

@@ -87,6 +87,12 @@ pub struct TrackCallbackResult {
     pub limits: Vec<LimitUpdate>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct GripResult {
+    pub track_friction: Vec<[f32; 2]>,
+    pub limits: Vec<LimitUpdate>,
+}
+
 /// Native report groups sum absolute PUBLISHED constraint caches sequentially.
 /// Solver row impulses must first be published at the first boundary.
 pub fn report_sums(groups: &[ReportGroup], caches: &[f32]) -> Result<Vec<f32>, Error> {
@@ -125,15 +131,32 @@ impl TrackChassis {
         caches: &[f32],
     ) -> Result<TrackCallbackResult, Error> {
         let sums = report_sums(groups, caches)?;
-        let mut result = TrackCallbackResult {
+        let track_loads = self
+            .tracks
+            .iter()
+            .map(|track| {
+                sums.get(track.report_group)
+                    .copied()
+                    .ok_or(Error::InvalidBody)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let grip = self.grip(caches)?;
+        Ok(TrackCallbackResult {
+            track_friction: grip.track_friction,
+            track_loads,
+            limits: grip.limits,
+        })
+    }
+
+    /// 0xf89090 also runs before the first sweep, using warm contact handles.
+    /// Grip depends on the selected mass/load policy and contact caches, not
+    /// report-group sums. This entry point does not fabricate report loads.
+    pub fn grip(&self, caches: &[f32]) -> Result<GripResult, Error> {
+        let mut result = GripResult {
             track_friction: self.tracks.iter().map(|t| t.friction).collect(),
-            track_loads: Vec::new(),
             limits: Vec::new(),
         };
         for (i, track) in self.tracks.iter().enumerate() {
-            result
-                .track_loads
-                .push(*sums.get(track.report_group).ok_or(Error::InvalidBody)?);
             if !track.active {
                 continue;
             }

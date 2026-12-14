@@ -11,6 +11,48 @@ pub struct Control {
     /// Native side record +4. The descriptor carries +/- this value, while
     /// its explicit storage flag 2 dispatches an unbounded ordinary pair row.
     pub torque_limit: f32,
+    pub brake: f32,
+    pub brake_flag: bool,
+}
+
+/// 0xf8738d..0xf87448: brake resistance couples the wheel axle to the core.
+/// The numeric brake field is distinct from the record's persistent flag.
+pub fn brake_row(
+    core: usize,
+    wheel: Wheel,
+    control: Control,
+    cached_impulse: f32,
+    settings: PassSettings,
+) -> Result<Option<MixedPairConstraint>, Error> {
+    if ![control.brake, cached_impulse]
+        .into_iter()
+        .chain(wheel.axis)
+        .all(f32::is_finite)
+    {
+        return Err(Error::NonFiniteInput);
+    }
+    if control.brake <= 0. {
+        return Ok(None);
+    }
+    if core == wheel.body {
+        return Err(Error::SameBody);
+    }
+    let mut coefficients = [0.; 12];
+    coefficients[3..6].copy_from_slice(&wheel.axis);
+    coefficients[9..12].copy_from_slice(&wheel.axis);
+    Ok(Some(MixedPairConstraint {
+        body_a: core,
+        body_b: wheel.body,
+        coefficients,
+        inverse_dt: settings.inverse_dt(),
+        softness: 0.,
+        cached_impulse,
+        correction: Correction::None,
+        limits: Limits::Bounded {
+            lower: -control.brake,
+            upper: control.brake,
+        },
+    }))
 }
 
 #[derive(Clone, Debug)]

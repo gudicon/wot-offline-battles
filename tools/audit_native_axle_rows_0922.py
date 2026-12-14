@@ -19,8 +19,8 @@ SECOND = (0xf878a9, 0xf8797b)
 
 
 class NativeAxle(NativeSolver):
-    def __init__(self, client):
-        super().__init__(client / 'WorldOfTanks.exe', [INIT, FIRST, SECOND])
+    def __init__(self, client, extra_ranges=()):
+        super().__init__(client / 'WorldOfTanks.exe', [INIT, FIRST, SECOND, *extra_ranges])
         for address, expected in [(INIT[0], '558bec81ec30020000'),
                                   (FIRST[0], '8b8554feffff'), (SECOND[0], '8b8548feffff')]:
             if bytes(self.uc.mem_read(address, len(bytes.fromhex(expected)))) != bytes.fromhex(expected):

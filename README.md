@@ -634,8 +634,8 @@ locking/braking and detailed vehicle assembly are still being connected.
 `machine::State::advance` assembles map contacts, ten current-pose spring rows,
 sliding wheel joints, angular axle restraints, separate load-report groups, track callbacks,
 substeps and accepted caches atomically. Its required
-`Dynamics` and `Materials` implementations must supply actual lock rows, motor
-forces, transmission control records and native material composition;
+`Dynamics` and `Materials` implementations must supply remaining drive/lock
+effects, motor phases, selected control settings and native material composition;
 neither has an empty/default production
 implementation. This module is not wired into room input or snapshots yet.
 `motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
@@ -649,7 +649,7 @@ descriptor sets match by exact bits in debug/release, including both closed
 travel boundaries. `axle_rows` adds both angular restraints at
 `0xf877d4..0xf87994`, retaining native float32 dot products and the FPATAN
 input/narrowing boundary. All 256 captured descriptor pairs match in debug and
-release. Control and lock/brake planning remain separate.
+release. Selected settings and remaining drive/lock effects stay explicit.
 
 `transmission::Plan` now produces the native motor/wheel links at `0xf8de60`.
 The machine appends them after chassis rows, in axle/side order, retains each
@@ -660,8 +660,27 @@ descriptor carries torque-limit fields; no synthetic bounded clamp is added.
 An integration test advances 20 synthetic machine frames through actual map
 contacts, springs, wheel joints and motor links, confirming core displacement
 and cache publication. This is not a stock-vehicle driving acceptance: motor
-forces, control planning and material composition still require their genuine
+phase ownership, selected settings and material composition still require their genuine
 producers before room input/snapshots can call this path.
+
+`drive_control` implements the full Tank side planner at `0xf8f6e0`, including
+the direction-reversal predicate at `0xf91270`, idle/throttle selection,
+counter-rotation, moving turns and asymmetric brake reset. Its 1,024 native
+plans match by exact bits in debug/release; only the selected ground-record
+lookup is supplied at the audit boundary. `Controller::set_signals` preserves
+changed-input motor speed/history resets without restarting on every held-key
+poll. `State::advance_motor` publishes control and motor/body changes atomically.
+The machine creates native bounded wheel brake rows before its drive/axle rows;
+128 original descriptors/admission cases match in debug/release.
+
+Initial grip bounds now use warm contact caches before the first solver sweep,
+as `0xf899f0` does. The intermediate callback then replaces them from current
+normal impulses. Omitting that first publication allowed unlimited initial
+tangent impulses and destabilized the synthetic pivot exercise. The composed
+regression covers 20 frames each of forward, reverse, left pivot, right pivot
+and neutral on an explicit skid-steering fixture. It also requires finite
+tangent bounds before solving; stock vehicle handling is not established by
+this synthetic layout.
 
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,

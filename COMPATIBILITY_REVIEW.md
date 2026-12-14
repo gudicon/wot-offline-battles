@@ -43,7 +43,7 @@ contacts, springs, wheel joints and transmission links. It publishes drive and
 normal caches and moves the core; failure tests preserve all state, including
 drive caches, after a late additional-phase error.
 It requires explicit `Dynamics` and `Materials` implementations. Motor/control
-and lock/brake planning and native material composition are still
+phase ownership, remaining drive/lock effects and native material composition are still
 required before this assembler can drive a tank; room input/snapshots do not
 call it yet. No production implementation supplies empty drive/joint work.
 
@@ -56,6 +56,34 @@ accepted motor steps by exact same-host bits in debug and release. The motor
 is a rotating body; none of this substitutes a chassis traction force for a
 missing transmission. External phase owners can publish the post-step tail
 without integrating the motor twice. `gameplay_ready` remains false.
+
+The Tank control planner at `0xf8f6e0` and reversal guard at `0xf91270` are now
+implemented in `drive_control`. The audit executes original movement decoding,
+gear selection, speed/reversal guards, idle PointCurve sampling, side setters,
+brake reset and motor disabling against private native state. Only the selected
+ground-record lookup is supplied as a resource input. All 1,024 plans match by
+exact bits in debug/release, including blocked vehicle states, low/threshold
+power, raw high input bits, opposing translation, on-spot counter-rotation,
+inverted bounds and asymmetric brake latch/timer state. The consumer applies
+motor disabling through its genuine speed/history setter; held input does not
+repeat a changed-input restart. Invalid output changes no control/motor/body.
+
+Wheel brake resistance at `0xf8738d..0xf87448` now produces bounded ordinary
+angular core/wheel rows before other wheel drive work. All 128 native admission
+and descriptor cases match; a physical test distinguishes limited braking from
+an instantaneous stop. Transmission/control records are prepared before wheel
+rows, with motor links still appended after chassis rows.
+
+The machine also publishes warm-cache grip bounds before the first sweep,
+reusing the audited `0xf89090` arithmetic through `TrackChassis::grip`. The
+existing intermediate callback still publishes report loads and current-cache
+bounds. New contact identities supply zero warm normal caches. Previously the
+first sweep saw wide tangent descriptors; this missing `0xf899f0` publication
+destabilized the synthetic pivot experiment. Regression now checks finite
+tangent bounds before solving and advances 20 frames for each direction,
+opposite pivots and neutral. The chosen synthetic axle span permits lateral
+skid; these tests do not prove stock settings, velocity-dependent scale
+production, remaining drive torque effects or actual Windows handling.
 
 `tools/bake_vehicles_0922.py` reads default-mode definitions advertised in each
 nation's `list.xml`, plus the corresponding `components/*.xml` shared tables.
