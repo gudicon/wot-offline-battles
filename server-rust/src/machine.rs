@@ -16,6 +16,7 @@ use crate::{
         rail::Rail,
     },
     suspension::{SpringMount, transform_mount},
+    wheel_joint::SlidingJoint,
 };
 
 pub const WHEEL_COUNT: usize = 10;
@@ -39,6 +40,12 @@ impl From<solver::Error> for Error {
 pub struct WheelSettings {
     pub spring: SpringMount,
     pub query_extension: f32,
+    /// Native wheel +0 used by the lower-travel bound at 0xf876ea.
+    pub joint_offset: f32,
+    /// Runtime 0x1a5b9d4, not inferred from an initial-image value.
+    pub joint_limit_deadzone: f32,
+    /// Native wheel +0x3b8, distinct from contact report group +0x3b4.
+    pub joint_report_group: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -90,6 +97,7 @@ pub struct WheelMemory {
     pub contact: Option<ContactIdentity>,
     pub contact_caches: ContactCaches,
     pub spring_cache: f32,
+    pub joint_caches: [f32; 3],
     pub friction: [f32; 2],
 }
 
@@ -138,12 +146,14 @@ pub struct WheelContext<'a> {
 }
 
 /// Required native dynamics owner. Implementations apply engine/control forces,
-/// produce wheel joint/lock/drive rows in native call order, and explicitly
+/// produce lock/drive and axle-alignment rows in native call order, and explicitly
 /// establish the additional helper phase. No implementation is supplied here
 /// that returns empty work for an unknown native operation.
 pub trait Dynamics: Clone {
     fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<(), Error>;
     fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<Vec<Constraint>, Error>;
+    fn wheel_alignment_rows(&mut self, context: WheelContext<'_>)
+    -> Result<Vec<Constraint>, Error>;
     fn finish_primary(
         &mut self,
         bodies: &mut [RigidBody],
@@ -174,6 +184,8 @@ struct Producer<'a, D, M> {
     wheels: [WheelMemory; WHEEL_COUNT],
     contacts: [Option<[usize; 3]>; WHEEL_COUNT],
     springs: [usize; WHEEL_COUNT],
+    joints: [[usize; 2]; WHEEL_COUNT],
+    joint_limits: [Option<usize>; WHEEL_COUNT],
 }
 
 impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
@@ -280,6 +292,46 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 first_constraint: constraints.len(),
                 settings,
             })?);
+            // 0xf87649..0xf877cf: the sliding joint follows drive rows and
+            // precedes the two angular axle rows and the spring producer.
+            let lower_travel = -(((wheel_settings.spring.penetration
+                + wheel_settings.spring.clearance)
+                - wheel_settings.spring.radius)
+                + wheel_settings.joint_offset);
+            let joint = SlidingJoint {
+                body_a: CORE_BODY,
+                body_b: body_index,
+                mount,
+                wheel: bodies[body_index].frame.center,
+                slide_axis: bodies[CORE_BODY].frame.basis[1],
+                transverse_axes: [
+                    bodies[CORE_BODY].frame.basis[0],
+                    bodies[CORE_BODY].frame.basis[2],
+                ],
+                lower_travel,
+                upper_travel: f32::MAX,
+                correction_factor: 0.9,
+                transverse_deadzone: 0.,
+                limit_deadzone: wheel_settings.joint_limit_deadzone,
+                caches: self.wheels[wheel].joint_caches,
+            }
+            .rows(settings)?;
+            let first = constraints.len();
+            self.joints[wheel] = [first, first + 1];
+            self.joint_limits[wheel] = (joint.len() == 3).then_some(first + 2);
+            groups
+                .get_mut(wheel_settings.joint_report_group)
+                .ok_or(Error::InvalidLayout)?
+                .constraints
+                .extend([first, first + 1]);
+            constraints.extend(joint);
+            constraints.extend(self.dynamics.wheel_alignment_rows(WheelContext {
+                wheel,
+                bodies,
+                contact: native_contact,
+                first_constraint: constraints.len(),
+                settings,
+            })?);
             let spring = wheel_settings.spring.produce(
                 CORE_BODY,
                 body_index,
@@ -335,6 +387,12 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                         .ok_or(Error::InvalidLayout)
                 };
                 self.wheels[wheel].spring_cache = impulse(self.springs[wheel])?;
+                for (slot, index) in self.joints[wheel].into_iter().enumerate() {
+                    self.wheels[wheel].joint_caches[slot] = impulse(index)?;
+                }
+                if let Some(index) = self.joint_limits[wheel] {
+                    self.wheels[wheel].joint_caches[2] = impulse(index)?;
+                }
                 if let Some([normal, lateral, longitudinal]) = self.contacts[wheel] {
                     self.wheels[wheel].contact_caches = ContactCaches {
                         normal: impulse(normal)?,
@@ -372,6 +430,10 @@ impl State {
             || config.chassis.tracks.len() != WHEEL_COUNT
             || config.report_group_count == 0
             || config
+                .wheels
+                .iter()
+                .any(|wheel| wheel.joint_report_group >= config.report_group_count)
+            || config
                 .chassis
                 .tracks
                 .iter()
@@ -392,6 +454,8 @@ impl State {
             wheels: self.wheels,
             contacts: [None; WHEEL_COUNT],
             springs: [0; WHEEL_COUNT],
+            joints: [[0; 2]; WHEEL_COUNT],
+            joint_limits: [None; WHEEL_COUNT],
         };
         let report = timing.advance_frame(
             &mut bodies,
@@ -443,6 +507,7 @@ mod tests {
                 tangent_380: 0.,
             },
             spring_cache: 0.,
+            joint_caches: [0.; 3],
             friction: [0.; 2],
         };
         let track = Track {
@@ -480,6 +545,9 @@ mod tests {
                         damping: 1.,
                     },
                     query_extension: 0.,
+                    joint_offset: 0.,
+                    joint_limit_deadzone: 0.02,
+                    joint_report_group: 0,
                 }; 10],
                 gravity_forces: vec![[0., -1., 0.]; 11],
                 auxiliary_roles: vec![],
@@ -536,6 +604,9 @@ mod tests {
             Ok(())
         }
         fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
+            Ok(vec![])
+        }
+        fn wheel_alignment_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
             Ok(vec![])
         }
         fn finish_primary(
@@ -618,6 +689,7 @@ mod tests {
             for (actual, saved) in state.wheels.iter().zip(original.wheels) {
                 assert_eq!(actual.contact, saved.contact);
                 assert_eq!(actual.spring_cache, saved.spring_cache);
+                assert_eq!(actual.joint_caches, saved.joint_caches);
                 assert_eq!(actual.friction, saved.friction);
                 assert_eq!(actual.contact_caches.normal, saved.contact_caches.normal);
                 assert_eq!(
