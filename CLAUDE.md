@@ -298,8 +298,17 @@ temporary output and diff it before replacing tracked catalogs.
   `modes::build_configurations` implements JSON-shaped mode copying and recursive
   overrides. `vehicle_modes.rs` adds reviewed scalar/configuration projection
   using explicit descriptor and preprojected native geometry inputs; its oracle
-  skips the two native-vector geometry blocks. Native padded bounds, complete
-  descriptor/equipment/crew projection and settings conversion remain required.
+  skips the two native-vector geometry blocks. The separate native-vector audit
+  covers those blocks. `bake_vehicle_model_bounds_0922.py` now exports the
+  reviewed NodelessModel embedded-BSP-v2 loader box and radius, with explicit
+  fresh/cached BSP state; never substitute triangle extrema or assume padding.
+  Its 256 native arithmetic cases pass, with 18 ordinary-test captures.
+  `bake_vehicle_descriptor_geometry_0922.py` joins default-mode single-turret
+  installable components and mounting positions into DescriptorGeometry; both
+  installed MS-1 cache-state exports pass the original-bytecode/native-vector
+  projector check in Rust. It does not create a live machine.
+  Complete descriptor/equipment/crew projection, loader-bounds integration and
+  settings conversion remain required.
   Do not substitute raw defaults for the complete selected-mode assembly.
   `vehicle_modes::configure_modes` joins mode expansion and projection only;
   it requires explicit geometry for every resulting mode.

@@ -71,6 +71,19 @@ fn included_geometry_matches_original_bytecode_with_native_vector_operations() {
 }
 
 #[test]
+fn selected_ms1_loader_bounds_reach_the_original_geometry_projection() {
+    // Installed chassis/hull/turret resources, fresh and cached BSP paths.
+    // Expected projection uses the original CPython bytecode and native vector
+    // arithmetic with explicitly selected shared development-model dimensions.
+    check(
+        serde_json::from_slice(include_bytes!(
+            "fixtures/ms1-loader-geometry-reference.json"
+        ))
+        .unwrap(),
+    );
+}
+
+#[test]
 #[ignore = "requires WOT_0922_GEOMETRY_PROJECTION_CORPUS from audit_vehicle_geometry_projection_0922.py"]
 fn pinned_geometry_matches_original_bytecode_with_native_vector_operations() {
     let path = std::env::var_os("WOT_0922_GEOMETRY_PROJECTION_CORPUS")

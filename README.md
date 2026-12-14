@@ -691,6 +691,20 @@ and velocity-dependent profiles. Providers must still supply genuine selected
 mode fields and live boost/control flags; no default material mapping or
 remaining wheel torque effect is inferred.
 
+`tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
+NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,
+it reads the Visual box and BSP header box, then applies the loader's
+fresh/cached-BSP branch. `--bsp-cache-state fresh|cached` is mandatory because
+the original branches can produce different float32 corners. It also computes
+the original `getBoundingBox` tuple radius. Both branches and radius match 256
+bounded native arithmetic cases; the installed MS-1 chassis, hull and turret
+export successfully. `tools/bake_vehicle_descriptor_geometry_0922.py` joins
+installable chassis/turret choices and mounting positions into Rust's
+`DescriptorGeometry` input for a default-mode single-turret vehicle. Both MS-1
+cache-state outputs pass the original-bytecode/native-vector projector check.
+Equipment/crew and siege overrides, settings conversion and live machine
+creation remain incomplete.
+
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,
 nonblocking polling on its caller's thread and validates the exact standalone

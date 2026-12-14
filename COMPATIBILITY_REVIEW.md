@@ -1090,8 +1090,57 @@ server suspension/drive records. Shared detailed defaults are present, and can
 be used as an explicitly selected development model; their presence is not
 evidence of retail per-vehicle server settings. `vehicle_modes` now implements
 the original installed-module selection prefix and native-vector projection
-from supplied genuine descriptor bounds. Recovering the loader's padded bounds
-and constructing the live detailed core remain separate boundaries.
+from supplied genuine descriptor bounds. The loader bounds producer is now
+reviewed for the embedded BSP v2 NodelessModel path below; connecting it to
+complete selected descriptors and constructing the detailed core remain separate
+boundaries.
+
+## Standalone Rust model bounds source
+
+`ModelHitTester.loadBspModel` bytecode in the exact `ModelHitTester.pyc` stores
+the unmodified tuple returned by `WGBspCollisionModel.getBoundingBox`. The native
+wrapper at `0xf44a60` calls model vtable slot `+0x2c`; NodelessModel's implementation
+at `0x919a20` returns its loaded Visual's `+0x30` box. The wrapper returns the two
+corners plus the larger corner norm. It does not add a padding constant. Its
+radius arithmetic at `0xf44b12..0xf44b66` is not an AABB half diagonal or the
+distance of an independently selected farthest corner.
+
+The Visual loader reads `boundingBox/min` and `boundingBox/max` at
+`0x9786de..0x97876a`. Its following branch can union that box with the loaded
+BSP tree's box. For embedded `bsp2`, `0x9794c0` returns true on a fresh load,
+suppressing the union. A BSP cache hit in `0x979210` returns false and permits
+it. A model cache hit instead reuses that model's existing Visual. The BSP v2
+reader at `0x1178230` copies header bytes `+0x1c..+0x33` into tree `+0x20..+0x37`;
+these are not recomputed triangle extrema. On the installed MS-1 resources,
+Visual decimal rounding and BSP header values differ by a few float32 units,
+so these branches must not be collapsed into a single guessed box.
+
+`tools/bake_vehicle_model_bounds_0922.py` exports the reviewed embedded BSP v2
+path and requires an explicit `--bsp-cache-state fresh|cached`. It reports the
+Visual box, BSP header box, resulting box and radius separately. A separate
+`_bsp.visual_processed`, primitive override, absent/invalid box or unsupported
+BSP fails instead of supplying dimensions. This does not replace the existing
+authored-triangle exporter or establish the cache history of a running client.
+The selected MS-1 chassis, hull and turret resources export successfully without
+launching the game. No consumer yet feeds this export into live machine creation.
+
+`tools/bake_vehicle_descriptor_geometry_0922.py` joins those boxes to the selected
+installable chassis/turret and the authored hull/turret mounting positions. Its
+output is directly deserializable as Rust `vehicle_modes::DescriptorGeometry`.
+This producer is explicitly default-mode and single-turret; it rejects other
+turret layouts and missing/uninstallable components. `VehicleType.__init__`
+bytecode 2183..2201 reads `useHullZ` with a false default; the producer preserves
+that contract. The installed MS-1 fresh/cached exports both pass the Rust
+geometry projector against original CPython bytecode plus native Vector3
+operations using explicit shared development dimensions (bodyHeight 2.5,
+clearance 0.25). Equipment, crew, siege override selection and live machine
+construction are still outside this resource-to-projection check.
+
+`tools/audit_native_model_bounds_0922.py` checks both reduction branches and
+radius arithmetic against 256 bounded original-instruction cases, including
+signed-zero equality and asymmetric boxes. Eighteen captures run in ordinary
+Python tests. This proves those arithmetic intervals, not execution of the full
+resource manager, native object allocation, or Windows gameplay acceptance.
 
 ## Standalone Rust track contact tangent frame
 
