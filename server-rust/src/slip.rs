@@ -17,6 +17,7 @@ pub struct Parameters {
     /// Chassis +0x88, admitted by both owner flags and both control +0xd flags.
     pub lateral_boost: f32,
     pub owner_boost_flags: [bool; 2],
+    /// Control +0xd: any active wheel contact on each side in this phase.
     pub side_slip_flags: [bool; 2],
     /// Wheel +0x3b0 (longitudinal) / +0x3ac (lateral).
     pub material_scales: [f32; 2],

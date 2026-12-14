@@ -713,6 +713,10 @@ flags; material providers cannot select those live owner states. All 1,024
 native flag cases match, including reverse+right's numeric mask comparison and
 the strict speed threshold. Remaining parent/timer/rolling-lock effects and
 production settings assembly are still required.
+The two control `+0xd` flags aggregate active wheel contacts by side. The machine
+acquires all contacts before producing grip rows and rebuilds the flags every
+substep. A last-wheel contact therefore affects the first wheel's lateral boost
+immediately, and lifting that wheel clears the boost on the next preparation.
 
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,

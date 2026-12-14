@@ -118,8 +118,8 @@ pub struct State {
 #[derive(Clone, Copy, Debug)]
 pub struct Material {
     pub contact: ContactMaterial,
-    /// Material/mode coefficients and persistent side flags. `fixed` and
-    /// `owner_boost_flags` are replaced by the Tank pre-step snapshot.
+    /// Material/mode coefficients. `fixed`/`owner_boost_flags` come from the
+    /// Tank snapshot; `side_slip_flags` come from this phase's side contacts.
     pub slip: crate::slip::Parameters,
 }
 
@@ -222,7 +222,8 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             settings,
             chassis: &mut chassis,
         })?;
-        if drive.motor_body <= WHEEL_COUNT
+        if drive.controls.len() != 2
+            || drive.motor_body <= WHEEL_COUNT
             || drive.motor_body >= bodies.len()
             || !matches!(
                 self.config
@@ -249,8 +250,11 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             self.config.report_group_count
         ];
         self.contacts = [None; WHEEL_COUNT];
-        let mut warm_normals = [0.; WHEEL_COUNT];
-        for (wheel, warm_normal) in warm_normals.iter_mut().enumerate() {
+        // f82bc0 clears control +0xd; f81ff0 then ORs each acquired wheel's
+        // +0x3c8 contact into its side. Finish all queries before row/grip work.
+        let mut side_contacts = [false; 2];
+        let mut acquired = Vec::with_capacity(WHEEL_COUNT);
+        for wheel in 0..WHEEL_COUNT {
             let body_index = wheel + 1;
             let wheel_settings = self.config.wheels[wheel];
             let mount =
@@ -265,6 +269,19 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             let scene_contact =
                 chassis::cast_scene(self.scene, ray, self.config.static_normal_policy)
                     .map_err(|code| Error::Contact { wheel, code })?;
+            side_contacts[wheel_settings.drive_control] |= scene_contact
+                .as_ref()
+                .is_some_and(|hit| hit.contact.is_some());
+            acquired.push((mount, scene_contact));
+        }
+        let mut warm_normals = [0.; WHEEL_COUNT];
+        for (wheel, ((mount, scene_contact), warm_normal)) in acquired
+            .into_iter()
+            .zip(warm_normals.iter_mut())
+            .enumerate()
+        {
+            let body_index = wheel + 1;
+            let wheel_settings = self.config.wheels[wheel];
             let mut native_contact = None;
             let track = &mut chassis.tracks[wheel];
             track.active = false;
@@ -275,6 +292,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                     let mut material = self.materials.resolve(wheel, scene_contact.hit)?;
                     material.slip.fixed = drive.frame.fixed_slip();
                     material.slip.owner_boost_flags = drive.frame.boost_flags();
+                    material.slip.side_slip_flags = side_contacts;
                     let caches = if self.wheels[wheel].contact == Some(identity) {
                         self.wheels[wheel].contact_caches
                     } else {
@@ -786,9 +804,9 @@ mod tests {
                     lateral_base: 1.,
                     longitudinal_base: 1.,
                     lateral_blend: 0.,
-                    lateral_boost: 0.,
+                    lateral_boost: 1.,
                     owner_boost_flags: [false; 2],
-                    side_slip_flags: [false; 2],
+                    side_slip_flags: [true; 2],
                     material_scales: [1.; 2],
                 },
             })
@@ -814,18 +832,21 @@ mod tests {
                 motor_body: 11,
                 frame: crate::drive_frame::Flags {
                     paired_mode: false,
-                    special_mode: false,
+                    special_mode: true,
                     turn_response: false,
-                    turning: false,
+                    turning: true,
                     moving: true,
                     low_forward_speed: true,
                 },
-                controls: vec![transmission::Control {
-                    ratio: 1.,
-                    torque_limit: f32::MAX,
-                    brake: 0.,
-                    brake_flag: false,
-                }],
+                controls: vec![
+                    transmission::Control {
+                        ratio: 1.,
+                        torque_limit: f32::MAX,
+                        brake: 0.,
+                        brake_flag: false,
+                    };
+                    2
+                ],
                 require_both_contacts: false,
             })
         }
@@ -1016,6 +1037,63 @@ mod tests {
                 .iter()
                 .any(|wheel| wheel.contact_caches.normal != 0.)
         );
+    }
+
+    #[test]
+    fn side_contact_boost_uses_all_acquired_wheels_and_clears_between_phases() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, mut settings) = fixture();
+        for wheel in 0..WHEEL_COUNT {
+            settings.wheels[wheel].drive_control = wheel % 2;
+            if wheel % 2 == 1 {
+                state.bodies[wheel + 1].frame.center[1] = 3.;
+            }
+        }
+        let mut producer = Producer {
+            scene: &scene,
+            config: &settings,
+            dynamics: TransactionProbe {
+                produced: 0,
+                accepted: 0,
+                reject_additional: false,
+                motor_torque: 0.,
+                keyboard: None,
+            },
+            materials: TestMaterials {
+                reject: None,
+                fixed_profile: false,
+            },
+            wheels: state.wheels,
+            contacts: [None; WHEEL_COUNT],
+            springs: [0; WHEEL_COUNT],
+            joints: [[0; 2]; WHEEL_COUNT],
+            joint_limits: [None; WHEEL_COUNT],
+            axles: [[0; 2]; WHEEL_COUNT],
+            drives: [None; WHEEL_COUNT],
+            brakes: [None; WHEEL_COUNT],
+        };
+        // The last wheel is the only possible contact on the other side. The
+        // first wheel's scale must already see it, then clear on contact loss.
+        for (substep, both_sides) in [false, true, false].into_iter().enumerate() {
+            state.bodies[10].frame.center[1] = if both_sides { 0.6 } else { 3. };
+            let phase = producer
+                .produce(
+                    OwnerPhase::Primary {
+                        substep: substep as u32,
+                    },
+                    &mut state.bodies,
+                    PassSettings::from_owner(0.01, 2, 2).unwrap(),
+                )
+                .unwrap()
+                .unwrap();
+            let chassis = &phase.callbacks.as_ref().unwrap().chassis[0];
+            assert!(chassis.tracks[0].active);
+            assert_eq!(chassis.tracks[9].active, both_sides);
+            assert_eq!(
+                chassis.tracks[0].lateral_scale,
+                if both_sides { 2. } else { 1. }
+            );
+        }
     }
 
     #[test]

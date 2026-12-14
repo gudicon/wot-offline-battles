@@ -313,6 +313,11 @@ temporary output and diff it before replacing tracked catalogs.
   flag cases match; 26 captures are included. Preserve the numeric comparison
   of raw masks 2 and 8, strict doubled reverse threshold, and pre-planner order.
   The oracle excludes parent preparation, COM aggregation and timer updates.
+  Control +0xd is reset by parent preparation and ORs current wheel +0x3c8
+  contacts by side at f82035; it is not a persistent material/slip flag. The
+  machine now acquires all ten contacts before rows/grip, requires two side
+  controls and owns both contact flags per substep. The last-wheel-contact
+  regression checks first-wheel boost and clearing after contact loss.
   Complete descriptor/equipment/crew projection, loader-bounds integration and
   settings conversion remain required.
   Do not substitute raw defaults for the complete selected-mode assembly.

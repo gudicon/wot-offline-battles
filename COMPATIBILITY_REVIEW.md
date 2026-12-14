@@ -1156,9 +1156,16 @@ the selected reverse-speed threshold strictly against absolute forward speed.
 
 `transmission::Plan` now requires the pre-step flag snapshot. The machine sets
 the Chassis callback's paired mode and derives each contact's fixed/dynamic
-slip choice and owner boost flags from it. Material coefficients and persistent
-side-slip flags remain explicit provider data. Material-provided fixed/owner
-flags cannot override live phase ownership. Synthetic input regressions now
+slip choice and owner boost flags from it. Material coefficients remain explicit
+provider data. Control `+0xd` is an aggregate of current side contacts, not a
+persistent slip/material setting: parent preparation clears it at `0xf82bc0`,
+then `0xf82020..0xf82035` ORs each wheel's acquired `+0x3c8` contact into its
+selected side. The machine now acquires all ten contacts before producing rows
+and grip scales, rebuilding those two flags on every substep. It requires two
+Tank side controls. Material-provided fixed/owner/side flags cannot override
+live phase ownership. A regression makes wheel 9 the only second-side contact:
+wheel 0 must already receive lateral boost, and lose it when wheel 9 lifts again.
+Synthetic input regressions now
 run with conflicting provider profile requests and require identical motion
 outputs, in addition to bounded forward/reverse/pivot/neutral behavior.
 
