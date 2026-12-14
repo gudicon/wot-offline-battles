@@ -248,7 +248,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         ];
         self.contacts = [None; WHEEL_COUNT];
         let mut warm_normals = [0.; WHEEL_COUNT];
-        for wheel in 0..WHEEL_COUNT {
+        for (wheel, warm_normal) in warm_normals.iter_mut().enumerate() {
             let body_index = wheel + 1;
             let wheel_settings = self.config.wheels[wheel];
             let mount =
@@ -286,7 +286,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                         material.contact,
                         caches,
                     )?;
-                    warm_normals[wheel] = caches.normal;
+                    *warm_normal = caches.normal;
                     let first = constraints.len();
                     constraints.extend(rows.constraints);
                     let group = groups
