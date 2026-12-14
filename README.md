@@ -682,6 +682,15 @@ and neutral on an explicit skid-steering fixture. It also requires finite
 tangent bounds before solving; stock vehicle handling is not established by
 this synthetic layout.
 
+`slip::Parameters` computes `0xf88e90`'s current contact velocity,
+`0xf967a0`'s directional ellipse, lateral blending, gated boost and selected
+material multipliers. The machine derives scales from current wheel state on
+every substep instead of accepting final scale numbers. All 384 native scale
+cases match in debug/release, and the composed movement test runs both fixed
+and velocity-dependent profiles. Providers must still supply genuine selected
+mode fields and live boost/control flags; no default material mapping or
+remaining wheel torque effect is inferred.
+
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,
 nonblocking polling on its caller's thread and validates the exact standalone

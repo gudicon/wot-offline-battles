@@ -246,9 +246,13 @@ temporary output and diff it before replacing tracked catalogs.
   pivot trial. `TrackChassis::grip` now supplies this first publication. Do not
   regress it to initially unlimited friction. Twenty-frame synthetic checks
   cover forward/reverse, opposite skid pivots and neutral, not stock handling.
-  Next native drive work includes `0xf88e90` velocity-dependent friction scale
-  production and the remaining `0xf899f0` wheel torque effects. Existing
-  material scales are explicit inputs, not a substitute for those producers.
+  `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
+  from current contact-point velocity, with fixed/ellipse branches, blend and
+  boost predicates; 384 native cases and both composed movement policies pass.
+  Providers still own selected coefficients and live owner/control flags.
+  Next native drive work includes the remaining `0xf899f0` wheel torque effects
+  and complete source ownership of phase flags/materials/settings. Do not
+  substitute precomputed scale values or a guessed ground-material mapping.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle

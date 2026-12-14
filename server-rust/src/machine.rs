@@ -118,8 +118,7 @@ pub struct State {
 #[derive(Clone, Copy, Debug)]
 pub struct Material {
     pub contact: ContactMaterial,
-    pub longitudinal_scale: f32,
-    pub lateral_scale: f32,
+    pub slip: crate::slip::Parameters,
 }
 
 /// Maps actual hit metadata through selected native material resources.
@@ -286,6 +285,11 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                         material.contact,
                         caches,
                     )?;
+                    let scales = material.slip.scales(
+                        &bodies[body_index],
+                        contact.point_a,
+                        rows.tangents,
+                    )?;
                     *warm_normal = caches.normal;
                     let first = constraints.len();
                     constraints.extend(rows.constraints);
@@ -297,8 +301,8 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                     track.impulse = ImpulseSource::Constraint(first);
                     track.longitudinal_constraint = first + 2;
                     track.lateral_constraint = first + 1;
-                    track.longitudinal_scale = material.longitudinal_scale;
-                    track.lateral_scale = material.lateral_scale;
+                    track.longitudinal_scale = scales[0];
+                    track.lateral_scale = scales[1];
                     self.contacts[wheel] = Some([first, first + 1, first + 2]);
                     self.wheels[wheel].contact = Some(identity);
                     native_contact = Some(contact);
@@ -750,6 +754,7 @@ mod tests {
     #[derive(Clone)]
     struct TestMaterials {
         reject: Option<usize>,
+        fixed_profile: bool,
     }
     impl Materials for TestMaterials {
         fn resolve(&self, wheel: usize, _: CollisionHit) -> Result<Material, Error> {
@@ -763,8 +768,16 @@ mod tests {
                     split_position: false,
                     lateral_uses_track_axis: false,
                 },
-                longitudinal_scale: 1.,
-                lateral_scale: 1.,
+                slip: crate::slip::Parameters {
+                    fixed: self.fixed_profile,
+                    lateral_base: 1.,
+                    longitudinal_base: 1.,
+                    lateral_blend: 0.,
+                    lateral_boost: 0.,
+                    owner_boost_flags: [false; 2],
+                    side_slip_flags: [false; 2],
+                    material_scales: [1.; 2],
+                },
             })
         }
     }
@@ -875,6 +888,7 @@ mod tests {
                     &mut dynamics,
                     &TestMaterials {
                         reject: rejected_wheel,
+                        fixed_profile: true,
                     },
                     OwnerTimeSteps::from_owner(0.01, 2, 1, 2).unwrap(),
                     Budgets {
@@ -953,7 +967,10 @@ mod tests {
                     &scene,
                     &settings,
                     &mut dynamics,
-                    &TestMaterials { reject: None },
+                    &TestMaterials {
+                        reject: None,
+                        fixed_profile: true,
+                    },
                     timing,
                     Budgets {
                         phases: 3,
@@ -983,90 +1000,95 @@ mod tests {
     #[test]
     fn movement_signals_drive_reverse_and_pivot_the_synthetic_machine() {
         let scene = crate::collision::tests::flat_scene(0.5);
-        let mut outputs = Vec::new();
-        for requested in [1, 2, 4, 8, 0] {
-            let (mut state, mut settings) = fixture();
-            state.bodies[0].frame.center[1] = 0.9;
-            settings.gravity_forces[11] = [0.; 3];
-            for wheel in 0..WHEEL_COUNT {
-                let x = if wheel % 2 == 0 { -1. } else { 1. };
-                // This skid-steering fixture has a shorter axle span than its
-                // track gauge, so lateral static grip cannot hold both pivots.
-                let z = ((wheel / 2) as f32 - 2.) * 0.5;
-                state.bodies[wheel + 1].frame.center = [10. + x, 0.9, 10. + z];
-                settings.wheels[wheel].spring.local_mount = [x, -0.3, z];
-                settings.wheels[wheel].drive_control = wheel % 2;
-            }
-            let mut dynamics = TransactionProbe {
-                produced: 0,
-                accepted: 0,
-                reject_additional: false,
-                motor_torque: 0.,
-                keyboard: Some(KeyboardProbe {
-                    controller: drive_control::Controller {
-                        requested: 0,
-                        turn_time: 0.,
-                        planner: drive_control::State {
-                            gear: 0,
+        for fixed_profile in [true, false] {
+            let mut outputs = Vec::new();
+            for requested in [1, 2, 4, 8, 0] {
+                let (mut state, mut settings) = fixture();
+                state.bodies[0].frame.center[1] = 0.9;
+                settings.gravity_forces[11] = [0.; 3];
+                for wheel in 0..WHEEL_COUNT {
+                    let x = if wheel % 2 == 0 { -1. } else { 1. };
+                    // This skid-steering fixture has a shorter axle span than its
+                    // track gauge, so lateral static grip cannot hold both pivots.
+                    let z = ((wheel / 2) as f32 - 2.) * 0.5;
+                    state.bodies[wheel + 1].frame.center = [10. + x, 0.9, 10. + z];
+                    settings.wheels[wheel].spring.local_mount = [x, -0.3, z];
+                    settings.wheels[wheel].drive_control = wheel % 2;
+                }
+                let mut dynamics = TransactionProbe {
+                    produced: 0,
+                    accepted: 0,
+                    reject_additional: false,
+                    motor_torque: 0.,
+                    keyboard: Some(KeyboardProbe {
+                        controller: drive_control::Controller {
+                            requested: 0,
+                            turn_time: 0.,
+                            planner: drive_control::State {
+                                gear: 0,
+                                throttle: 0.,
+                                sides: [drive_control::Side {
+                                    ratio: 0.,
+                                    torque_limit: 0.,
+                                    brake: 0.,
+                                    brake_flag: false,
+                                }; 2],
+                                brake_latched: [false; 2],
+                                release_timers: [0.; 2],
+                            },
+                        },
+                        motor: MotorState {
+                            enabled: true,
                             throttle: 0.,
-                            sides: [drive_control::Side {
-                                ratio: 0.,
-                                torque_limit: 0.,
-                                brake: 0.,
-                                brake_flag: false,
-                            }; 2],
-                            brake_latched: [false; 2],
-                            release_timers: [0.; 2],
+                            power_factor: 1.,
+                            total_torque: 0.,
+                            losses: 0.,
+                            compensation: 0.,
+                            previous_speed: 0.,
+                            earlier_speed: 0.,
+                            previous_dt: 0.,
                         },
-                    },
-                    motor: MotorState {
-                        enabled: true,
-                        throttle: 0.,
-                        power_factor: 1.,
-                        total_torque: 0.,
-                        losses: 0.,
-                        compensation: 0.,
-                        previous_speed: 0.,
-                        earlier_speed: 0.,
-                        previous_dt: 0.,
-                    },
-                    requested,
-                    before_speed: 0.,
-                    dt: 0.,
-                }),
-            };
-            for frame in 0..20 {
-                state
-                    .advance(
-                        &scene,
-                        &settings,
-                        &mut dynamics,
-                        &TestMaterials { reject: None },
-                        OwnerTimeSteps::from_owner(0.01, 2, 4, 20).unwrap(),
-                        Budgets {
-                            phases: 3,
-                            channel_updates: 100000,
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("signals {requested}, frame {frame}: {error:?}")
-                    });
+                        requested,
+                        before_speed: 0.,
+                        dt: 0.,
+                    }),
+                };
+                for frame in 0..20 {
+                    state
+                        .advance(
+                            &scene,
+                            &settings,
+                            &mut dynamics,
+                            &TestMaterials {
+                                reject: None,
+                                fixed_profile,
+                            },
+                            OwnerTimeSteps::from_owner(0.01, 2, 4, 20).unwrap(),
+                            Budgets {
+                                phases: 3,
+                                channel_updates: 100000,
+                            },
+                        )
+                        .unwrap_or_else(|error| {
+                            panic!("signals {requested}, frame {frame}: {error:?}")
+                        });
+                }
+                outputs.push((
+                    state.bodies[0].frame.center[2] - 10.,
+                    state.bodies[0].angular_velocity[1],
+                ));
             }
-            outputs.push((
-                state.bodies[0].frame.center[2] - 10.,
-                state.bodies[0].angular_velocity[1],
-            ));
+            assert!(outputs[0].0 > 0.00001, "forward: {outputs:?}");
+            assert!(outputs[1].0 < -0.00001, "reverse: {outputs:?}");
+            assert!(
+                outputs[2].1.abs() > 0.001
+                    && outputs[3].1.abs() > 0.001
+                    && outputs[2].1.abs() < 1.
+                    && outputs[3].1.abs() < 1.
+                    && outputs[2].1 * outputs[3].1 < 0.,
+                "opposite pivots: {outputs:?}"
+            );
+            assert!(outputs[4].0.abs() < 0.00001, "neutral: {outputs:?}");
         }
-        assert!(outputs[0].0 > 0.00001, "forward: {outputs:?}");
-        assert!(outputs[1].0 < -0.00001, "reverse: {outputs:?}");
-        assert!(
-            outputs[2].1.abs() > 0.001
-                && outputs[3].1.abs() > 0.001
-                && outputs[2].1.abs() < 1.
-                && outputs[3].1.abs() < 1.
-                && outputs[2].1 * outputs[3].1 < 0.,
-            "opposite pivots: {outputs:?}"
-        );
-        assert!(outputs[4].0.abs() < 0.00001, "neutral: {outputs:?}");
     }
 }

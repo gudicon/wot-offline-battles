@@ -15,6 +15,7 @@ pub mod physics_runtime;
 pub mod projectile;
 pub mod room;
 pub mod simulation;
+pub mod slip;
 pub mod solver;
 pub mod spring;
 pub mod support;

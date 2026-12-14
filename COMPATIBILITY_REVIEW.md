@@ -82,8 +82,20 @@ first sweep saw wide tangent descriptors; this missing `0xf899f0` publication
 destabilized the synthetic pivot experiment. Regression now checks finite
 tangent bounds before solving and advances 20 frames for each direction,
 opposite pivots and neutral. The chosen synthetic axle span permits lateral
-skid; these tests do not prove stock settings, velocity-dependent scale
-production, remaining drive torque effects or actual Windows handling.
+skid; these tests do not prove stock settings, remaining drive torque effects
+or actual Windows handling.
+
+Velocity-dependent scale production at `0xf88e90` and its directional ellipse
+at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
+contact point is `linear + angular cross arm`, projected onto the stored
+unnormalized/normalized tangents in their original order. The fixed branch,
+strict `0.01` slip-sum threshold, dominant-axis ellipse, lateral blend, both
+owner/side boost predicates and per-wheel material scales retain native
+float32 grouping. All 384 captured cases match in debug/release; the synthetic
+machine movement checks exercise both policies through actual contacts and
+solver limits. Material providers supply raw selected fields and live flags,
+not precomputed final scales. Those inputs and actual material-ID composition
+remain explicit required ownership, with no guessed default mapping.
 
 `tools/bake_vehicles_0922.py` reads default-mode definitions advertised in each
 nation's `list.xml`, plus the corresponding `components/*.xml` shared tables.
