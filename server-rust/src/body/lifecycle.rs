@@ -129,6 +129,22 @@ impl RigidBody {
         self.last_dt
     }
 
+    /// Replace physical angular velocity and the three recorded angular lanes.
+    /// Motor setter 0xf560d0 uses this without changing saved frames, linear
+    /// motion, ring position, buffers or the selected integration timestep.
+    pub fn set_angular_velocity_with_history(&mut self, value: [f32; 3]) -> Result<(), Error> {
+        if !value.into_iter().all(f32::is_finite) {
+            return Err(Error::NonFiniteInput);
+        }
+        self.angular_velocity = value;
+        if let Some(history) = &mut self.history {
+            for snapshot in &mut history.entries {
+                snapshot.angular_velocity = value;
+            }
+        }
+        Ok(())
+    }
+
     /// Compose registration-compatible inputs, motion, orientation and tensor
     /// acceptance. Successful native steps save the old physical motion and
     /// clear only split corrections. Forces and main corrections persist.

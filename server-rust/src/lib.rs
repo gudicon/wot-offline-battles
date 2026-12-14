@@ -1,10 +1,13 @@
 //! Standalone server foundations. No Python runtime or BigWorld dependency.
 pub mod assets;
 pub mod body;
+pub mod chassis;
 pub mod collision;
 pub mod environment;
 pub mod geometry;
+pub mod machine;
 pub mod modes;
+pub mod motor;
 pub mod orientation;
 pub mod physics;
 pub mod physics_runtime;
@@ -14,6 +17,8 @@ pub mod simulation;
 pub mod solver;
 pub mod spring;
 pub mod support;
+pub mod suspension;
+pub mod track;
 pub mod transport;
 pub mod vehicle;
 pub mod vehicle_geometry;

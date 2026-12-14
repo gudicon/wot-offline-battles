@@ -10,6 +10,7 @@ pub mod contact;
 pub mod friction;
 pub mod gimlet;
 pub mod helpers;
+pub mod mixed;
 pub mod owner;
 pub mod passes;
 pub mod prepare;

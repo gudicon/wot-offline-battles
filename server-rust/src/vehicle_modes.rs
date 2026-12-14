@@ -1,6 +1,7 @@
-//! #1513 physics_shared scalar/configuration projection with an explicit native
-//! geometry boundary. This does not derive padded hitTester bounds, emulate
-//! Math.Vector3, or call the native physics.configure settings reader.
+//! #1513 physics_shared configuration projection with native descriptor inputs.
+//! This does not derive padded hitTester bounds or call physics.configure's
+//! downstream native settings reader.
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -23,7 +24,8 @@ pub struct ModeDescriptor {
 
 /// Outputs of the two native Math.Vector3-dependent bytecode blocks. The caller
 /// must supply genuine descriptor/native geometry, not authored BSP AABBs.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct GeometryProjection {
     pub hull_size: [f32; 3],
     pub hull_box_offset_z: f32,
@@ -32,10 +34,187 @@ pub struct GeometryProjection {
     pub turret_top_width: f64,
 }
 
+/// Values exposed by the exact descriptor's loaded ModelHitTester/Math.Vector3
+/// objects. Authored triangle bounds do not establish these native loader bounds.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DescriptorGeometry {
+    pub chassis_bounds: [[f32; 3]; 2],
+    pub hull_bounds: [[f32; 3]; 2],
+    pub turret_bounds: [[f32; 3]; 2],
+    pub hull_position: [f32; 3],
+    pub turret_position: [f32; 3],
+    pub use_hull_z: bool,
+}
+
+impl DescriptorGeometry {
+    /// configurePhysicsMode bytecode 692..864 and 952..1166. Vector addition
+    /// and multiplication narrow each component in native ADDSS/MULSS order;
+    /// indexed components become Python doubles. Each assignment to topPos.y
+    /// narrows separately, so a single final cast changes legal results.
+    pub fn project(
+        &self,
+        configuration: &Value,
+        descriptor: &ModeDescriptor,
+    ) -> Result<GeometryProjection, Error> {
+        for bounds in [self.chassis_bounds, self.hull_bounds, self.turret_bounds] {
+            if bounds.into_iter().flatten().any(|v| !v.is_finite())
+                || (0..3).any(|i| bounds[0][i] > bounds[1][i])
+            {
+                return Err(Error::InvalidNumber);
+            }
+        }
+        if self
+            .hull_position
+            .into_iter()
+            .chain(self.turret_position)
+            .any(|v| !v.is_finite())
+        {
+            return Err(Error::InvalidNumber);
+        }
+        let chassis = field(configuration, "chassis")?;
+        let body_height = num(chassis, "bodyHeight")?;
+        let clearance = num(chassis, "clearance")?;
+        let width = f64::from(self.chassis_bounds[1][0]) - f64::from(self.chassis_bounds[0][0]);
+        let length_bounds = if descriptor.has_siege_mode && self.use_hull_z {
+            self.hull_bounds
+        } else {
+            self.chassis_bounds
+        };
+        let length = f64::from(length_bounds[1][2]) - f64::from(length_bounds[0][2]);
+        let hull_box_offset_z = (self.chassis_bounds[0][2] + self.chassis_bounds[1][2]) * 0.5_f32;
+        let mut top: [f32; 3] =
+            std::array::from_fn(|i| self.hull_position[i] + self.turret_position[i]);
+        top[1] = (f64::from(top[1])
+            + ((f64::from(self.turret_bounds[1][1]) - clearance) - body_height))
+            as f32;
+        let scaled = f64::from(top[1]) * 0.8;
+        top[1] = (if scaled > 0.1 { scaled } else { 0.1 }) as f32;
+        top[1] = (f64::from(top[1]) + body_height * 0.5) as f32;
+        let turret_width =
+            (f64::from(self.turret_bounds[1][0]) - f64::from(self.turret_bounds[0][0])) * 0.7;
+        let minimum_width = width * 0.25;
+        let result = GeometryProjection {
+            hull_size: [width as f32, body_height as f32, length as f32],
+            hull_box_offset_z,
+            turret_top_position: top,
+            turret_top_width: if minimum_width > turret_width {
+                minimum_width
+            } else {
+                turret_width
+            },
+        };
+        if result
+            .hull_size
+            .into_iter()
+            .chain([hull_box_offset_z])
+            .chain(top)
+            .all(f32::is_finite)
+            && result.turret_top_width.is_finite()
+        {
+            Ok(result)
+        } else {
+            Err(Error::UndefinedResult)
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct UpdatedConfig {
     pub detailed: Value,
     pub configuration: Value,
+}
+
+/// Explicit resource input for one descriptor's installed engine/chassis.
+/// `base` may be null only when the caller intentionally invokes the original
+/// editor/no-base path. It is never replaced with a fabricated vehicle record.
+pub struct SelectedModules<'a> {
+    pub base: &'a Value,
+    pub detailed: &'a Value,
+    pub engine: &'a str,
+    pub chassis: &'a str,
+}
+
+/// The original siege branch takes its base from this descriptor's detailed
+/// resource; it does not reuse the normal mode's externally supplied base.
+pub struct SiegeModules<'a> {
+    pub detailed: &'a Value,
+    pub engine: &'a str,
+    pub chassis: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SelectedConfiguration {
+    pub configuration: Value,
+    pub normal_detailed: Value,
+    pub siege_detailed: Option<Value>,
+}
+
+/// configurePhysics bytecode 0..246: copy the explicitly supplied shared
+/// dictionary, select its gearbox and apply installed normal/siege resources.
+/// The gearbox fallback is the original function's literal, not invented drive
+/// tuning. This API does not select the shared dictionary as a retail server
+/// configuration: callers must establish the resource provenance separately.
+pub fn assemble_configuration(
+    default_configuration: &Value,
+    current_detailed: &Value,
+    normal: &SelectedModules<'_>,
+    siege: Option<&SiegeModules<'_>>,
+    has_siege_mode: bool,
+    material_map: &Value,
+) -> Result<SelectedConfiguration, Error> {
+    let mut cfg = default_configuration.clone();
+    object(&cfg)?;
+    let gearbox = current_detailed
+        .as_object()
+        .and_then(|v| v.get("fakegearbox"))
+        .cloned()
+        .unwrap_or_else(|| {
+            serde_json::json!({
+                "fwdgears": {"switchSpeed": [2, 5, 15], "switchHysteresis": [1, 2, 3],
+                             "lowRpm": [0.2, 0.2, 0.2], "highRpm": [0.9, 0.9, 0.9]},
+                "bkwdgears": {"switchSpeed": [2, 5, 15], "switchHysteresis": [1, 2, 3],
+                             "lowRpm": [0.2, 0.2, 0.2], "highRpm": [0.9, 0.9, 0.9]}
+            })
+        });
+    put(&mut cfg, "fakegearbox", gearbox)?;
+    let mut normal_detailed = normal.detailed.clone();
+    let mut siege_detailed = None;
+    if truth(normal.base) {
+        let updated = update_config(
+            normal.base,
+            normal.detailed,
+            normal.engine,
+            normal.chassis,
+            &cfg,
+            material_map,
+        )?;
+        cfg = updated.configuration;
+        normal_detailed = updated.detailed;
+        if has_siege_mode {
+            let siege = siege.ok_or(Error::InvalidConfiguration)?;
+            let mode = field(field(&cfg, "modes")?, "siegeMode")?;
+            let updated = update_config(
+                siege.detailed,
+                siege.detailed,
+                siege.engine,
+                siege.chassis,
+                mode,
+                material_map,
+            )?;
+            put(
+                nested_mut(&mut cfg, "modes")?,
+                "siegeMode",
+                updated.configuration,
+            )?;
+            siege_detailed = Some(updated.detailed);
+        }
+    }
+    Ok(SelectedConfiguration {
+        configuration: cfg,
+        normal_detailed,
+        siege_detailed,
+    })
 }
 
 fn object(value: &Value) -> Result<&Map<String, Value>, Error> {
@@ -441,6 +620,28 @@ pub fn configure_modes(
     for (name, mode) in modes {
         let projection = geometry.get(name).ok_or(Error::MissingGeometry)?;
         *mode = configure_mode(mode, descriptor, projection, gravity_factor)?;
+    }
+    Ok(expanded)
+}
+
+/// Expand modes and derive each geometry projection from genuine native
+/// descriptor bounds. Body height/clearance are selected separately per mode;
+/// callers do not preproject them or reuse normal-mode geometry for siege mode.
+pub fn configure_modes_from_bounds(
+    configuration: &Value,
+    descriptor: &ModeDescriptor,
+    geometry: &DescriptorGeometry,
+    gravity_factor: f64,
+) -> Result<Value, Error> {
+    let mut expanded = crate::modes::build_configurations(configuration)
+        .map_err(|_| Error::InvalidConfiguration)?;
+    let modes = expanded
+        .get_mut("modes")
+        .and_then(Value::as_object_mut)
+        .ok_or(Error::InvalidConfiguration)?;
+    for mode in modes.values_mut() {
+        let projection = geometry.project(mode, descriptor)?;
+        *mode = configure_mode(mode, descriptor, &projection, gravity_factor)?;
     }
     Ok(expanded)
 }

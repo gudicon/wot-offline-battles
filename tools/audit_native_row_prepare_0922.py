@@ -24,11 +24,15 @@ END = 0xf72389
 
 
 class NativePreparation(NativeSolver):
-    def __init__(self, executable):
-        super().__init__(executable,[(START,END),(0xf711a0,0xf711ba),(0xf71355,0xf7135c)])
+    def __init__(self, executable, mixed=False):
+        self.mixed = mixed
+        self.start, self.reciprocal, self.resume, self.end = (
+            (0xf71af0, 0xf71e67, 0xf71e6a, 0xf71eb7) if mixed
+            else (START, RECIPROCAL, RESUME, END))
+        super().__init__(executable,[(self.start,self.end),(0xf711a0,0xf711ba),(0xf71355,0xf7135c)])
         import pefile
         p = pefile.PE(str(executable))
-        for address,expected in [(START,'538bdc83ec08'),(RECIPROCAL,'0f53c1'),
+        for address,expected in [(self.start,'538bdc83ec08'),(self.reciprocal,'0f53c1'),
                                  (0xf711b4,'0f859b010000')]:
             if p.get_data(address-0x400000,len(bytes.fromhex(expected))) != bytes.fromhex(expected):
                 raise ValueError('row-preparation anchor mismatch: %x'%address)
@@ -36,7 +40,7 @@ class NativePreparation(NativeSolver):
             raise ValueError('row-preparation diagonal threshold mismatch')
 
     def begin(self, bodies, axis, anchor_a, anchor_b, inverse_dt, softness,
-              cached_impulse, correction, limits, accumulators):
+              cached_impulse, correction, limits, accumulators, coefficients=None):
         u,r = self.uc,self.reg
         u.mem_write(HEAP,bytes(0x9000))
         def word(address,value):u.mem_write(address,struct.pack('<I',value))
@@ -61,6 +65,12 @@ class NativePreparation(NativeSolver):
         scalars(input_,axis)
         scalars(input_+0x10,anchor_a)
         scalars(input_+0x20,anchor_b)
+        if self.mixed:
+            if coefficients is None or len(coefficients) != 12:
+                raise ValueError('mixed preparation requires twelve native coefficients')
+            scalars(input_, coefficients)
+        elif coefficients is not None:
+            raise ValueError('point preparation does not consume mixed coefficients')
         word(input_+0x30,HEAP+0x1000)
         word(input_+0x34,HEAP+0x2000)
         scalars(input_+0x38,limits if limits is not None else [-3.4028234663852886e38,3.4028234663852886e38])
@@ -76,16 +86,16 @@ class NativePreparation(NativeSolver):
         u.reg_write(r.UC_X86_REG_ESP,STACK)
         u.reg_write(r.UC_X86_REG_ECX,HEAP)
         u.reg_write(r.UC_X86_REG_MXCSR,0x1f80)
-        u.emu_start(START,RECIPROCAL,count=1000)
-        if u.reg_read(r.UC_X86_REG_EIP) != RECIPROCAL:
+        u.emu_start(self.start,self.reciprocal,count=1000)
+        if u.reg_read(r.UC_X86_REG_EIP) != self.reciprocal:
             raise ValueError('preparation prefix instruction budget exhausted')
         return list(struct.unpack('<4I',u.reg_read(r.UC_X86_REG_XMM1).to_bytes(16,'little')))
 
     def finish(self, reciprocal_bits):
         u,r = self.uc,self.reg
         u.reg_write(r.UC_X86_REG_XMM0,int.from_bytes(struct.pack('<4I',*reciprocal_bits),'little'))
-        u.emu_start(RESUME,END,count=300)
-        if u.reg_read(r.UC_X86_REG_EIP) != END:
+        u.emu_start(self.resume,self.end,count=300)
+        if u.reg_read(r.UC_X86_REG_EIP) != self.end:
             raise ValueError('preparation suffix instruction budget exhausted')
         row,buffer = HEAP+0x4000,HEAP+0x3000
         result = list(struct.unpack('<24I',u.mem_read(row,96)))

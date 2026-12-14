@@ -1,7 +1,70 @@
 //! Reviewed owner timing at 0x00f57c89/0x00f57dc0/0x00f583f5.
-//! This selects arithmetic/dispatch timesteps only. It does not generate contacts,
-//! execute owner object phases, register bodies or implement a complete world.
+//! Native timing plus transactional dispatch of caller-produced world phases.
+//! Contact acquisition, control forces and helper eligibility are explicit
+//! producer contracts; the owner does not replace them with empty defaults.
 use super::{Error, passes::PassSettings};
+use crate::{
+    body::lifecycle::RigidBody,
+    simulation::{self, Constraint, Integration, StepReport},
+    solver::passes::TrackPhaseState,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnerPhase {
+    Primary { substep: u32 },
+    Additional,
+}
+
+/// Dispatch classification, distinct from a body's storage/registration index.
+/// AdditionalHelper runs only in the freshly prepared final phase; ordinary
+/// bodies are not integrated twice. The producer establishes eligibility.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BodyRole {
+    Object,
+    Vehicle,
+    Track { core: usize, squared_threshold: f32 },
+    AdditionalHelper,
+    Unchanged,
+}
+
+#[derive(Clone, Debug)]
+pub struct PhaseInput {
+    pub constraints: Vec<Constraint>,
+    pub roles: Vec<BodyRole>,
+    pub callbacks: Option<TrackPhaseState>,
+}
+
+/// Stateful force/contact producer. The owner stages a clone together with all
+/// bodies, so cache publication or later phase failure cannot partially commit
+/// an earlier substep. Implementations must avoid external side effects here.
+pub trait PhaseProducer: Clone {
+    type Error: From<Error>;
+    /// Clear/apply phase-owned forces and produce contacts from current poses.
+    /// Primary phases must return Some. None for Additional means positively
+    /// established absence of eligible helper work, not a missing implementation.
+    fn produce(
+        &mut self,
+        phase: OwnerPhase,
+        bodies: &mut [RigidBody],
+        settings: PassSettings,
+    ) -> Result<Option<PhaseInput>, Self::Error>;
+
+    /// Accept current constraint caches/callback state under their genuine
+    /// contact identities. It is called once per successful supplied phase.
+    fn accept(
+        &mut self,
+        phase: OwnerPhase,
+        bodies: &[RigidBody],
+        input: &PhaseInput,
+        report: &StepReport,
+    ) -> Result<(), Self::Error>;
+}
+
+#[derive(Clone, Debug)]
+pub struct FrameReport {
+    pub primary: Vec<StepReport>,
+    pub additional: Option<StepReport>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OwnerTimeSteps {
@@ -83,6 +146,100 @@ impl OwnerTimeSteps {
             return Err(Error::InvalidIterations);
         }
         Ok(substep == self.substeps - 1)
+    }
+
+    pub fn integrations(&self, phase: OwnerPhase, roles: &[BodyRole]) -> Vec<Integration> {
+        roles
+            .iter()
+            .map(|role| match (phase, *role) {
+                (OwnerPhase::Primary { .. }, BodyRole::Object) => Integration::Rigid {
+                    dt: self.object_body_dt(),
+                },
+                (OwnerPhase::Primary { .. }, BodyRole::Vehicle) => Integration::Rigid {
+                    dt: self.vehicle_body_dt(),
+                },
+                (
+                    OwnerPhase::Primary { .. },
+                    BodyRole::Track {
+                        core,
+                        squared_threshold,
+                    },
+                ) => Integration::Track {
+                    dt: self.track_body_dt(),
+                    core,
+                    squared_threshold,
+                },
+                (OwnerPhase::Additional, BodyRole::AdditionalHelper) => Integration::Rigid {
+                    dt: self.additional_body_dt(),
+                },
+                _ => Integration::Unchanged,
+            })
+            .collect()
+    }
+
+    /// Run every primary substep from current state, then request fresh helper
+    /// work only after the last substep's integration. Registration, row storage
+    /// and callbacks are recreated for each phase. No primary row is replayed.
+    /// `phase_budget` bounds even an empty-row frame with a huge substep count;
+    /// solver channel work shares one budget across the complete frame.
+    pub fn advance_frame<P: PhaseProducer>(
+        &self,
+        bodies: &mut [RigidBody],
+        producer: &mut P,
+        phase_budget: u32,
+        work_budget: u64,
+    ) -> Result<FrameReport, P::Error> {
+        if self.substeps > phase_budget {
+            return Err(Error::WorkBudgetExceeded.into());
+        }
+        let mut candidate = bodies.to_vec();
+        let mut producer_candidate = producer.clone();
+        let mut remaining_work = work_budget;
+        let mut primary = Vec::new();
+        let mut additional = None;
+        for substep in 0..self.substeps {
+            let phase = OwnerPhase::Primary { substep };
+            let mut input = producer_candidate
+                .produce(phase, &mut candidate, self.primary)?
+                .ok_or(Error::InvalidConstraint)?;
+            let integrations = self.integrations(phase, &input.roles);
+            let report = simulation::advance_with_integrations(
+                &mut candidate,
+                &integrations,
+                &input.constraints,
+                self.primary,
+                input.callbacks.as_mut(),
+                remaining_work,
+            )?;
+            remaining_work -= report.solver.channel_updates;
+            producer_candidate.accept(phase, &candidate, &input, &report)?;
+            primary.push(report);
+        }
+        let phase = OwnerPhase::Additional;
+        if let Some(mut input) =
+            producer_candidate.produce(phase, &mut candidate, self.additional)?
+        {
+            if self.substeps == phase_budget {
+                return Err(Error::WorkBudgetExceeded.into());
+            }
+            let integrations = self.integrations(phase, &input.roles);
+            let report = simulation::advance_with_integrations(
+                &mut candidate,
+                &integrations,
+                &input.constraints,
+                self.additional,
+                input.callbacks.as_mut(),
+                remaining_work,
+            )?;
+            producer_candidate.accept(phase, &candidate, &input, &report)?;
+            additional = Some(report);
+        }
+        bodies.clone_from_slice(&candidate);
+        *producer = producer_candidate;
+        Ok(FrameReport {
+            primary,
+            additional,
+        })
     }
 }
 

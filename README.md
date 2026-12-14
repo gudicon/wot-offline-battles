@@ -612,7 +612,8 @@ explicit forces, contact constraints and per-body timesteps; contact production,
 force clearing and cross-frame contact identity remain caller-owned. A late
 failure preserves every body's pose/history and callback state. This is a
 generic rigid-body step, not the full Vehicle/TrackChassis driver or LAN tank
-integration; track alignment and the additional helper-body phase remain missing.
+integration. The typed frame owner described below supplies track alignment and
+dispatch for separately produced additional helper phases.
 
 Run a complete generic-body scene (drive, coast, brake, hold, contact removal)
 and print its successive poses as JSON lines:
@@ -621,6 +622,32 @@ and print its successive poses as JSON lines:
 cargo run --manifest-path server-rust/Cargo.toml --locked --example rigid_body_scene
 cargo test --manifest-path server-rust/Cargo.toml --locked --test simulation
 ```
+
+The typed step and frame owner additionally support track alignment after core
+integration, fresh contact production for each substep, and separately produced
+additional-helper phases. `chassis` supplies wheel-ray/contact-point projection
+and ordinary contact rows; `suspension` supplies current-frame implicit spring
+constraints. Independent linear/angular constraints in `solver::mixed` support
+motor coupling that cannot be represented by a point anchor. Full drivetrain,
+locking/braking and detailed vehicle assembly are still being connected.
+
+`machine::State::advance` assembles map contacts, ten current-pose spring rows,
+track callbacks, substeps and accepted caches atomically. Its required
+`Dynamics` and `Materials` implementations must supply actual drive/joint rows
+and native material composition; neither has an empty/default production
+implementation. This module is not wired into room input or snapshots yet.
+`motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
+reset and post-integration compensation. An external phase owner can publish
+motor motion without integrating it twice. Native motor audits cover 256 curve,
+torque and limiter cases plus 128 accepted body steps on the audit host.
+
+The protocol-6 development adapter is
+`gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,
+nonblocking polling on its caller's thread and validates the exact standalone
+handshake before admitting requests. It is not selected by the installed
+launcher. A local CPython 2.7.18 process has exchanged a welcome and selected
+vehicle query with the Rust executable; that does not prove BigWorld
+presentation or gameplay.
 
 The scene uses explicit synthetic loads and a supplied centered surface
 constraint. It proves composition across successive steps, including falling

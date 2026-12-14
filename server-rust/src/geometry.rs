@@ -247,6 +247,19 @@ impl World {
         acceleration: Vec3,
         seconds: f64,
     ) -> Result<Option<(f64, Hit)>, &'static str> {
+        self.ballistic_filtered(origin, velocity, acceleration, seconds, |_| true)
+    }
+
+    /// Filter metadata before accepting a collision. Rejecting the nearest
+    /// triangle must continue traversal, rather than hiding a surface behind it.
+    pub fn ballistic_filtered(
+        &self,
+        origin: Vec3,
+        velocity: Vec3,
+        acceleration: Vec3,
+        seconds: f64,
+        accepts: impl Fn(&Triangle) -> bool,
+    ) -> Result<Option<(f64, Hit)>, &'static str> {
         if !origin.finite()
             || !velocity.finite()
             || !acceleration.finite()
@@ -288,6 +301,9 @@ impl World {
                 Contents::Leaf(range) => {
                     for &id in &self.order[range.clone()] {
                         let triangle = self.triangles[id];
+                        if !accepts(&triangle) {
+                            continue;
+                        }
                         triangle_crossings(
                             triangle.vertices,
                             origin,

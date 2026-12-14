@@ -15,6 +15,25 @@ client or package layout.
 
 ## Standalone Rust bare-module drive catalogue
 
+The current machine assembler couples the core and ten wheel bodies to current
+map queries, spring rows and TrackChassis callbacks on every substep. Whole-frame
+failure also rolls back wheel caches, motion history and controller state,
+including a failure in the additional phase after successful primary phases.
+It requires explicit `Dynamics` and `Materials` implementations. Wheel joints,
+transmission, lock/brake planning and native material composition are still
+required before this assembler can drive a tank; room input/snapshots do not
+call it yet. No production implementation supplies empty drive/joint work.
+
+The `motor` module separately implements Engine cache publication (`0xf7ec00`),
+PointCurve evaluation (`0xf78b50`), angular torque application (`0xf7e940`),
+minimum/maximum speed descriptors (`0xf7e6e0`/`0xf7e7e0`), speed/history reset
+(`0xf560d0`), enable transitions (`0xf7f1c0`) and accepted-step compensation
+(`0xf7f040`). Native audits compare 256 cache/torque/limiter cases and 128
+accepted motor steps by exact same-host bits in debug and release. The motor
+is a rotating body; none of this substitutes a chassis traction force for a
+missing transmission. External phase owners can publish the post-step tail
+without integrating the motor twice. `gameplay_ready` remains false.
+
 `tools/bake_vehicles_0922.py` reads default-mode definitions advertised in each
 nation's `list.xml`, plus the corresponding `components/*.xml` shared tables.
 Missing/unsupported definitions remain explicit unavailable records. These are
@@ -935,8 +954,11 @@ The last outer substep requests an additional phase. Its header reconstructs
 dt as float32(substeps)*requested_substep_dt (`0x00f5841e`), which may differ
 from the original frame request by rounding. Its solver uses zero first-phase
 iterations and the explicit total count. Additional helper-body integration
-also reads this additional solver's clamped dt. The timing API does not drive
-these owner phases or prove their eligibility/contact inputs.
+also reads this additional solver's clamped dt. `OwnerTimeSteps::advance_frame`
+now dispatches explicit `PhaseProducer` inputs for every primary substep and
+requests fresh additional-helper work only after the final integration. Bodies,
+producer state and published caches commit together. The producer must establish
+contact inputs and helper eligibility; this API does not manufacture them.
 
 Registration reset `0x00f718e0` runs before ordinary body updates and after
 the optional pass. It clears body/constraint/bucket/report-group registration
@@ -960,7 +982,53 @@ evidence, not a new native world-phase audit: force clearing, contact generation
 contact-cache identity, internal track alignment and additional helper-body
 eligibility/preparation remain external. The executable `rigid_body_scene`
 example deliberately supplies loads and contacts rather than claiming those
-missing Vehicle contracts.
+missing Vehicle contracts. Typed integration now distinguishes generic bodies
+from track bodies; core motion completes before the track-specific alignment
+reads its first basis row, independently of their storage order.
+
+The track update at `0xf80430..0xf80608` is implemented in `track.rs` and
+audited through `tools/audit_native_track_motion_0922.py`: generic integration
+is followed by a cross-axis correction whose angle is the cross magnitude,
+not `asin` of that magnitude. The runtime squared threshold remains explicit.
+The spring producer at `0xf87bf0` is in `suspension.rs`; it transforms the
+COM-relative mount using the native affine SSE grouping, combines the existing
+compression/stiffness kernels and emits the actual unbounded type-1 core/wheel
+constraint. Native captures cover complete track updates and spring descriptors.
+
+`chassis.rs` implements wheel-ray preparation and normal/contact-point
+projection from `0xf7fba0`, ordinary unlocked contact-row production from
+`0xf881a0`, and common movement-signal decoding from `0xf85a30`. The ray's
+extension is proximity-only: a hit beyond nominal wheel reach does not support
+the wheel. Unknown terrain coverage is an explicit failure. Scene provider
+RTTI/dispatch establishes that `Terrain2SceneFeature` writes a true normal flag
+at `0x6c911a`, while `StaticModelFeature` writes false at `0x6c109e`; static
+normal policy therefore comes from core mode and its runtime blend setting.
+Raw BSP flags are not silently converted to a terrain material. The reviewed
+no-destructible BSP callback (`0xf5e600`) rejects flag bits `0x50` and material
+IDs `0x47..0x64`. Its Rust filter is checked against all 65,536 native flag
+decisions and continues traversal past rejected faces to the next surface.
+
+`solver::mixed` adds the independent linear/angular coefficients consumed by
+motor/track preparation at `0xf71af0` and its one-body form `0xf723a0`. They
+cannot be represented by the existing point-anchor constraint. The original
+pair RCPPS profile and one-body scalar division remain distinct; native captures
+check both forms, cached seeding, coefficients, forcing and subsequent surface
+sweeps. Ordinary unlocked contacts and decoded controls do not complete the
+engine, transmission, braking/locking or full vehicle producer.
+
+Resource investigation also separates two native owners. The retail
+`Vehicle.__startWGPhysics -> initVehiclePhysicsClient` path constructs the
+legacy presentation wrapper, center of mass and damper springs; its constructor
+leaves wrapper `+0x910` null. It does not configure the detailed Vehicle/Tank
+core at `0xf855c0`. The full `physics_shared.configurePhysics` path belongs to
+server/editor/forced initialization. Client `_readXPhysicsClient` exports
+selected engine parameters and chassis grounds, but omits the individual full
+server suspension/drive records. Shared detailed defaults are present, and can
+be used as an explicitly selected development model; their presence is not
+evidence of retail per-vehicle server settings. `vehicle_modes` now implements
+the original installed-module selection prefix and native-vector projection
+from supplied genuine descriptor bounds. Recovering the loader's padded bounds
+and constructing the live detailed core remain separate boundaries.
 
 ## Standalone Rust track contact tangent frame
 

@@ -22,16 +22,22 @@ ROW, BUFFER, BODY, INPUT = [HEAP + offset for offset in (0x4000, 0x3000, 0x1000,
 
 
 class NativeSurfacePreparation(NativeSolver):
-    def __init__(self, client, oracle):
+    def __init__(self, client, oracle, mixed=False):
+        self.mixed = mixed
+        self.start, self.call, self.resume, self.end = (
+            (0xf723a0, 0xf72531, 0xf72536, 0xf7275a) if mixed
+            else (START, CALL, RESUME, END))
         super().__init__(client / 'WorldOfTanks.exe',
-                         [(START, CALL), (RESUME, END), (0xf711a0, 0xf711ba),
+                         [(self.start, self.call), (self.resume, self.end), (0xf711a0, 0xf711ba),
                           (0xf71355, 0xf7135c), SWEEP])
         self.oracle = oracle
         import pefile
         image = pefile.PE(str(client / 'WorldOfTanks.exe'))
         for address, expected in [
-            (START, '558bec83ec08'), (CALL, 'e861122500'),
-            (0xf72ab9, 'f30f5eda'), (0xf711b4, '0f859b010000'),
+            (self.start, '558bec51' if mixed else '558bec83ec08'),
+            (self.call, 'e8d0162500' if mixed else 'e861122500'),
+            (0xf726d4 if mixed else 0xf72ab9, 'f30f5ed1' if mixed else 'f30f5eda'),
+            (0xf711b4, '0f859b010000'),
             (0x11c3c06, 'ff254c214901'),
             (SWEEP[0], '6b8a8000000064'), (0xf73cfe, 'f30f5fe1f30f5de0'),
         ]:
@@ -77,6 +83,8 @@ class NativeSurfacePreparation(NativeSolver):
         self.write(BUFFER + 0x44, p['free_motion'])
         self.write(INPUT, case['axis'])
         self.write(INPUT + 0x10, case['anchor'])
+        if self.mixed:
+            self.write(INPUT, case['coefficients'])
         self.write(INPUT + 0x30, [BODY], 'I')
         self.write(INPUT + 0x38, [case['lower'], case['upper']])
         correction = case['correction']
@@ -89,7 +97,7 @@ class NativeSurfacePreparation(NativeSolver):
         self.write(STACK + 12, [0xffffffff], 'I')
         u.reg_write(r.UC_X86_REG_ESP, STACK)
         u.reg_write(r.UC_X86_REG_ECX, HEAP)
-        self.run(START, CALL)
+        self.run(self.start, self.call)
         sp = u.reg_read(r.UC_X86_REG_ESP)
         output, vector, matrix = self.words(sp, 3)
         if (output, vector, matrix) != (ROW + 0x3c, HEAP + 0x500c, BODY + 0x88):
@@ -98,7 +106,7 @@ class NativeSurfacePreparation(NativeSolver):
         self.write(output, result, 'I')
         u.reg_write(r.UC_X86_REG_EAX, output)
         u.reg_write(r.UC_X86_REG_ESP, sp + 12)  # stdcall, call itself not executed.
-        self.run(RESUME, END)
+        self.run(self.resume, self.end)
         prepared = self.words(ROW, 6) + self.words(ROW + 0x30, 6)
         prepared += self.words(ROW + 0x18, 2) + self.words(ROW + 0x88, 1)
         prepared += self.words(BUFFER, 6)

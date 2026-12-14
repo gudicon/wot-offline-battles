@@ -4,6 +4,15 @@ use crate::environment::{Environment, TerrainHit, TerrainTrace};
 use crate::geometry::{Hit, Vec3, World};
 use serde::Serialize;
 
+/// Reviewed triangle-mask policy of BSPRaycastNoDestrCb_::operator() at
+/// 0x00f5e600. This does not stand in for the callback-bearing destructible
+/// branch: that branch also asks its supplied object/destruction predicate.
+pub fn accepts_bsp_without_destructibles(raw_flags: u32) -> bool {
+    let flags = raw_flags as u16;
+    let material = flags >> 8;
+    flags & 0x50 == 0 && !(0x47..=0x64).contains(&material)
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CollisionHit {
@@ -84,9 +93,36 @@ impl CollisionScene {
         acceleration: Vec3,
         seconds: f64,
     ) -> Result<Trace, &'static str> {
-        let authored = self
-            .world
-            .ballistic(origin, velocity, acceleration, seconds)?;
+        self.ballistic_filtered(origin, velocity, acceleration, seconds, |_| true)
+    }
+
+    /// Scene query for the native no-destructible BSP callback. Terrain keeps
+    /// its own collision contract; BSP flags must never be applied to terrain.
+    pub fn raycast_without_destructibles(
+        &self,
+        start: Vec3,
+        end: Vec3,
+    ) -> Result<Trace, &'static str> {
+        let delta = end - start;
+        if !delta.length().is_finite() || delta.length() == 0. {
+            return Err("ray must have a finite nonzero length");
+        }
+        self.ballistic_filtered(start, delta, Vec3::default(), 1., |triangle| {
+            accepts_bsp_without_destructibles(triangle.material_index)
+        })
+    }
+
+    fn ballistic_filtered(
+        &self,
+        origin: Vec3,
+        velocity: Vec3,
+        acceleration: Vec3,
+        seconds: f64,
+        accepts: impl Fn(&crate::geometry::Triangle) -> bool,
+    ) -> Result<Trace, &'static str> {
+        let authored =
+            self.world
+                .ballistic_filtered(origin, velocity, acceleration, seconds, accepts)?;
         let known = authored.map(|(_, hit)| Trace::Hit {
             hit: CollisionHit::AuthoredStatic { hit },
         });
@@ -160,6 +196,49 @@ pub(crate) mod tests {
         })
         .unwrap();
         CollisionScene::new(world, Some(environment)).unwrap()
+    }
+
+    #[test]
+    fn excluded_bsp_faces_do_not_hide_a_later_supporting_surface() {
+        use crate::geometry::Triangle;
+        let face = |height, material_index| Triangle {
+            vertices: [
+                Vec3([-10., height, -10.]),
+                Vec3([10., height, -10.]),
+                Vec3([0., height, 10.]),
+            ],
+            instance_id: 0,
+            material_index,
+        };
+        let scene = CollisionScene::new(
+            World::new(vec![
+                face(3., 0x10),
+                face(2., 0x4700),
+                face(1., 0x40),
+                face(0., 0x6500),
+            ])
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        let start = Vec3([0., 4., 0.]);
+        let end = Vec3([0., -1., 0.]);
+        let Trace::Hit {
+            hit: CollisionHit::AuthoredStatic { hit: ordinary },
+        } = scene.raycast(start, end).unwrap()
+        else {
+            panic!("missing ordinary face")
+        };
+        assert_eq!(ordinary.position.0[1], 3.);
+        let Trace::Hit {
+            hit: CollisionHit::AuthoredStatic { hit: physical },
+        } = scene.raycast_without_destructibles(start, end).unwrap()
+        else {
+            panic!("missing admitted support")
+        };
+        assert_eq!(physical.position.0[1], 0.);
+        assert_eq!(physical.material_index, 0x6500);
+        assert_eq!(physical.triangle_id, 3);
     }
 
     #[test]

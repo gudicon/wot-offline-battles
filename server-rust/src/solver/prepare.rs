@@ -40,7 +40,7 @@ pub struct Constraint {
     pub limits: Limits,
 }
 
-fn dot(a: [f32; 12], b: [f32; 12]) -> f32 {
+pub(super) fn dot(a: [f32; 12], b: [f32; 12]) -> f32 {
     let lanes: [f32; 4] =
         std::array::from_fn(|i| ((a[i + 8] * b[i + 8]) + (a[i] * b[i])) + (a[i + 4] * b[i + 4]));
     (lanes[3] + lanes[1]) + (lanes[2] + lanes[0])
@@ -54,7 +54,7 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-fn inertia(rows: [[f32; 3]; 3], angular: [f32; 3]) -> [f32; 3] {
+pub(super) fn inertia(rows: [[f32; 3]; 3], angular: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| {
         ((angular[2] * rows[2][i]) + (angular[1] * rows[1][i])) + (angular[0] * rows[0][i])
     })
