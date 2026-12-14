@@ -420,9 +420,15 @@ impl State {
         Ok(action)
     }
 
-    pub fn transmission(&self, motor_body: usize, require_both_contacts: bool) -> Plan {
+    pub fn transmission(
+        &self,
+        motor_body: usize,
+        require_both_contacts: bool,
+        frame: crate::drive_frame::Flags,
+    ) -> Plan {
         Plan {
             motor_body,
+            frame,
             require_both_contacts,
             controls: self
                 .sides

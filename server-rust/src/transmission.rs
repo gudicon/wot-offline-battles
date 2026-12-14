@@ -58,6 +58,8 @@ pub fn brake_row(
 #[derive(Clone, Debug)]
 pub struct Plan {
     pub motor_body: usize,
+    /// Captured by the Tank pre-step owner before control planning.
+    pub frame: crate::drive_frame::Flags,
     pub controls: Vec<Control>,
     /// Selected chassis mode +0x99: both wheels must touch before coupling.
     pub require_both_contacts: bool,

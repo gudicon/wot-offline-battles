@@ -5,6 +5,18 @@ use wot_offline_server::{
     transmission::{Control, Plan, Wheel},
 };
 
+fn frame_flags() -> wot_offline_server::drive_frame::Flags {
+    // These row-only tests do not consume chassis pre-step flags.
+    wot_offline_server::drive_frame::Flags {
+        paired_mode: false,
+        special_mode: false,
+        turn_response: false,
+        turning: false,
+        moving: false,
+        low_forward_speed: false,
+    }
+}
+
 #[derive(Deserialize)]
 struct InputControl {
     ratio: f32,
@@ -41,6 +53,7 @@ fn check(bytes: &[u8]) {
         let c = case.input;
         let plan = Plan {
             motor_body: 0,
+            frame: frame_flags(),
             require_both_contacts: c.require_both_contacts,
             controls: c
                 .controls
@@ -126,6 +139,7 @@ fn motor_torque_reaches_both_wheels_without_a_chassis_force() {
     let settings = PassSettings::from_owner(0.01, 2, 40).unwrap();
     let plan = Plan {
         motor_body: 0,
+        frame: frame_flags(),
         controls: vec![Control {
             ratio: 2.,
             torque_limit: f32::MAX,

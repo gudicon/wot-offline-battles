@@ -307,6 +307,12 @@ temporary output and diff it before replacing tracked catalogs.
   installable components and mounting positions into DescriptorGeometry; both
   installed MS-1 cache-state exports pass the original-bytecode/native-vector
   projector check in Rust. It does not create a live machine.
+  `drive_frame.rs` derives the Tank pre-step flag snapshot before planner side
+  updates. Plans must carry it; the machine owns paired grip, fixed/dynamic slip
+  and owner boost flags instead of taking them from Materials. All 1,024 native
+  flag cases match; 26 captures are included. Preserve the numeric comparison
+  of raw masks 2 and 8, strict doubled reverse threshold, and pre-planner order.
+  The oracle excludes parent preparation, COM aggregation and timer updates.
   Complete descriptor/equipment/crew projection, loader-bounds integration and
   settings conversion remain required.
   Do not substitute raw defaults for the complete selected-mode assembly.

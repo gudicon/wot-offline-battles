@@ -118,6 +118,8 @@ pub struct State {
 #[derive(Clone, Copy, Debug)]
 pub struct Material {
     pub contact: ContactMaterial,
+    /// Material/mode coefficients and persistent side flags. `fixed` and
+    /// `owner_boost_flags` are replaced by the Tank pre-step snapshot.
     pub slip: crate::slip::Parameters,
 }
 
@@ -236,6 +238,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         {
             return Err(Error::InvalidLayout);
         }
+        chassis.paired_mode = drive.frame.paired_mode;
         chassis.any_brake = drive.controls.iter().any(|control| control.brake_flag);
         self.brakes = [None; WHEEL_COUNT];
         let mut constraints = Vec::new();
@@ -269,7 +272,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             if let Some(scene_contact) = scene_contact {
                 if let Some(contact) = scene_contact.contact {
                     let identity = ContactIdentity::from_hit(scene_contact.hit);
-                    let material = self.materials.resolve(wheel, scene_contact.hit)?;
+                    let mut material = self.materials.resolve(wheel, scene_contact.hit)?;
+                    material.slip.fixed = drive.frame.fixed_slip();
+                    material.slip.owner_boost_flags = drive.frame.boost_flags();
                     let caches = if self.wheels[wheel].contact == Some(identity) {
                         self.wheels[wheel].contact_caches
                     } else {
@@ -615,6 +620,14 @@ mod tests {
             let v = core.linear_velocity;
             let axis = core.frame.basis[2];
             let forward_speed = ((v[1] * axis[1]) + (v[0] * axis[0])) + (v[2] * axis[2]);
+            let frame = crate::drive_frame::Input {
+                requested: self.requested,
+                core_mode: 0,
+                motor_enabled: self.motor.enabled,
+                side_brakes: self.controller.planner.sides.map(|side| side.brake_flag),
+                reverse_speed_threshold: 0.25,
+            }
+            .flags(core)?;
             let mode = Self::motor_mode();
             let body = &mut context.bodies[11];
             self.controller
@@ -654,7 +667,7 @@ mod tests {
             self.before_speed = body.angular_velocity[0];
             self.dt = context.settings.dt();
             self.motor.apply_torque(body, true, [0.; 3])?;
-            Ok(self.controller.planner.transmission(11, false))
+            Ok(self.controller.planner.transmission(11, false, frame))
         }
     }
 
@@ -799,6 +812,14 @@ mod tests {
             context.bodies[11].buffers.torque[0] = self.motor_torque;
             Ok(Transmission {
                 motor_body: 11,
+                frame: crate::drive_frame::Flags {
+                    paired_mode: false,
+                    special_mode: false,
+                    turn_response: false,
+                    turning: false,
+                    moving: true,
+                    low_forward_speed: true,
+                },
                 controls: vec![transmission::Control {
                     ratio: 1.,
                     torque_limit: f32::MAX,
@@ -1000,6 +1021,7 @@ mod tests {
     #[test]
     fn movement_signals_drive_reverse_and_pivot_the_synthetic_machine() {
         let scene = crate::collision::tests::flat_scene(0.5);
+        let mut previous = None;
         for fixed_profile in [true, false] {
             let mut outputs = Vec::new();
             for requested in [1, 2, 4, 8, 0] {
@@ -1089,6 +1111,11 @@ mod tests {
                 "opposite pivots: {outputs:?}"
             );
             assert!(outputs[4].0.abs() < 0.00001, "neutral: {outputs:?}");
+            if let Some(expected) = previous.as_ref() {
+                // A material provider cannot override the owner's live profile.
+                assert_eq!(&outputs, expected);
+            }
+            previous = Some(outputs);
         }
     }
 }

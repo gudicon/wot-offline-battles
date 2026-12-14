@@ -705,6 +705,15 @@ cache-state outputs pass the original-bytecode/native-vector projector check.
 Equipment/crew and siege overrides, settings conversion and live machine
 creation remain incomplete.
 
+`drive_frame::Input` derives the Tank pre-step flags from current core motion,
+raw requests, existing brake flags, motor enablement and selected reverse-speed
+threshold. Transmission plans carry this pre-planner snapshot. The machine
+uses it to select paired grip, fixed/dynamic contact slip and owner boost
+flags; material providers cannot select those live owner states. All 1,024
+native flag cases match, including reverse+right's numeric mask comparison and
+the strict speed threshold. Remaining parent/timer/rolling-lock effects and
+production settings assembly are still required.
+
 The protocol-6 development adapter is
 `gui.mods.offline_lan_0922.rust_client.RustConnection`. It uses bounded,
 nonblocking polling on its caller's thread and validates the exact standalone

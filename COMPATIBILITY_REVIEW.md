@@ -1142,6 +1142,33 @@ signed-zero equality and asymmetric boxes. Eighteen captures run in ordinary
 Python tests. This proves those arithmetic intervals, not execution of the full
 resource manager, native object allocation, or Windows gameplay acceptance.
 
+## Standalone Rust Tank pre-step flags
+
+`drive_frame.rs` ports Tank `0xf910e2..0xf91159`, the complete turn-response
+predicate at `0xf85820`, and chassis flag stores at `0xf895f3..0xf89699`.
+The snapshot belongs before the control planner rewrites its side records.
+Engine enablement, effective requested flags and existing brake flags select
+chassis `+0x134` (paired mode). Core mode selects `+0x135`; angular velocity
+projected on current core up selects `+0x136`. The turn predicate compares
+the masked numeric values `requested & 2` and `requested & 8`, not their Boolean
+truth values. Raw turn/move bits select `+0x137/+0x138`. `+0x139` compares twice
+the selected reverse-speed threshold strictly against absolute forward speed.
+
+`transmission::Plan` now requires the pre-step flag snapshot. The machine sets
+the Chassis callback's paired mode and derives each contact's fixed/dynamic
+slip choice and owner boost flags from it. Material coefficients and persistent
+side-slip flags remain explicit provider data. Material-provided fixed/owner
+flags cannot override live phase ownership. Synthetic input regressions now
+run with conflicting provider profile requests and require identical motion
+outputs, in addition to bounded forward/reverse/pivot/neutral behavior.
+
+`tools/audit_native_drive_frame_0922.py` captures 1,024 cases against the original
+bounded intervals, without replacing native functions. It explicitly supplies
+the motion/settings snapshot after the excluded parent preparation. All flags
+match in debug/release; 26 captures run in ordinary CI. The oracle excludes the
+preceding parent preparation, COM aggregate, release timers and subsequent
+wheel effects. This does not complete those producers or live machine creation.
+
 ## Standalone Rust track contact tangent frame
 
 `solver::contact::tangents` ports `0x00f8839c..0x00f884a5` within the
