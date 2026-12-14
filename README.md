@@ -642,7 +642,7 @@ reset and post-integration compensation. An external phase owner can publish
 motor motion without integrating it twice. Native motor audits cover 256 curve,
 torque and limiter cases plus 128 accepted body steps on the audit host.
 
-`wheel_joint::SlidingJoint` reproduces the two split-position transverse rows
+`wheel_joint::SlidingJoint` reproduces the two unbounded ordinary transverse rows
 and the unilateral suspension-travel stop at `0xf71360`. All 192 captured native
 descriptor sets match by exact bits in debug/release, including both closed
 travel boundaries. This does not supply the remaining angular axle restraints

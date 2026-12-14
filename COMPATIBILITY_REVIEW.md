@@ -19,7 +19,7 @@ The current machine assembler couples the core and ten wheel bodies to current
 map queries, spring rows, sliding wheel joints and TrackChassis callbacks on every substep. Whole-frame
 failure also rolls back wheel caches, motion history and controller state,
 including a failure in the additional phase after successful primary phases.
-Sliding joints reproduce `0xf71360`'s two transverse split-position rows and
+Sliding joints reproduce `0xf71360`'s two transverse unbounded ordinary rows and
 optional ordinary travel-limit row, with 192 native descriptor sets matching
 by exact bits in debug/release. Their first two caches enter the wheel's separate
 `+0x3b8` report group, not its contact `+0x3b4` group.

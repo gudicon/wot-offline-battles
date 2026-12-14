@@ -292,7 +292,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 first_constraint: constraints.len(),
                 settings,
             })?);
-            // 0xf87649..0xf877cf: the sliding joint follows drive rows and
+            // 0xf87649..0xf877cf: the ordinary sliding joint follows drive rows and
             // precedes the two angular axle rows and the spring producer.
             let lower_travel = -(((wheel_settings.spring.penetration
                 + wheel_settings.spring.clearance)

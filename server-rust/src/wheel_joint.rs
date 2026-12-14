@@ -1,5 +1,5 @@
 //! Native sliding wheel joint producer, 0xf71360..0xf716c7.
-//! Two split-position rows retain the wheel on its suspension line. A separate
+//! Two unbounded ordinary rows retain the wheel on its suspension line. A separate
 //! unilateral ordinary row enforces a violated travel bound.
 use crate::{
     simulation::Constraint,
@@ -80,15 +80,12 @@ impl SlidingJoint {
         };
         let mut rows = Vec::with_capacity(3);
         for (axis, cache) in self.transverse_axes.into_iter().zip(self.caches) {
-            rows.push(Constraint::SplitPair(make(
+            rows.push(Constraint::Pair(make(
                 axis,
                 dot(axis, residual),
                 self.transverse_deadzone,
                 cache,
-                Limits::Bounded {
-                    lower: -f32::MAX,
-                    upper: f32::MAX,
-                },
+                Limits::Unbounded,
             )));
         }
         let limit = if travel > self.upper_travel {
