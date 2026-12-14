@@ -605,6 +605,28 @@ cargo test --manifest-path server-rust/Cargo.toml --test lifecycle_corpus -- --i
 cargo test --manifest-path server-rust/Cargo.toml --release --test lifecycle_corpus -- --ignored
 ```
 
+`simulation::advance` now connects fresh body registration, constraint
+preparation and warm-start seeding, all seven solver buckets, optional reviewed
+track callbacks, and accepted rigid-body motion in one transaction. It takes
+explicit forces, contact constraints and per-body timesteps; contact production,
+force clearing and cross-frame contact identity remain caller-owned. A late
+failure preserves every body's pose/history and callback state. This is a
+generic rigid-body step, not the full Vehicle/TrackChassis driver or LAN tank
+integration; track alignment and the additional helper-body phase remain missing.
+
+Run a complete generic-body scene (drive, coast, brake, hold, contact removal)
+and print its successive poses as JSON lines:
+
+```powershell
+cargo run --manifest-path server-rust/Cargo.toml --locked --example rigid_body_scene
+cargo test --manifest-path server-rust/Cargo.toml --locked --test simulation
+```
+
+The scene uses explicit synthetic loads and a supplied centered surface
+constraint. It proves composition across successive steps, including falling
+after contact removal; it does not prove terrain contact acquisition, tank
+engine behavior or Windows gameplay. `gameplay_ready` remains false.
+
 `solver::surface::SurfaceRow` provides the reviewed prepared one-body bounded
 row update for static-surface constraints. It preserves the native eight-lane
 projection and clamp order, with exact-bit native-emulation coverage.

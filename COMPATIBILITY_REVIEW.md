@@ -948,6 +948,20 @@ The native owner audit fences original timing, vtable dispatch and reset code
 before integration/contact calls. This remains an ownership contract rather
 than a complete world driver or Windows driving acceptance.
 
+`simulation::advance` composes the previously audited registration,
+preparation, prepared-bucket sweeps and generic rigid-body integration. Each
+call owns fresh registration/row storage and publishes bodies, histories and
+optional track callback state only after every body accepts its motion. It
+supplies the selected solver inverse dt to all constraint preparations while
+retaining explicit per-body integration timesteps. Synthetic multi-step tests
+exercise support, drive/coast/brake, friction, split-only pose correction,
+contact removal and rollback after a late body failure. This is composition
+evidence, not a new native world-phase audit: force clearing, contact generation,
+contact-cache identity, internal track alignment and additional helper-body
+eligibility/preparation remain external. The executable `rigid_body_scene`
+example deliberately supplies loads and contacts rather than claiming those
+missing Vehicle contracts.
+
 ## Standalone Rust track contact tangent frame
 
 `solver::contact::tangents` ports `0x00f8839c..0x00f884a5` within the
