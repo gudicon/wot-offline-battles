@@ -5,6 +5,7 @@
 //! passes and pose integration remain separate contracts.
 //! All vectors and coefficients must already be in the native physics frame.
 //! Surface rows have a separate one-body kernel; pass scheduling is two-body only.
+pub mod cache;
 pub mod callbacks;
 pub mod contact;
 pub mod friction;

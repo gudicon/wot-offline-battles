@@ -10,8 +10,6 @@ use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Settings {
-    /// Engine selected mode +0x14, compared with runtime 0x2131b00.
-    pub engine_field_14: f32,
     /// Chassis +0x84 and selected chassis mode +0x60.
     pub rolling_friction: f32,
     pub mode_factor: f32,
@@ -25,6 +23,8 @@ pub struct Settings {
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Input {
     pub contact: bool,
+    /// Chassis +0x94 points to the current core frame: +0x14 is up-axis Y.
+    pub core_up_y: f32,
     /// Side control +0 and +8. Any nonzero brake bypasses this tail.
     pub ratio: f32,
     pub brake: f32,
@@ -109,7 +109,7 @@ impl Settings {
             return Ok(Effect::Inactive);
         }
         if ![
-            self.engine_field_14,
+            input.core_up_y,
             self.rolling_friction,
             self.mode_factor,
             self.slope_threshold,
@@ -128,7 +128,7 @@ impl Settings {
             return Err(Error::InvalidTimeStep);
         }
         let mut scale = 1.;
-        if self.engine_field_14 < self.slope_threshold {
+        if input.core_up_y < self.slope_threshold {
             if ![self.slope_start, self.slope_end, self.slope_factor]
                 .into_iter()
                 .all(f32::is_finite)

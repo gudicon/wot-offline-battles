@@ -147,7 +147,6 @@ fn contact_load_limits_lock_without_applying_torque_twice() {
         .unwrap();
         let mut row = Constraint::MixedSurface(row);
         let effect = wheel_resistance::Settings {
-            engine_field_14: 1.,
             rolling_friction: 1.,
             mode_factor: 1.,
             slope_threshold: 0.,
@@ -157,6 +156,7 @@ fn contact_load_limits_lock_without_applying_torque_twice() {
         }
         .evaluate(wheel_resistance::Input {
             contact,
+            core_up_y: 1.,
             ratio: 1.,
             brake: 0.,
             axis: [1., 0., 0.],

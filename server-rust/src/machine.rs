@@ -49,6 +49,8 @@ pub struct WheelSettings {
     pub joint_report_group: usize,
     /// Native wheel +0x348; selects the current side control record.
     pub drive_control: usize,
+    /// Original native body mass at wheel +0x1c, not inverse-mass inversion.
+    pub body_mass: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +119,8 @@ pub struct State {
     pub bodies: Vec<RigidBody>,
     pub wheels: [WheelMemory; WHEEL_COUNT],
     pub accepted_frames: u64,
+    /// Chassis +0x13c: shared forward-row cache, not a per-wheel cache.
+    pub slope_cache: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -125,6 +129,7 @@ pub struct Material {
     /// Material/mode coefficients. `fixed`/`owner_boost_flags` come from the
     /// Tank snapshot; `side_slip_flags` come from this phase's side contacts.
     pub slip: crate::slip::Parameters,
+    pub slope: crate::slope_resistance::Parameters,
 }
 
 /// Maps actual hit metadata through selected native material resources.
@@ -207,6 +212,8 @@ struct Producer<'a, D, M> {
     drives: [Option<usize>; WHEEL_COUNT],
     brakes: [Option<usize>; WHEEL_COUNT],
     locks: [Option<usize>; WHEEL_COUNT],
+    slope_cache: f32,
+    slope_row: Option<usize>,
 }
 
 impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
@@ -258,6 +265,16 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         chassis.any_brake = drive.controls.iter().any(|control| control.brake_flag);
         self.brakes = [None; WHEEL_COUNT];
         self.locks = [None; WHEEL_COUNT];
+        self.slope_row = None;
+        let wheel_center = crate::slope_resistance::wheel_center(
+            &self
+                .config
+                .wheels
+                .iter()
+                .enumerate()
+                .map(|(i, wheel)| (wheel.body_mass, bodies[i + 1].frame.center))
+                .collect::<Vec<_>>(),
+        )?;
         let mut groups = vec![
             ReportGroup {
                 constraints: vec![]
@@ -298,6 +315,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             let body_index = wheel + 1;
             let wheel_settings = self.config.wheels[wheel];
             let mut native_contact = None;
+            let mut slope_parameters = None;
             let track = &mut chassis.tracks[wheel];
             track.active = false;
             track.impulse = ImpulseSource::Constant(0.);
@@ -305,6 +323,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 if let Some(contact) = scene_contact.contact {
                     let identity = ContactIdentity::from_hit(scene_contact.hit);
                     let mut material = self.materials.resolve(wheel, scene_contact.hit)?;
+                    slope_parameters = Some(material.slope);
                     material.slip.fixed = drive.frame.fixed_slip();
                     material.slip.owner_boost_flags = drive.frame.boost_flags();
                     material.slip.side_slip_flags = side_contacts;
@@ -393,10 +412,12 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 Some(index) => Some(constraints.get_mut(index).ok_or(Error::InvalidLayout)?),
                 None => None,
             };
+            let core_up_y = bodies[CORE_BODY].frame.basis[1][1];
             let body = &mut bodies[body_index];
             work.resistance
                 .evaluate(crate::wheel_resistance::Input {
                     contact: native_contact.is_some(),
+                    core_up_y,
                     ratio: drive.controls[wheel_settings.drive_control].ratio,
                     brake: drive.controls[wheel_settings.drive_control].brake,
                     axis: body.frame.basis[0],
@@ -407,6 +428,41 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                     has_lock_row: self.locks[wheel].is_some(),
                 })?
                 .apply(body, lock_row)?;
+            if let Some(contact) = native_contact {
+                let parameters = slope_parameters.ok_or(Error::MissingMaterial { wheel })?;
+                let core = &bodies[CORE_BODY];
+                if let Some(contribution) =
+                    parameters.contribution(crate::slope_resistance::Input {
+                        contact: true,
+                        core_up_y: core.frame.basis[1][1],
+                        core_velocity: core.linear_velocity,
+                        core_forward: core.frame.basis[2],
+                        wheel_axis: bodies[body_index].frame.basis[0],
+                        contact_normal: contact.normal,
+                        normal_cache: *warm_normal,
+                    })?
+                {
+                    let index = if let Some(index) = self.slope_row {
+                        index
+                    } else {
+                        let index = constraints.len();
+                        constraints.push(Constraint::Surface(crate::slope_resistance::row(
+                            CORE_BODY,
+                            core.frame.basis[2],
+                            wheel_center,
+                            self.slope_cache,
+                            settings,
+                        )?));
+                        self.slope_row = Some(index);
+                        index
+                    };
+                    let Some(Constraint::Surface(row)) = constraints.get_mut(index) else {
+                        return Err(Error::InvalidLayout);
+                    };
+                    [row.lower, row.upper] =
+                        crate::slope_resistance::add_bounds([row.lower, row.upper], contribution)?;
+                }
+            }
             constraints.extend(work.rows);
             // 0xf87649..0xf877cf: the ordinary sliding joint follows drive rows and
             // precedes the two angular axle rows and the spring producer.
@@ -537,6 +593,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         report: &StepReport,
     ) -> Result<(), Error> {
         if matches!(phase, OwnerPhase::Primary { .. }) {
+            self.slope_cache = solver::cache::publish(&report.rows, self.slope_row)?;
             let callbacks = input.callbacks.as_ref().ok_or(Error::InvalidLayout)?;
             let chassis = callbacks.chassis.first().ok_or(Error::InvalidLayout)?;
             for wheel in 0..WHEEL_COUNT {
@@ -551,21 +608,17 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 for (slot, index) in self.joints[wheel].into_iter().enumerate() {
                     self.wheels[wheel].joint_caches[slot] = impulse(index)?;
                 }
-                if let Some(index) = self.joint_limits[wheel] {
-                    self.wheels[wheel].joint_caches[2] = impulse(index)?;
-                }
+                self.wheels[wheel].joint_caches[2] =
+                    solver::cache::publish(&report.rows, self.joint_limits[wheel])?;
                 for (slot, index) in self.axles[wheel].into_iter().enumerate() {
                     self.wheels[wheel].axle_caches[slot] = impulse(index)?;
                 }
-                if let Some(index) = self.drives[wheel] {
-                    self.wheels[wheel].drive_cache = impulse(index)?;
-                }
-                if let Some(index) = self.brakes[wheel] {
-                    self.wheels[wheel].brake_cache = impulse(index)?;
-                }
-                if let Some(index) = self.locks[wheel] {
-                    self.wheels[wheel].lock_cache = impulse(index)?;
-                }
+                self.wheels[wheel].drive_cache =
+                    solver::cache::publish(&report.rows, self.drives[wheel])?;
+                self.wheels[wheel].brake_cache =
+                    solver::cache::publish(&report.rows, self.brakes[wheel])?;
+                self.wheels[wheel].lock_cache =
+                    solver::cache::publish(&report.rows, self.locks[wheel])?;
                 if let Some([normal, lateral, longitudinal]) = self.contacts[wheel] {
                     self.wheels[wheel].contact_caches = ContactCaches {
                         normal: impulse(normal)?,
@@ -633,6 +686,8 @@ impl State {
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
             locks: [None; WHEEL_COUNT],
+            slope_cache: self.slope_cache,
+            slope_row: None,
         };
         let report = timing.advance_frame(
             &mut bodies,
@@ -642,6 +697,7 @@ impl State {
         )?;
         self.bodies = bodies;
         self.wheels = producer.wheels;
+        self.slope_cache = producer.slope_cache;
         self.accepted_frames = next_frame;
         *dynamics = producer.dynamics;
         Ok(report)
@@ -846,6 +902,7 @@ mod tests {
                 bodies: vec![body; 12],
                 wheels: [wheel; 10],
                 accepted_frames: 7,
+                slope_cache: 0.,
             },
             Settings {
                 wheels: [WheelSettings {
@@ -869,6 +926,7 @@ mod tests {
                     joint_limit_deadzone: 0.02,
                     joint_report_group: 0,
                     drive_control: 0,
+                    body_mass: 1.,
                 }; 10],
                 gravity_forces: vec![[0., -1., 0.]; 12],
                 auxiliary_roles: vec![BodyRole::Vehicle],
@@ -920,6 +978,11 @@ mod tests {
                     side_slip_flags: [true; 2],
                     material_scales: [1.; 2],
                 },
+                slope: crate::slope_resistance::Parameters {
+                    gain: 1.,
+                    up_y_limit: 0.8,
+                    minimum_slope: 0.1,
+                },
             })
         }
     }
@@ -965,7 +1028,6 @@ mod tests {
             Ok(WheelWork {
                 rows: vec![],
                 resistance: crate::wheel_resistance::Settings {
-                    engine_field_14: 1.,
                     rolling_friction: 0.1,
                     mode_factor: 1.,
                     slope_threshold: 0.,
@@ -1067,6 +1129,7 @@ mod tests {
             );
             assert_eq!(state.bodies, original.bodies);
             assert_eq!(state.accepted_frames, original.accepted_frames);
+            assert_eq!(state.slope_cache, original.slope_cache);
             assert_eq!(dynamics, original_dynamics);
             for (actual, saved) in state.wheels.iter().zip(original.wheels) {
                 assert_eq!(actual.contact, saved.contact);
@@ -1150,6 +1213,131 @@ mod tests {
     }
 
     #[test]
+    fn shared_slope_row_uses_current_up_axis_and_weighted_wheel_center() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, mut settings) = fixture();
+        state.bodies[0].frame.basis = [[1., 0., 0.], [0., 0.6, 0.8], [0., -0.8, 0.6]];
+        state.bodies[0].linear_velocity = [0., 0.8, -0.6];
+        for i in 0..WHEEL_COUNT {
+            let x = i as f32 * 0.1;
+            state.bodies[i + 1].frame.center[0] += x;
+            settings.wheels[i].spring.local_mount[0] = x;
+            settings.wheels[i].body_mass = (i + 1) as f32;
+        }
+        let center = crate::slope_resistance::wheel_center(
+            &settings
+                .wheels
+                .iter()
+                .enumerate()
+                .map(|(i, wheel)| (wheel.body_mass, state.bodies[i + 1].frame.center))
+                .collect::<Vec<_>>(),
+        )
+        .unwrap();
+        assert_ne!(center, state.bodies[0].frame.center);
+        let mut producer = Producer {
+            scene: &scene,
+            config: &settings,
+            dynamics: TransactionProbe {
+                produced: 0,
+                accepted: 0,
+                reject_additional: false,
+                motor_torque: 0.,
+                keyboard: None,
+            },
+            materials: TestMaterials {
+                reject: None,
+                fixed_profile: true,
+            },
+            wheels: state.wheels,
+            contacts: [None; WHEEL_COUNT],
+            springs: [0; WHEEL_COUNT],
+            joints: [[0; 2]; WHEEL_COUNT],
+            joint_limits: [None; WHEEL_COUNT],
+            axles: [[0; 2]; WHEEL_COUNT],
+            drives: [None; WHEEL_COUNT],
+            brakes: [None; WHEEL_COUNT],
+            locks: [None; WHEEL_COUNT],
+            slope_cache: 0.3,
+            slope_row: None,
+        };
+        let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
+        for substep in 0..3 {
+            if substep == 1 {
+                for (i, wheel) in producer.wheels.iter_mut().enumerate() {
+                    assert!(wheel.contact.is_some());
+                    wheel.contact_caches.normal = (i + 1) as f32;
+                }
+            } else if substep == 2 {
+                state.bodies[0].frame.basis = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
+            }
+            let phase = producer
+                .produce(OwnerPhase::Primary { substep }, &mut state.bodies, pass)
+                .unwrap()
+                .unwrap();
+            if substep == 2 {
+                assert!(
+                    producer.slope_row.is_none(),
+                    "upright core must skip the shared slope row"
+                );
+                continue;
+            }
+            let Constraint::Surface(row) = &phase.constraints[producer.slope_row.unwrap()] else {
+                panic!("surface row required")
+            };
+            assert_eq!(row.axis, state.bodies[0].frame.basis[2]);
+            assert_eq!(row.anchor, center);
+            assert_eq!(row.cached_impulse, 0.3);
+            assert_eq!(row.upper, 0.);
+            assert!((row.lower - if substep == 0 { 0. } else { -44. }).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn absent_motor_drive_lock_and_slope_rows_clear_their_old_caches() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, settings) = fixture();
+        state.slope_cache = 7.;
+        for wheel in &mut state.wheels {
+            wheel.drive_cache = 7.;
+            wheel.lock_cache = 7.;
+        }
+        let mut keyboard = KeyboardProbe::new(0);
+        keyboard.motor.caches = crate::motor_phase::Caches { soft: 7., hard: 7. };
+        let mut dynamics = TransactionProbe {
+            produced: 0,
+            accepted: 0,
+            reject_additional: false,
+            motor_torque: 0.,
+            keyboard: Some(keyboard),
+        };
+        state
+            .advance(
+                &scene,
+                &settings,
+                &mut dynamics,
+                &TestMaterials {
+                    reject: None,
+                    fixed_profile: true,
+                },
+                OwnerTimeSteps::from_owner(0.01, 1, 2, 8).unwrap(),
+                Budgets {
+                    phases: 2,
+                    channel_updates: 100000,
+                },
+            )
+            .unwrap();
+        assert_eq!(state.slope_cache, 0.);
+        for wheel in &state.wheels {
+            assert_eq!(wheel.drive_cache, 0.);
+            assert_eq!(wheel.lock_cache, 0.);
+        }
+        assert_eq!(
+            dynamics.keyboard.unwrap().motor.caches,
+            crate::motor_phase::Caches { soft: 0., hard: 0. }
+        );
+    }
+
+    #[test]
     fn wheel_lock_limits_use_only_the_current_contact_warm_load() {
         let scene = crate::collision::tests::flat_scene(0.5);
         let (mut state, settings) = fixture();
@@ -1177,6 +1365,8 @@ mod tests {
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
             locks: [None; WHEEL_COUNT],
+            slope_cache: state.slope_cache,
+            slope_row: None,
         };
         let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
         for (substep, expected) in [0., -0.01, 0.].into_iter().enumerate() {
@@ -1241,6 +1431,8 @@ mod tests {
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
             locks: [None; WHEEL_COUNT],
+            slope_cache: state.slope_cache,
+            slope_row: None,
         };
         // The last wheel is the only possible contact on the other side. The
         // first wheel's scale must already see it, then clear on contact loss.

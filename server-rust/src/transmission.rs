@@ -124,8 +124,8 @@ pub struct Link {
 }
 
 impl Plan {
-    /// Wheels retain native axle-pair order. Disabled axles retain their old
-    /// cache: no replacement handle was published by the native producer.
+    /// Wheels retain native axle-pair order. Disabled axles publish no handle;
+    /// their owner clears the old cache at native post-solver publication.
     pub fn rows(&self, wheels: &[Wheel], settings: PassSettings) -> Result<Vec<Link>, Error> {
         if wheels.len() % 2 != 0 {
             return Err(Error::InvalidConstraint);

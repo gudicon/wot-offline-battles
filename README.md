@@ -725,6 +725,16 @@ machine owns its independent cache and includes it in frame rollback. All 256
 native admission/descriptor cases match in debug/release; a physical regression
 checks contact-limited spin reduction and no extra braking when airborne.
 
+`slope_resistance` adds the shared forward resistance row from selected contact
+material triplets and warm loads. Its anchor is the current mass-weighted wheel
+center, using explicit original wheel masses. All 384 original COM, threshold,
+contribution and shared-row cases match in debug/release. Core tilt comes from
+the live core up-axis Y component; it is not an engine setting. Native cache
+publication now clears absent motor/drive/brake/lock/joint-limit/shared-row
+caches instead of retaining stale scalars; all 128 original owner-publication
+captures match. These additions still require effective material and vehicle
+resource assembly before a selected tank can use the standalone path.
+
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
 NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,
 it reads the Visual box and BSP header box, then applies the loader's

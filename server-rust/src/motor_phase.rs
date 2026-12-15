@@ -151,18 +151,9 @@ impl State {
         else {
             return Err(Error::InvalidConstraint);
         };
-        let cache = |index: Option<usize>, old| -> Result<f32, Error> {
-            index.map_or(Ok(old), |index| {
-                report
-                    .rows
-                    .get(index)
-                    .map(|row| row.impulse())
-                    .ok_or(Error::InvalidConstraint)
-            })
-        };
         let caches = Caches {
-            soft: cache(*soft, self.caches.soft)?,
-            hard: cache(*hard, self.caches.hard)?,
+            soft: crate::solver::cache::publish(&report.rows, *soft)?,
+            hard: crate::solver::cache::publish(&report.rows, *hard)?,
         };
         if ![caches.soft, caches.hard].into_iter().all(f32::is_finite) {
             return Err(Error::NonFiniteInput);

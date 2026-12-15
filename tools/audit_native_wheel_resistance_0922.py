@@ -65,7 +65,7 @@ class NativeResistance(NativeSolver):
         self.write(HANDLES + 0x30, [HEAP + 0x6000, 1], 'I')
         self.write(HEAP + 0x6000, [ROWS], 'I')
         self.write(ROWS + 0x9c + 0x60, [-7., 7.])
-        self.write(STACK - 0x18, [c['engine_field_14']])
+        self.write(STACK - 0x18, [c['core_up_y']])
         self.write(STACK - 0x34, [c['brake']])
         self.write(STACK - 0x3c, [c['ratio']])
         for reg, value in [(r.UC_X86_REG_EBP, STACK),
@@ -102,7 +102,7 @@ def main():
                  angular_velocity=vector(), normal_cache=[-4., 0., 3.][(i // 9) % 3],
                  initial_torque=vector(),
                  dt=rng.uniform(.001, .05), has_lock_row=bool(i & 1),
-                 engine_field_14=[0., 1., 2.][(i // 7) % 3],
+                 core_up_y=[0., 1., 2.][(i // 7) % 3],
                  rolling_friction=rng.uniform(-1, 3), mode_factor=rng.uniform(.1, 4),
                  slope_threshold=1., slope_start=-.2, slope_end=.4,
                  slope_factor=rng.uniform(.1, 5))

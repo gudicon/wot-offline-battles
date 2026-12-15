@@ -108,7 +108,7 @@ fn unavailable_contact_does_not_read_resources_and_bad_ramp_is_contained() {
         Err(wot_offline_server::solver::Error::NonFiniteInput)
     );
     settings.rolling_friction = 1.;
-    settings.engine_field_14 = 0.;
+    wheel.core_up_y = 0.;
     settings.slope_threshold = 1.;
     settings.slope_end = settings.slope_start;
     assert_eq!(
@@ -122,7 +122,6 @@ fn resistance_changes_physical_spin_and_failed_application_preserves_body() {
     let mut body = body();
     body.angular_velocity = [2., 0., 0.];
     Settings {
-        engine_field_14: 1.,
         rolling_friction: 1.,
         mode_factor: 1.,
         slope_threshold: 0.,
@@ -132,6 +131,7 @@ fn resistance_changes_physical_spin_and_failed_application_preserves_body() {
     }
     .evaluate(Input {
         contact: true,
+        core_up_y: 1.,
         ratio: 1.,
         brake: 0.,
         axis: [1., 0., 0.],

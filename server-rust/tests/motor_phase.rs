@@ -184,13 +184,8 @@ fn additional_preparation_skips_limit_resources_and_gear_zero_skips_compensation
     )
     .unwrap();
     state.accept(&mut bodies[0], &report).unwrap();
-    assert_eq!(
-        state.caches,
-        Caches {
-            soft: 0.25,
-            hard: -0.5
-        }
-    );
+    assert_eq!(state.caches, Caches { soft: 0., hard: 0. });
+    assert!(state.motor.compensation != 0.);
     assert_eq!(bodies[0].history().unwrap().next_slot(), 1);
     assert_eq!(bodies[0].buffers, Default::default());
 }

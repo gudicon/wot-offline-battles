@@ -268,6 +268,16 @@ temporary output and diff it before replacing tracked catalogs.
   remain explicit caller contracts. Source ownership of materials/settings and
   selected machine construction remain. Do not
   substitute precomputed scale values or a guessed ground-material mapping.
+  `slope_resistance` now owns `0xf874f9..0xf87649`'s contributions to one shared
+  Chassis forward row, using `0xf82150`'s current mass-weighted wheel center
+  (384 native cases). Original wheel body masses are mandatory settings; do
+  not invert rounded inverse mass or substitute the core center. Chassis
+  +0x94 points to the core frame: its +0x14 is core up-axis Y, NOT an engine
+  mode field. The machine now derives it live for both resistance paths.
+  Native `0xf78b00` clears a cache without a current handle. Vehicle `0xf84000`
+  and wheel `0xf7f99b` publication supersede earlier retain-inactive-cache
+  assumptions: motor/drive/brake/lock/optional-joint/shared-row caches now clear
+  when absent (128 native cases). Preserve this post-solver ownership.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle

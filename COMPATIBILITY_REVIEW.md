@@ -117,7 +117,7 @@ The `wheel_resistance` tail at `0xf89bb7..0xf89dbd` now consumes each
 current wheel's warm normal cache before integration. It runs only on a
 contacting wheel with an exactly zero side brake; positive and negative
 nonzero brakes both bypass it. It preserves the raw direction-dependent
-normal/axle slope ramp, strict engine-field threshold, unclamped upper ramp,
+normal/axle slope ramp, strict current-core-up-Y threshold, unclamped upper ramp,
 absolute cached load and native float32 grouping. Without wheel `+0x4a0`,
 it accumulates physical axle torque opposing current spin (including the
 negative-zero stationary sign); otherwise it replaces that existing row's
@@ -140,8 +140,8 @@ Contact is not an admission guard. The row starts with zero bounds, correction
 kind zero, bounded storage and the wheel's independent `+0x49c` cache.
 Its `+0x4a0` handle receives the audited resistance bounds for a contacting,
 exactly zero-brake wheel. Negative brake can admit a lock but bypasses that
-bound update. The machine publishes the lock cache only when a row was
-produced and preserves it during whole-frame rollback. All 256 native
+bound update. The machine publishes the current lock row's cache, or zero if
+no row was produced, and preserves state during whole-frame rollback. All 256 native
 admission/descriptor cases match in debug/release, including signed-zero and
 negative brake, each flag combination, independent sides and absent contact.
 The audit `tools/audit_native_wheel_lock_0922.py` runs original initialization
@@ -149,6 +149,39 @@ and stops before native row preparation. A composed physical test confirms
 bounded spin reduction with contact and no additional braking in the air,
 including an old nonzero cache. Synthetic machine motion still does not prove
 stock control settings or Windows handling.
+
+The contact-slope tail `0xf874f9..0xf87649` and selected material triplet helper
+`0xf969d0` now feed one shared Chassis forward row (`0xf86bb0`). Core forward
+velocity chooses slope/bound direction; both configured threshold comparisons
+are strict. A positive narrowed coefficient creates the row even with zero
+warm load. Contributions accumulate in wheel order into that one row's bounds.
+`0xf82150` supplies its anchor from current wheel positions weighted by their
+original body masses; neither the core center nor inversion of rounded inverse
+masses reproduces this contract. `WheelSettings::body_mass` is mandatory, and
+the contact material provider supplies the actual selected triplet without a
+guessed native material-ID mapping. The machine owns the shared `+0x13c` cache.
+All 384 native COM/selector/contribution/row cases match in debug/release.
+The audit captures surface-row preparation, while executing original row
+binding and subsequent additions; no native world or allocator runs.
+
+Source ownership correction: Chassis `+0x94` points to the current core frame.
+Its `+0x14` is the up-axis Y component, not an Engine mode scalar. This source
+is now derived from the core pose for both wheel-resistance and shared-slope
+calculations. The older `engine_field_14` input was incorrectly named and
+owned; the arithmetic corpus alone could not establish its producer.
+
+Cache publication correction: `0xf78b00` copies a current row's scalar and
+clears its handle; with no current handle it writes positive zero, even if an
+old scalar was nonzero. Vehicle `0xf84000` applies it to transmission records
+and both Engine limit caches; wheel `0xf7f99b..0xf7fa34` applies it to normal,
+spring, joint, axle, lock, brake and tangent caches. Chassis `0xf86ce0` also
+publishes the shared forward row. This supersedes the earlier assumption that
+an absent drive/motor/lock row retains its old cache. Rust's common
+`solver::cache::publish` now clears absent motor, drive, brake, lock, optional
+joint-limit and shared-row caches. The 128 native publication captures cover
+both owner dispatch fragments, existing/inactive handles and signed zero;
+all match in debug/release. Machine tests check disabled rows with nonzero old
+caches, live core tilt, weighted anchors and current-contact warm loads.
 
 Velocity-dependent scale production at `0xf88e90` and its directional ellipse
 at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
