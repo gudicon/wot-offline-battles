@@ -253,8 +253,12 @@ temporary output and diff it before replacing tracked catalogs.
   `wheel_resistance` now implements `0xf899f0`'s resistance tail, including
   zero-brake admission, slope ramp, physical torque or existing-lock-row bounds;
   384 native cases match. The machine applies it using current-contact warm
-  loads and mandatory explicit `WheelWork` settings. Lock-row construction,
-  full motor phases and source ownership of materials/settings remain. Do not
+  loads and mandatory explicit `WheelWork` settings. `transmission::lock_row`
+  now owns static angular lock construction (256 native cases); the machine
+  owns the independent +0x49c cache and the resistance-bound consumer. Positive
+  brakes choose the separate core/wheel row; otherwise turning, low speed or
+  explicit runtime 0x2131b14 admits a lock even without contact. Full motor
+  phases and source ownership of materials/settings remain. Do not
   substitute precomputed scale values or a guessed ground-material mapping.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction

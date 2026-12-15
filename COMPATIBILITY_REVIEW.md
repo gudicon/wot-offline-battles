@@ -99,11 +99,28 @@ including constant and descriptor-backed normal-cache reads, both output
 branches and threshold equality. The audit seeds explicit runtime globals
 only in private emulated memory; it does not establish stock global values.
 The machine requires each `Dynamics::wheel_rows` result to supply selected
-resistance fields and an optional local lock-row reference. It applies the
+resistance fields and owns the lock-row reference itself. It applies the
 effect before wheel joints; new contact identities cannot reuse old loads.
-Invalid/missing row references remain whole-frame transactional failures.
-Native lock-row construction, complete motor phase ownership and effective
-resource/global assembly remain required; this is not stock handling evidence.
+Complete motor phase ownership and effective resource/global assembly remain
+required; this is not stock handling evidence.
+
+Static wheel-lock construction at `0xf87452..0xf874e0` is now implemented by
+`transmission::lock_row` and owned by the machine. Positive numeric side brake
+selects the separate core/wheel brake; otherwise turning (`+0x137`), low forward
+speed (`+0x139`) or explicit runtime `0x2131b14` admits a static angular row.
+Contact is not an admission guard. The row starts with zero bounds, correction
+kind zero, bounded storage and the wheel's independent `+0x49c` cache.
+Its `+0x4a0` handle receives the audited resistance bounds for a contacting,
+exactly zero-brake wheel. Negative brake can admit a lock but bypasses that
+bound update. The machine publishes the lock cache only when a row was
+produced and preserves it during whole-frame rollback. All 256 native
+admission/descriptor cases match in debug/release, including signed-zero and
+negative brake, each flag combination, independent sides and absent contact.
+The audit `tools/audit_native_wheel_lock_0922.py` runs original initialization
+and stops before native row preparation. A composed physical test confirms
+bounded spin reduction with contact and no additional braking in the air,
+including an old nonzero cache. Synthetic machine motion still does not prove
+stock control settings or Windows handling.
 
 Velocity-dependent scale production at `0xf88e90` and its directional ellipse
 at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the

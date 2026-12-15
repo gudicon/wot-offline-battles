@@ -1,5 +1,5 @@
 //! One explicit-settings Vehicle core and ten track bodies coupled to a map.
-//! Engine, locked-wheel joints and optional helper eligibility have mandatory
+//! Engine, remaining drive work and optional helper eligibility have mandatory
 //! producer interfaces; an absent implementation cannot masquerade as driving.
 use crate::{
     body::lifecycle::RigidBody,
@@ -63,6 +63,8 @@ pub struct Settings {
     /// Selected native fields. Track row/group indices are rebound each phase.
     pub chassis: TrackChassis,
     pub report_group_count: usize,
+    /// Explicit runtime 0x2131b14, not its PE-loader default.
+    pub force_wheel_lock: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,6 +106,8 @@ pub struct WheelMemory {
     pub axle_caches: [f32; 2],
     pub drive_cache: f32,
     pub brake_cache: f32,
+    /// Native wheel +0x49c; independent of the +0x4a8 brake cache.
+    pub lock_cache: f32,
     pub friction: [f32; 2],
 }
 
@@ -156,12 +160,10 @@ pub struct WheelWork {
     pub rows: Vec<Constraint>,
     /// Explicit current selected-mode, ground and runtime fields.
     pub resistance: crate::wheel_resistance::Settings,
-    /// Wheel +0x4a0, relative to `rows`; never a fabricated replacement row.
-    pub lock_row: Option<usize>,
 }
 
 /// Required native dynamics owner. Implementations apply engine/control forces,
-/// produce lock/drive rows in native call order, and explicitly
+/// produce remaining drive rows in native call order, and explicitly
 /// establish the additional helper phase. No implementation is supplied here
 /// that returns empty work for an unknown native operation.
 pub trait Dynamics: Clone {
@@ -202,6 +204,7 @@ struct Producer<'a, D, M> {
     axles: [[usize; 2]; WHEEL_COUNT],
     drives: [Option<usize>; WHEEL_COUNT],
     brakes: [Option<usize>; WHEEL_COUNT],
+    locks: [Option<usize>; WHEEL_COUNT],
 }
 
 impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
@@ -250,6 +253,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         chassis.paired_mode = drive.frame.paired_mode;
         chassis.any_brake = drive.controls.iter().any(|control| control.brake_flag);
         self.brakes = [None; WHEEL_COUNT];
+        self.locks = [None; WHEEL_COUNT];
         let mut constraints = Vec::new();
         let mut groups = vec![
             ReportGroup {
@@ -347,15 +351,16 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                     tangent_380: 0.,
                 };
             }
+            let drive_wheel = transmission::Wheel {
+                body: body_index,
+                control: wheel_settings.drive_control,
+                contact: native_contact.is_some(),
+                axis: bodies[body_index].frame.basis[0],
+                cached_impulse: self.wheels[wheel].drive_cache,
+            };
             if let Some(row) = transmission::brake_row(
                 CORE_BODY,
-                transmission::Wheel {
-                    body: body_index,
-                    control: wheel_settings.drive_control,
-                    contact: native_contact.is_some(),
-                    axis: bodies[body_index].frame.basis[0],
-                    cached_impulse: self.wheels[wheel].drive_cache,
-                },
+                drive_wheel,
                 drive.controls[wheel_settings.drive_control],
                 self.wheels[wheel].brake_cache,
                 settings,
@@ -363,15 +368,26 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 self.brakes[wheel] = Some(constraints.len());
                 constraints.push(Constraint::MixedPair(row));
             }
-            let mut work = self.dynamics.wheel_rows(WheelContext {
+            if let Some(row) = transmission::lock_row(
+                drive_wheel,
+                drive.controls[wheel_settings.drive_control],
+                drive.frame,
+                self.config.force_wheel_lock,
+                self.wheels[wheel].lock_cache,
+                settings,
+            )? {
+                self.locks[wheel] = Some(constraints.len());
+                constraints.push(Constraint::MixedSurface(row));
+            }
+            let work = self.dynamics.wheel_rows(WheelContext {
                 wheel,
                 bodies,
                 contact: native_contact,
                 first_constraint: constraints.len(),
                 settings,
             })?;
-            let lock_row = match work.lock_row {
-                Some(index) => Some(work.rows.get_mut(index).ok_or(Error::InvalidLayout)?),
+            let lock_row = match self.locks[wheel] {
+                Some(index) => Some(constraints.get_mut(index).ok_or(Error::InvalidLayout)?),
                 None => None,
             };
             let body = &mut bodies[body_index];
@@ -385,7 +401,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                     angular_velocity: body.angular_velocity,
                     normal_cache: *warm_normal,
                     dt: settings.dt(),
-                    has_lock_row: work.lock_row.is_some(),
+                    has_lock_row: self.locks[wheel].is_some(),
                 })?
                 .apply(body, lock_row)?;
             constraints.extend(work.rows);
@@ -544,6 +560,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 if let Some(index) = self.brakes[wheel] {
                     self.wheels[wheel].brake_cache = impulse(index)?;
                 }
+                if let Some(index) = self.locks[wheel] {
+                    self.wheels[wheel].lock_cache = impulse(index)?;
+                }
                 if let Some([normal, lateral, longitudinal]) = self.contacts[wheel] {
                     self.wheels[wheel].contact_caches = ContactCaches {
                         normal: impulse(normal)?,
@@ -610,6 +629,7 @@ impl State {
             axles: [[0; 2]; WHEEL_COUNT],
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
+            locks: [None; WHEEL_COUNT],
         };
         let report = timing.advance_frame(
             &mut bodies,
@@ -745,6 +765,7 @@ mod tests {
             axle_caches: [0.; 2],
             drive_cache: 0.,
             brake_cache: 0.,
+            lock_cache: 0.,
             friction: [0.; 2],
         };
         let track = Track {
@@ -805,6 +826,7 @@ mod tests {
                     tracks: vec![track; 10],
                 },
                 report_group_count: 1,
+                force_wheel_lock: false,
             },
         )
     }
@@ -889,7 +911,6 @@ mod tests {
                     slope_end: 1.,
                     slope_factor: 1.,
                 },
-                lock_row: None,
             })
         }
         fn finish_primary(
@@ -1006,6 +1027,7 @@ mod tests {
                 assert_eq!(actual.axle_caches, saved.axle_caches);
                 assert_eq!(actual.drive_cache, saved.drive_cache);
                 assert_eq!(actual.brake_cache, saved.brake_cache);
+                assert_eq!(actual.lock_cache, saved.lock_cache);
                 assert_eq!(actual.friction, saved.friction);
                 assert_eq!(actual.contact_caches.normal, saved.contact_caches.normal);
                 assert_eq!(
@@ -1070,6 +1092,7 @@ mod tests {
         assert!(state.bodies[11].angular_velocity[0].abs() > 0.01);
         assert!((state.bodies[CORE_BODY].frame.center[2] - initial_z).abs() > 0.00001);
         assert!(state.wheels.iter().any(|wheel| wheel.drive_cache != 0.));
+        assert!(state.wheels.iter().any(|wheel| wheel.lock_cache != 0.));
         assert!(
             state
                 .wheels
@@ -1079,7 +1102,7 @@ mod tests {
     }
 
     #[test]
-    fn wheel_resistance_uses_only_the_current_contact_warm_load() {
+    fn wheel_lock_limits_use_only_the_current_contact_warm_load() {
         let scene = crate::collision::tests::flat_scene(0.5);
         let (mut state, settings) = fixture();
         state.bodies[1].angular_velocity = [2., 0., 0.];
@@ -1105,6 +1128,7 @@ mod tests {
             axles: [[0; 2]; WHEEL_COUNT],
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
+            locks: [None; WHEEL_COUNT],
         };
         let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
         for (substep, expected) in [0., -0.01, 0.].into_iter().enumerate() {
@@ -1115,7 +1139,7 @@ mod tests {
                 // The old load cannot survive a replaced contact identity.
                 producer.wheels[0].contact = None;
             }
-            producer
+            let phase = producer
                 .produce(
                     OwnerPhase::Primary {
                         substep: substep as u32,
@@ -1125,7 +1149,14 @@ mod tests {
                 )
                 .unwrap()
                 .unwrap();
-            assert_eq!(state.bodies[1].buffers.torque[0], expected);
+            assert_eq!(state.bodies[1].buffers.torque, [0.; 3]);
+            let Constraint::MixedSurface(row) = &phase.constraints[producer.locks[0].unwrap()]
+            else {
+                panic!("native static lock row required")
+            };
+            assert_eq!(row.body, 1);
+            assert_eq!(row.lower, expected);
+            assert_eq!(row.upper, -expected);
         }
     }
 
@@ -1161,6 +1192,7 @@ mod tests {
             axles: [[0; 2]; WHEEL_COUNT],
             drives: [None; WHEEL_COUNT],
             brakes: [None; WHEEL_COUNT],
+            locks: [None; WHEEL_COUNT],
         };
         // The last wheel is the only possible contact on the other side. The
         // first wheel's scale must already see it, then clear on contact loss.

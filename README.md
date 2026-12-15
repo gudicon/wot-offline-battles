@@ -696,8 +696,8 @@ admission, direction-dependent contact slope, warm-load scaling, physical
 axle torque and replacement bounds for an existing lock row. All 384 bounded
 native cases match in debug/release, including both cache-handle forms.
 The machine consumes mandatory explicit settings from `WheelWork` before
-wheel joints; replaced contacts discard old normal loads. Lock-row creation,
-complete motor phases and effective resource/global settings remain required.
+wheel joints; replaced contacts discard old normal loads. Complete motor phases
+and effective resource/global settings remain required.
 To reproduce the isolated audit without launching the game:
 
 ```bash
@@ -706,6 +706,14 @@ python3 tools/audit_native_wheel_resistance_0922.py \
 WOT_0922_WHEEL_RESISTANCE_CORPUS="$PWD/server-rust/target/wheel-resistance-references.json" \
   cargo test --manifest-path server-rust/Cargo.toml --locked --release --test wheel_resistance_corpus -- --include-ignored
 ```
+
+`transmission::lock_row` constructs the native static angular wheel lock when
+the side brake is not positive and turning, low speed or explicit runtime
+`0x2131b14` admits it. Contact does not gate construction: initial zero limits
+receive the resistance update only for current contact and zero brake. The
+machine owns its independent cache and includes it in frame rollback. All 256
+native admission/descriptor cases match in debug/release; a physical regression
+checks contact-limited spin reduction and no extra braking when airborne.
 
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
 NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,

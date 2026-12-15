@@ -1,7 +1,10 @@
 //! Vehicle motor/wheel coupling at 0xf8de60, called after chassis constraints
 //! at 0xf91870..0xf91877. Planner control records are explicit inputs.
 use crate::solver::{
-    Error, Limits, mixed::MixedPairConstraint, passes::PassSettings, prepare::Correction,
+    Error, Limits,
+    mixed::{MixedPairConstraint, MixedSurfaceConstraint},
+    passes::PassSettings,
+    prepare::Correction,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -52,6 +55,45 @@ pub fn brake_row(
             lower: -control.brake,
             upper: control.brake,
         },
+    }))
+}
+
+/// 0xf87452..0xf874e0: alternative to a positive core/wheel brake.
+/// The static angular row starts with zero limits; 0xf899f0 subsequently
+/// replaces them only for a contacting wheel with an exactly zero brake.
+pub fn lock_row(
+    wheel: Wheel,
+    control: Control,
+    frame: crate::drive_frame::Flags,
+    force_lock: bool,
+    cached_impulse: f32,
+    settings: PassSettings,
+) -> Result<Option<MixedSurfaceConstraint>, Error> {
+    if !control.brake.is_finite() {
+        return Err(Error::NonFiniteInput);
+    }
+    if control.brake > 0. || !(frame.turning || frame.low_forward_speed || force_lock) {
+        return Ok(None);
+    }
+    if !wheel
+        .axis
+        .into_iter()
+        .chain([cached_impulse])
+        .all(f32::is_finite)
+    {
+        return Err(Error::NonFiniteInput);
+    }
+    let mut coefficients = [0.; 6];
+    coefficients[3..].copy_from_slice(&wheel.axis);
+    Ok(Some(MixedSurfaceConstraint {
+        body: wheel.body,
+        coefficients,
+        inverse_dt: settings.inverse_dt(),
+        softness: 0.,
+        cached_impulse,
+        correction: Correction::None,
+        lower: 0.,
+        upper: 0.,
     }))
 }
 

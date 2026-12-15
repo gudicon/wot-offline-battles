@@ -1,6 +1,6 @@
 //! TrackChassis wheel-resistance tail at 0xf89bb7..0xf89dbd.
 //! Selected resources, runtime globals and the existing lock-row choice are
-//! explicit inputs. This kernel does not construct the missing lock row.
+//! explicit inputs. Lock-row construction belongs to transmission::lock_row.
 use crate::{
     body::lifecycle::RigidBody,
     simulation::Constraint,

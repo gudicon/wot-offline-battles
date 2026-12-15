@@ -1,0 +1,1929 @@
+{
+  "format": "wot-wheel-lock-v1",
+  "cases": [
+    {
+      "input": {
+        "axis": [
+          0.09136145886429303,
+          -0.40299885002173097,
+          -0.7946436822390217
+        ],
+        "cache": -0.6636927373900559,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.9290287271643176,
+          -0.16565056857743854,
+          -0.05418124595148743
+        ],
+        "cache": -0.29213763658568226,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1064162516,
+          3190399053,
+          3177049383,
+          0,
+          0,
+          0,
+          1064162516,
+          3190399053,
+          3177049383
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3197473552,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.5140562128131156,
+          0.30227151302854893,
+          0.9332086808498681
+        ],
+        "cache": -1.2936390952452745,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1057200432,
+          1050329941,
+          1064232644,
+          0,
+          0,
+          0,
+          1057200432,
+          1050329941,
+          1064232644
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3215300087,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.9616136633826116,
+          -0.1863768739000371,
+          -0.49912324018761245
+        ],
+        "cache": 0.415263223569287,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3212192848,
+          3191789972,
+          3204418837,
+          0,
+          0,
+          0,
+          3212192848,
+          3191789972,
+          3204418837
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1054121314,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.18892052457138075,
+          0.6442817963834975,
+          -0.6816753615325939
+        ],
+        "cache": 1.1274680854092387,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3191960674,
+          1059385255,
+          3207496263,
+          0,
+          0,
+          0,
+          3191960674,
+          1059385255,
+          3207496263
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1066422496,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.018290715750645115,
+          0.1519449749367916,
+          0.6497420498828641
+        ],
+        "cache": -1.9145905914717054,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1016452713,
+          1041995639,
+          1059476863,
+          0,
+          0,
+          0,
+          1016452713,
+          1041995639,
+          1059476863
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3220509006,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.25858389884582245,
+          0.9058132797311171,
+          -0.9547282046819217
+        ],
+        "cache": -0.08850046839368142,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3196347676,
+          1063773025,
+          3212077329,
+          0,
+          0,
+          0,
+          3196347676,
+          1063773025,
+          3212077329
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3182772156,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7296700675107122,
+          -0.30100883646234866,
+          0.10367927006619548
+        ],
+        "cache": 1.6070444980487957,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3208301480,
+          3197771221,
+          1037325772,
+          0,
+          0,
+          0,
+          3208301480,
+          3197771221,
+          1037325772
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1070445474,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.5341369527411048,
+          0.618697935238846,
+          -0.8277101235416571
+        ],
+        "cache": 0.7610646915291843,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1057537331,
+          1058956029,
+          3209946320,
+          0,
+          0,
+          0,
+          1057537331,
+          1058956029,
+          3209946320
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1061344547,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.37972279809680276,
+          -0.8805713052789867,
+          0.026329975757013235
+        ],
+        "cache": 0.4746270297941466,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3200412423,
+          3210833183,
+          1020768758,
+          0,
+          0,
+          0,
+          3200412423,
+          3210833183,
+          1020768758
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1056113232,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.7073039897444884,
+          0.25391084884882864,
+          0.9782180412730939
+        ],
+        "cache": -0.02100539099316423,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1060442592,
+          1048707226,
+          1064987775,
+          0,
+          0,
+          0,
+          1060442592,
+          1048707226,
+          1064987775
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3165393791,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.04270178970514715,
+          -0.6313753447270689,
+          -0.8364463279644438
+        ],
+        "cache": 1.22794340819455,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3173967890,
+          3206652369,
+          3210092889,
+          0,
+          0,
+          0,
+          3173967890,
+          3206652369,
+          3210092889
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1067265344,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.6268189874847043,
+          -0.7339913364847326,
+          0.2929870471884477
+        ],
+        "cache": 1.489290637809464,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3206575926,
+          3208373979,
+          1050018406,
+          0,
+          0,
+          0,
+          3206575926,
+          3208373979,
+          1050018406
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1069457683,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.670169355287028,
+          0.5358063954180283,
+          -0.4610255282052651
+        ],
+        "cache": -0.1837226013361124,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.6639575451660185,
+          0.13991385962201863,
+          -0.7495143481239379
+        ],
+        "cache": 1.4643354614500126,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1059715359,
+          1041188244,
+          3208634412,
+          0,
+          0,
+          0,
+          1059715359,
+          1041188244,
+          3208634412
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1069248344,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7897013104477093,
+          -0.9058375423681804,
+          -0.47173342615001546
+        ],
+        "cache": -0.9623981720699781,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3209308637,
+          3211257080,
+          3203499787,
+          0,
+          0,
+          0,
+          3209308637,
+          3211257080,
+          3203499787
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3212206010,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.6574927066654688,
+          -0.9307434231392955,
+          -0.2415077913950643
+        ],
+        "cache": 1.045208288160202,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.012531187301632274,
+          -0.3727035376936716,
+          0.951625274523028
+        ],
+        "cache": -0.25088489001411807,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1011699612,
+          3200176896,
+          1064541623,
+          0,
+          0,
+          0,
+          1011699612,
+          3200176896,
+          1064541623
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3196089340,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.19396564246711612,
+          -0.045691677797836894,
+          0.22157233807802634
+        ],
+        "cache": 0.8614819496507464,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1044815598,
+          3174770482,
+          1046668252,
+          0,
+          0,
+          0,
+          1044815598,
+          3174770482,
+          1046668252
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1063029269,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.3389953448333549,
+          0.6177576829683431,
+          0.21661102396507625
+        ],
+        "cache": -0.8663234769220209,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1051562188,
+          1058940254,
+          1046335304,
+          0,
+          0,
+          0,
+          1051562188,
+          1058940254,
+          1046335304
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3210594144,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.17827939960169248,
+          0.818718268259889,
+          -0.7970602717476187
+        ],
+        "cache": -1.1422674629656817,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.36623482127021423,
+          0.9660894814943415,
+          0.3732885089851421
+        ],
+        "cache": -1.768382457604758,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.7513794754456113,
+          0.753902613858175,
+          -0.2856299987168829
+        ],
+        "cache": -0.3276740981012436,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.2742317576839528,
+          -0.3802485159388138,
+          -0.6510884436814481
+        ],
+        "cache": 1.1416238647287944,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.8438896803002125,
+          -0.015142184358976962,
+          -0.5782234589292594
+        ],
+        "cache": -1.7487187268995599,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7246109633381299,
+          -0.903847597169954,
+          -0.12572791245330395
+        ],
+        "cache": -1.8447344821440792,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.4036337516163522,
+          -0.3667994569874522,
+          -0.2841367597199522
+        ],
+        "cache": 0.2734918622628504,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1053731093,
+          3199978787,
+          3197205088,
+          0,
+          0,
+          0,
+          1053731093,
+          3199978787,
+          3197205088
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1049364256,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.04073795777582179,
+          -0.9953150659677779,
+          -0.9605532800791183
+        ],
+        "cache": 1.1242006142405372,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3173440728,
+          3212758264,
+          3212175058,
+          0,
+          0,
+          0,
+          3173440728,
+          3212758264,
+          3212175058
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1066395086,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7537173298444899,
+          -0.2275636174498803,
+          0.4432307305043406
+        ],
+        "cache": -0.8792515152406031,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3208704926,
+          3194553968,
+          1055059747,
+          0,
+          0,
+          0,
+          3208704926,
+          3194553968,
+          1055059747
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3210811041,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.17265528343585346,
+          0.11541617965203699,
+          -0.14815270844392447
+        ],
+        "cache": 1.2248953399383296,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.6947492490782823,
+          -0.7817266393407905,
+          0.8135214104780886
+        ],
+        "cache": -0.5392833227021248,
+        "side": 0,
+        "brakes": [
+          0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1060231958,
+          3209174845,
+          1062224624,
+          0,
+          0,
+          0,
+          1060231958,
+          3209174845,
+          1062224624
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3205107321,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.1358640218455598,
+          0.5263812905471732,
+          -0.9591753809444692
+        ],
+        "cache": -0.4639767591595074,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3188400112,
+          1057407213,
+          3212151941,
+          0,
+          0,
+          0,
+          3188400112,
+          1057407213,
+          3212151941
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3203239517,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.5539222103661803,
+          -0.14888435423098945,
+          -0.2994401237921056
+        ],
+        "cache": 0.49611848294173866,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.031017624006469457,
+          -0.4560383374770567,
+          0.25380189536030984
+        ],
+        "cache": 1.4213481112546615,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3170769068,
+          3202973147,
+          1048703570,
+          0,
+          0,
+          0,
+          3170769068,
+          3202973147,
+          1048703570
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1068887740,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.2858747527164456,
+          -0.4562771548436668,
+          0.6949910990171464
+        ],
+        "cache": 1.5293480771692054,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1049779757,
+          3202981161,
+          1060236016,
+          0,
+          0,
+          0,
+          1049779757,
+          3202981161,
+          1060236016
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1069793710,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.5215769311876239,
+          -0.7955356282543578,
+          0.7862054939266789
+        ],
+        "cache": 0.4370328661240861,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3204810257,
+          3209406521,
+          1061766339,
+          0,
+          0,
+          0,
+          3204810257,
+          3209406521,
+          1061766339
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1054851782,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.3578213288729539,
+          0.22989227399116308,
+          0.42390494315601446
+        ],
+        "cache": -0.24022005919554923,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1052193883,
+          1047226593,
+          1054411282,
+          0,
+          0,
+          0,
+          1052193883,
+          1047226593,
+          1054411282
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3195403327,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.0529221820262642,
+          0.1254798681338316,
+          0.4700811474785902
+        ],
+        "cache": 0.8963746252371991,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -0.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1029227758,
+          1040219595,
+          1055960698,
+          0,
+          0,
+          0,
+          1029227758,
+          1040219595,
+          1055960698
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1063614671,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.7110680632823614,
+          -0.9180724118048629,
+          0.11028529365222384
+        ],
+        "cache": -1.7339507798219511,
+        "side": 0,
+        "brakes": [
+          -0.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1060505742,
+          3211462347,
+          1038212418,
+          0,
+          0,
+          0,
+          1060505742,
+          3211462347,
+          1038212418
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3218993689,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.6519562203043818,
+          -0.5600901574488377,
+          0.8204775520923329
+        ],
+        "cache": -0.851732518136989,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1059514010,
+          3205456402,
+          1062341329,
+          0,
+          0,
+          0,
+          1059514010,
+          3205456402,
+          1062341329
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3210349348,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.17618218511585026,
+          -0.20128658152656165,
+          0.6372440754602824
+        ],
+        "cache": -0.08327710270074551,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3191105818,
+          3192790546,
+          1059267181,
+          0,
+          0,
+          0,
+          3191105818,
+          3192790546,
+          1059267181
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3182071088,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.827240715875835,
+          -0.19014710046163197,
+          0.15906835462858093
+        ],
+        "cache": -1.216981360665617,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1062454796,
+          3192042988,
+          1042473681,
+          0,
+          0,
+          0,
+          1062454796,
+          3192042988,
+          1042473681
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 3214657036,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.3452611341840519,
+          -0.9456299325533182,
+          0.9351948347130861
+        ],
+        "cache": 1.6430878905054778,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1051772433,
+          3211924686,
+          1064265966,
+          0,
+          0,
+          0,
+          1051772433,
+          3211924686,
+          1064265966
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1070747828,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          0.4614919369753179,
+          -0.8856639546430298,
+          0.7416646652897845
+        ],
+        "cache": 1.1970786115083394,
+        "side": 1,
+        "brakes": [
+          5.0,
+          -1.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          1055672492,
+          3210918623,
+          1061019068,
+          0,
+          0,
+          0,
+          1055672492,
+          3210918623,
+          1061019068
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1067006431,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.5218675877945573,
+          0.4016856360004635,
+          0.4869098528121725
+        ],
+        "cache": 0.9126701848098429,
+        "side": 0,
+        "brakes": [
+          -1.0,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": {
+        "coefficients": [
+          0,
+          0,
+          0,
+          3204815133,
+          1053665725,
+          1056525376,
+          0,
+          0,
+          0,
+          3204815133,
+          1053665725,
+          1056525376
+        ],
+        "bounds": [
+          0,
+          0
+        ],
+        "kind": 0,
+        "cache": 1063888065,
+        "softness": 0,
+        "flags": 0,
+        "error": 0,
+        "wheel": true,
+        "other": 0
+      }
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7913873115883907,
+          0.21853683927074652,
+          -0.9425569110526928
+        ],
+        "cache": -0.45780409186780835,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.29931024097674563,
+          0.17966894165220082,
+          0.8796162454766945
+        ],
+        "cache": -1.7135519371325758,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.8681724265245205,
+          0.9274998171785358,
+          0.6093810813977276
+        ],
+        "cache": -0.5868642729844233,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": false
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.7414273456031673,
+          0.34488718883038927,
+          -0.16765247284409335
+        ],
+        "cache": 0.8507752348294457,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": false,
+        "low_forward_speed": false,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.02449577856872187,
+          -0.3105161899942033,
+          0.7794558706188532
+        ],
+        "cache": -0.8112621890167104,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": false,
+        "low_forward_speed": true,
+        "force_lock": false,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          -0.6686826176393048,
+          -0.9276060736080565,
+          -0.2884550863893549
+        ],
+        "cache": 0.3143234481276007,
+        "side": 0,
+        "brakes": [
+          0.1,
+          5.0
+        ],
+        "turning": true,
+        "low_forward_speed": false,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": null
+    },
+    {
+      "input": {
+        "axis": [
+          0.5844360967553226,
+          -0.7418159650475113,
+          -0.8156200745279052
+        ],
+        "cache": -0.7335816263127257,
+        "side": 1,
+        "brakes": [
+          5.0,
+          0.1
+        ],
+        "turning": true,
+        "low_forward_speed": true,
+        "force_lock": true,
+        "contact": true
+      },
+      "result": null
+    }
+  ]
+}
