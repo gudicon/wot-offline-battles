@@ -5,6 +5,7 @@ use crate::{
     body::lifecycle::RigidBody,
     chassis::{self, ContactCaches, ContactMaterial, ContactRay, NativeContact, NormalPolicy},
     collision::{CollisionHit, CollisionScene},
+    material_settings::{ContactKind, GroundOwner},
     simulation::{Constraint, StepReport},
     solver::{
         self,
@@ -102,6 +103,9 @@ impl ContactIdentity {
 #[derive(Clone, Copy, Debug)]
 pub struct WheelMemory {
     pub contact: Option<ContactIdentity>,
+    /// Native +0x3f0 persists when contact is lost; +0x3c8 is separate.
+    /// None is the native constructor's zero class, before a first contact.
+    pub last_contact_kind: Option<ContactKind>,
     pub contact_caches: ContactCaches,
     pub spring_cache: f32,
     pub joint_caches: [f32; 3],
@@ -133,10 +137,17 @@ pub struct Material {
     pub grip: crate::material_settings::GripPair,
 }
 
-/// Maps actual hit metadata through selected native material resources.
-/// There is no authored-BSP-index -> native-ID or terrain-material fallback.
+/// Owns selected resources and shared Chassis ground across frames. Preparing
+/// ground precedes control planning and row construction. Contact class is
+/// supplied by acquisition; raw BSP materials never become inferred native IDs.
 pub trait Materials: Clone {
-    fn resolve(&self, wheel: usize, hit: CollisionHit) -> Result<Material, Error>;
+    fn prepare_ground(
+        &mut self,
+        core_position: [f32; 3],
+        contact_kinds: [Option<ContactKind>; WHEEL_COUNT],
+    ) -> Result<GroundOwner, Error>;
+    fn resolve(&self, wheel: usize, kind: ContactKind) -> Result<Material, Error>;
+    fn resistance(&self) -> Result<crate::wheel_resistance::Settings, Error>;
 }
 
 #[derive(Clone, Debug)]
@@ -153,6 +164,9 @@ pub struct PrimaryContext<'a> {
     pub chassis: &'a mut TrackChassis,
     /// Native motor rows precede chassis/wheel rows.
     pub constraints: &'a mut Vec<Constraint>,
+    /// Prepared shared ground. +0x14 factor is distinct from the planner's
+    /// selected Chassis +0x18 factor; ground-record +0x24 is rotationFactor.
+    pub ground: GroundOwner,
 }
 
 pub struct WheelContext<'a> {
@@ -162,12 +176,11 @@ pub struct WheelContext<'a> {
     /// Index at which the returned native wheel joint/drive rows will begin.
     pub first_constraint: usize,
     pub settings: PassSettings,
+    pub ground: GroundOwner,
 }
 
 pub struct WheelWork {
     pub rows: Vec<Constraint>,
-    /// Explicit current selected-mode, ground and runtime fields.
-    pub resistance: crate::wheel_resistance::Settings,
 }
 
 /// Required native dynamics owner. Implementations apply engine/control forces,
@@ -237,6 +250,46 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         for (track, memory) in chassis.tracks.iter_mut().zip(&self.wheels) {
             track.friction = memory.friction;
         }
+        if self
+            .config
+            .wheels
+            .iter()
+            .any(|wheel| wheel.drive_control >= 2)
+        {
+            return Err(Error::InvalidLayout);
+        }
+        // Acquisition publishes class only on accepted projection at f801af.
+        // Native wheel reset clears active support but retains that class.
+        let mut side_contacts = [false; 2];
+        let mut acquired = Vec::with_capacity(WHEEL_COUNT);
+        for wheel in 0..WHEEL_COUNT {
+            let body_index = wheel + 1;
+            let wheel_settings = self.config.wheels[wheel];
+            let mount =
+                transform_mount(wheel_settings.spring.local_mount, &bodies[CORE_BODY].frame)?;
+            let ray = ContactRay::new(
+                bodies[body_index].frame.center,
+                mount,
+                bodies[CORE_BODY].frame.basis[1],
+                wheel_settings.spring.radius,
+                wheel_settings.query_extension,
+            )?;
+            let scene_contact =
+                chassis::cast_scene(self.scene, ray, self.config.static_normal_policy)
+                    .map_err(|code| Error::Contact { wheel, code })?;
+            if let Some(hit) = scene_contact.as_ref().filter(|hit| hit.contact.is_some()) {
+                side_contacts[wheel_settings.drive_control] = true;
+                self.wheels[wheel].last_contact_kind = Some(match hit.hit {
+                    CollisionHit::Terrain { .. } => ContactKind::Terrain,
+                    CollisionHit::AuthoredStatic { .. } => ContactKind::StaticObject,
+                });
+            }
+            acquired.push((mount, scene_contact));
+        }
+        let ground = self.materials.prepare_ground(
+            bodies[CORE_BODY].frame.center,
+            self.wheels.map(|wheel| wheel.last_contact_kind),
+        )?;
         let mut constraints = Vec::new();
         let drive = self.dynamics.begin_primary(PrimaryContext {
             substep,
@@ -244,6 +297,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             settings,
             chassis: &mut chassis,
             constraints: &mut constraints,
+            ground,
         })?;
         if drive.controls.len() != 2
             || drive.motor_body <= WHEEL_COUNT
@@ -283,30 +337,6 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             self.config.report_group_count
         ];
         self.contacts = [None; WHEEL_COUNT];
-        // f82bc0 clears control +0xd; f81ff0 then ORs each acquired wheel's
-        // +0x3c8 contact into its side. Finish all queries before row/grip work.
-        let mut side_contacts = [false; 2];
-        let mut acquired = Vec::with_capacity(WHEEL_COUNT);
-        for wheel in 0..WHEEL_COUNT {
-            let body_index = wheel + 1;
-            let wheel_settings = self.config.wheels[wheel];
-            let mount =
-                transform_mount(wheel_settings.spring.local_mount, &bodies[CORE_BODY].frame)?;
-            let ray = ContactRay::new(
-                bodies[body_index].frame.center,
-                mount,
-                bodies[CORE_BODY].frame.basis[1],
-                wheel_settings.spring.radius,
-                wheel_settings.query_extension,
-            )?;
-            let scene_contact =
-                chassis::cast_scene(self.scene, ray, self.config.static_normal_policy)
-                    .map_err(|code| Error::Contact { wheel, code })?;
-            side_contacts[wheel_settings.drive_control] |= scene_contact
-                .as_ref()
-                .is_some_and(|hit| hit.contact.is_some());
-            acquired.push((mount, scene_contact));
-        }
         let mut warm_normals = [0.; WHEEL_COUNT];
         for (wheel, ((mount, scene_contact), warm_normal)) in acquired
             .into_iter()
@@ -323,7 +353,10 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             if let Some(scene_contact) = scene_contact {
                 if let Some(contact) = scene_contact.contact {
                     let identity = ContactIdentity::from_hit(scene_contact.hit);
-                    let mut material = self.materials.resolve(wheel, scene_contact.hit)?;
+                    let kind = self.wheels[wheel]
+                        .last_contact_kind
+                        .ok_or(Error::MissingMaterial { wheel })?;
+                    let mut material = self.materials.resolve(wheel, kind)?;
                     material.slip.material_scales = material.grip.scales(contact.normal[1])?;
                     slope_parameters = Some(material.slope);
                     material.slip.fixed = drive.frame.fixed_slip();
@@ -409,6 +442,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 contact: native_contact,
                 first_constraint: constraints.len(),
                 settings,
+                ground,
             })?;
             let lock_row = match self.locks[wheel] {
                 Some(index) => Some(constraints.get_mut(index).ok_or(Error::InvalidLayout)?),
@@ -416,20 +450,24 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             };
             let core_up_y = bodies[CORE_BODY].frame.basis[1][1];
             let body = &mut bodies[body_index];
-            work.resistance
-                .evaluate(crate::wheel_resistance::Input {
-                    contact: native_contact.is_some(),
-                    core_up_y,
-                    ratio: drive.controls[wheel_settings.drive_control].ratio,
-                    brake: drive.controls[wheel_settings.drive_control].brake,
-                    axis: body.frame.basis[0],
-                    contact_normal: native_contact.map_or([0.; 3], |contact| contact.normal),
-                    angular_velocity: body.angular_velocity,
-                    normal_cache: *warm_normal,
-                    dt: settings.dt(),
-                    has_lock_row: self.locks[wheel].is_some(),
-                })?
-                .apply(body, lock_row)?;
+            if native_contact.is_some() && drive.controls[wheel_settings.drive_control].brake == 0.
+            {
+                self.materials
+                    .resistance()?
+                    .evaluate(crate::wheel_resistance::Input {
+                        contact: native_contact.is_some(),
+                        core_up_y,
+                        ratio: drive.controls[wheel_settings.drive_control].ratio,
+                        brake: drive.controls[wheel_settings.drive_control].brake,
+                        axis: body.frame.basis[0],
+                        contact_normal: native_contact.map_or([0.; 3], |contact| contact.normal),
+                        angular_velocity: body.angular_velocity,
+                        normal_cache: *warm_normal,
+                        dt: settings.dt(),
+                        has_lock_row: self.locks[wheel].is_some(),
+                    })?
+                    .apply(body, lock_row)?;
+            }
             if let Some(contact) = native_contact {
                 let parameters = slope_parameters.ok_or(Error::MissingMaterial { wheel })?;
                 let core = &bodies[CORE_BODY];
@@ -648,7 +686,7 @@ impl State {
         scene: &CollisionScene,
         config: &Settings,
         dynamics: &mut D,
-        materials: &M,
+        materials: &mut M,
         timing: OwnerTimeSteps,
         budgets: Budgets,
     ) -> Result<FrameReport, Error> {
@@ -702,6 +740,7 @@ impl State {
         self.slope_cache = producer.slope_cache;
         self.accepted_frames = next_frame;
         *dynamics = producer.dynamics;
+        *materials = producer.materials;
         Ok(report)
     }
 }
@@ -821,7 +860,7 @@ mod tests {
                     motor_speed: body.angular_velocity[0],
                     bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
                     ground_factor: 1.,
-                    ground_value: 1.,
+                    ground_value: context.ground.record.fields[9],
                 },
             )?;
             self.motor.produce(
@@ -875,6 +914,7 @@ mod tests {
         .unwrap();
         let wheel = WheelMemory {
             contact: None,
+            last_contact_kind: None,
             contact_caches: ContactCaches {
                 normal: 0.,
                 tangent_374: 0.,
@@ -959,7 +999,26 @@ mod tests {
         fixed_profile: bool,
     }
     impl Materials for TestMaterials {
-        fn resolve(&self, wheel: usize, _: CollisionHit) -> Result<Material, Error> {
+        fn prepare_ground(
+            &mut self,
+            _: [f32; 3],
+            _: [Option<ContactKind>; WHEEL_COUNT],
+        ) -> Result<GroundOwner, Error> {
+            let mut ground = GroundOwner::native_initial();
+            ground.record.fields[7] = 0.1; // Explicit synthetic resistance fixture.
+            Ok(ground)
+        }
+        fn resistance(&self) -> Result<crate::wheel_resistance::Settings, Error> {
+            Ok(crate::wheel_resistance::Settings {
+                rolling_friction: 0.1,
+                mode_factor: 1.,
+                slope_threshold: 0.,
+                slope_start: 0.,
+                slope_end: 1.,
+                slope_factor: 1.,
+            })
+        }
+        fn resolve(&self, wheel: usize, _: ContactKind) -> Result<Material, Error> {
             if self.reject == Some(wheel) {
                 return Err(Error::MissingMaterial { wheel });
             }
@@ -1005,6 +1064,368 @@ mod tests {
         motor_torque: f32,
         keyboard: Option<KeyboardProbe>,
     }
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct GroundDynamics {
+        inner: TransactionProbe,
+        observed: Vec<GroundOwner>,
+    }
+    impl GroundDynamics {
+        fn new() -> Self {
+            Self {
+                inner: TransactionProbe {
+                    produced: 0,
+                    accepted: 0,
+                    reject_additional: false,
+                    motor_torque: 0.,
+                    keyboard: None,
+                },
+                observed: vec![],
+            }
+        }
+    }
+    impl Dynamics for GroundDynamics {
+        fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<Transmission, Error> {
+            self.observed.push(context.ground);
+            self.inner.begin_primary(context)
+        }
+        fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, Error> {
+            assert_eq!(Some(&context.ground), self.observed.last());
+            self.inner.wheel_rows(context)
+        }
+        fn finish_primary(
+            &mut self,
+            bodies: &mut [RigidBody],
+            settings: PassSettings,
+            rows: &mut Vec<Constraint>,
+            chassis: &mut TrackChassis,
+        ) -> Result<Helpers, Error> {
+            self.inner.finish_primary(bodies, settings, rows, chassis)
+        }
+        fn additional(
+            &mut self,
+            bodies: &mut [RigidBody],
+            settings: PassSettings,
+        ) -> Result<Option<PhaseInput>, Error> {
+            self.inner.additional(bodies, settings)
+        }
+        fn accept(
+            &mut self,
+            phase: OwnerPhase,
+            bodies: &mut [RigidBody],
+            input: &PhaseInput,
+            report: &StepReport,
+        ) -> Result<(), Error> {
+            self.inner.accept(phase, bodies, input, report)
+        }
+    }
+
+    fn selected_materials()
+    -> crate::material_settings::SelectedMaterials<crate::material_settings::SceneGroundQueries>
+    {
+        use crate::material_settings::{
+            ChassisMaterials, GROUND_FIELDS, SceneGroundQueries, SelectedMaterials,
+        };
+        use serde_json::json;
+        let mut chassis = json!({"grounds": {"0": {}}, "wheelRadius": 0.4,
+            "sideFrictionConstantRatio": 0., "wheelRestitution": 1., "wheelPenetration": 0.02,
+            "wheelUsePseudoContacts": false, "flatSideFriction": false});
+        for (name, side, forward, rolling) in [
+            ("firm", 0.7, 0.8, 0.125),
+            ("medium", 0.4, 0.5, 0.25),
+            ("soft", 0.2, 0.3, 0.5),
+        ] {
+            let fields = [1., 0.5, 2.5, 2., 0., side, forward, rolling, 0., 0.6];
+            for (key, value) in GROUND_FIELDS.into_iter().zip(fields) {
+                chassis["grounds"]["0"][name][key] = json!(value);
+            }
+        }
+        for suffix in ["Terrain", "StaticObject", "DynamicObject"] {
+            chassis[format!("slopeResist{suffix}")] = json!([1., 0.8, 0.1]);
+            chassis[format!("slopeGripLng{suffix}")] = json!([0., 1., 1., 1.]);
+            chassis[format!("slopeGripSdw{suffix}")] = json!([0., 1., 1., 1.]);
+        }
+        let initial: serde_json::Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/physics-runtime-golden.json"
+        ))
+        .unwrap();
+        let mut runtime = crate::physics_runtime::RuntimeParameters::read_initial(
+            serde_json::to_vec(&initial["initial"]).unwrap().as_slice(),
+        )
+        .unwrap();
+        runtime
+            .apply_overrides(&[crate::physics_runtime::Override::GroundMaterialGroups(
+                vec![vec![42, 105]],
+            )])
+            .unwrap();
+        SelectedMaterials {
+            settings: ChassisMaterials::read(&chassis, 1).unwrap(),
+            runtime,
+            ground: GroundOwner::native_initial(),
+            category_factors: [0.25, 0.5, 0.75],
+            slope_globals: [0., 0., 1., 1.],
+            queries: SceneGroundQueries,
+        }
+    }
+
+    fn ground_producer<'a, M: Materials>(
+        scene: &'a CollisionScene,
+        config: &'a Settings,
+        state: &State,
+        materials: M,
+    ) -> Producer<'a, GroundDynamics, M> {
+        Producer {
+            scene,
+            config,
+            dynamics: GroundDynamics::new(),
+            materials,
+            wheels: state.wheels,
+            contacts: [None; WHEEL_COUNT],
+            springs: [0; WHEEL_COUNT],
+            joints: [[0; 2]; WHEEL_COUNT],
+            joint_limits: [None; WHEEL_COUNT],
+            axles: [[0; 2]; WHEEL_COUNT],
+            drives: [None; WHEEL_COUNT],
+            brakes: [None; WHEEL_COUNT],
+            locks: [None; WHEEL_COUNT],
+            slope_cache: state.slope_cache,
+            slope_row: None,
+        }
+    }
+
+    #[test]
+    fn selected_shared_ground_precedes_controls_and_feeds_grip_and_resistance() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, settings) = fixture();
+        let mut producer = ground_producer(&scene, &settings, &state, selected_materials());
+        let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
+        for substep in 0..2 {
+            if substep == 1 {
+                producer.wheels[0].contact_caches.normal = 10.;
+            }
+            let phase = producer
+                .produce(OwnerPhase::Primary { substep }, &mut state.bodies, pass)
+                .unwrap()
+                .unwrap();
+            let ground = producer.materials.ground;
+            assert_eq!(ground.factor, 0.25);
+            assert_eq!(ground.record.fields[5..8], [0.7, 0.8, 0.125]);
+            assert_eq!(producer.dynamics.observed.last(), Some(&ground));
+            let chassis = &phase.callbacks.as_ref().unwrap().chassis[0];
+            assert_eq!(chassis.tracks[0].longitudinal_scale, 0.8);
+            assert_eq!(chassis.tracks[0].lateral_scale, 0.7);
+            assert!(
+                producer
+                    .wheels
+                    .iter()
+                    .all(|w| w.last_contact_kind == Some(ContactKind::StaticObject))
+            );
+            if substep == 1 {
+                let Constraint::MixedSurface(row) = &phase.constraints[producer.locks[0].unwrap()]
+                else {
+                    panic!("lock row required")
+                };
+                // Selected rolling friction, radius and current warm load reach
+                // the existing lock. The former dynamics-supplied value differs.
+                assert!((row.upper - 0.005).abs() < 1e-8);
+                assert_eq!(row.lower, -row.upper);
+            }
+        }
+    }
+
+    #[test]
+    fn airborne_wheels_keep_their_last_class_for_shared_ground_selection() {
+        let terrain = crate::collision::tests::flat_scene(-1.);
+        let statics = crate::collision::tests::flat_scene(0.5);
+        let (mut state, settings) = fixture();
+        for body in &mut state.bodies {
+            body.frame.center[1] = 0.1;
+        }
+        let mut materials = selected_materials();
+        materials.ground.material_id = 42;
+        materials.ground.factor = 0.9;
+        let retained = materials.ground;
+        let mut producer = ground_producer(&terrain, &settings, &state, materials);
+        let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
+        for substep in 0..4 {
+            if substep == 1 {
+                for body in &mut state.bodies[1..=WHEEL_COUNT] {
+                    body.frame.center[1] = 3.;
+                }
+                // Inactive resistance must not read unavailable slope globals.
+                producer.materials.slope_globals = [f32::NAN; 4];
+            } else if substep == 2 {
+                producer.materials.slope_globals = [0., 0., 1., 1.];
+                producer.scene = &statics;
+                state.bodies[CORE_BODY].frame.center[1] = 0.6;
+                for body in &mut state.bodies[1..=6] {
+                    body.frame.center[1] = 0.6;
+                }
+            } else if substep == 3 {
+                producer.scene = &terrain;
+                for body in &mut state.bodies {
+                    body.frame.center[1] = 0.1;
+                }
+            }
+            let phase = producer
+                .produce(OwnerPhase::Primary { substep }, &mut state.bodies, pass)
+                .unwrap()
+                .unwrap();
+            let tracks = &phase.callbacks.as_ref().unwrap().chassis[0].tracks;
+            if substep < 2 {
+                assert_eq!(producer.materials.ground, retained);
+                assert!(
+                    producer
+                        .wheels
+                        .iter()
+                        .all(|w| w.last_contact_kind == Some(ContactKind::Terrain))
+                );
+                assert_eq!(
+                    tracks.iter().filter(|t| t.active).count(),
+                    if substep == 0 { 10 } else { 0 }
+                );
+            } else {
+                assert_eq!(producer.materials.ground.record.fields[5], 0.7);
+                assert_eq!(
+                    producer.dynamics.observed.last(),
+                    Some(&producer.materials.ground)
+                );
+                if substep == 2 {
+                    assert_eq!(tracks.iter().filter(|t| t.active).count(), 6);
+                    assert_eq!(
+                        producer
+                            .wheels
+                            .iter()
+                            .filter(|w| w.last_contact_kind == Some(ContactKind::Terrain))
+                            .count(),
+                        4
+                    );
+                } else {
+                    assert!(
+                        producer
+                            .wheels
+                            .iter()
+                            .all(|w| w.last_contact_kind == Some(ContactKind::Terrain))
+                    );
+                }
+            }
+        }
+    }
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct GroundQueryProbe {
+        calls: usize,
+        reject: bool,
+        material: Option<u32>,
+    }
+    impl crate::material_settings::GroundQueries for GroundQueryProbe {
+        fn material_at(&mut self, _: [f32; 2]) -> Result<Option<u32>, solver::Error> {
+            self.calls += 1;
+            if self.reject {
+                return Err(solver::Error::MissingMaterial);
+            }
+            Ok(self.material)
+        }
+        fn firmness_at(&mut self, _: [f32; 2]) -> Result<Option<i32>, solver::Error> {
+            self.calls += 1;
+            Ok(Some(2))
+        }
+    }
+
+    #[test]
+    fn material_state_and_contact_classes_commit_with_the_whole_frame() {
+        let scene = crate::collision::tests::flat_scene(-1.);
+        let (mut state, settings) = fixture();
+        let initial_frames = state.accepted_frames;
+        for body in &mut state.bodies {
+            body.frame.center[1] = 0.1;
+        }
+        let base = selected_materials();
+        let mut materials = crate::material_settings::SelectedMaterials {
+            settings: base.settings,
+            runtime: base.runtime,
+            ground: base.ground,
+            category_factors: base.category_factors,
+            slope_globals: base.slope_globals,
+            queries: GroundQueryProbe {
+                calls: 0,
+                reject: false,
+                material: Some(42),
+            },
+        };
+        let mut dynamics = GroundDynamics::new();
+        let timing = OwnerTimeSteps::from_owner(0.0001, 2, 2, 4).unwrap();
+        let budgets = Budgets {
+            phases: 3,
+            channel_updates: 100000,
+        };
+        for early_failure in [true, false] {
+            materials.queries.reject = early_failure;
+            dynamics.inner.reject_additional = !early_failure;
+            let saved = state.clone();
+            let saved_dynamics = dynamics.clone();
+            let saved_ground = materials.ground;
+            let saved_queries = materials.queries.clone();
+            assert!(
+                state
+                    .advance(
+                        &scene,
+                        &settings,
+                        &mut dynamics,
+                        &mut materials,
+                        timing,
+                        budgets
+                    )
+                    .is_err()
+            );
+            assert_eq!(state.bodies, saved.bodies);
+            assert_eq!(state.accepted_frames, saved.accepted_frames);
+            assert_eq!(materials.ground, saved_ground);
+            assert_eq!(materials.queries, saved_queries);
+            assert_eq!(dynamics, saved_dynamics);
+            assert!(state.wheels.iter().all(|w| w.last_contact_kind.is_none()));
+        }
+        dynamics.inner.reject_additional = false;
+        state
+            .advance(
+                &scene,
+                &settings,
+                &mut dynamics,
+                &mut materials,
+                timing,
+                budgets,
+            )
+            .unwrap();
+        assert_eq!(state.accepted_frames, initial_frames + 1);
+        assert_eq!(materials.queries.calls, 4);
+        assert_eq!(dynamics.observed.len(), 2);
+        assert_eq!(materials.ground.material_id, 42);
+        assert_eq!(materials.ground.category, 2);
+        assert_eq!(materials.ground.record.fields[5..8], [0.4, 0.5, 0.25]);
+        assert!(
+            state
+                .wheels
+                .iter()
+                .all(|w| w.last_contact_kind == Some(ContactKind::Terrain))
+        );
+        let retained = materials.ground;
+        materials.queries.material = None;
+        state
+            .advance(
+                &scene,
+                &settings,
+                &mut dynamics,
+                &mut materials,
+                timing,
+                budgets,
+            )
+            .unwrap();
+        assert_eq!(state.accepted_frames, initial_frames + 2);
+        assert_eq!(materials.queries.calls, 6);
+        assert_eq!(dynamics.observed.len(), 4);
+        assert_eq!(materials.ground, retained);
+        assert_eq!(dynamics.observed.last(), Some(&retained));
+    }
     impl Dynamics for TransactionProbe {
         fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<Transmission, Error> {
             self.produced += 1;
@@ -1035,17 +1456,7 @@ mod tests {
             })
         }
         fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<WheelWork, Error> {
-            Ok(WheelWork {
-                rows: vec![],
-                resistance: crate::wheel_resistance::Settings {
-                    rolling_friction: 0.1,
-                    mode_factor: 1.,
-                    slope_threshold: 0.,
-                    slope_start: 0.,
-                    slope_end: 1.,
-                    slope_factor: 1.,
-                },
-            })
+            Ok(WheelWork { rows: vec![] })
         }
         fn finish_primary(
             &mut self,
@@ -1117,7 +1528,7 @@ mod tests {
                     &scene,
                     &settings,
                     &mut dynamics,
-                    &TestMaterials {
+                    &mut TestMaterials {
                         reject: rejected_wheel,
                         fixed_profile: true,
                     },
@@ -1191,7 +1602,7 @@ mod tests {
                     &scene,
                     &settings,
                     &mut dynamics,
-                    &TestMaterials {
+                    &mut TestMaterials {
                         reject: None,
                         fixed_profile: true,
                     },
@@ -1325,7 +1736,7 @@ mod tests {
                 &scene,
                 &settings,
                 &mut dynamics,
-                &TestMaterials {
+                &mut TestMaterials {
                     reject: None,
                     fixed_profile: true,
                 },
@@ -1500,7 +1911,7 @@ mod tests {
                             &scene,
                             &settings,
                             &mut dynamics,
-                            &TestMaterials {
+                            &mut TestMaterials {
                                 reject: None,
                                 fixed_profile,
                             },

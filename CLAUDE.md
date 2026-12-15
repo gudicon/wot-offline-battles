@@ -256,7 +256,7 @@ temporary output and diff it before replacing tracked catalogs.
   `wheel_resistance` now implements `0xf899f0`'s resistance tail, including
   zero-brake admission, slope ramp, physical torque or existing-lock-row bounds;
   384 native cases match. The machine applies it using current-contact warm
-  loads and mandatory explicit `WheelWork` settings. `transmission::lock_row`
+  loads and mandatory explicit shared-material settings. `transmission::lock_row`
   now owns static angular lock construction (256 native cases); the machine
   owns the independent +0x49c cache and the resistance-bound consumer. Positive
   brakes choose the separate core/wheel row; otherwise turning, low speed or
@@ -307,7 +307,7 @@ temporary output and diff it before replacing tracked catalogs.
   previous ground record/factor, including across mode/map changes. Current
   contact profiles still use the current mode. Do not replace shared ground
   coefficients with per-wheel hit material guesses or reselect them after a
-  failed query. Machine-provider integration remains.
+  failed query.
   The compiled-scene provider chain is now traced from WG creation through
   Vehicle +0x1b0 to Chassis +8. Its SceneObstaclesCollider point slots +0x18 and
   +0x1c are explicitly unimplemented in #1513 and return false without changing
@@ -316,6 +316,19 @@ temporary output and diff it before replacing tracked catalogs.
   fallback for another provider. `GroundOwner::native_initial` reproduces the
   reviewed constructor only: use it at creation, never after query failure or
   mode changes, and never call those values effective selected-tank settings.
+  `SelectedMaterials<Q>` now implements the machine material owner, including
+  the explicit SceneGroundQueries backend. Acquisition precedes shared-ground
+  preparation, which precedes control planning and row construction. Wheel
+  last_contact_kind is separate from active contact identity/caches: native
+  reset retains +0x3f0. Preserve that class across contact loss and replace it
+  only after accepted projection. Materials now supply resistance as well as
+  grip; do not reintroduce independent Dynamics/WheelWork resistance settings.
+  State::advance takes mutable materials and commits their shared ground/query
+  state with the complete frame. Late additional-phase failure must roll back
+  all primary substeps, material state and retained wheel classes together.
+  PrimaryContext/WheelContext carry the prepared ground snapshot. Cached
+  Chassis +0x14 factor is NOT planner input +0x18; ground-record +0x24 is
+  rotationFactor. Keep those field owners distinct in selected Dynamics.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle
@@ -366,8 +379,9 @@ temporary output and diff it before replacing tracked catalogs.
      Do not fill missing fields from the development model or narrow exporter.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
-     Keep the four wheel-resistance runtime globals explicit. Provide real
-     `Dynamics`/`Materials` implementations; preserve the separation between
+     Keep the four wheel-resistance runtime globals explicit. Use the existing
+     `SelectedMaterials<SceneGroundQueries>` with complete resources and finish
+     selected `Dynamics`; preserve the separation between
      effect-material ID, ground firmness and terrain/static/dynamic contact kind.
   3. Construct and advance the selected tank with real resources and map
      contacts, retaining transactional failures and cache ownership. Complete

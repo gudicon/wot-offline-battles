@@ -209,11 +209,56 @@ impl GroundTable {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactKind {
     Terrain = 1,
     StaticObject = 2,
     DynamicObject = 3,
+}
+
+/// Selected resources plus persistent shared ground and an explicit provider.
+/// The machine stages this owner with bodies and publishes it only when the
+/// entire frame succeeds. No resource defaults or provider inference occur.
+#[derive(Clone, Debug)]
+pub struct SelectedMaterials<Q> {
+    pub settings: ChassisMaterials,
+    pub runtime: RuntimeParameters,
+    pub ground: GroundOwner,
+    /// Chassis +0x34/+0x38/+0x3c, in firm/medium/soft order.
+    pub category_factors: [f32; 3],
+    /// Effective wheel-resistance runtime globals, in native field order.
+    pub slope_globals: [f32; 4],
+    pub queries: Q,
+}
+
+impl<Q: GroundQueries + Clone> crate::machine::Materials for SelectedMaterials<Q> {
+    fn prepare_ground(
+        &mut self,
+        core_position: [f32; 3],
+        contact_kinds: [Option<ContactKind>; crate::machine::WHEEL_COUNT],
+    ) -> Result<GroundOwner, crate::machine::Error> {
+        let terrain_contacts = contact_kinds
+            .into_iter()
+            .filter(|kind| *kind == Some(ContactKind::Terrain))
+            .count() as u32;
+        self.ground.update(
+            terrain_contacts,
+            core_position,
+            &self.settings,
+            &self.runtime,
+            self.category_factors,
+            &mut self.queries,
+        )?;
+        Ok(self.ground)
+    }
+
+    fn resolve(&self, _: usize, kind: ContactKind) -> Result<Material, crate::machine::Error> {
+        Ok(self.ground.material(&self.settings, kind))
+    }
+
+    fn resistance(&self) -> Result<crate::wheel_resistance::Settings, crate::machine::Error> {
+        Ok(self.ground.resistance(&self.settings, self.slope_globals)?)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

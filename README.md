@@ -633,11 +633,11 @@ locking/braking and detailed vehicle assembly are still being connected.
 
 `machine::State::advance` assembles map contacts, ten current-pose spring rows,
 sliding wheel joints, angular axle restraints, separate load-report groups, track callbacks,
-substeps and accepted caches atomically. Its required
-`Dynamics` and `Materials` implementations must supply remaining drive/lock
-effects, selected control settings and native material composition;
-neither has an empty/default production
-implementation. This module is not wired into room input or snapshots yet.
+substeps and accepted caches atomically. `Dynamics` must supply remaining drive
+effects and selected control settings. `SelectedMaterials<Q>` now supplies the
+concrete shared-ground/material owner from explicit resources and a point-query
+provider; neither interface has an empty/default production implementation.
+This module is not wired into room input or snapshots yet.
 `motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
 reset and post-integration compensation. An external phase owner can publish
 motor motion without integrating it twice. Native motor audits cover 256 curve,
@@ -670,8 +670,8 @@ descriptor carries torque-limit fields; no synthetic bounded clamp is added.
 An integration test advances 20 synthetic machine frames through actual map
 contacts, springs, wheel joints and motor links, confirming core displacement
 and cache publication. This is not a stock-vehicle driving acceptance: motor
-phase ownership, selected settings and material composition still require their genuine
-producers before room input/snapshots can call this path.
+selected settings and remaining native parent/helper work still require their
+genuine producers before room input/snapshots can call this path.
 
 `drive_control` implements the full Tank side planner at `0xf8f6e0`, including
 the direction-reversal predicate at `0xf91270`, idle/throttle selection,
@@ -705,7 +705,7 @@ remaining wheel torque effect is inferred.
 admission, direction-dependent contact slope, warm-load scaling, physical
 axle torque and replacement bounds for an existing lock row. All 384 bounded
 native cases match in debug/release, including both cache-handle forms.
-The machine consumes mandatory explicit settings from `WheelWork` before
+The machine consumes mandatory explicit settings from its shared material owner before
 wheel joints; replaced contacts discard old normal loads. Complete parent/helper
 ownership and effective resource/global settings remain required.
 To reproduce the isolated audit without launching the game:
@@ -766,7 +766,7 @@ retained shared record after a failed query, including across mode/map changes.
 All 384 original owner cases match in debug/release; 28 captures run ordinarily.
 The oracle supplies wheel acquisition/control and point-query boundaries, while
 executing original counting, threshold, selection and copy instructions. This
-library owner still requires selected-machine provider integration.
+library owner is now composed by the machine through `SelectedMaterials<Q>`.
 
 ```bash
 python3 tools/audit_native_ground_owner_0922.py --client "$WOT_0922_CLIENT" \
@@ -783,8 +783,8 @@ sampling is not substituted. With five or more terrain classes, `GroundOwner`
 therefore retains its current record; below five, the original 105/firm branch
 still refreshes it. `GroundOwner::native_initial` reproduces the native creation
 state and is only for object creation, never recovery from a query failure.
-This closes the point-query contract for that backend, while selected-machine
-wiring and effective complete settings remain unfinished.
+This closes the point-query contract for that backend; effective complete
+settings and selected-tank construction remain unfinished.
 
 The native audit covers 128 direct point calls (including nonfinite coordinate
 bits), 256 composed owner cases, and constructor words. Ordinary tests include
@@ -798,6 +798,22 @@ python3 tools/audit_native_scene_ground_0922.py --client "$WOT_0922_CLIENT" \
 WOT_SCENE_GROUND_REFERENCE="$PWD/server-rust/target/scene-ground-native.json" \
   cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
 ```
+
+`SelectedMaterials<SceneGroundQueries>` now connects this state to machine
+preparation. The machine acquires all contacts, retains each wheel's last
+contact class, updates shared ground, then starts control planning and builds
+rows. Loss of support clears contact caches while preserving the last class,
+as the native reset does. Slip and wheel resistance read the same shared
+record; `Dynamics::wheel_rows` no longer supplies independent resistance data.
+`State::advance` takes mutable materials and publishes their state together with
+bodies and dynamics after the entire frame succeeds. Early preparation failure
+or a late additional-phase failure rolls all of them back.
+
+Synthetic machine regressions check current-ground delivery to planning,
+actual grip scales and lock resistance bounds, terrain/airborne/static
+transitions, unavailable airborne resistance globals, multi-substep rollback,
+and persistence after successful and unsuccessful point queries. These checks
+do not establish stock-tank handling or full native world phase ownership.
 
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python

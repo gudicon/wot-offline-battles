@@ -42,10 +42,11 @@ An explicit synthetic assembly advances 20 complete frames with motor torque,
 contacts, springs, wheel joints and transmission links. It publishes drive and
 normal caches and moves the core; failure tests preserve all state, including
 drive caches, after a late additional-phase error.
-It requires explicit `Dynamics` and `Materials` implementations. Selected resource
-assembly, remaining drive effects and native material composition are still
-required before this assembler can drive a tank; room input/snapshots do not
-call it yet. No production implementation supplies empty drive/joint work.
+It requires explicit `Dynamics` and `Materials` implementations; the latter now
+has the concrete `SelectedMaterials<Q>` owner described below. Complete selected
+resource assembly and remaining drive/parent effects are still required before
+this assembler can drive a selected tank; room input/snapshots do not call it
+yet. No production implementation supplies empty drive/joint work.
 
 The `motor` module separately implements Engine cache publication (`0xf7ec00`),
 PointCurve evaluation (`0xf78b50`), angular torque application (`0xf7e940`),
@@ -261,8 +262,35 @@ owner cases match in debug/release; ordinary tests include 16 point calls and
 executes actual point methods, constructor and owner instructions. Only
 diagnostic emission and the previously separated wheel acquisition/control
 boundaries are replaced. No allocator, scene traversal or game process runs.
-Other provider implementations, complete selected settings and machine wiring
+Other provider implementations, complete selected settings and selected-tank construction
 remain separate work; no Windows driving-feel acceptance is implied.
+
+The machine now composes the shared-ground owner through
+`material_settings::SelectedMaterials<Q>`, including `SceneGroundQueries`.
+Every primary preparation acquires all contacts before material selection and
+control planning. Native `0xf7f4a0` initializes wheel +0x3f0 to zero; accepted
+projection at `0xf801af` replaces it. The reset at `0xf807ad..0xf8080b` clears
+active support and wheel factors without clearing +0x3f0. `WheelMemory` therefore
+retains a separate last contact kind when its contact identity/caches are lost.
+The native terrain/static provider flags establish current classes 1/2; raw BSP
+material indices do not supply those classes or a guessed ground ID.
+
+`Materials::prepare_ground` receives core position and all retained wheel
+classes, and returns the shared snapshot passed to primary/remaining-wheel
+dynamics. Its cached factor +0x14 is distinct from planner input +0x18;
+ground-record +0x24 remains rotationFactor. Slip and wheel resistance consume
+one selected record. Resistance settings have moved out of `WheelWork` into
+the material owner, and are requested only for supported zero-brake wheels.
+The frame stages mutable materials and their query state alongside bodies,
+dynamics and wheel memory, publishing them only after every phase succeeds.
+
+Synthetic integration tests check selection before planning, current grip
+coefficients and lock-row resistance, retained terrain classes without support,
+replacement by static classes across the threshold, and state persistence after
+point-query failure. Early query errors and late additional-phase failure roll
+back both primary substeps, including material/query state and contact classes.
+These are composed Rust checks; the isolated native corpora still establish
+their documented kernels, not full native world or Windows gameplay parity.
 
 Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
 original `_init`. Its stock resource is `system/data/material_kinds.xml` in
