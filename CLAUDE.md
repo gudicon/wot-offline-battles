@@ -226,6 +226,23 @@ temporary output and diff it before replacing tracked catalogs.
 
 ### Standalone Rust continuation
 
+- Resume entry point: shared material ownership is already connected to the
+  machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,
+  `material_settings::SelectedMaterials` and `vehicle_modes::configure_modes`
+  before extending selected-tank assembly. The next deliverable is a selected
+  mode with explicit complete resources, bodies/settings, motor state and a
+  concrete Dynamics owner; reuse the existing material owner and kernels.
+  First trace the remaining selected settings and runtime overrides to their
+  actual producers. The installed client vehicle projection has only partial
+  ground data, so exporting the same narrow dictionary again cannot provide
+  the missing ten-field records. Missing effective data must stay an explicit
+  assembly error. Keep native constructor state separate from configured data.
+  Use `cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests`
+  for the composed regression entry point; full validation commands and native
+  audit boundaries are documented in README.md and COMPATIBILITY_REVIEW.md.
+  Verify the current Git/remote state at resumption rather than treating an
+  earlier session's hash or CI result as current evidence.
+
 - `machine::State::advance` now owns current map contacts, ten springs,
   sliding wheel joints, angular axle rows, report groups, substep caches and
   whole-frame rollback. `track.rs` implements alignment after core motion;

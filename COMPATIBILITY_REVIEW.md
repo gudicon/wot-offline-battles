@@ -292,6 +292,20 @@ back both primary substeps, including material/query state and contact classes.
 These are composed Rust checks; the isolated native corpora still establish
 their documented kernels, not full native world or Windows gameplay parity.
 
+For continuation, the focused machine regression entry point is:
+
+```bash
+cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests
+```
+
+The completed material integration was checked with formatting, all-target
+Clippy with warnings denied, the full debug test suite, and release library
+tests with the full material-profile, shared-ground and compiled-scene reference
+corpora. The pushed implementation's Rust CI also passed. Recheck the current
+commit before reusing that evidence for a later change. No game was launched;
+selected stock settings, selected Dynamics construction, full world ownership
+and Windows driving behavior remain outside this acceptance.
+
 Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
 original `_init`. Its stock resource is `system/data/material_kinds.xml` in
 `misc.pkg`. Each record requires a nonnegative unique int32 ID and nonempty

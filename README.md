@@ -815,6 +815,15 @@ transitions, unavailable airborne resistance globals, multi-substep rollback,
 and persistence after successful and unsuccessful point queries. These checks
 do not establish stock-tank handling or full native world phase ownership.
 
+The next integration target is selected-tank construction: join the selected
+mode, explicit geometry, complete chassis/engine settings and effective runtime
+overrides into machine bodies/settings, motor state, `SelectedMaterials` and
+`Dynamics`. The client vehicle export's partial ground data is insufficient for
+that join; missing coefficients remain explicit errors. After this path works
+with sourced inputs, room input/snapshots and client presentation can use it.
+The installed launcher continues to use the existing playable implementation;
+the Rust path still reports `gameplay_ready: false`.
+
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python
 initializer's unique ID/name guards, optional ground strengths, effect grouping,
