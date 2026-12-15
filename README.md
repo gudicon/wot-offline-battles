@@ -703,8 +703,8 @@ To reproduce the isolated audit without launching the game:
 ```bash
 python3 tools/audit_native_wheel_resistance_0922.py \
   --client "$WOT_0922_CLIENT" --output server-rust/target/wheel-resistance-references.json
-WOT_0922_WHEEL_RESISTANCE_CORPUS=server-rust/target/wheel-resistance-references.json \
-  cargo test --manifest-path server-rust/Cargo.toml --release --test wheel_resistance_corpus -- --include-ignored
+WOT_0922_WHEEL_RESISTANCE_CORPUS="$PWD/server-rust/target/wheel-resistance-references.json" \
+  cargo test --manifest-path server-rust/Cargo.toml --locked --release --test wheel_resistance_corpus -- --include-ignored
 ```
 
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
