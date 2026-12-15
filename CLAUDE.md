@@ -307,7 +307,15 @@ temporary output and diff it before replacing tracked catalogs.
   previous ground record/factor, including across mode/map changes. Current
   contact profiles still use the current mode. Do not replace shared ground
   coefficients with per-wheel hit material guesses or reselect them after a
-  failed query. Actual point queries and machine-provider integration remain.
+  failed query. Machine-provider integration remains.
+  The compiled-scene provider chain is now traced from WG creation through
+  Vehicle +0x1b0 to Chassis +8. Its SceneObstaclesCollider point slots +0x18 and
+  +0x1c are explicitly unimplemented in #1513 and return false without changing
+  output words. `SceneGroundQueries` reproduces this concrete backend; do not
+  replace it with guessed texture/material sampling or use it as a generic
+  fallback for another provider. `GroundOwner::native_initial` reproduces the
+  reviewed constructor only: use it at creation, never after query failure or
+  mode changes, and never call those values effective selected-tank settings.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle

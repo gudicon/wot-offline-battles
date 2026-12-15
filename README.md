@@ -766,12 +766,36 @@ retained shared record after a failed query, including across mode/map changes.
 All 384 original owner cases match in debug/release; 28 captures run ordinarily.
 The oracle supplies wheel acquisition/control and point-query boundaries, while
 executing original counting, threshold, selection and copy instructions. This
-library owner still requires real point queries and machine-provider integration.
+library owner still requires selected-machine provider integration.
 
 ```bash
 python3 tools/audit_native_ground_owner_0922.py --client "$WOT_0922_CLIENT" \
   --output server-rust/target/ground-owner-native.json
 WOT_GROUND_OWNER_REFERENCE="$PWD/server-rust/target/ground-owner-native.json" \
+  cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
+```
+
+The concrete `SceneGroundQueries` backend reproduces #1513's compiled-scene
+`SceneObstaclesCollider`: material and firmness point methods are explicitly
+unimplemented and return failure without changing caller output. The factory
+and Vehicle-to-Chassis pointer chain establish this backend; geometric terrain
+sampling is not substituted. With five or more terrain classes, `GroundOwner`
+therefore retains its current record; below five, the original 105/firm branch
+still refreshes it. `GroundOwner::native_initial` reproduces the native creation
+state and is only for object creation, never recovery from a query failure.
+This closes the point-query contract for that backend, while selected-machine
+wiring and effective complete settings remain unfinished.
+
+The native audit covers 128 direct point calls (including nonfinite coordinate
+bits), 256 composed owner cases, and constructor words. Ordinary tests include
+16 point calls and 18 composed captures. It executes original point methods,
+constructor and owner instructions, excluding diagnostic emission and wheel
+acquisition/control.
+
+```bash
+python3 tools/audit_native_scene_ground_0922.py --client "$WOT_0922_CLIENT" \
+  --output server-rust/target/scene-ground-native.json
+WOT_SCENE_GROUND_REFERENCE="$PWD/server-rust/target/scene-ground-native.json" \
   cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
 ```
 

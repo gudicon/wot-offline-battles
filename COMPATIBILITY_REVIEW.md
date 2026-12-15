@@ -237,6 +237,33 @@ boundaries. It does not prove terrain point-material lookup, dynamic contacts,
 world traversal or machine-provider integration. State-retention tests also
 check current-mode profiles with old ground coefficients and failed updates.
 
+The compiled-scene point provider is now established separately. WG creation
+calls `0xf64730` at `0xf48a72`, stores its result at +0x7d4, and forwards that
+provider through `0xf4fe8d` to Tank creation. `0xf8abe9` stores it in Vehicle
++0x1b0; `0xf90345..0xf90351` installs it in Chassis +8. For the compiled-scene
+factory branch, `0xf6479d` assigns vtable `0x174d088`. Slots +0x18/+0x1c point
+to `0xf5f740`/`0xf5f6e0`, whose diagnostics explicitly name
+`SceneObstaclesCollider::getTerrainMatKind/getGroundType: UNIMPLEMENTED`.
+Both methods return false and leave output words untouched, independently of
+coordinates. Thus original shared-ground selection retains its prior record
+when at least five wheels are terrain class; it does not sample heightfield
+textures or substitute a material name for that backend.
+
+`SceneGroundQueries` implements that concrete failure contract, not a generic
+missing-resource fallback. `GroundOwner::native_initial` reproduces constructor
+`0xf81380`: category 1, material 105, factor 1, and the ten initial ground
+scalars at Chassis +0x68. These are creation values, not effective selected-tank
+configuration. Never reset to them after unsuccessful queries or mode changes.
+
+All constructor words, 128 original direct point-query cases and 256 composed
+owner cases match in debug/release; ordinary tests include 16 point calls and
+18 composed captures. The audit verifies factory/forwarding/vtable anchors and
+executes actual point methods, constructor and owner instructions. Only
+diagnostic emission and the previously separated wheel acquisition/control
+boundaries are replaced. No allocator, scene traversal or game process runs.
+Other provider implementations, complete selected settings and machine wiring
+remain separate work; no Windows driving-feel acceptance is implied.
+
 Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
 original `_init`. Its stock resource is `system/data/material_kinds.xml` in
 `misc.pkg`. Each record requires a nonnegative unique int32 ID and nonempty

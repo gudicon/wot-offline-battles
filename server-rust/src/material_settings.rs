@@ -67,6 +67,22 @@ pub trait GroundQueries {
     fn firmness_at(&mut self, xz: [f32; 2]) -> Result<Option<i32>, Error>;
 }
 
+/// Explicit #1513 compiled-scene backend. SceneObstaclesCollider's slots +0x18
+/// and +0x1c are unimplemented, return false and leave outputs untouched.
+/// This is not a missing-resource fallback for another collision provider.
+#[derive(Clone, Copy, Debug)]
+pub struct SceneGroundQueries;
+
+impl GroundQueries for SceneGroundQueries {
+    fn material_at(&mut self, _: [f32; 2]) -> Result<Option<u32>, Error> {
+        Ok(None)
+    }
+
+    fn firmness_at(&mut self, _: [f32; 2]) -> Result<Option<i32>, Error> {
+        Ok(None)
+    }
+}
+
 /// Chassis +0xc/+0x10/+0x14/+0x68. This is one cached ground for the whole
 /// chassis, distinct from per-wheel terrain/static/dynamic contact profiles.
 /// Initial state must be supplied by its resource/lifecycle owner.
@@ -79,6 +95,20 @@ pub struct GroundOwner {
 }
 
 impl GroundOwner {
+    /// Original 0xf81380 constructor state, before effective configuration or
+    /// successful ground selection. Call explicitly at creation; never reset
+    /// to these constants after a query/resource failure or a mode change.
+    pub fn native_initial() -> Self {
+        Self {
+            category: 1,
+            material_id: 105,
+            factor: 1.,
+            record: GroundRecord {
+                fields: [1., 0.5, 2.5, 2., 0., 1., 1., 0.07, 0., 1.],
+            },
+        }
+    }
+
     /// Tail of 0xf81ff0 after wheel acquisition. Native mode +0x19c is fixed to
     /// five by 0xf823b1 and required to remain five by 0xf82a31. The count is
     /// wheel +0x3f0 == 1, not the count of all supported or active wheels.
@@ -435,6 +465,104 @@ mod tests {
             self.calls
                 .push(json!({"kind": "firmness", "xz": xz.map(f32::to_bits)}));
             Ok(self.firmness)
+        }
+    }
+
+    struct SceneProbe {
+        calls: Vec<Value>,
+    }
+    impl GroundQueries for SceneProbe {
+        fn material_at(&mut self, xz: [f32; 2]) -> Result<Option<u32>, Error> {
+            self.calls
+                .push(json!({"kind": "material", "xz": xz.map(f32::to_bits)}));
+            SceneGroundQueries.material_at(xz)
+        }
+        fn firmness_at(&mut self, xz: [f32; 2]) -> Result<Option<i32>, Error> {
+            self.calls
+                .push(json!({"kind": "firmness", "xz": xz.map(f32::to_bits)}));
+            SceneGroundQueries.firmness_at(xz)
+        }
+    }
+
+    fn owner_words(owner: GroundOwner) -> Value {
+        json!({"category": owner.category, "material_id": owner.material_id,
+               "factor": owner.factor.to_bits(), "record": owner.record.fields.map(f32::to_bits)})
+    }
+
+    #[test]
+    fn compiled_scene_queries_and_creation_state_match_original_instructions() {
+        let source = std::env::var_os("WOT_SCENE_GROUND_REFERENCE")
+            .map(|p| std::fs::read_to_string(p).unwrap())
+            .unwrap_or_else(|| include_str!("../tests/fixtures/scene-ground-native.json").into());
+        let corpus: Value = serde_json::from_str(&source).unwrap();
+        assert_eq!(corpus["format"], "wot-scene-ground-v1");
+        assert_eq!(
+            owner_words(GroundOwner::native_initial()),
+            corpus["constructor"]
+        );
+        for case in corpus["point_queries"].as_array().unwrap() {
+            let xz = std::array::from_fn(|i| {
+                f32::from_bits(case["coordinates"][i].as_u64().unwrap() as u32)
+            });
+            let success = if case["kind"] == "material" {
+                SceneGroundQueries.material_at(xz).unwrap().is_some()
+            } else {
+                assert_eq!(case["kind"], "firmness");
+                SceneGroundQueries.firmness_at(xz).unwrap().is_some()
+            };
+            assert_eq!(json!(success), case["result"]["success"]);
+            // Native methods leave the caller's output untouched on failure;
+            // the Rust Option boundary therefore cannot manufacture an ID.
+            assert_eq!(case["result"]["output"], case["sentinel"]);
+        }
+        for (i, case) in corpus["cases"].as_array().unwrap().iter().enumerate() {
+            let c = &case["input"];
+            let settings = ChassisMaterials::read(
+                &configuration(c["grounds"].as_array().unwrap()),
+                c["grounds"].as_array().unwrap().len() as u32,
+            )
+            .unwrap();
+            let mut runtime = runtime();
+            runtime
+                .apply_overrides(&[crate::physics_runtime::Override::GroundMaterialGroups(
+                    serde_json::from_value(c["mapping_groups"].clone()).unwrap(),
+                )])
+                .unwrap();
+            let mut owner = GroundOwner {
+                category: c["initial"]["category"].as_u64().unwrap() as u32,
+                material_id: c["initial"]["material_id"].as_u64().unwrap() as u32,
+                factor: number(&c["initial"]["factor"]).unwrap(),
+                record: GroundRecord {
+                    fields: array(&c["initial"]["record"]).unwrap(),
+                },
+            };
+            let saved = owner;
+            let count = c["classes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|v| v.as_u64() == Some(1))
+                .count() as u32;
+            let mut scene = SceneProbe { calls: vec![] };
+            assert_eq!(
+                owner
+                    .update(
+                        count,
+                        array(&c["position"]).unwrap(),
+                        &settings,
+                        &runtime,
+                        array(&c["factors"]).unwrap(),
+                        &mut scene
+                    )
+                    .unwrap(),
+                count < 5
+            );
+            if count >= 5 {
+                assert_eq!(owner, saved, "retained {i}");
+            }
+            let mut actual = owner_words(owner);
+            actual["queries"] = json!(scene.calls);
+            assert_eq!(actual, case["result"], "scene owner {i}");
         }
     }
 

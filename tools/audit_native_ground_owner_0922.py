@@ -22,9 +22,13 @@ CHASSIS, WHEELS, FRAME, MODE, MODES, RECORDS, CONTROLS, PROVIDER = [
 
 
 class NativeGroundOwner(NativeSolver):
-    def __init__(self, client):
-        super().__init__(client / 'WorldOfTanks.exe', [OWNER, INITIAL_THRESHOLD,
-            (0xf82aa0, 0xf82ab6), (0xf96860, 0xf968ca), (0xf600d0, 0xf600eb)])
+    def __init__(self, client, scene_queries=False):
+        self.scene_queries = scene_queries
+        ranges = [OWNER, INITIAL_THRESHOLD, (0xf82aa0, 0xf82ab6),
+                  (0xf96860, 0xf968ca), (0xf600d0, 0xf600eb)]
+        if scene_queries:
+            ranges.extend([(0xf81380, 0xf814cc), (0xf5f6e0, 0xf5f70f), (0xf5f740, 0xf5f76f)])
+        super().__init__(client / 'WorldOfTanks.exe', ranges)
         import unicorn
         def hook(u, address, size, _):
             if address in (0xf8201b, 0xf82056):
@@ -37,10 +41,17 @@ class NativeGroundOwner(NativeSolver):
                 sp = u.reg_read(self.reg.UC_X86_REG_ESP)
                 pointer, x, z = self.words(sp, 3)
                 self.queries.append(dict(kind=kind, xz=[x, z]))
+                if self.scene_queries:
+                    return  # Execute actual SceneObstaclesCollider virtual method.
                 self.write(pointer, [self.case[kind] & 0xffffffff], 'I')
                 u.reg_write(self.reg.UC_X86_REG_EAX, int(self.case[kind + '_ok']))
                 u.reg_write(self.reg.UC_X86_REG_ESP, sp + 12)
                 u.reg_write(self.reg.UC_X86_REG_EIP, address + 2)
+            elif self.scene_queries and address in (0xf5f6f9, 0xf5f759):
+                # Skip the complete diagnostic construction/emission boundary.
+                # Its argument pushes and local stack are discarded by the
+                # original mov esp,ebp epilogue; the false return still executes.
+                u.reg_write(self.reg.UC_X86_REG_EIP, address + 14)
         self.uc.hook_add(unicorn.UC_HOOK_CODE, hook)
         for address, expected in [(OWNER[0], '558bec83ec08'),
                                   (INITIAL_THRESHOLD[0], 'c7869c01000005000000'),
@@ -63,7 +74,7 @@ class NativeGroundOwner(NativeSolver):
         u.reg_write(r.UC_X86_REG_MXCSR, 0x1f80)
         self.write(CHASSIS, [0x174dd08], 'I')
         self.write(CHASSIS + 8, [PROVIDER], 'I')
-        self.write(PROVIDER, [PROVIDER + 0x100], 'I')
+        self.write(PROVIDER, [0x174d088 if self.scene_queries else PROVIDER + 0x100], 'I')
         self.write(CHASSIS + 0xc, [c['initial']['category'], c['initial']['material_id']], 'I')
         self.write(CHASSIS + 0x14, [c['initial']['factor']])
         self.write(CHASSIS + 0x34, c['factors'])
