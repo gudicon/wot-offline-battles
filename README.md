@@ -756,6 +756,31 @@ WOT_MATERIAL_SETTINGS_REFERENCE="$PWD/server-rust/target/material-settings-nativ
   cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
 ```
 
+`material_kinds` now reads an explicit export of stock
+`misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python
+initializer's unique ID/name guards, optional ground strengths, effect grouping,
+XML list order, `default: [0]` and synthetic water identity `-100`. Its named
+effect indices feed `vehicle_modes::update_config`; these indices are distinct
+from the mutable native material-ID map. All 257 original-bytecode cases match
+in debug/release, including the installed resource's 94 records. Ordinary tests
+include 28 synthetic captures; game resource data stays under `target/`.
+The exporter handles both plain and packed base64 strings (including firm,
+soft and sand). It exports stock package data rather than installed mod overrides.
+
+```bash
+python3 tools/bake_material_kinds_0922.py \
+  --client "$WOT_0922_CLIENT" --output server-rust/target/material-kinds.json
+"$PY27" tools/audit_material_kinds_0922.py --client "$WOT_0922_CLIENT" \
+  --resource server-rust/target/material-kinds.json \
+  --output server-rust/target/material-kinds-reference.json
+WOT_MATERIAL_KINDS_REFERENCE="$PWD/server-rust/target/material-kinds-reference.json" \
+  cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_kinds::tests
+```
+
+This supplies material identity metadata, not complete chassis coefficients or
+proof of an effective native map override. In particular, signed water IDs must
+not be cast into native `0..255` ground-map input.
+
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
 NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,
 it reads the Visual box and BSP header box, then applies the loader's

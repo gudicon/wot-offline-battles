@@ -8,6 +8,7 @@ pub mod drive_frame;
 pub mod environment;
 pub mod geometry;
 pub mod machine;
+pub mod material_kinds;
 pub mod material_settings;
 pub mod modes;
 pub mod motor;

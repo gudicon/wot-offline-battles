@@ -211,6 +211,34 @@ effective stock grounds and native hit identity are still required. The narrow
 vehicle exporter and development physics model do not prove those inputs;
 selected-machine construction and Windows gameplay acceptance remain open.
 
+Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
+original `_init`. Its stock resource is `system/data/material_kinds.xml` in
+`misc.pkg`. Each record requires a nonnegative unique int32 ID and nonempty
+unique name; optional ground strength is firm/medium/soft and optional effect
+material is one of ground/stone/wood/metal/snow/sand/water. Effect lists retain
+XML order. The initializer first installs `default: [0]`, then overwrites the
+name water with ID -100, adds its effect index 6 and replaces the water effect
+list with `[-100]`. Existing resource water IDs keep their own effect-index
+entries; these assignments are not a generic unknown-ID fallback.
+
+`tools/bake_material_kinds_0922.py` projects that stock XML, preserving plain
+and type-5 packed base64 strings. `material_kinds::MaterialKinds::read` validates
+the explicit resource identity and publishes complete maps atomically. The
+seven named indices feed the existing selected-mode ground projection without
+an invented material-name table. These metadata IDs, ground strengths and effect
+indices do not establish BSP-to-native contact identity or the effective native
+ground-map override. The synthetic signed water ID cannot be cast to its unsigned
+0..255 domain. Complete chassis ground coefficients remain unavailable in the
+narrow client vehicle resources and must not be manufactured from this metadata.
+
+All 257 original `_init` bytecode cases match in debug/release, including the
+installed resource's 94 records; 28 synthetic captures run in ordinary tests.
+The oracle supplies DataSection scalar results and records XML errors at their
+raise boundary; it does not import client modules or execute native ResMgr.
+Python tests cover packed base64 words, missing scalar boundaries, ambiguous
+fields and incorrect scalar types. Rust also checks resource identity/size,
+structural errors and the join into `vehicle_modes::update_config`.
+
 Velocity-dependent scale production at `0xf88e90` and its directional ellipse
 at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
 contact point is `linear + angular cross arm`, projected onto the stored

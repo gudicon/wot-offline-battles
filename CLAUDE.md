@@ -290,6 +290,14 @@ temporary output and diff it before replacing tracked catalogs.
   Effective complete grounds and native hit IDs are still caller contracts;
   neither the development physics model nor narrow vehicle projection supplies
   a complete stock material configuration.
+  `material_kinds::MaterialKinds` now reads the explicit stock material identity
+  export from `misc.pkg/system/data/material_kinds.xml`. Its named effect-index
+  map feeds `vehicle_modes::update_config`; optional strengths and effect-ID
+  lists retain the original initializer's assignments and XML order. Water is
+  the synthetic signed ID -100, and `default: [0]` is an explicit initializer
+  entry, not a missing-ID fallback. Never cast the signed lists into native
+  GroundMaterialGroups or treat this metadata as complete chassis coefficients.
+  The baker supports type-5 packed base64 words as well as plain strings.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle
