@@ -59,6 +59,84 @@ impl GroundRecord {
 pub struct GroundTable {
     records: Vec<[GroundRecord; 3]>,
 }
+
+/// The two independent native point-query boundaries at Chassis provider +0x18
+/// and +0x1c. Their absence is an ordinary unsuccessful query, not a default.
+pub trait GroundQueries {
+    fn material_at(&mut self, xz: [f32; 2]) -> Result<Option<u32>, Error>;
+    fn firmness_at(&mut self, xz: [f32; 2]) -> Result<Option<i32>, Error>;
+}
+
+/// Chassis +0xc/+0x10/+0x14/+0x68. This is one cached ground for the whole
+/// chassis, distinct from per-wheel terrain/static/dynamic contact profiles.
+/// Initial state must be supplied by its resource/lifecycle owner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundOwner {
+    pub category: u32,
+    pub material_id: u32,
+    pub factor: f32,
+    pub record: GroundRecord,
+}
+
+impl GroundOwner {
+    /// Tail of 0xf81ff0 after wheel acquisition. Native mode +0x19c is fixed to
+    /// five by 0xf823b1 and required to remain five by 0xf82a31. The count is
+    /// wheel +0x3f0 == 1, not the count of all supported or active wheels.
+    /// Both queries must succeed before replacing any cached ground state.
+    /// Returns true for a refreshed record, false for an unsuccessful query.
+    pub fn update(
+        &mut self,
+        terrain_contacts: u32,
+        core_position: [f32; 3],
+        settings: &ChassisMaterials,
+        runtime: &RuntimeParameters,
+        category_factors: [f32; 3],
+        queries: &mut impl GroundQueries,
+    ) -> Result<bool, Error> {
+        let (material_id, category) = if terrain_contacts < 5 {
+            // Original explicit branch, never a missing-resource fallback.
+            (105, 1)
+        } else {
+            let xz = [core_position[0], core_position[2]];
+            if !xz.into_iter().all(f32::is_finite) {
+                return Err(Error::NonFiniteInput);
+            }
+            let Some(material_id) = queries.material_at(xz)? else {
+                return Ok(false);
+            };
+            let Some(category) = queries.firmness_at(xz)? else {
+                return Ok(false);
+            };
+            (material_id, category.clamp(1, 3) as u32)
+        };
+        let record = settings.grounds.select(runtime, material_id, category)?;
+        let factor = category_factors[category as usize - 1];
+        if !factor.is_finite() {
+            return Err(Error::NonFiniteInput);
+        }
+        *self = Self {
+            category,
+            material_id,
+            record,
+            factor,
+        };
+        Ok(true)
+    }
+
+    /// Use the retained record after a failed point query, even if the selected
+    /// mode/runtime map changed. Per-contact profiles still use the current mode.
+    pub fn material(self, settings: &ChassisMaterials, kind: ContactKind) -> Material {
+        settings.material_record(self.record, kind)
+    }
+
+    pub fn resistance(
+        self,
+        settings: &ChassisMaterials,
+        slope_globals: [f32; 4],
+    ) -> Result<crate::wheel_resistance::Settings, Error> {
+        settings.resistance_record(self.record, slope_globals)
+    }
+}
 impl GroundTable {
     /// 0xf83340/0xf968d0 install every explicit group. Native storage order is
     /// soft, medium, firm; missing entries do not become generic ground data.
@@ -232,8 +310,9 @@ impl ChassisMaterials {
         })
     }
 
-    /// Native effect-material ID, ground firmness and contact kind are distinct
-    /// inputs. Raw BSP material indices are not silently converted here.
+    /// Explicit ground projection, not the live chassis owner transition.
+    /// Use GroundOwner for retained shared coefficients across failed queries.
+    /// Native material ID, ground firmness and contact kind remain distinct.
     pub fn material(
         &self,
         runtime: &RuntimeParameters,
@@ -242,8 +321,12 @@ impl ChassisMaterials {
         kind: ContactKind,
     ) -> Result<Material, Error> {
         let ground = self.grounds.select(runtime, material_id, category)?;
+        Ok(self.material_record(ground, kind))
+    }
+
+    fn material_record(&self, ground: GroundRecord, kind: ContactKind) -> Material {
         let profile = self.profiles[kind as usize - 1];
-        Ok(Material {
+        Material {
             contact: self.contact,
             grip: profile.grip,
             slope: profile.slope,
@@ -259,7 +342,7 @@ impl ChassisMaterials {
                 owner_boost_flags: [false; 2],
                 side_slip_flags: [false; 2],
             },
-        })
+        }
     }
 
     /// The four slope globals must be supplied from the effective runtime;
@@ -271,12 +354,23 @@ impl ChassisMaterials {
         category: u32,
         slope_globals: [f32; 4],
     ) -> Result<crate::wheel_resistance::Settings, Error> {
+        self.resistance_record(
+            self.grounds.select(runtime, material_id, category)?,
+            slope_globals,
+        )
+    }
+
+    fn resistance_record(
+        &self,
+        ground: GroundRecord,
+        slope_globals: [f32; 4],
+    ) -> Result<crate::wheel_resistance::Settings, Error> {
         if !slope_globals.into_iter().all(f32::is_finite) {
             return Err(Error::NonFiniteInput);
         }
         let [slope_threshold, slope_start, slope_end, slope_factor] = slope_globals;
         Ok(crate::wheel_resistance::Settings {
-            rolling_friction: self.grounds.select(runtime, material_id, category)?.fields[7],
+            rolling_friction: ground.fields[7],
             mode_factor: self.wheel_radius,
             slope_threshold,
             slope_start,
@@ -315,6 +409,190 @@ mod tests {
             chassis[format!("slopeGripSdw{suffix}")] = json!([1., 0.8, 0., 0.4]);
         }
         chassis
+    }
+
+    fn runtime() -> RuntimeParameters {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/physics-runtime-golden.json"
+        ))
+        .unwrap();
+        RuntimeParameters::read_initial(serde_json::to_vec(&fixture["initial"]).unwrap().as_slice())
+            .unwrap()
+    }
+
+    struct Queries {
+        material: Option<u32>,
+        firmness: Option<i32>,
+        calls: Vec<Value>,
+    }
+    impl GroundQueries for Queries {
+        fn material_at(&mut self, xz: [f32; 2]) -> Result<Option<u32>, Error> {
+            self.calls
+                .push(json!({"kind": "material", "xz": xz.map(f32::to_bits)}));
+            Ok(self.material)
+        }
+        fn firmness_at(&mut self, xz: [f32; 2]) -> Result<Option<i32>, Error> {
+            self.calls
+                .push(json!({"kind": "firmness", "xz": xz.map(f32::to_bits)}));
+            Ok(self.firmness)
+        }
+    }
+
+    #[test]
+    fn shared_ground_owner_matches_native_count_query_and_retention_order() {
+        let source = std::env::var_os("WOT_GROUND_OWNER_REFERENCE")
+            .map(|p| std::fs::read_to_string(p).unwrap())
+            .unwrap_or_else(|| include_str!("../tests/fixtures/ground-owner-native.json").into());
+        let corpus: Value = serde_json::from_str(&source).unwrap();
+        assert_eq!(corpus["format"], "wot-ground-owner-v1");
+        for (i, case) in corpus["cases"].as_array().unwrap().iter().enumerate() {
+            let c = &case["input"];
+            let settings = ChassisMaterials::read(
+                &configuration(c["grounds"].as_array().unwrap()),
+                c["grounds"].as_array().unwrap().len() as u32,
+            )
+            .unwrap();
+            let mut runtime = runtime();
+            runtime
+                .apply_overrides(&[crate::physics_runtime::Override::GroundMaterialGroups(
+                    serde_json::from_value(c["mapping_groups"].clone()).unwrap(),
+                )])
+                .unwrap();
+            let mut owner = GroundOwner {
+                category: c["initial"]["category"].as_u64().unwrap() as u32,
+                material_id: c["initial"]["material_id"].as_u64().unwrap() as u32,
+                factor: number(&c["initial"]["factor"]).unwrap(),
+                record: GroundRecord {
+                    fields: array(&c["initial"]["record"]).unwrap(),
+                },
+            };
+            let count = c["classes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|v| v.as_u64() == Some(1))
+                .count() as u32;
+            let mut queries = Queries {
+                material: c["material_ok"]
+                    .as_bool()
+                    .unwrap()
+                    .then(|| c["material"].as_u64().unwrap() as u32),
+                firmness: c["firmness_ok"]
+                    .as_bool()
+                    .unwrap()
+                    .then(|| c["firmness"].as_i64().unwrap() as i32),
+                calls: vec![],
+            };
+            let updated = owner
+                .update(
+                    count,
+                    array(&c["position"]).unwrap(),
+                    &settings,
+                    &runtime,
+                    array(&c["factors"]).unwrap(),
+                    &mut queries,
+                )
+                .unwrap();
+            assert_eq!(
+                updated,
+                count < 5 || (queries.material.is_some() && queries.firmness.is_some()),
+                "updated {i}"
+            );
+            assert_eq!(
+                json!({"category": owner.category, "material_id": owner.material_id,
+                "factor": owner.factor.to_bits(), "record": owner.record.fields.map(f32::to_bits),
+                "queries": queries.calls}),
+                case["result"],
+                "owner {i}"
+            );
+        }
+    }
+
+    #[test]
+    fn failed_queries_keep_shared_coefficients_while_contact_profiles_use_current_mode() {
+        let settings = ChassisMaterials::read(
+            &configuration(&[json!({
+                "firm": vec![1.; 10], "medium": vec![2.; 10], "soft": vec![3.; 10]
+            })]),
+            1,
+        )
+        .unwrap();
+        let initial = GroundOwner {
+            category: 2,
+            material_id: 47,
+            factor: 0.75,
+            record: GroundRecord { fields: [8.; 10] },
+        };
+        let runtime = runtime();
+        for material in [None, Some(42)] {
+            let mut owner = initial;
+            let mut queries = Queries {
+                material,
+                firmness: None,
+                calls: vec![],
+            };
+            assert!(
+                !owner
+                    .update(
+                        5,
+                        [12., 1., 34.],
+                        &settings,
+                        &runtime,
+                        [0.1, 0.2, 0.3],
+                        &mut queries
+                    )
+                    .unwrap()
+            );
+            assert_eq!(owner, initial);
+            assert_eq!(queries.calls.len(), if material.is_some() { 2 } else { 1 });
+            let material = owner.material(&settings, ContactKind::StaticObject);
+            assert_eq!(material.slip.lateral_base, 8.);
+            assert_eq!(material.slope.gain, 2.);
+            assert_eq!(
+                owner
+                    .resistance(&settings, [0.1, 0.2, 0.3, 0.4])
+                    .unwrap()
+                    .rolling_friction,
+                8.
+            );
+        }
+        let mut owner = initial;
+        let mut queries = Queries {
+            material: None,
+            firmness: None,
+            calls: vec![],
+        };
+        // Fewer than five terrain classes bypass both queries. Only the selected
+        // category factor is consumed; unrelated inputs may be unavailable.
+        assert!(
+            owner
+                .update(
+                    4,
+                    [f32::NAN; 3],
+                    &settings,
+                    &runtime,
+                    [0.1, f32::NAN, f32::NAN],
+                    &mut queries
+                )
+                .unwrap()
+        );
+        assert!(queries.calls.is_empty());
+        assert_eq!(owner.material_id, 105);
+        assert_eq!(owner.record.fields, [1.; 10]);
+        let saved = owner;
+        assert!(
+            owner
+                .update(4, [0.; 3], &settings, &runtime, [f32::NAN; 3], &mut queries)
+                .is_err()
+        );
+        assert_eq!(owner, saved);
+        let missing = ChassisMaterials::read(&configuration(&[]), 0).unwrap();
+        assert!(
+            owner
+                .update(4, [0.; 3], &missing, &runtime, [1.; 3], &mut queries)
+                .is_err()
+        );
+        assert_eq!(owner, saved);
     }
 
     #[test]

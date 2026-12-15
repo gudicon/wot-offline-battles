@@ -756,6 +756,25 @@ WOT_MATERIAL_SETTINGS_REFERENCE="$PWD/server-rust/target/material-settings-nativ
   cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
 ```
 
+`material_settings::GroundOwner` implements the shared chassis ground choice
+after wheel acquisition. Fewer than five terrain-class wheels select explicit
+native material 105/firm; five or more query material then firmness at the core's
+X/Z position. Both point queries must succeed before replacing cached ground
+coefficients. Firmness clamps as a signed integer to 1..3. Per-wheel contact
+profiles use the current mode, while slip and rolling resistance consume the
+retained shared record after a failed query, including across mode/map changes.
+All 384 original owner cases match in debug/release; 28 captures run ordinarily.
+The oracle supplies wheel acquisition/control and point-query boundaries, while
+executing original counting, threshold, selection and copy instructions. This
+library owner still requires real point queries and machine-provider integration.
+
+```bash
+python3 tools/audit_native_ground_owner_0922.py --client "$WOT_0922_CLIENT" \
+  --output server-rust/target/ground-owner-native.json
+WOT_GROUND_OWNER_REFERENCE="$PWD/server-rust/target/ground-owner-native.json" \
+  cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
+```
+
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python
 initializer's unique ID/name guards, optional ground strengths, effect grouping,

@@ -211,6 +211,32 @@ effective stock grounds and native hit identity are still required. The narrow
 vehicle exporter and development physics model do not prove those inputs;
 selected-machine construction and Windows gameplay acceptance remain open.
 
+The shared Chassis ground owner at `0xf81ff0` counts wheel `+0x3f0 == 1`,
+independently of active flags and other contact classes. The TrackChassis vtable
+slot `0x174dd28` points to `0xf82aa0`, which reads selected mode `+0x19c`.
+The reader initializes that field to five at `0xf823b1` and rejects another
+value at `0xf82a31`. The unsigned branch at `0xf82072` selects material 105/firm
+when the terrain count is below five; otherwise provider slots +0x18 and +0x1c
+query material and firmness at current core frame X/Z. Failure of either query
+retains all prior selected-ground fields. Success clamps the signed firmness to
+1..3, selects the mapped record, copies all ten scalars into Chassis +0x68 and
+loads factor +0x14 from the explicit Chassis category-factor array.
+
+`material_settings::GroundOwner` preserves that shared record and factor.
+Its material/resistance consumers reuse the cached ground on a failed update,
+even after a mode/map change; contact grip/slope profiles still come from the
+current mode. Explicit one-shot `ChassisMaterials::material` projection is not
+a replacement for this lifecycle. Rust contains failed table selection and
+nonfinite consumed factors atomically instead of publishing a partial update.
+
+All 384 original counting/threshold/query-admission/clamp/selection/copy cases
+match exact bits in debug/release; 28 captures run in ordinary tests. The oracle
+executes the actual threshold initializer/helper and material selector/map,
+with wheel acquisition/control and the two point-query callbacks supplied as
+boundaries. It does not prove terrain point-material lookup, dynamic contacts,
+world traversal or machine-provider integration. State-retention tests also
+check current-mode profiles with old ground coefficients and failed updates.
+
 Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
 original `_init`. Its stock resource is `system/data/material_kinds.xml` in
 `misc.pkg`. Each record requires a nonnegative unique int32 ID and nonempty

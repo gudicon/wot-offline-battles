@@ -298,6 +298,16 @@ temporary output and diff it before replacing tracked catalogs.
   entry, not a missing-ID fallback. Never cast the signed lists into native
   GroundMaterialGroups or treat this metadata as complete chassis coefficients.
   The baker supports type-5 packed base64 words as well as plain strings.
+  `material_settings::GroundOwner` now owns the shared Chassis ground-selection
+  transition after wheel acquisition. Count wheel contact class 1, independently
+  of active flags. Fewer than five selects explicit native material 105/firm;
+  five or more queries material then firmness at core X/Z. The threshold is
+  fixed by the reviewed mode reader, not the number of wheels. Both queries
+  must succeed; signed firmness clamps to 1..3. Failure retains the entire
+  previous ground record/factor, including across mode/map changes. Current
+  contact profiles still use the current mode. Do not replace shared ground
+  coefficients with per-wheel hit material guesses or reselect them after a
+  failed query. Actual point queries and machine-provider integration remain.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle
