@@ -1,9 +1,12 @@
 # Repository working agreement
 
 This file is the single source of truth for repository-wide agent guidance.
-`AGENTS.md` is a symlink to this file so tools that discover either filename
-receive the same instructions. Do not duplicate or independently edit the
-symlink target. Read this file before investigating or changing the repository.
+`AGENTS.md` is tracked as a symlink to `CLAUDE.md` so tools that discover either
+filename receive the same instructions. With Git `core.symlinks=false`, Windows
+checks it out as a small file containing `CLAUDE.md`; follow that pointer and
+read this file. Preserve the tracked link and keep shared guidance here rather
+than creating a second copy. Read this file before investigating or changing
+the repository.
 
 ## Working with Peng
 
@@ -223,15 +226,14 @@ temporary output and diff it before replacing tracked catalogs.
 
 ### Standalone Rust continuation
 
-- December 14 continuation supersedes the older missing-contact/track notes
-  below: `machine::State::advance` now owns current map contacts, ten springs,
+- `machine::State::advance` now owns current map contacts, ten springs,
   sliding wheel joints, angular axle rows, report groups, substep caches and
   whole-frame rollback. `track.rs` implements alignment after core motion;
   the owner dispatches separately produced additional phases. `motor.rs`
   implements torque/loss curves, speed rows, resets and post-step compensation;
   `rust_client.py` provides an engine-free Python 2 protocol-6 connection.
   Do not rebuild these kernels as the next milestone. The next missing chain
-  is effective resource/global assembly, remaining drive effects, native material composition,
+  is effective resource/global assembly, remaining drive effects, native hit identity,
   selected machine construction, then room input/snapshots and presentation.
   `Dynamics`/`Materials` remain mandatory implementations, not empty defaults.
   `transmission::Plan` now adds genuine motor/wheel links after chassis rows,
@@ -249,7 +251,8 @@ temporary output and diff it before replacing tracked catalogs.
   `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
   from current contact-point velocity, with fixed/ellipse branches, blend and
   boost predicates; 384 native cases and both composed movement policies pass.
-  Providers still own selected coefficients and live owner/control flags.
+  Providers own selected coefficients. The machine derives live owner/control
+  flags and evaluates grip profiles against each current contact normal.
   `wheel_resistance` now implements `0xf899f0`'s resistance tail, including
   zero-brake admission, slope ramp, physical torque or existing-lock-row bounds;
   384 native cases match. The machine applies it using current-contact warm
@@ -295,6 +298,8 @@ temporary output and diff it before replacing tracked catalogs.
 - The active rewrite branch is `feature/standalone-rust-simulation`, reviewed
   in draft PR #1 against `win7-classic-launcher`. Continue on that branch;
   verify its current worktree and remote state before relying on a handoff.
+  Use `--repo gudicon/wot-offline-battles` with `gh`: the default repository
+  can resolve to the upstream fork parent instead of this working repository.
 - Discuss this user's work in Russian. Keep source, comments, documentation
   and commits in English.
 - Implemented library boundaries include native row preparation/sweeps,
@@ -307,8 +312,9 @@ temporary output and diff it before replacing tracked catalogs.
 - Prepared one-body/static-surface sweeps are in `solver/surface.rs`; their
   native oracle is `tools/audit_native_surface_0922.py`. Type-0/type-1
   preparation and cached seeding use `SurfaceConstraint::prepare`, with oracle
-  `tools/audit_native_surface_prepare_0922.py`. Contact production, cross-frame
-  cache ownership and complete world phase ownership are still missing.
+  `tools/audit_native_surface_prepare_0922.py`. The machine composes static map
+  contacts and cross-frame caches; production native hit identity, dynamic
+  vehicle contacts and selected-machine integration still require completion.
 - Friction and type-2 preparation/sweeps are in `solver/friction.rs` and
   `solver/split.rs`; `solver/callbacks.rs` covers report groups and TrackChassis
   grip updates; `solver/helpers.rs` adds Anchor and `solver/gimlet.rs` adds
@@ -326,9 +332,25 @@ temporary output and diff it before replacing tracked catalogs.
   `physics_runtime.rs` consumes an explicitly exported PE-loader initial state
   and explicit later overrides. Initial image values do not prove effective
   game configuration. Never silently replace an unknown later override.
-- Next physics work: selected-mode/resource and runtime global/material-map
-  assembly, contact production and complete world phase ownership, including
-  the optional additional solver pass.
+- Next physics work, in dependency order:
+
+  1. Establish complete effective selected resources, runtime overrides and
+     the material map from reviewed #1513 producers. `GroundRecord::read`
+     requires all ten fields for every firm/medium/soft record in every group.
+     Do not fill missing fields from the development model or narrow exporter.
+  2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
+     `material_settings::ChassisMaterials::read` into selected-machine settings.
+     Keep the four wheel-resistance runtime globals explicit. Provide real
+     `Dynamics`/`Materials` implementations; preserve the separation between
+     effect-material ID, ground firmness and terrain/static/dynamic contact kind.
+  3. Construct and advance the selected tank with real resources and map
+     contacts, retaining transactional failures and cache ownership. Complete
+     native parent/helper eligibility and dynamic contact production; the
+     optional additional phase mechanism already exists in `solver::owner`.
+  4. Connect room input/snapshots and client presentation, then verify behavior
+     on the exact Windows client before changing `gameplay_ready`.
+
+  Resume from these missing joins rather than reimplementing audited kernels.
   `modes::build_configurations` implements JSON-shaped mode copying and recursive
   overrides. `vehicle_modes.rs` adds reviewed scalar/configuration projection
   using explicit descriptor and preprojected native geometry inputs; its oracle
@@ -353,7 +375,8 @@ temporary output and diff it before replacing tracked catalogs.
   controls and owns both contact flags per substep. The last-wheel-contact
   regression checks first-wheel boost and clearing after contact loss.
   Complete descriptor/equipment/crew projection, loader-bounds integration and
-  settings conversion remain required.
+  selected settings assembly remain required. Material conversion is already
+  implemented; effective complete material resources are still missing.
   Do not substitute raw defaults for the complete selected-mode assembly.
   `vehicle_modes::configure_modes` joins mode expansion and projection only;
   it requires explicit geometry for every resulting mode.
