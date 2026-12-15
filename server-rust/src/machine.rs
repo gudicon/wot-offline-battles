@@ -152,13 +152,21 @@ pub struct WheelContext<'a> {
     pub settings: PassSettings,
 }
 
+pub struct WheelWork {
+    pub rows: Vec<Constraint>,
+    /// Explicit current selected-mode, ground and runtime fields.
+    pub resistance: crate::wheel_resistance::Settings,
+    /// Wheel +0x4a0, relative to `rows`; never a fabricated replacement row.
+    pub lock_row: Option<usize>,
+}
+
 /// Required native dynamics owner. Implementations apply engine/control forces,
 /// produce lock/drive rows in native call order, and explicitly
 /// establish the additional helper phase. No implementation is supplied here
 /// that returns empty work for an unknown native operation.
 pub trait Dynamics: Clone {
     fn begin_primary(&mut self, context: PrimaryContext<'_>) -> Result<Transmission, Error>;
-    fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<Vec<Constraint>, Error>;
+    fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, Error>;
     fn finish_primary(
         &mut self,
         bodies: &mut [RigidBody],
@@ -355,13 +363,32 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 self.brakes[wheel] = Some(constraints.len());
                 constraints.push(Constraint::MixedPair(row));
             }
-            constraints.extend(self.dynamics.wheel_rows(WheelContext {
+            let mut work = self.dynamics.wheel_rows(WheelContext {
                 wheel,
                 bodies,
                 contact: native_contact,
                 first_constraint: constraints.len(),
                 settings,
-            })?);
+            })?;
+            let lock_row = match work.lock_row {
+                Some(index) => Some(work.rows.get_mut(index).ok_or(Error::InvalidLayout)?),
+                None => None,
+            };
+            let body = &mut bodies[body_index];
+            work.resistance
+                .evaluate(crate::wheel_resistance::Input {
+                    contact: native_contact.is_some(),
+                    ratio: drive.controls[wheel_settings.drive_control].ratio,
+                    brake: drive.controls[wheel_settings.drive_control].brake,
+                    axis: body.frame.basis[0],
+                    contact_normal: native_contact.map_or([0.; 3], |contact| contact.normal),
+                    angular_velocity: body.angular_velocity,
+                    normal_cache: *warm_normal,
+                    dt: settings.dt(),
+                    has_lock_row: work.lock_row.is_some(),
+                })?
+                .apply(body, lock_row)?;
+            constraints.extend(work.rows);
             // 0xf87649..0xf877cf: the ordinary sliding joint follows drive rows and
             // precedes the two angular axle rows and the spring producer.
             let lower_travel = -(((wheel_settings.spring.penetration
@@ -850,8 +877,20 @@ mod tests {
                 require_both_contacts: false,
             })
         }
-        fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<Vec<Constraint>, Error> {
-            Ok(vec![])
+        fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<WheelWork, Error> {
+            Ok(WheelWork {
+                rows: vec![],
+                resistance: crate::wheel_resistance::Settings {
+                    engine_field_14: 1.,
+                    rolling_friction: 0.1,
+                    mode_factor: 1.,
+                    slope_threshold: 0.,
+                    slope_start: 0.,
+                    slope_end: 1.,
+                    slope_factor: 1.,
+                },
+                lock_row: None,
+            })
         }
         fn finish_primary(
             &mut self,
@@ -1037,6 +1076,57 @@ mod tests {
                 .iter()
                 .any(|wheel| wheel.contact_caches.normal != 0.)
         );
+    }
+
+    #[test]
+    fn wheel_resistance_uses_only_the_current_contact_warm_load() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, settings) = fixture();
+        state.bodies[1].angular_velocity = [2., 0., 0.];
+        let mut producer = Producer {
+            scene: &scene,
+            config: &settings,
+            dynamics: TransactionProbe {
+                produced: 0,
+                accepted: 0,
+                reject_additional: false,
+                motor_torque: 0.,
+                keyboard: None,
+            },
+            materials: TestMaterials {
+                reject: None,
+                fixed_profile: true,
+            },
+            wheels: state.wheels,
+            contacts: [None; WHEEL_COUNT],
+            springs: [0; WHEEL_COUNT],
+            joints: [[0; 2]; WHEEL_COUNT],
+            joint_limits: [None; WHEEL_COUNT],
+            axles: [[0; 2]; WHEEL_COUNT],
+            drives: [None; WHEEL_COUNT],
+            brakes: [None; WHEEL_COUNT],
+        };
+        let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
+        for (substep, expected) in [0., -0.01, 0.].into_iter().enumerate() {
+            if substep == 1 {
+                assert!(producer.wheels[0].contact.is_some());
+                producer.wheels[0].contact_caches.normal = 10.;
+            } else if substep == 2 {
+                // The old load cannot survive a replaced contact identity.
+                producer.wheels[0].contact = None;
+            }
+            producer
+                .produce(
+                    OwnerPhase::Primary {
+                        substep: substep as u32,
+                    },
+                    &mut state.bodies,
+                    pass,
+                )
+                .unwrap()
+                .unwrap();
+            assert_eq!(state.bodies[1].buffers.torque[0], expected);
+        }
     }
 
     #[test]

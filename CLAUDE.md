@@ -250,8 +250,11 @@ temporary output and diff it before replacing tracked catalogs.
   from current contact-point velocity, with fixed/ellipse branches, blend and
   boost predicates; 384 native cases and both composed movement policies pass.
   Providers still own selected coefficients and live owner/control flags.
-  Next native drive work includes the remaining `0xf899f0` wheel torque effects
-  and complete source ownership of phase flags/materials/settings. Do not
+  `wheel_resistance` now implements `0xf899f0`'s resistance tail, including
+  zero-brake admission, slope ramp, physical torque or existing-lock-row bounds;
+  384 native cases match. The machine applies it using current-contact warm
+  loads and mandatory explicit `WheelWork` settings. Lock-row construction,
+  full motor phases and source ownership of materials/settings remain. Do not
   substitute precomputed scale values or a guessed ground-material mapping.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction

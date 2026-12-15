@@ -691,6 +691,22 @@ and velocity-dependent profiles. Providers must still supply genuine selected
 mode fields and live boost/control flags; no default material mapping or
 remaining wheel torque effect is inferred.
 
+`wheel_resistance` now implements the `0xf899f0` resistance tail: zero-brake
+admission, direction-dependent contact slope, warm-load scaling, physical
+axle torque and replacement bounds for an existing lock row. All 384 bounded
+native cases match in debug/release, including both cache-handle forms.
+The machine consumes mandatory explicit settings from `WheelWork` before
+wheel joints; replaced contacts discard old normal loads. Lock-row creation,
+complete motor phases and effective resource/global settings remain required.
+To reproduce the isolated audit without launching the game:
+
+```bash
+python3 tools/audit_native_wheel_resistance_0922.py \
+  --client "$WOT_0922_CLIENT" --output server-rust/target/wheel-resistance-references.json
+WOT_0922_WHEEL_RESISTANCE_CORPUS=server-rust/target/wheel-resistance-references.json \
+  cargo test --manifest-path server-rust/Cargo.toml --release --test wheel_resistance_corpus -- --include-ignored
+```
+
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
 NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,
 it reads the Visual box and BSP header box, then applies the loader's

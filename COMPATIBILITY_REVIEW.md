@@ -85,6 +85,26 @@ opposite pivots and neutral. The chosen synthetic axle span permits lateral
 skid; these tests do not prove stock settings, remaining drive torque effects
 or actual Windows handling.
 
+The `wheel_resistance` tail at `0xf89bb7..0xf89dbd` now consumes each
+current wheel's warm normal cache before integration. It runs only on a
+contacting wheel with an exactly zero side brake; positive and negative
+nonzero brakes both bypass it. It preserves the raw direction-dependent
+normal/axle slope ramp, strict engine-field threshold, unclamped upper ramp,
+absolute cached load and native float32 grouping. Without wheel `+0x4a0`,
+it accumulates physical axle torque opposing current spin (including the
+negative-zero stationary sign); otherwise it replaces that existing row's
+bounds without changing its cache or inventing a lock constraint.
+`tools/audit_native_wheel_resistance_0922.py` compares 384 native cases,
+including constant and descriptor-backed normal-cache reads, both output
+branches and threshold equality. The audit seeds explicit runtime globals
+only in private emulated memory; it does not establish stock global values.
+The machine requires each `Dynamics::wheel_rows` result to supply selected
+resistance fields and an optional local lock-row reference. It applies the
+effect before wheel joints; new contact identities cannot reuse old loads.
+Invalid/missing row references remain whole-frame transactional failures.
+Native lock-row construction, complete motor phase ownership and effective
+resource/global assembly remain required; this is not stock handling evidence.
+
 Velocity-dependent scale production at `0xf88e90` and its directional ellipse
 at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
 contact point is `linear + angular cross arm`, projected onto the stored
