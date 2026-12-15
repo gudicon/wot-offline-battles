@@ -10,6 +10,8 @@ pub mod geometry;
 pub mod machine;
 pub mod modes;
 pub mod motor;
+pub mod motor_limits;
+pub mod motor_phase;
 pub mod orientation;
 pub mod physics;
 pub mod physics_runtime;

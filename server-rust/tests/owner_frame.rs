@@ -101,7 +101,7 @@ impl PhaseProducer for Producer {
     fn accept(
         &mut self,
         phase: OwnerPhase,
-        _: &[RigidBody],
+        _: &mut [RigidBody],
         _: &PhaseInput,
         report: &StepReport,
     ) -> Result<(), Error> {

@@ -42,8 +42,8 @@ An explicit synthetic assembly advances 20 complete frames with motor torque,
 contacts, springs, wheel joints and transmission links. It publishes drive and
 normal caches and moves the core; failure tests preserve all state, including
 drive caches, after a late additional-phase error.
-It requires explicit `Dynamics` and `Materials` implementations. Motor/control
-phase ownership, remaining drive/lock effects and native material composition are still
+It requires explicit `Dynamics` and `Materials` implementations. Selected resource
+assembly, remaining drive effects and native material composition are still
 required before this assembler can drive a tank; room input/snapshots do not
 call it yet. No production implementation supplies empty drive/joint work.
 
@@ -56,6 +56,34 @@ accepted motor steps by exact same-host bits in debug and release. The motor
 is a rotating body; none of this substitutes a chassis traction force for a
 missing transmission. External phase owners can publish the post-step tail
 without integrating the motor twice. `gameplay_ready` remains false.
+
+`motor_limits` now implements Tank `0xf9159d..0xf9182c`, including the actual
+selected-mode helpers `0xf857b0` and `0xf90fe0`: gear-specific engine/vehicle
+limits, requested/effective-direction adjustments, overspeed torque production,
+soft-then-hard or gear-3 hard-only call order and the final minimum-speed row.
+The direction adjustment retains the original x87 PC53 divide/multiply before
+its single float32 store. Additional preparation bypasses every limit row.
+`tools/audit_native_motor_limits_0922.py` captures 768 cases against original
+instructions and both original selector helpers. It records refresh, virtual
+control, torque and row calls at their reviewed boundaries; it does not execute
+parent preparation, chassis pose work or native integration. All captured
+arguments and order match in debug/release.
+
+`motor_phase::State` owns refresh before control planning (idle inclusion uses
+the old gear), torque after planning (compensation uses the new nonzero gear),
+limit rows before chassis rows, separate soft/hard caches and the accepted
+motor tail. It captures pre-integration speed and publishes compensation from
+the actual hard-row cache, then clears force/main buffers without integrating
+again. Duplicate produce/accept calls are contained. A failed selection or
+cache lookup publishes neither partial body changes nor partial rows/state.
+Phase-producer acceptance now has mutable staged bodies so this native cleanup
+belongs to the accepted substep and rolls back with a later phase failure.
+The synthetic machine control path composes this owner for all movement cases;
+late-phase rollback includes its pending state, buffers and caches. Focused
+tests check a single history-slot advance, real limiter-cache publication and
+the additional-preparation row bypass. Effective selected resources, parent
+preparation and native additional-body/helper eligibility remain caller
+contracts; this is not a playable selected vehicle or native-world acceptance.
 
 The Tank control planner at `0xf8f6e0` and reversal guard at `0xf91270` are now
 implemented in `drive_control`. The audit executes original movement decoding,
@@ -101,7 +129,7 @@ only in private emulated memory; it does not establish stock global values.
 The machine requires each `Dynamics::wheel_rows` result to supply selected
 resistance fields and owns the lock-row reference itself. It applies the
 effect before wheel joints; new contact identities cannot reuse old loads.
-Complete motor phase ownership and effective resource/global assembly remain
+Effective resource/global assembly and complete parent/helper ownership remain
 required; this is not stock handling evidence.
 
 Static wheel-lock construction at `0xf87452..0xf874e0` is now implemented by

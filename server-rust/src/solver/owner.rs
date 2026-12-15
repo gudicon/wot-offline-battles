@@ -51,10 +51,12 @@ pub trait PhaseProducer: Clone {
 
     /// Accept current constraint caches/callback state under their genuine
     /// contact identities. It is called once per successful supplied phase.
+    /// Owners may clear post-integration force/main buffers here; these body
+    /// writes are staged with the producer and roll back on a later failure.
     fn accept(
         &mut self,
         phase: OwnerPhase,
-        bodies: &[RigidBody],
+        bodies: &mut [RigidBody],
         input: &PhaseInput,
         report: &StepReport,
     ) -> Result<(), Self::Error>;
@@ -212,7 +214,7 @@ impl OwnerTimeSteps {
                 remaining_work,
             )?;
             remaining_work -= report.solver.channel_updates;
-            producer_candidate.accept(phase, &candidate, &input, &report)?;
+            producer_candidate.accept(phase, &mut candidate, &input, &report)?;
             primary.push(report);
         }
         let phase = OwnerPhase::Additional;
@@ -231,7 +233,7 @@ impl OwnerTimeSteps {
                 input.callbacks.as_mut(),
                 remaining_work,
             )?;
-            producer_candidate.accept(phase, &candidate, &input, &report)?;
+            producer_candidate.accept(phase, &mut candidate, &input, &report)?;
             additional = Some(report);
         }
         bodies.clone_from_slice(&candidate);

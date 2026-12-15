@@ -635,13 +635,23 @@ locking/braking and detailed vehicle assembly are still being connected.
 sliding wheel joints, angular axle restraints, separate load-report groups, track callbacks,
 substeps and accepted caches atomically. Its required
 `Dynamics` and `Materials` implementations must supply remaining drive/lock
-effects, motor phases, selected control settings and native material composition;
+effects, selected control settings and native material composition;
 neither has an empty/default production
 implementation. This module is not wired into room input or snapshots yet.
 `motor` supplies native torque/loss curves, speed-limit descriptors, speed/history
 reset and post-integration compensation. An external phase owner can publish
 motor motion without integrating it twice. Native motor audits cover 256 curve,
 torque and limiter cases plus 128 accepted body steps on the audit host.
+
+`motor_limits` adds native Tank gear/direction-dependent speed-limit selection
+and overspeed torque. All 768 original call-order/argument cases match in
+debug/release. `motor_phase::State` composes refresh before control planning,
+torque and limit rows afterward, separate soft/hard caches, and post-integration
+compensation/buffer cleanup. The synthetic machine uses it before chassis rows
+and after accepted motion; it never advances the motor twice. Failures roll
+back pending motor state with the whole frame. Additional preparation skips
+limit rows; genuine parent preparation, additional-body/helper eligibility and
+effective selected resources remain explicit integration requirements.
 
 `wheel_joint::SlidingJoint` reproduces the two unbounded ordinary transverse rows
 and the unilateral suspension-travel stop at `0xf71360`. All 192 captured native
@@ -696,8 +706,8 @@ admission, direction-dependent contact slope, warm-load scaling, physical
 axle torque and replacement bounds for an existing lock row. All 384 bounded
 native cases match in debug/release, including both cache-handle forms.
 The machine consumes mandatory explicit settings from `WheelWork` before
-wheel joints; replaced contacts discard old normal loads. Complete motor phases
-and effective resource/global settings remain required.
+wheel joints; replaced contacts discard old normal loads. Complete parent/helper
+ownership and effective resource/global settings remain required.
 To reproduce the isolated audit without launching the game:
 
 ```bash

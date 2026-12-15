@@ -145,6 +145,8 @@ pub struct PrimaryContext<'a> {
     pub bodies: &'a mut [RigidBody],
     pub settings: PassSettings,
     pub chassis: &'a mut TrackChassis,
+    /// Native motor rows precede chassis/wheel rows.
+    pub constraints: &'a mut Vec<Constraint>,
 }
 
 pub struct WheelContext<'a> {
@@ -184,7 +186,7 @@ pub trait Dynamics: Clone {
     fn accept(
         &mut self,
         phase: OwnerPhase,
-        bodies: &[RigidBody],
+        bodies: &mut [RigidBody],
         input: &PhaseInput,
         report: &StepReport,
     ) -> Result<(), Error>;
@@ -227,11 +229,13 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         for (track, memory) in chassis.tracks.iter_mut().zip(&self.wheels) {
             track.friction = memory.friction;
         }
+        let mut constraints = Vec::new();
         let drive = self.dynamics.begin_primary(PrimaryContext {
             substep,
             bodies,
             settings,
             chassis: &mut chassis,
+            constraints: &mut constraints,
         })?;
         if drive.controls.len() != 2
             || drive.motor_body <= WHEEL_COUNT
@@ -254,7 +258,6 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         chassis.any_brake = drive.controls.iter().any(|control| control.brake_flag);
         self.brakes = [None; WHEEL_COUNT];
         self.locks = [None; WHEEL_COUNT];
-        let mut constraints = Vec::new();
         let mut groups = vec![
             ReportGroup {
                 constraints: vec![]
@@ -529,7 +532,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
     fn accept(
         &mut self,
         phase: OwnerPhase,
-        bodies: &[RigidBody],
+        bodies: &mut [RigidBody],
         input: &PhaseInput,
         report: &StepReport,
     ) -> Result<(), Error> {
@@ -663,12 +666,45 @@ mod tests {
     #[derive(Clone, Debug, PartialEq)]
     struct KeyboardProbe {
         controller: drive_control::Controller,
-        motor: MotorState,
+        motor: crate::motor_phase::State,
         requested: u32,
-        before_speed: f32,
-        dt: f32,
     }
     impl KeyboardProbe {
+        fn new(requested: u32) -> Self {
+            Self {
+                controller: drive_control::Controller {
+                    requested: 0,
+                    turn_time: 0.,
+                    planner: drive_control::State {
+                        gear: 0,
+                        throttle: 0.,
+                        sides: [drive_control::Side {
+                            ratio: 0.,
+                            torque_limit: 0.,
+                            brake: 0.,
+                            brake_flag: false,
+                        }; 2],
+                        brake_latched: [false; 2],
+                        release_timers: [0.; 2],
+                    },
+                },
+                motor: crate::motor_phase::State::new(
+                    MotorState {
+                        enabled: true,
+                        throttle: 0.,
+                        power_factor: 1.,
+                        total_torque: 0.,
+                        losses: 0.,
+                        compensation: 0.,
+                        previous_speed: 0.,
+                        earlier_speed: 0.,
+                        previous_dt: 0.,
+                    },
+                    crate::motor_phase::Caches { soft: 0., hard: 0. },
+                ),
+                requested,
+            }
+        }
         fn motor_mode() -> MotorMode {
             MotorMode {
                 power: 120.,
@@ -688,7 +724,7 @@ mod tests {
             let frame = crate::drive_frame::Input {
                 requested: self.requested,
                 core_mode: 0,
-                motor_enabled: self.motor.enabled,
+                motor_enabled: self.motor.motor.enabled,
                 side_brakes: self.controller.planner.sides.map(|side| side.brake_flag),
                 reverse_speed_threshold: 0.25,
             }
@@ -696,8 +732,9 @@ mod tests {
             let mode = Self::motor_mode();
             let body = &mut context.bodies[11];
             self.controller
-                .set_signals(self.requested, 0, &mode, &mut self.motor, body)?;
-            self.motor.refresh(&mode, body.angular_velocity[0], false)?;
+                .set_signals(self.requested, 0, &mode, &mut self.motor.motor, body)?;
+            self.motor
+                .begin(&mode, body, self.controller.planner.gear)?;
             self.controller.planner.advance_motor(
                 drive_control::Mode {
                     engine_ratio: 1.,
@@ -715,7 +752,7 @@ mod tests {
                     wheel_radius: 0.4,
                 },
                 &mode,
-                &mut self.motor,
+                &mut self.motor.motor,
                 body,
                 drive_control::Input {
                     requested: self.controller.requested,
@@ -729,9 +766,34 @@ mod tests {
                     ground_value: 1.,
                 },
             )?;
-            self.before_speed = body.angular_velocity[0];
-            self.dt = context.settings.dt();
-            self.motor.apply_torque(body, true, [0.; 3])?;
+            self.motor.produce(
+                body,
+                crate::motor_phase::Preparation {
+                    body: 11,
+                    limits: crate::motor_limits::Settings {
+                        engine_targets: [80.; 3],
+                        speed_limits: [10., 5., 4.],
+                        hard_multiplier: 1.2,
+                        overspeed_gain: 1.,
+                        vehicle_factors: [1.; 2],
+                        chassis_factors: [1.; 3],
+                        engine_field_28: 1.,
+                    },
+                    input: crate::motor_limits::Input {
+                        additional: false,
+                        gear: self.controller.planner.gear,
+                        effective_signals: self.controller.requested,
+                        requested_forward: self.controller.requested & 1 != 0,
+                        requested_backward: self.controller.requested & 2 != 0,
+                        linear_velocity: v,
+                        forward: axis,
+                    },
+                    minimum_speed: 0.,
+                    disabled_torque: [0.; 3],
+                },
+                context.settings,
+                context.constraints,
+            )?;
             Ok(self.controller.planner.transmission(11, false, frame))
         }
     }
@@ -952,19 +1014,13 @@ mod tests {
         fn accept(
             &mut self,
             _: OwnerPhase,
-            bodies: &[RigidBody],
+            bodies: &mut [RigidBody],
             _: &PhaseInput,
-            _: &StepReport,
+            report: &StepReport,
         ) -> Result<(), Error> {
             self.accepted += 1;
             if let Some(keyboard) = self.keyboard.as_mut() {
-                keyboard.motor.accept_motion(
-                    &KeyboardProbe::motor_mode(),
-                    keyboard.before_speed,
-                    bodies[11].angular_velocity[0],
-                    keyboard.dt,
-                    0.,
-                )?;
+                keyboard.motor.accept(&mut bodies[11], report)?;
             }
             Ok(())
         }
@@ -981,8 +1037,9 @@ mod tests {
                 accepted: 0,
                 reject_additional: true,
                 motor_torque: 12.,
-                keyboard: None,
+                keyboard: Some(KeyboardProbe::new(1)),
             };
+            let original_dynamics = dynamics.clone();
             let error = state
                 .advance(
                     &scene,
@@ -1010,16 +1067,7 @@ mod tests {
             );
             assert_eq!(state.bodies, original.bodies);
             assert_eq!(state.accepted_frames, original.accepted_frames);
-            assert_eq!(
-                dynamics,
-                TransactionProbe {
-                    produced: 0,
-                    accepted: 0,
-                    reject_additional: true,
-                    motor_torque: 12.,
-                    keyboard: None,
-                }
-            );
+            assert_eq!(dynamics, original_dynamics);
             for (actual, saved) in state.wheels.iter().zip(original.wheels) {
                 assert_eq!(actual.contact, saved.contact);
                 assert_eq!(actual.spring_cache, saved.spring_cache);
@@ -1242,38 +1290,7 @@ mod tests {
                     accepted: 0,
                     reject_additional: false,
                     motor_torque: 0.,
-                    keyboard: Some(KeyboardProbe {
-                        controller: drive_control::Controller {
-                            requested: 0,
-                            turn_time: 0.,
-                            planner: drive_control::State {
-                                gear: 0,
-                                throttle: 0.,
-                                sides: [drive_control::Side {
-                                    ratio: 0.,
-                                    torque_limit: 0.,
-                                    brake: 0.,
-                                    brake_flag: false,
-                                }; 2],
-                                brake_latched: [false; 2],
-                                release_timers: [0.; 2],
-                            },
-                        },
-                        motor: MotorState {
-                            enabled: true,
-                            throttle: 0.,
-                            power_factor: 1.,
-                            total_torque: 0.,
-                            losses: 0.,
-                            compensation: 0.,
-                            previous_speed: 0.,
-                            earlier_speed: 0.,
-                            previous_dt: 0.,
-                        },
-                        requested,
-                        before_speed: 0.,
-                        dt: 0.,
-                    }),
+                    keyboard: Some(KeyboardProbe::new(requested)),
                 };
                 for frame in 0..20 {
                     state

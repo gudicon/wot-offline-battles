@@ -231,7 +231,7 @@ temporary output and diff it before replacing tracked catalogs.
   implements torque/loss curves, speed rows, resets and post-step compensation;
   `rust_client.py` provides an engine-free Python 2 protocol-6 connection.
   Do not rebuild these kernels as the next milestone. The next missing chain
-  is complete motor phase ownership, remaining drive/lock effects, native material composition,
+  is effective resource/global assembly, remaining drive effects, native material composition,
   selected machine construction, then room input/snapshots and presentation.
   `Dynamics`/`Materials` remain mandatory implementations, not empty defaults.
   `transmission::Plan` now adds genuine motor/wheel links after chassis rows,
@@ -257,8 +257,16 @@ temporary output and diff it before replacing tracked catalogs.
   now owns static angular lock construction (256 native cases); the machine
   owns the independent +0x49c cache and the resistance-bound consumer. Positive
   brakes choose the separate core/wheel row; otherwise turning, low speed or
-  explicit runtime 0x2131b14 admits a lock even without contact. Full motor
-  phases and source ownership of materials/settings remain. Do not
+  explicit runtime 0x2131b14 admits a lock even without contact.
+  `motor_limits` now reproduces Tank limit selection/order (768 native cases),
+  including direction adjustments and overspeed torque. `motor_phase::State`
+  owns refresh before planning, torque/rows afterward, separate soft/hard caches,
+  and accepted-tail buffer clearing without a second integration. Machine
+  acceptance has mutable staged bodies; its synthetic control path uses this
+  owner and rolls it back after a late failure. Additional preparation skips
+  limits, but native additional-body/helper eligibility and parent preparation
+  remain explicit caller contracts. Source ownership of materials/settings and
+  selected machine construction remain. Do not
   substitute precomputed scale values or a guessed ground-material mapping.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction

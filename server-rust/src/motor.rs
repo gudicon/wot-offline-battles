@@ -6,7 +6,7 @@ use crate::{
     solver::{Error, mixed::MixedSurfaceConstraint, passes::PassSettings, prepare::Correction},
 };
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PointCurve {
     /// Already constructed native PointCurve entries in their stored order.
     pub points: Vec<[f32; 2]>,
@@ -38,7 +38,7 @@ impl PointCurve {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MotorMode {
     /// EngineTorqueCurve +4; already converted/narrowed by native settings.
     pub power: f32,
