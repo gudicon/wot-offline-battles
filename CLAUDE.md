@@ -278,6 +278,15 @@ temporary output and diff it before replacing tracked catalogs.
   and wheel `0xf7f99b` publication supersede earlier retain-inactive-cache
   assumptions: motor/drive/brake/lock/optional-joint/shared-row caches now clear
   when absent (128 native cases). Preserve this post-solver ownership.
+  `material_settings` converts complete selected chassis dictionaries into
+  ground/contact/grip/slope/resistance settings. Native ground storage is
+  soft/medium/firm; firmness and contact kind are separate. Grip inserts the
+  second configured point first, deduplicates below squared distance 1e-8,
+  and uses the final x to choose sampling versus scale 1. The machine owns
+  current-normal scale evaluation. Never use peak x or stale provider scales.
+  Effective complete grounds and native hit IDs are still caller contracts;
+  neither the development physics model nor narrow vehicle projection supplies
+  a complete stock material configuration.
   The one-controllable-tank path is still unfinished and `gameplay_ready` false.
 - Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
   kind at `+0x44=2` selects split-position solving. Sliding and angular axle

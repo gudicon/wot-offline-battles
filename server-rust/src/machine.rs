@@ -130,6 +130,7 @@ pub struct Material {
     /// Tank snapshot; `side_slip_flags` come from this phase's side contacts.
     pub slip: crate::slip::Parameters,
     pub slope: crate::slope_resistance::Parameters,
+    pub grip: crate::material_settings::GripPair,
 }
 
 /// Maps actual hit metadata through selected native material resources.
@@ -323,6 +324,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 if let Some(contact) = scene_contact.contact {
                     let identity = ContactIdentity::from_hit(scene_contact.hit);
                     let mut material = self.materials.resolve(wheel, scene_contact.hit)?;
+                    material.slip.material_scales = material.grip.scales(contact.normal[1])?;
                     slope_parameters = Some(material.slope);
                     material.slip.fixed = drive.frame.fixed_slip();
                     material.slip.owner_boost_flags = drive.frame.boost_flags();
@@ -976,12 +978,20 @@ mod tests {
                     lateral_boost: 1.,
                     owner_boost_flags: [false; 2],
                     side_slip_flags: [true; 2],
-                    material_scales: [1.; 2],
+                    // Provider scales are stale by contract: every supported
+                    // contact must derive them from its current normal/profile.
+                    material_scales: [f32::NAN; 2],
                 },
                 slope: crate::slope_resistance::Parameters {
                     gain: 1.,
                     up_y_limit: 0.8,
                     minimum_slope: 0.1,
+                },
+                grip: crate::material_settings::GripPair {
+                    longitudinal: crate::material_settings::GripProfile::from_values([
+                        0., 1., 1., 1.,
+                    ])?,
+                    lateral: crate::material_settings::GripProfile::from_values([0., 1., 1., 1.])?,
                 },
             })
         }

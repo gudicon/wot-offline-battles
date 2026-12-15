@@ -183,6 +183,34 @@ both owner dispatch fragments, existing/inactive handles and signed zero;
 all match in debug/release. Machine tests check disabled rows with nonzero old
 caches, live core tilt, weighted anchors and current-contact warm loads.
 
+Selected chassis materials now have an explicit conversion boundary in
+`material_settings`. The `0xf830d0` record schema requires all ten named scalars;
+`0xf83340`/`0xf968d0` install contiguous groups as soft/medium/firm in 120-byte
+records. `0xf96860` uses `0xf600d0`'s explicit runtime effect-material map,
+falls back to group zero for an invalid mapped index, and selects soft for
+category 3, medium for 2, firm otherwise. This is separate from contact kinds
+1/2/3 (terrain/static/dynamic), which select mode grip and resistance profiles.
+Raw BSP material IDs are not converted by assumption.
+
+`0xf788b0` inserts the second configured grip point before the first, without
+sorting; it drops the first configured point only when squared distance is
+strictly below float32 `1e-8` at `0x14d6300`. The contact consumer
+`0xf8000d..0xf800ba` uses the stored final x, not peak x, to choose curve sampling
+versus scale 1. The machine now recomputes both scales from the current contact
+normal before slip, overriding stale provider scales. Wheel resistance settings
+join selected rolling friction and wheel radius with four explicit runtime
+globals; image defaults are not substituted.
+
+All 744 original table-installation, mapping, selection, curve-construction and
+contact-consumption cases match exact same-host bits in debug/release, with
+28 captures in ordinary tests. The audit replaces vector append with bounded
+private storage; Python dictionary lookup, numeric extraction, allocation and
+native world execution are excluded. Rust tests cover incomplete/noncontiguous
+groups, narrowing overflow, profile shapes and explicit settings joins. Complete
+effective stock grounds and native hit identity are still required. The narrow
+vehicle exporter and development physics model do not prove those inputs;
+selected-machine construction and Windows gameplay acceptance remain open.
+
 Velocity-dependent scale production at `0xf88e90` and its directional ellipse
 at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
 contact point is `linear + angular cross arm`, projected onto the stored

@@ -735,6 +735,27 @@ caches instead of retaining stale scalars; all 128 original owner-publication
 captures match. These additions still require effective material and vehicle
 resource assembly before a selected tank can use the standalone path.
 
+`material_settings` converts an explicit selected `chassis` dictionary into
+complete ten-scalar ground records, contact settings, slope resistance and
+longitudinal/lateral grip profiles. Ground groups require every firm/medium/soft
+record; native storage is soft/medium/firm. Effect-material IDs use the explicit
+runtime map, with the native group-zero fallback. Contact kind remains separate
+from ground firmness. The machine samples grip from each current contact normal,
+replacing provider-supplied scales. All 744 original placement/selection/profile
+cases match bit-for-bit in debug/release; 28 captures run in ordinary tests.
+The audit replaces vector append with private storage and excludes Python
+dictionary extraction. It does not establish effective stock settings: the
+development physics model lacks complete grounds, and the current vehicle
+export supplies only a narrow ground projection. Complete selected resources,
+native hit-ID production and selected-machine construction remain required.
+
+```bash
+python3 tools/audit_native_material_settings_0922.py \
+  --client "$WOT_0922_CLIENT" --output server-rust/target/material-settings-native.json
+WOT_MATERIAL_SETTINGS_REFERENCE="$PWD/server-rust/target/material-settings-native.json" \
+  cargo test --manifest-path server-rust/Cargo.toml --locked --release --lib material_settings::tests
+```
+
 `tools/bake_vehicle_model_bounds_0922.py` supplies the reviewed native
 NodelessModel embedded-BSP-v2 bounds path. Unlike the triangle-bounds exporter,
 it reads the Visual box and BSP header box, then applies the loader's
