@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use serde_json::Value;
-use wot_offline_server::physics_runtime::{Error, Override, RuntimeParameters};
+use wot_offline_server::physics_runtime::{
+    Error, Override, RuntimeParameters, WheelResistanceParameter,
+};
 
 #[derive(Deserialize)]
 struct Groups {
@@ -22,11 +24,27 @@ struct Corpus {
     initial: Value,
     groups: Vec<Groups>,
     scalars: Vec<Scalar>,
+    wheel_resistance_routes: Vec<SetterRoute>,
+}
+#[derive(Deserialize)]
+struct SetterRoute {
+    key: String,
+    destination: u32,
 }
 fn check(bytes: &[u8]) {
     let corpus: Corpus = serde_json::from_slice(bytes).unwrap();
     assert_eq!(corpus.format, "wot-physics-runtime-reference-v1");
     assert!(!corpus.groups.is_empty() && !corpus.scalars.is_empty());
+    use WheelResistanceParameter::*;
+    assert_eq!(corpus.wheel_resistance_routes.len(), 4);
+    for (index, (parameter, route)) in [HullTiltCosineSlack, ArgOne, ArgMax, ValMax]
+        .into_iter()
+        .zip(corpus.wheel_resistance_routes)
+        .enumerate()
+    {
+        assert_eq!(parameter.native_key(), route.key);
+        assert_eq!(route.destination, 0x2131b00 + index as u32 * 4);
+    }
     let initial =
         RuntimeParameters::read_initial(serde_json::to_vec(&corpus.initial).unwrap().as_slice())
             .unwrap();
@@ -65,6 +83,36 @@ fn check(bytes: &[u8]) {
         } else {
             assert_eq!(result, Err(Error::NonFiniteInput));
             assert_eq!(state, initial);
+        }
+        use WheelResistanceParameter::*;
+        for parameter in [HullTiltCosineSlack, ArgOne, ArgMax, ValMax] {
+            let mut state = initial.clone();
+            state
+                .apply_overrides(&[
+                    Override::WheelResistance(HullTiltCosineSlack, 0.),
+                    Override::WheelResistance(ArgOne, 0.),
+                    Override::WheelResistance(ArgMax, 0.),
+                    Override::WheelResistance(ValMax, 0.),
+                ])
+                .unwrap();
+            let old = state.clone();
+            let result = state.apply_overrides(&[Override::WheelResistance(parameter, input)]);
+            if case.finite {
+                result.unwrap();
+                let index = match parameter {
+                    HullTiltCosineSlack => 0,
+                    ArgOne => 1,
+                    ArgMax => 2,
+                    ValMax => 3,
+                };
+                assert_eq!(
+                    state.wheel_resistance_globals().unwrap()[index].to_bits(),
+                    case.result_bits
+                );
+            } else {
+                assert_eq!(result, Err(Error::NonFiniteInput));
+                assert_eq!(state, old);
+            }
         }
     }
 }

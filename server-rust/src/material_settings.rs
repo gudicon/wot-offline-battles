@@ -226,8 +226,6 @@ pub struct SelectedMaterials<Q> {
     pub ground: GroundOwner,
     /// Chassis +0x34/+0x38/+0x3c, in firm/medium/soft order.
     pub category_factors: [f32; 3],
-    /// Effective wheel-resistance runtime globals, in native field order.
-    pub slope_globals: [f32; 4],
     pub queries: Q,
 }
 
@@ -257,7 +255,11 @@ impl<Q: GroundQueries + Clone> crate::machine::Materials for SelectedMaterials<Q
     }
 
     fn resistance(&self) -> Result<crate::wheel_resistance::Settings, crate::machine::Error> {
-        Ok(self.ground.resistance(&self.settings, self.slope_globals)?)
+        let globals = self
+            .runtime
+            .wheel_resistance_globals()
+            .map_err(|_| crate::machine::Error::MissingDynamics("wheel_resistance_runtime"))?;
+        Ok(self.ground.resistance(&self.settings, globals)?)
     }
 }
 

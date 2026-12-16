@@ -24,6 +24,37 @@ LOOKUP = (0xf600d0, 0xf600eb)
 NARROW = (0x68fc5a, 0x68fc6b)
 
 
+def wheel_resistance_routes(client):
+    """Check exact string/branch/destination routing, without a game process.
+
+    This establishes the setter ABI only, not later callers or effective values.
+    """
+    import pefile
+    image = pefile.PE(str(client / 'WorldOfTanks.exe'))
+    routes = []
+    for start, string_address, destination, key in [
+        (0xf60a9e, 0x174cba8, 0x2131b00, 'SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK'),
+        (0xf60a3b, 0x174cb60, 0x2131b04, 'SLOPE_ROLL_RES_ARG_ONE'),
+        (0xf60a5c, 0x174cb78, 0x2131b08, 'SLOPE_ROLL_RES_ARG_MAX'),
+        (0xf60a7d, 0x174cb90, 0x2131b0c, 'SLOPE_ROLL_RES_VAL_MAX'),
+    ]:
+        expected = (b'\x68' + struct.pack('<I', string_address) + b'\x56\xe8' +
+                    struct.pack('<i', 0x611350 - (start + 11)) +
+                    b'\x83\xc4\x08\x84\xc0\x74\x0f\x68' +
+                    struct.pack('<I', 0x14acde4) + b'\x68' + struct.pack('<I', destination) +
+                    b'\xe9' + struct.pack('<i', 0xf60d99 - (start + 33)))
+        if image.get_data(start - 0x400000, len(expected)) != expected:
+            raise ValueError('wheel-resistance setter route changed: ' + key)
+        if image.get_data(string_address - 0x400000, len(key) + 1) != key.encode('ascii') + b'\0':
+            raise ValueError('wheel-resistance setter key changed: ' + key)
+        # Shared suffix calls the same reviewed float converter whose narrowing
+        # instructions are exercised by NativeRuntime.narrow below.
+        if image.get_data(0xf60d99 - 0x400000, 10) != bytes.fromhex('ff37e800ee72ff83c40c'):
+            raise ValueError('wheel-resistance setter converter changed')
+        routes.append(dict(key=key, destination=destination))
+    return routes
+
+
 class NativeRuntime(NativeSolver):
     def __init__(self, client):
         super().__init__(client / 'WorldOfTanks.exe', [CLEAR, COUNT, ASSIGN, LOOKUP, NARROW])
@@ -113,7 +144,9 @@ def main():
     values += [rng.uniform(-1e6, 1e6) for _ in range(512)]
     cases = [dict(groups=value, **kernel.groups(value)) for value in groups]
     scalars = [kernel.narrow(value) for value in values]
+    routes = wheel_resistance_routes(args.client)
     args.output.write_text(json.dumps(dict(format='wot-physics-runtime-reference-v1', initial=initial,
+                                         wheel_resistance_routes=routes,
                                          groups=cases, scalars=scalars), allow_nan=False), encoding='utf-8')
     print('Captured %d material-group publications and %d native scalar narrowings' % (len(cases), len(scalars)))
 

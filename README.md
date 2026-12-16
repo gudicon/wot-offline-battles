@@ -824,6 +824,13 @@ with sourced inputs, room input/snapshots and client presentation can use it.
 The installed launcher continues to use the existing playable implementation;
 the Rust path still reports `gameplay_ready: false`.
 
+The four wheel-resistance runtime parameters now have independent typed setup
+publications in `physics_runtime`. All four explicit values are required before
+`SelectedMaterials` can consume them; initial-image loading leaves them
+unavailable. Invalid publication batches roll back together with other runtime
+updates. The native audit checks their exact setter keys and destinations;
+effective game values remain a separate required input.
+
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python
 initializer's unique ID/name guards, optional ground strengths, effect grouping,

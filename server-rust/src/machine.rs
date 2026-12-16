@@ -1158,12 +1158,20 @@ mod tests {
                 vec![vec![42, 105]],
             )])
             .unwrap();
+        use crate::physics_runtime::{Override, WheelResistanceParameter::*};
+        runtime
+            .apply_overrides(&[
+                Override::WheelResistance(HullTiltCosineSlack, 0.),
+                Override::WheelResistance(ArgOne, 0.),
+                Override::WheelResistance(ArgMax, 1.),
+                Override::WheelResistance(ValMax, 1.),
+            ])
+            .unwrap();
         SelectedMaterials {
             settings: ChassisMaterials::read(&chassis, 1).unwrap(),
             runtime,
             ground: GroundOwner::native_initial(),
             category_factors: [0.25, 0.5, 0.75],
-            slope_globals: [0., 0., 1., 1.],
             queries: SceneGroundQueries,
         }
     }
@@ -1245,6 +1253,15 @@ mod tests {
         materials.ground.material_id = 42;
         materials.ground.factor = 0.9;
         let retained = materials.ground;
+        let configured_runtime = materials.runtime.clone();
+        let initial: serde_json::Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/physics-runtime-golden.json"
+        ))
+        .unwrap();
+        let unavailable_runtime = crate::physics_runtime::RuntimeParameters::read_initial(
+            serde_json::to_vec(&initial["initial"]).unwrap().as_slice(),
+        )
+        .unwrap();
         let mut producer = ground_producer(&terrain, &settings, &state, materials);
         let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
         for substep in 0..4 {
@@ -1253,9 +1270,9 @@ mod tests {
                     body.frame.center[1] = 3.;
                 }
                 // Inactive resistance must not read unavailable slope globals.
-                producer.materials.slope_globals = [f32::NAN; 4];
+                producer.materials.runtime = unavailable_runtime.clone();
             } else if substep == 2 {
-                producer.materials.slope_globals = [0., 0., 1., 1.];
+                producer.materials.runtime = configured_runtime.clone();
                 producer.scene = &statics;
                 state.bodies[CORE_BODY].frame.center[1] = 0.6;
                 for body in &mut state.bodies[1..=6] {
@@ -1346,7 +1363,6 @@ mod tests {
             runtime: base.runtime,
             ground: base.ground,
             category_factors: base.category_factors,
-            slope_globals: base.slope_globals,
             queries: GroundQueryProbe {
                 calls: 0,
                 reject: false,

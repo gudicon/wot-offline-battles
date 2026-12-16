@@ -13,6 +13,38 @@ pub enum Error {
     InvalidMaterialId,
     TooManyGroups,
     NonFiniteInput,
+    MissingWheelResistanceParameter,
+}
+
+/// Four independent wg_setupPhysicsParam keys, in the wheel consumer's address
+/// order 0x2131b00/04/08/0c. Their effective values are not in the v1 initial
+/// resource and must not be inferred from zero-filled image storage.
+#[derive(Clone, Copy, Debug)]
+pub enum WheelResistanceParameter {
+    HullTiltCosineSlack,
+    ArgOne,
+    ArgMax,
+    ValMax,
+}
+
+impl WheelResistanceParameter {
+    pub fn native_key(self) -> &'static str {
+        match self {
+            Self::HullTiltCosineSlack => "SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK",
+            Self::ArgOne => "SLOPE_ROLL_RES_ARG_ONE",
+            Self::ArgMax => "SLOPE_ROLL_RES_ARG_MAX",
+            Self::ValMax => "SLOPE_ROLL_RES_VAL_MAX",
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::HullTiltCosineSlack => 0,
+            Self::ArgOne => 1,
+            Self::ArgMax => 2,
+            Self::ValMax => 3,
+        }
+    }
 }
 
 /// Values supplied explicitly at the two reviewed wg_setupPhysicsParam keys,
@@ -22,6 +54,7 @@ pub enum Override {
     RailSlopeFactorArgOne(f64),
     RailSlopeFactorArgZero(f64),
     GroundMaterialGroups(Vec<Vec<u32>>),
+    WheelResistance(WheelResistanceParameter, f64),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +63,7 @@ pub struct RuntimeParameters {
     arg_zero: f32,
     material_map: [i32; 256],
     group_count: u32,
+    wheel_resistance: [Option<f32>; 4],
 }
 
 #[derive(Deserialize)]
@@ -132,6 +166,7 @@ impl RuntimeParameters {
             arg_zero,
             material_map,
             group_count,
+            wheel_resistance: [None; 4],
         })
     }
 
@@ -142,6 +177,17 @@ impl RuntimeParameters {
 
     pub fn group_count(&self) -> u32 {
         self.group_count
+    }
+
+    /// Consumer order for SelectedMaterials: threshold, start, end, factor.
+    /// Partial publication remains unavailable; repeated keys replace their
+    /// previous values just as independent native setup calls do.
+    pub fn wheel_resistance_globals(&self) -> Result<[f32; 4], Error> {
+        let mut result = [0.; 4];
+        for (output, value) in result.iter_mut().zip(self.wheel_resistance) {
+            *output = value.ok_or(Error::MissingWheelResistanceParameter)?;
+        }
+        Ok(result)
     }
 
     /// Native 0x00f600d0 returns -1 for all IDs outside its 256-entry domain.
@@ -169,6 +215,9 @@ impl RuntimeParameters {
         let mut candidate = self.clone();
         for update in updates {
             match update {
+                Override::WheelResistance(parameter, value) => {
+                    candidate.wheel_resistance[parameter.index()] = Some(narrow(*value)?);
+                }
                 Override::RailSlopeFactorArgOne(value) => candidate.arg_one = narrow(*value)?,
                 Override::RailSlopeFactorArgZero(value) => candidate.arg_zero = narrow(*value)?,
                 Override::GroundMaterialGroups(groups) => {
@@ -332,6 +381,53 @@ mod tests {
             state.rail_blend_range().map(f32::to_bits),
             [(1.0f64 / 3.0) as f32, -0.0f32].map(f32::to_bits)
         );
+    }
+
+    #[test]
+    fn wheel_resistance_requires_every_explicit_key_and_preserves_partial_state() {
+        use WheelResistanceParameter::*;
+        let keys = [HullTiltCosineSlack, ArgOne, ArgMax, ValMax];
+        for mask in 0..16 {
+            let mut state = initial();
+            for (index, key) in keys.into_iter().enumerate() {
+                if mask & (1 << index) != 0 {
+                    state
+                        .apply_overrides(&[Override::WheelResistance(key, index as f64 + 0.25)])
+                        .unwrap();
+                }
+            }
+            if mask == 15 {
+                assert_eq!(
+                    state.wheel_resistance_globals(),
+                    Ok([0.25, 1.25, 2.25, 3.25])
+                );
+            } else {
+                assert_eq!(
+                    state.wheel_resistance_globals(),
+                    Err(Error::MissingWheelResistanceParameter)
+                );
+            }
+            let old = state.clone();
+            for invalid in [f64::NAN, f64::INFINITY, f64::MAX] {
+                assert_eq!(
+                    state.apply_overrides(&[
+                        Override::WheelResistance(ArgOne, 12.),
+                        Override::WheelResistance(ValMax, invalid),
+                    ]),
+                    Err(Error::NonFiniteInput)
+                );
+                assert_eq!(state, old);
+            }
+            for (index, key) in keys.into_iter().enumerate() {
+                state
+                    .apply_overrides(&[Override::WheelResistance(key, -(index as f64))])
+                    .unwrap();
+            }
+            assert_eq!(
+                state.wheel_resistance_globals().unwrap().map(f32::to_bits),
+                [-0.0_f32, -1., -2., -3.].map(f32::to_bits)
+            );
+        }
     }
 
     #[test]

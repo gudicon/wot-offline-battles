@@ -4292,5 +4292,23 @@
       "result_bits": 1232343407,
       "finite": true
     }
+  ],
+  "wheel_resistance_routes": [
+    {
+      "key": "SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK",
+      "destination": 34806528
+    },
+    {
+      "key": "SLOPE_ROLL_RES_ARG_ONE",
+      "destination": 34806532
+    },
+    {
+      "key": "SLOPE_ROLL_RES_ARG_MAX",
+      "destination": 34806536
+    },
+    {
+      "key": "SLOPE_ROLL_RES_VAL_MAX",
+      "destination": 34806540
+    }
   ]
 }

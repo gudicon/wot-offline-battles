@@ -1247,6 +1247,24 @@ seeded explicitly. It checks 133 group publications and 522 narrowings.
 Later dynamic/configuration callers remain an unresolved boundary: absence of
 literal Rail/map names in scripts.pkg is not proof that no override occurs.
 
+Wheel resistance now has four independent typed setup publications, in consumer
+address order: `SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK` (`0x02131b00`),
+`SLOPE_ROLL_RES_ARG_ONE` (`0x02131b04`), `SLOPE_ROLL_RES_ARG_MAX`
+(`0x02131b08`) and `SLOPE_ROLL_RES_VAL_MAX` (`0x02131b0c`). The audit checks
+each exact key string, comparison branch, destination and shared float-converter
+call at `0x00f60d99`; the scalar corpus covers each publication's narrowing.
+`RuntimeParameters` retains each explicit value separately and exposes the
+consumer tuple only after all four have been supplied. Duplicate keys replace
+their earlier value; invalid batches preserve all prior runtime state.
+The v1 initial-image resource does not export these four globals, so reading it
+leaves them unavailable rather than interpreting zero-fill as effective tuning.
+`SelectedMaterials` reads resistance globals from this runtime owner instead of
+keeping an independent array. Inactive wheel resistance still does not request
+unavailable globals. The stock scripts.pkg contains no literal references to
+these four keys, and `physics_shared.updateCommonConf` does not publish them;
+this is a static search boundary, not proof against dynamic/native callers.
+Effective values and complete selected ground resources remain unresolved.
+
 ## Standalone Rust owner timing and reset boundary
 
 `solver::owner::OwnerTimeSteps` preserves the outer owner's float32 frame-dt
