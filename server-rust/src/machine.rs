@@ -1123,9 +1123,7 @@ mod tests {
     fn selected_materials()
     -> crate::material_settings::SelectedMaterials<crate::material_settings::SceneGroundQueries>
     {
-        use crate::material_settings::{
-            ChassisMaterials, GROUND_FIELDS, SceneGroundQueries, SelectedMaterials,
-        };
+        use crate::material_settings::{GROUND_FIELDS, SceneGroundQueries, SelectedMaterials};
         use serde_json::json;
         let mut chassis = json!({"grounds": {"0": {}}, "wheelRadius": 0.4,
             "sideFrictionConstantRatio": 0., "wheelRestitution": 1., "wheelPenetration": 0.02,
@@ -1167,13 +1165,14 @@ mod tests {
                 Override::WheelResistance(ValMax, 1.),
             ])
             .unwrap();
-        SelectedMaterials {
-            settings: ChassisMaterials::read(&chassis, 1).unwrap(),
+        SelectedMaterials::from_configured_mode(
+            &json!({"chassis": chassis}),
             runtime,
-            ground: GroundOwner::native_initial(),
-            category_factors: [0.25, 0.5, 0.75],
-            queries: SceneGroundQueries,
-        }
+            GroundOwner::native_initial(),
+            [0.25, 0.5, 0.75],
+            SceneGroundQueries,
+        )
+        .unwrap()
     }
 
     fn ground_producer<'a, M: Materials>(

@@ -1264,6 +1264,14 @@ unavailable globals. The stock scripts.pkg contains no literal references to
 these four keys, and `physics_shared.updateCommonConf` does not publish them;
 this is a static search boundary, not proof against dynamic/native callers.
 Effective values and complete selected ground resources remain unresolved.
+`SelectedMaterials::from_configured_mode` joins an already projected mode to
+the existing native material reader and runtime owner. It rejects missing
+chassis data, incomplete material groups, unavailable resistance globals and
+invalid explicit initial-ground/category-factor state before returning an
+owner. The ground snapshot is supplied by the lifecycle caller; assembly does
+not reset it or select a replacement from the new mode. Synthetic machine
+regressions now enter through this boundary. This proves assembly validation,
+not provenance of still-missing effective resources or complete tank creation.
 An exhaustive packed-XML traversal of the pinned scripts.pkg's 790 vehicle
 item-definition XML members found 6,090 `rollingFriction` fields and no occurrences
 of the other nine GroundRecord field names. This bounds the missing-resource

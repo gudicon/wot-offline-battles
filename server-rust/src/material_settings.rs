@@ -229,6 +229,49 @@ pub struct SelectedMaterials<Q> {
     pub queries: Q,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum AssemblyError {
+    MissingChassis,
+    Materials(Error),
+    Runtime(crate::physics_runtime::Error),
+    InvalidInitialGround,
+}
+
+impl<Q> SelectedMaterials<Q> {
+    /// Assemble one already projected mode. The caller supplies the actual
+    /// lifecycle ground snapshot and category factors; neither is reconstructed
+    /// from image defaults or from the selected mode's planner coefficients.
+    /// No owner is returned until all resources and runtime inputs validate.
+    pub fn from_configured_mode(
+        mode: &Value,
+        runtime: RuntimeParameters,
+        ground: GroundOwner,
+        category_factors: [f32; 3],
+        queries: Q,
+    ) -> Result<Self, AssemblyError> {
+        let chassis = mode.get("chassis").ok_or(AssemblyError::MissingChassis)?;
+        let settings = ChassisMaterials::read(chassis, runtime.group_count())
+            .map_err(AssemblyError::Materials)?;
+        runtime
+            .wheel_resistance_globals()
+            .map_err(AssemblyError::Runtime)?;
+        if !(1..=3).contains(&ground.category)
+            || !ground.factor.is_finite()
+            || !ground.record.fields.into_iter().all(f32::is_finite)
+            || !category_factors.into_iter().all(f32::is_finite)
+        {
+            return Err(AssemblyError::InvalidInitialGround);
+        }
+        Ok(Self {
+            settings,
+            runtime,
+            ground,
+            category_factors,
+            queries,
+        })
+    }
+}
+
 impl<Q: GroundQueries + Clone> crate::machine::Materials for SelectedMaterials<Q> {
     fn prepare_ground(
         &mut self,
@@ -909,5 +952,78 @@ mod tests {
                 .scale(f32::NAN)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn selected_mode_assembly_requires_complete_resources_runtime_and_explicit_ground() {
+        use crate::physics_runtime::{Override, WheelResistanceParameter::*};
+        let group = json!({"firm": vec![1.; 10], "medium": vec![2.; 10], "soft": vec![3.; 10]});
+        let mode = json!({"chassis": configuration(&[group])});
+        let ground = GroundOwner::native_initial();
+        let factors = [0.25, 0.5, 0.75];
+        let build = |mode: &Value, runtime, ground, factors| {
+            SelectedMaterials::from_configured_mode(
+                mode,
+                runtime,
+                ground,
+                factors,
+                SceneGroundQueries,
+            )
+        };
+        assert!(matches!(
+            build(&json!({}), runtime(), ground, factors),
+            Err(AssemblyError::MissingChassis)
+        ));
+        assert!(matches!(
+            build(&mode, runtime(), ground, factors),
+            Err(AssemblyError::Runtime(_))
+        ));
+        let mut runtime = runtime();
+        runtime
+            .apply_overrides(&[
+                Override::WheelResistance(HullTiltCosineSlack, 0.),
+                Override::WheelResistance(ArgOne, 0.5),
+                Override::WheelResistance(ArgMax, 1.),
+                Override::WheelResistance(ValMax, 2.),
+            ])
+            .unwrap();
+        let owner = build(&mode, runtime.clone(), ground, factors).unwrap();
+        assert_eq!(owner.ground, ground);
+        assert_eq!(owner.category_factors, factors);
+        assert_eq!(
+            owner.runtime.wheel_resistance_globals().unwrap(),
+            [0., 0.5, 1., 2.]
+        );
+        for category in [0, 4] {
+            assert!(matches!(
+                build(
+                    &mode,
+                    runtime.clone(),
+                    GroundOwner { category, ..ground },
+                    factors
+                ),
+                Err(AssemblyError::InvalidInitialGround)
+            ));
+        }
+        assert!(matches!(
+            build(&mode, runtime.clone(), ground, [f32::NAN; 3]),
+            Err(AssemblyError::InvalidInitialGround)
+        ));
+        let mut missing = mode.clone();
+        missing["chassis"]["grounds"]["0"]["soft"]
+            .as_object_mut()
+            .unwrap()
+            .remove("rotationFactor");
+        assert!(matches!(
+            build(&missing, runtime.clone(), ground, factors),
+            Err(AssemblyError::Materials(_))
+        ));
+        runtime
+            .apply_overrides(&[Override::GroundMaterialGroups(vec![vec![0], vec![1]])])
+            .unwrap();
+        assert!(matches!(
+            build(&mode, runtime, ground, factors),
+            Err(AssemblyError::Materials(_))
+        ));
     }
 }

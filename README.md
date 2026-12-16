@@ -830,6 +830,12 @@ publications in `physics_runtime`. All four explicit values are required before
 unavailable. Invalid publication batches roll back together with other runtime
 updates. The native audit checks their exact setter keys and destinations;
 effective game values remain a separate required input.
+`SelectedMaterials::from_configured_mode` now assembles the material owner from
+one projected mode, explicit runtime, lifecycle ground snapshot, category
+factors and query provider. It requires complete chassis records matching the
+runtime group count and all four resistance publications before returning an
+owner. Machine regressions use this assembly boundary; it does not construct
+the selected tank's bodies or Dynamics implementation.
 
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python
