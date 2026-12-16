@@ -836,6 +836,10 @@ factors and query provider. It requires complete chassis records matching the
 runtime group count and all four resistance publications before returning an
 owner. Machine regressions use this assembly boundary; it does not construct
 the selected tank's bodies or Dynamics implementation.
+`engine_settings::EngineScalars` now reads mandatory projected engine scalars,
+including the original float32 RPM conversion order. Native instruction captures
+cover the three RPM stores. Loss-curve construction and engine-body assembly
+remain separate unfinished steps.
 `reconfigure_mode` validates replacement resources/runtime before publishing
 them together, retaining the lifecycle ground snapshot and query provider.
 

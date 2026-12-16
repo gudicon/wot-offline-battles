@@ -1221,6 +1221,19 @@ conversion still remain before this can assemble a playable vehicle.
 
 ## Standalone Rust initial runtime globals and explicit overrides
 
+`engine_settings::EngineScalars::read` projects the scalar portion of Engine
+reader `0x00f7ecd0` from an explicit already projected engine dictionary.
+`smplMinRPM`, `idleRPM` and `startRPM` narrow to float32 before multiplication
+by the exact image constant `0x3dd67750` at `0x0174bbe0`; target speeds are
+already angular values and are not converted again. Inertia, choker fields,
+power and join ratio are mandatory separate scalar inputs.
+`tools/audit_native_engine_settings_0922.py` executes the three original RPM
+publication blocks with explicit float32 input words and a read-only image.
+The local corpus contains 408 publications, with eight cases retained in CI.
+This excludes Python dictionary conversion and the preceding state-dependent
+loss-curve construction. The scalar reader does not construct MotorMode or
+prove complete engine/body initialization.
+
 `tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
 with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
 initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry
