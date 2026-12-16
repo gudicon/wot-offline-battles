@@ -1264,6 +1264,13 @@ unavailable globals. The stock scripts.pkg contains no literal references to
 these four keys, and `physics_shared.updateCommonConf` does not publish them;
 this is a static search boundary, not proof against dynamic/native callers.
 Effective values and complete selected ground resources remain unresolved.
+An exhaustive packed-XML traversal of the pinned scripts.pkg's 790 vehicle
+item-definition XML members found 6,090 `rollingFriction` fields and no occurrences
+of the other nine GroundRecord field names. This bounds the missing-resource
+problem across the installed vehicle catalog, rather than only MS-1 or the
+narrow exporter: those XML members cannot supply complete ground records.
+This search does not cover other packages, native constructor state or later
+runtime publications, and does not justify synthesizing the missing fields.
 
 ## Standalone Rust owner timing and reset boundary
 
