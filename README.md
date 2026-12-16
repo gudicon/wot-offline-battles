@@ -836,6 +836,8 @@ factors and query provider. It requires complete chassis records matching the
 runtime group count and all four resistance publications before returning an
 owner. Machine regressions use this assembly boundary; it does not construct
 the selected tank's bodies or Dynamics implementation.
+`reconfigure_mode` validates replacement resources/runtime before publishing
+them together, retaining the lifecycle ground snapshot and query provider.
 
 `material_kinds` now reads an explicit export of stock
 `misc.pkg/system/data/material_kinds.xml`. It reproduces the original Python

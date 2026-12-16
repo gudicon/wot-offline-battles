@@ -238,6 +238,28 @@ pub enum AssemblyError {
 }
 
 impl<Q> SelectedMaterials<Q> {
+    /// Replace configured material inputs without resetting the lifecycle's
+    /// retained ground or query provider. Validate using the creation boundary
+    /// before publishing any fields, including runtime material-map changes.
+    pub fn reconfigure_mode(
+        &mut self,
+        mode: &Value,
+        runtime: RuntimeParameters,
+        category_factors: [f32; 3],
+    ) -> Result<(), AssemblyError> {
+        let candidate = SelectedMaterials::from_configured_mode(
+            mode,
+            runtime,
+            self.ground,
+            category_factors,
+            (),
+        )?;
+        self.settings = candidate.settings;
+        self.runtime = candidate.runtime;
+        self.category_factors = candidate.category_factors;
+        Ok(())
+    }
+
     /// Assemble one already projected mode. The caller supplies the actual
     /// lifecycle ground snapshot and category factors; neither is reconstructed
     /// from image defaults or from the selected mode's planner coefficients.
@@ -987,7 +1009,7 @@ mod tests {
                 Override::WheelResistance(ValMax, 2.),
             ])
             .unwrap();
-        let owner = build(&mode, runtime.clone(), ground, factors).unwrap();
+        let mut owner = build(&mode, runtime.clone(), ground, factors).unwrap();
         assert_eq!(owner.ground, ground);
         assert_eq!(owner.category_factors, factors);
         assert_eq!(
@@ -1018,6 +1040,24 @@ mod tests {
             build(&missing, runtime.clone(), ground, factors),
             Err(AssemblyError::Materials(_))
         ));
+        // An invalid selected mode cannot publish a new map or factors.
+        let previous_runtime = owner.runtime.clone();
+        assert!(
+            owner
+                .reconfigure_mode(&missing, runtime.clone(), [3.; 3])
+                .is_err()
+        );
+        assert_eq!(owner.runtime, previous_runtime);
+        assert_eq!(owner.category_factors, factors);
+        assert_eq!(owner.ground, ground);
+        let mut changed = mode.clone();
+        changed["chassis"]["wheelRadius"] = json!(0.75);
+        owner
+            .reconfigure_mode(&changed, runtime.clone(), [3.; 3])
+            .unwrap();
+        assert_eq!(owner.settings.wheel_radius, 0.75);
+        assert_eq!(owner.category_factors, [3.; 3]);
+        assert_eq!(owner.ground, ground);
         runtime
             .apply_overrides(&[Override::GroundMaterialGroups(vec![vec![0], vec![1]])])
             .unwrap();
