@@ -1271,6 +1271,20 @@ problem across the installed vehicle catalog, rather than only MS-1 or the
 narrow exporter: those XML members cannot supply complete ground records.
 This search does not cover other packages, native constructor state or later
 runtime publications, and does not justify synthesizing the missing fields.
+`tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
+search reproducible after pinned-client inspection. Across 125 packages and
+3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among
+the ten ground field names, and none of the four wheel-resistance setup keys.
+The report counts raw name bytes (packed XML interns names, so this is not a
+count of parsed field occurrences). Candidates require reader/consumer review;
+absence does not cover PYC code, other suffixes, external resources, native
+state or dynamic runtime values. Reports remain generated local artifacts.
+
+```bash
+python3 tools/audit_physics_resource_sources_0922.py \
+  --client "$WOT_0922_CLIENT" \
+  --output server-rust/target/physics-resource-sources.json
+```
 
 ## Standalone Rust owner timing and reset boundary
 
