@@ -1363,6 +1363,20 @@ problem across the installed vehicle catalog, rather than only MS-1 or the
 narrow exporter: those XML members cannot supply complete ground records.
 This search does not cover other packages, native constructor state or later
 runtime publications, and does not justify synthesizing the missing fields.
+The original full parser bounds the gap further. `_xphysicsParseGround`
+(`items/vehicles.py` lines 4345–4362 in the pinned bytecode) reads seven
+fields through `_parseFloatList`, whose `_xml.readFloat` call has no default
+and raises on a missing subsection: `dirtCumulationRate`, `dirtReleaseRate`,
+`dirtSideVelocity`, `maxDirt`, `sideFriction`, `fwdFriction` and
+`rollingFriction`. It then multiplies `dirtSideVelocity` and
+`dirtCumulationRate` by `component_constants.KMH_TO_MS` (0.27778) and reads
+`hbComSideFriction` (default 0.0), `hbSideFrictionAddition` (default 0.0) and
+`rotationFactor` (default 1.0). Those three defaults are original code, so a
+resource without them still yields a reviewed value. The other six missing
+fields have no producer in the installed client: the stock XML holds only
+`rollingFriction`, the full parser fails on it, and
+`g_defaultTankXPhysicsCfg` has no `grounds`. They are server-only data, and
+choosing values for them is a product decision rather than a porting step.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among

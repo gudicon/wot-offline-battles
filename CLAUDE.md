@@ -410,6 +410,14 @@ temporary output and diff it before replacing tracked catalogs.
      the material map from reviewed #1513 producers. `GroundRecord::read`
      requires all ten fields for every firm/medium/soft record in every group.
      Do not fill missing fields from the development model or narrow exporter.
+     The pinned `_xphysicsParseGround` defaults only `hbComSideFriction`
+     (0.0), `hbSideFrictionAddition` (0.0) and `rotationFactor` (1.0) and
+     scales `dirtSideVelocity`/`dirtCumulationRate` by `KMH_TO_MS`. The six
+     fields `dirtCumulationRate`, `dirtReleaseRate`, `dirtSideVelocity`,
+     `maxDirt`, `sideFriction` and `fwdFriction` are required by that parser
+     and absent from every installed client resource: they are server-only.
+     Their source is a product decision to confirm with the user, not
+     something further client inspection can recover.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing
