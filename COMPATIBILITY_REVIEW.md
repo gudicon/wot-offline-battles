@@ -1243,8 +1243,10 @@ configured `smplMinRPM` and `engVelMax`. The image has one call of the reader
 `0xf90ba0`, so both abscissae are the constructor immediates `0x42517084` and
 `0x43517084`, not configured values. `engine_settings::loss_curve` keeps the
 two abscissae explicit; `EngineSettings::read` supplies those constructor
-words and `motor_mode` joins power (`+0x4c`, copied from `+0x2c`), idle speed,
-inertia, the curve and the `0x174d678` argument minimum into `MotorMode`.
+words and `motor_mode` joins power (`+0x4c`, copied from `+0x2c`), inertia,
+the curve and the `0x174d678` argument minimum into `MotorMode`. Its
+`idle_speed` is mode `+8`, which the reader stores from `startRPM`; `idleRPM`
+is mode `+4`, the separate idle-throttle target of `0xf7f220`.
 The audit executes the original clear, comparisons and products for 206 loss
 curves (22 retained in CI), including explicit non-constructor mode words that
 reach the duplicate-point branch, and exports the three image words. The

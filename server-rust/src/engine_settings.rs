@@ -66,11 +66,13 @@ impl EngineSettings {
     }
 
     /// Mode fields consumed by the motor kernels: +0x4c is the 0xf7edd8 copy
-    /// of power, +8 the idle speed and +0x18 the inertia.
+    /// of power and +0x18 the inertia. `MotorMode::idle_speed` is mode +8,
+    /// which this reader stores from `startRPM` (0xf7ef8d); `idleRPM` is +4,
+    /// the separate idle-throttle target read by 0xf7f220.
     pub fn motor_mode(&self) -> MotorMode {
         MotorMode {
             power: self.scalars.power,
-            idle_speed: self.scalars.idle_speed,
+            idle_speed: self.scalars.start_speed,
             inertia: self.scalars.inertia,
             losses: self.losses.clone(),
             curve_speed_minimum: CURVE_SPEED_MINIMUM,
@@ -234,7 +236,8 @@ mod tests {
         );
         let mode = settings.motor_mode();
         assert_eq!(mode.power, 800.);
-        assert_eq!(mode.idle_speed, settings.scalars.idle_speed);
+        assert_eq!(mode.idle_speed, settings.scalars.start_speed);
+        assert_ne!(mode.idle_speed, settings.scalars.idle_speed);
         assert_eq!(mode.inertia, 0.02);
         assert_eq!(mode.losses.sample(CONSTRUCTED_TARGET_SPEED), Ok(0.8));
         for bad in [
