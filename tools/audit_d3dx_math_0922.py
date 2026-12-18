@@ -50,7 +50,7 @@ class Oracle:
         rows = [[int(value) for value in line.split()] for line in output.stdout.splitlines()]
         if len(rows)!=len(requests):raise ValueError('incomplete D3DX output')
         for (op,_),row in zip(requests,rows):
-            if len(row)!=[3,3,4,16][op] or any(v<0 or v>0xffffffff for v in row):raise ValueError('invalid D3DX output')
+            if len(row)!=[3,3,4,16,4,16][op] or any(v<0 or v>0xffffffff for v in row):raise ValueError('invalid D3DX output')
         return rows
 
     def __enter__(self):
@@ -70,7 +70,7 @@ class Oracle:
         line=self.lines.get(timeout=10)
         if line is None:raise ValueError('D3DX helper exited before replying')
         result=[int(value) for value in line.split()]
-        if len(result)!=[3,3,4,16][op]:raise ValueError('invalid D3DX streamed result')
+        if len(result)!=[3,3,4,16,4,16][op]:raise ValueError('invalid D3DX streamed result')
         return result
 
     def __exit__(self,kind,value,trace):
@@ -108,9 +108,18 @@ def main():
         for j,rows in enumerate([transforms,normalizations,quaternions,matrices]):rows[i]['result_bits']=outputs[i*4+j]
     for vector in [[0.,0.,0.],[1e-10,0.,0.],[1.,0.,0.]]:
         normalizations.append(dict(vector=vector,result_bits=oracle.batch([(1,vector)])[0]))
+    # Inertia setup: D3DXMatrixScaling followed by D3DXMatrixInverse.
+    scales=[[.02]*3,[3.]*3,[.3,7.,11.],[-2.,5.,.5],[1.,1.,1.]]
+    scales+=[[rng.uniform(1e-3,50)]*3 for _ in range(256)]
+    scales+=[[rng.uniform(1e-3,5000) for _ in range(3)] for _ in range(256)]
+    scales+=[[rng.uniform(-100,100) for _ in range(3)] for _ in range(64)]
+    scales=[floats([bits(v) for v in scale]) for scale in scales]
+    inverses=[dict(scale=scale,result_bits=row) for scale,row in
+        zip(scales,oracle.batch([(5,scale) for scale in scales]))]
     args.output.write_text(json.dumps(dict(format='wot-d3dx-profile-reference-v1',profile=oracle.profile,library_version=oracle.version,
-        transforms=transforms,normalizations=normalizations,quaternions=quaternions,matrices=matrices),allow_nan=False),encoding='utf-8')
-    print('Captured 512 transforms, 515 normalizations, 512 axis quaternions and 512 matrices')
+        transforms=transforms,normalizations=normalizations,quaternions=quaternions,matrices=matrices,
+        scaling_inverses=inverses),allow_nan=False),encoding='utf-8')
+    print('Captured 512 transforms, 515 normalizations, 512 axis quaternions, 512 matrices and %d scaling inverses'%len(inverses))
 
 
 if __name__=='__main__':main()

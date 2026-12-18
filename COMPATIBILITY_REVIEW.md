@@ -1255,6 +1255,25 @@ the same eight bytes. The curve peak pair at `+0x10/+0x14` is not represented.
 This does not cover Python tuple conversion, the preceding `engineTorque`
 projection, or engine-body construction and mode selection.
 
+Mode application `0xf7ea60` (called from `0xf844e9` after the core tensor
+setup) disables an enabled motor and stops it through `0xf560d0`, stores one
+in body mass and inverse mass, builds `D3DXMatrixScaling` of mode `+0x18` on
+all three axes, inverts it with `D3DXMatrixInverse` into the local inverse
+inertia, and refreshes the world tensor with the stored transposed basis and
+two `0xf705c0` products. A disabled motor keeps its body speed.
+`orientation::scaling_inverse` reproduces the installed SSE inverse
+(`d3dx9_43` +0x1bcb61) for a scaling matrix: minors and determinant in
+float32, an RCPSS estimate refined by one Newton step, and zero cofactors
+that take the reciprocal's sign. It is therefore not an ordinary division and
+is same-host evidence like the other D3DX profiles. `MotorState::apply_mode`
+composes it with the existing speed setter and publishes nothing when the
+inertia is rejected. The helper's op 5 supplies 581 scaling inverses to the
+orientation corpus, and `tools/audit_native_engine_reset_0922.py` executes
+the original reset, setter and products for 256 cases with that helper; all
+match bit for bit on the reviewed host. The transposed basis is an explicit
+audit input, and mode selection, engine construction and the stock game's own
+D3DX load remain outside this evidence.
+
 `tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
 with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
 initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry

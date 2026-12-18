@@ -2,7 +2,7 @@
 //! A motor is an angular rigid body; its torque is not a chassis traction force.
 use crate::{
     body::lifecycle::RigidBody,
-    orientation::transform_normal,
+    orientation::{scaling_inverse, transform_normal},
     solver::{Error, mixed::MixedSurfaceConstraint, passes::PassSettings, prepare::Correction},
 };
 
@@ -112,6 +112,23 @@ impl MotorState {
     pub fn set_speed(&mut self, body: &mut RigidBody, speed: f32) -> Result<(), Error> {
         body.set_angular_velocity_with_history([speed, 0., 0.])?;
         self.compensation = 0.;
+        Ok(())
+    }
+
+    /// 0xf7ea60: apply the selected mode to the motor body. An enabled motor
+    /// is disabled and stopped through 0xf560d0; mass and inverse mass become
+    /// one; the local inverse inertia is the D3DX inverse of a uniform scaling
+    /// by mode +0x18. Native then refreshes the world tensor from the stored
+    /// transposed basis, which `FrameState` derives on demand. A rejected
+    /// inertia publishes nothing.
+    pub fn apply_mode(&mut self, mode: &MotorMode, body: &mut RigidBody) -> Result<(), Error> {
+        let inverse_inertia = scaling_inverse([mode.inertia; 3])?;
+        if self.enabled {
+            self.set_speed(body, 0.)?;
+            self.enabled = false;
+        }
+        body.inverse_mass = 1.;
+        body.frame.local_inverse_inertia = inverse_inertia;
         Ok(())
     }
 

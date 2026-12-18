@@ -54,6 +54,31 @@ pub fn normalize(vector: [f32; 3]) -> Result<[f32; 3], Error> {
     }
 }
 
+/// D3DXMatrixScaling followed by D3DXMatrixInverse (installed SSE profile at
+/// d3dx9_43 +0x1bcb61), reduced to the upper block of a scaling matrix. The
+/// determinant reciprocal is the host RCPSS estimate refined by one Newton
+/// step, so results are not ordinary divisions. A zero or unordered
+/// determinant makes the native call return NULL without writing its output.
+pub fn scaling_inverse(scale: [f32; 3]) -> Result<Mat3, Error> {
+    finite(scale)?;
+    let [x, y, z] = scale;
+    let minors = [y * z, x * z, x * y];
+    let determinant = x * minors[0];
+    if !determinant.is_finite() || determinant == 0. {
+        return Err(Error::UndefinedResult);
+    }
+    let estimate = crate::solver::native_reciprocal(determinant)?;
+    let reciprocal = (estimate + estimate) - (determinant * (estimate * estimate));
+    // Zero cofactors are multiplied too, so they take the reciprocal's sign.
+    let zero = 0. * reciprocal;
+    let mut inverse = [[zero; 3]; 3];
+    for (axis, minor) in minors.into_iter().enumerate() {
+        inverse[axis][axis] = minor * reciprocal;
+    }
+    finite(inverse.into_iter().flatten())?;
+    Ok(inverse)
+}
+
 /// FSINCOS with the observed x86 helper's masked, nearest, PC53 profile.
 /// The caller's control word is restored and the x87 stack remains balanced.
 fn sin_cos_profile(angle: f32) -> Result<(f32, f32), Error> {

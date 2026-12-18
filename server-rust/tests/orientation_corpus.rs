@@ -26,6 +26,11 @@ struct Matrix {
     result_bits: [u32; 16],
 }
 #[derive(Deserialize)]
+struct ScalingInverse {
+    scale: [f32; 3],
+    result_bits: [u32; 16],
+}
+#[derive(Deserialize)]
 struct References {
     format: String,
     profile: Vec<String>,
@@ -33,6 +38,7 @@ struct References {
     normalizations: Vec<Normalize>,
     quaternions: Vec<Quaternion>,
     matrices: Vec<Matrix>,
+    scaling_inverses: Vec<ScalingInverse>,
 }
 
 #[test]
@@ -83,11 +89,21 @@ fn installed_d3dx_profile_bits() {
             .collect();
         assert_eq!(actual, expected, "quaternion matrix {i}");
     }
+    assert!(!references.scaling_inverses.is_empty());
+    for (i, case) in references.scaling_inverses.iter().enumerate() {
+        let matrix = orientation::scaling_inverse(case.scale).unwrap();
+        let actual: Vec<_> = matrix.into_iter().flatten().map(f32::to_bits).collect();
+        let expected: Vec<_> = (0..3)
+            .flat_map(|r| (0..3).map(move |c| case.result_bits[r * 4 + c]))
+            .collect();
+        assert_eq!(actual, expected, "scaling inverse {i} {:?}", case.scale);
+    }
     eprintln!(
-        "Validated {} transforms, {} normalizations, {} axis quaternions and {} matrices",
+        "Validated {} transforms, {} normalizations, {} axis quaternions, {} matrices and {} scaling inverses",
         references.transforms.len(),
         references.normalizations.len(),
         references.quaternions.len(),
-        references.matrices.len()
+        references.matrices.len(),
+        references.scaling_inverses.len()
     );
 }

@@ -578,6 +578,14 @@ cargo test --manifest-path server-rust/Cargo.toml --test orientation_corpus --te
 cargo test --manifest-path server-rust/Cargo.toml --release --test orientation_corpus --test frame_corpus -- --ignored
 ```
 
+The Engine mode-application audit uses the same helper:
+
+```powershell
+python -B tools/audit_native_engine_reset_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/engine-reset-references.json
+$env:WOT_0922_ENGINE_RESET_CORPUS = (Resolve-Path server-rust/target/engine-reset-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test engine_reset_corpus -- --ignored
+```
+
 The 2,051 primitive and 518 frame cases compare exact float32 bits. Hardware
 approximation references remain local. Non-x86_64 normalization/trigonometry
 and unsupported x87 control states fail explicitly. Complete force-buffer
@@ -841,7 +849,9 @@ including the original float32 RPM conversion order. Native instruction captures
 cover the three RPM stores. `EngineSettings::read` adds the original loss-curve
 construction from `engineLoses` and produces the `MotorMode` consumed by the
 motor kernels; its abscissae are the reviewed mode-constructor constants, not
-configured RPM values. Engine-body assembly remains an unfinished step.
+configured RPM values. `MotorState::apply_mode` applies a mode to the motor
+body with the reviewed D3DX scaling-inverse profile. Engine construction and
+mode selection remain unfinished steps.
 `reconfigure_mode` validates replacement resources/runtime before publishing
 them together, retaining the lifecycle ground snapshot and query provider.
 

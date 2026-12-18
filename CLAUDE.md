@@ -388,6 +388,19 @@ temporary output and diff it before replacing tracked catalogs.
   `physics_runtime.rs` consumes an explicitly exported PE-loader initial state
   and explicit later overrides. Initial image values do not prove effective
   game configuration. Never silently replace an unknown later override.
+- Engine status: `engine_settings::EngineSettings::read` reproduces reader
+  `0xf7ecd0` (loss curve, then scalars) and `motor_mode()` feeds the motor
+  kernels; `MotorState::apply_mode` reproduces mode application `0xf7ea60`.
+  The loss-curve abscissae are the inline mode-constructor immediates, because
+  the only reader call passes a fresh object; do not substitute configured
+  RPM. `MotorMode::idle_speed` is mode `+8`, stored from `startRPM`; `idleRPM`
+  is mode `+4`, the idle-throttle target of `0xf7f220`. Inertia tensors come
+  from `D3DXMatrixScaling` plus `D3DXMatrixInverse`, whose SSE path uses RCPSS
+  with one Newton step: use `orientation::scaling_inverse`, never `1/x`. The
+  core tensor setup just before `0xf844e9` uses the same pair with three
+  different scales and is not implemented. Still open for the engine: tracing
+  `drive_control::Mode` fields to mode `+4`/`+0x1c`, the `engineTorque`
+  projection consumer, engine construction and mode selection.
 - Next physics work, in dependency order:
 
   1. Establish complete effective selected resources, runtime overrides and
