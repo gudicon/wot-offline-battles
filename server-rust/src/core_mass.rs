@@ -1,8 +1,10 @@
 //! #1513 Vehicle mode application 0xf84370: core body mass and inertia.
 use crate::{
+    engine_settings::{scalar, triple},
     orientation::{Mat3, scaling_inverse},
     solver::Error,
 };
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CoreMass {
@@ -15,6 +17,19 @@ pub struct CoreMass {
 }
 
 impl CoreMass {
+    /// Read the same fields from one configured mode dictionary: top-level
+    /// `fullMass`, `hullInertiaFactors`, `hullSize` (reader 0xf846c0) and
+    /// `chassis.chassisMassFraction` (reader 0xf822a0).
+    pub fn from_mode(mode: &Value) -> Result<Self, Error> {
+        let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
+        Self::read(
+            scalar(mode, "fullMass")?,
+            scalar(chassis, "chassisMassFraction")?,
+            triple(mode, "hullInertiaFactors")?,
+            triple(mode, "hullSize")?,
+        )
+    }
+
     /// Inputs are already narrowed native fields: vehicle mode +4 `fullMass`,
     /// +8 `hullInertiaFactors`, +0x14 `hullSize`, and selected chassis mode
     /// +0x68 `chassisMassFraction`. Each axis scales the sum of the other two

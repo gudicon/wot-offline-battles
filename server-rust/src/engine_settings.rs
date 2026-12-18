@@ -94,7 +94,26 @@ pub struct EngineScalars {
     pub join_ratio: f32,
 }
 
-fn scalar(engine: &Value, key: &str) -> Result<f32, Error> {
+/// Three-number reader 0xf83d20, narrowed item by item like `scalar`.
+pub(crate) fn triple(owner: &Value, key: &str) -> Result<[f32; 3], Error> {
+    let items = owner
+        .get(key)
+        .and_then(Value::as_array)
+        .filter(|items| items.len() == 3)
+        .ok_or(Error::MissingMaterial)?;
+    let mut result = [0.; 3];
+    for (slot, item) in result.iter_mut().zip(items) {
+        let value = item.as_f64().ok_or(Error::MissingMaterial)?;
+        *slot = value as f32;
+        if !value.is_finite() || !slot.is_finite() {
+            return Err(Error::NonFiniteInput);
+        }
+    }
+    Ok(result)
+}
+
+/// Scalar reader 0xf7e600: a Python float returned on x87 and stored as float32.
+pub(crate) fn scalar(engine: &Value, key: &str) -> Result<f32, Error> {
     let value = engine
         .get(key)
         .and_then(Value::as_f64)

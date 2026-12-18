@@ -854,8 +854,9 @@ motor kernels; its abscissae are the reviewed mode-constructor constants, not
 configured RPM values. `MotorState::apply_mode` applies a mode to the motor
 body with the reviewed D3DX scaling-inverse profile, and `core_mass::CoreMass`
 derives the core body mass and inverse inertia from the selected mode fields.
-Engine construction, mode selection and joining these values into a
-constructed machine remain unfinished steps.
+`drive_control::Mode::read` and `CoreMass::from_mode` take the same values
+from a configured mode dictionary. Engine construction, mode selection and
+joining these settings into a constructed machine remain unfinished steps.
 `reconfigure_mode` validates replacement resources/runtime before publishing
 them together, retaining the lifecycle ground snapshot and query provider.
 

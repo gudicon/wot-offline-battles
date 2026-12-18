@@ -1289,6 +1289,22 @@ cases with the reviewed D3DX bridge; mass, local and world tensors match bit
 for bit on the reviewed host. The leading virtual call, the later chassis
 call and the callback registrations of that function are not covered.
 
+The Tank planner's mode inputs have three native owners, already fixed by the
+field offsets of the drive-control audit. Engine mode supplies `+0x28`
+`smplEngJoinRatio`, `+4` `idleRPM` speed, `+0x1c` `idleChoker`, `+0x20`
+`rotationChoker` and `+0x24` `rotationByLockChoker`. Chassis reader
+`0xf822a0` stores `brake` at `+0x88`, `rotationBrake` at `+0x8c`,
+`trackToBeLockedDelay` at `+0x90` and `wheelRadius` at `+0x60`. Vehicle reader
+`0xf846c0` stores `isRotationAroundCenter` at `+0x38`,
+`centerRotationFwdSpeed` at `+0x3c`, `movementRevertSpeed` at `+0x40` and
+`angVelocityFactor` at `+0x4c`. Each number is an x87 return narrowed by
+`FSTP` with no arithmetic before its store. `drive_control::Mode::read` and
+`CoreMass::from_mode` read these keys from one configured mode dictionary and
+fail on any missing key; a test applies them, with `EngineSettings::read`, to
+the original configured-mode fixtures. Boolean conversion `0xf81a60` and the
+three-number reader `0xf83d20` are represented as a JSON boolean and a
+three-item array; their Python-object handling is not audited.
+
 `tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
 with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
 initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry

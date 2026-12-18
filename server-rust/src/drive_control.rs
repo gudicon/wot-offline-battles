@@ -46,6 +46,42 @@ pub struct Mode {
     pub wheel_radius: f32,
 }
 
+impl Mode {
+    /// Join the planner's mode fields from their three native owners. Engine
+    /// mode: +0x28 `smplEngJoinRatio`, +4 `idleRPM` speed, +0x1c `idleChoker`,
+    /// +0x20 `rotationChoker`, +0x24 `rotationByLockChoker`. Chassis mode
+    /// (reader 0xf822a0): +0x88 `brake`, +0x8c `rotationBrake`, +0x90
+    /// `trackToBeLockedDelay`, +0x60 `wheelRadius`. Vehicle mode (reader
+    /// 0xf846c0): +0x38 `isRotationAroundCenter`, +0x3c
+    /// `centerRotationFwdSpeed`, +0x40 `movementRevertSpeed`, +0x4c
+    /// `angVelocityFactor`. Every number is a plain float32 narrowing.
+    pub fn read(
+        mode: &serde_json::Value,
+        engine: &crate::engine_settings::EngineScalars,
+    ) -> Result<Self, Error> {
+        use crate::engine_settings::scalar;
+        let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
+        Ok(Self {
+            engine_ratio: engine.join_ratio,
+            idle_target_speed: engine.idle_speed,
+            idle_choker: engine.idle_choker,
+            turning_choker: engine.rotation_choker,
+            moving_pivot_choker: engine.lock_choker,
+            neutral_brake: scalar(chassis, "brake")?,
+            moving_pivot_brake: scalar(chassis, "rotationBrake")?,
+            brake_release_time: scalar(chassis, "trackToBeLockedDelay")?,
+            counter_rotation: mode
+                .get("isRotationAroundCenter")
+                .and_then(serde_json::Value::as_bool)
+                .ok_or(Error::MissingMaterial)?,
+            pivot_speed_threshold: scalar(mode, "centerRotationFwdSpeed")?,
+            reverse_speed_threshold: scalar(mode, "movementRevertSpeed")?,
+            turning_radius_factor: scalar(mode, "angVelocityFactor")?,
+            wheel_radius: scalar(chassis, "wheelRadius")?,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Input {
     pub requested: u32,

@@ -399,10 +399,11 @@ temporary output and diff it before replacing tracked catalogs.
   with one Newton step: use `orientation::scaling_inverse`, never `1/x`.
   `core_mass::CoreMass::read` reproduces the core mass and tensor block of
   Vehicle mode application `0xf84370`; its later chassis call and callback
-  registrations are untraced. Still open: tracing `drive_control::Mode`
-  fields to engine mode `+4`/`+0x1c`, the `engineTorque` projection consumer,
-  engine construction, mode selection, and joining `CoreMass`, `apply_mode`
-  and `motor_mode` into selected-machine construction.
+  registrations are untraced. `drive_control::Mode::read` and
+  `CoreMass::from_mode` read their traced keys from one configured mode
+  dictionary. Still open: the `engineTorque` projection consumer, engine
+  construction, mode selection, and joining these readers, `apply_mode` and
+  `motor_mode` into selected-machine construction.
 - Next physics work, in dependency order:
 
   1. Establish complete effective selected resources, runtime overrides and
