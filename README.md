@@ -838,8 +838,10 @@ owner. Machine regressions use this assembly boundary; it does not construct
 the selected tank's bodies or Dynamics implementation.
 `engine_settings::EngineScalars` now reads mandatory projected engine scalars,
 including the original float32 RPM conversion order. Native instruction captures
-cover the three RPM stores. Loss-curve construction and engine-body assembly
-remain separate unfinished steps.
+cover the three RPM stores. `EngineSettings::read` adds the original loss-curve
+construction from `engineLoses` and produces the `MotorMode` consumed by the
+motor kernels; its abscissae are the reviewed mode-constructor constants, not
+configured RPM values. Engine-body assembly remains an unfinished step.
 `reconfigure_mode` validates replacement resources/runtime before publishing
 them together, retaining the lifecycle ground snapshot and query provider.
 

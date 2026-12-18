@@ -1230,9 +1230,28 @@ power and join ratio are mandatory separate scalar inputs.
 `tools/audit_native_engine_settings_0922.py` executes the three original RPM
 publication blocks with explicit float32 input words and a read-only image.
 The local corpus contains 408 publications, with eight cases retained in CI.
-This excludes Python dictionary conversion and the preceding state-dependent
-loss-curve construction. The scalar reader does not construct MotorMode or
-prove complete engine/body initialization.
+This excludes Python dictionary conversion.
+
+The reader first rebuilds the mode loss curve (`0xf7ed31..0xf7eda8`): tuple
+reader `0xf7e3e0` requires exactly two `engineLoses` items and narrows each to
+float32, `0xf78ae0` clears the curve, and `0xf789b0` appends
+`(mode+0, a)`, `(mode+0xc, b)` and `(mode+0xc * 3, b * 6)`, skipping a point
+whose squared distance from the stored tail is below the word at `0x14d6300`.
+Mode `+0` and `+0xc` are read before the same call overwrites them with the
+configured `smplMinRPM` and `engVelMax`. The image has one call of the reader
+(`0xf90d25`), and it passes the 0x50-byte mode object constructed inline at
+`0xf90ba0`, so both abscissae are the constructor immediates `0x42517084` and
+`0x43517084`, not configured values. `engine_settings::loss_curve` keeps the
+two abscissae explicit; `EngineSettings::read` supplies those constructor
+words and `motor_mode` joins power (`+0x4c`, copied from `+0x2c`), idle speed,
+inertia, the curve and the `0x174d678` argument minimum into `MotorMode`.
+The audit executes the original clear, comparisons and products for 206 loss
+curves (22 retained in CI), including explicit non-constructor mode words that
+reach the duplicate-point branch, and exports the three image words. The
+allocating vector append `0x8a2210` is replaced by a fixed-capacity store of
+the same eight bytes. The curve peak pair at `+0x10/+0x14` is not represented.
+This does not cover Python tuple conversion, the preceding `engineTorque`
+projection, or engine-body construction and mode selection.
 
 `tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
 with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the

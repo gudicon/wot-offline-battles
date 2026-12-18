@@ -13,6 +13,20 @@ pub struct PointCurve {
 }
 
 impl PointCurve {
+    /// 0xf789b0: skip a point whose squared distance from the stored tail is
+    /// below image word 0x322bcc77 at 0x14d6300; otherwise append in call order.
+    /// The native peak pair at +0x10/+0x14 is not represented here.
+    pub fn append(&mut self, point: [f32; 2]) {
+        if let Some(last) = self.points.last() {
+            let dx = point[0] - last[0];
+            let dy = point[1] - last[1];
+            if f32::from_bits(0x322bcc77) > (dx * dx) + (dy * dy) {
+                return;
+            }
+        }
+        self.points.push(point);
+    }
+
     /// 0xf78b50: first/last endpoint clamping and float32 interpolation.
     pub fn sample(&self, value: f32) -> Result<f32, Error> {
         if !value.is_finite() || !self.points.iter().flatten().all(|v| v.is_finite()) {
