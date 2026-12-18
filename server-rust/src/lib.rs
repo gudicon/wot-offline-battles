@@ -3,6 +3,7 @@ pub mod assets;
 pub mod body;
 pub mod chassis;
 pub mod collision;
+pub mod core_mass;
 pub mod drive_control;
 pub mod drive_frame;
 pub mod engine_settings;

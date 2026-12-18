@@ -578,12 +578,14 @@ cargo test --manifest-path server-rust/Cargo.toml --test orientation_corpus --te
 cargo test --manifest-path server-rust/Cargo.toml --release --test orientation_corpus --test frame_corpus -- --ignored
 ```
 
-The Engine mode-application audit uses the same helper:
+The Engine and core mode-application audits use the same helper:
 
 ```powershell
 python -B tools/audit_native_engine_reset_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/engine-reset-references.json
 $env:WOT_0922_ENGINE_RESET_CORPUS = (Resolve-Path server-rust/target/engine-reset-references.json).Path
-cargo test --manifest-path server-rust/Cargo.toml --test engine_reset_corpus -- --ignored
+python -B tools/audit_native_core_mass_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/core-mass-references.json
+$env:WOT_0922_CORE_MASS_CORPUS = (Resolve-Path server-rust/target/core-mass-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --test engine_reset_corpus --test core_mass_corpus -- --ignored
 ```
 
 The 2,051 primitive and 518 frame cases compare exact float32 bits. Hardware
@@ -850,8 +852,10 @@ cover the three RPM stores. `EngineSettings::read` adds the original loss-curve
 construction from `engineLoses` and produces the `MotorMode` consumed by the
 motor kernels; its abscissae are the reviewed mode-constructor constants, not
 configured RPM values. `MotorState::apply_mode` applies a mode to the motor
-body with the reviewed D3DX scaling-inverse profile. Engine construction and
-mode selection remain unfinished steps.
+body with the reviewed D3DX scaling-inverse profile, and `core_mass::CoreMass`
+derives the core body mass and inverse inertia from the selected mode fields.
+Engine construction, mode selection and joining these values into a
+constructed machine remain unfinished steps.
 `reconfigure_mode` validates replacement resources/runtime before publishing
 them together, retaining the lifecycle ground snapshot and query provider.
 

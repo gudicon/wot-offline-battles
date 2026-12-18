@@ -29,10 +29,11 @@ MODE = HEAP + 0x3100
 
 
 class NativeReset(NativeFrame):
-    def __init__(self, client, oracle):
+    def __init__(self, client, oracle, extra_ranges=()):
         executable = client / 'WorldOfTanks.exe'
         super().__init__(executable, oracle,
-                         [RESET, SET_SPEED, (SCALING, SCALING + 6), (INVERSE, INVERSE + 6)])
+                         [RESET, SET_SPEED, (SCALING, SCALING + 6), (INVERSE, INVERSE + 6),
+                          *extra_ranges])
         import pefile
         import unicorn
         image = pefile.PE(str(executable))

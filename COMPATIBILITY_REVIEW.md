@@ -1274,6 +1274,21 @@ match bit for bit on the reviewed host. The transposed basis is an explicit
 audit input, and mode selection, engine construction and the stock game's own
 D3DX load remain outside this evidence.
 
+The same Vehicle mode application `0xf84370` (one direct call at `0xf8b8a3`
+and one `.rdata` slot) first sets the core body. Mass is
+`(1-chassisMassFraction)*fullMass` from selected chassis mode `+0x68` and
+vehicle mode `+4`, and inverse mass is an ordinary float32 division. Reader
+`0xf846c0` stores `hullInertiaFactors` at vehicle mode `+8..+0x10` and
+`hullSize` at `+0x14..+0x1c`. Each inertia axis is the sum of the other two
+squared extents, times its factor, times the hull mass, times the word
+`0x3daaaaab` at `0x150ea34`, in that order; the three values go through the
+same scaling and inverse pair. `core_mass::CoreMass::read` reproduces this
+with explicit narrowed inputs and rejects a zero mass or inertia.
+`tools/audit_native_core_mass_0922.py` executes `0xf8438a..0xf844e0` for 256
+cases with the reviewed D3DX bridge; mass, local and world tensors match bit
+for bit on the reviewed host. The leading virtual call, the later chassis
+call and the callback registrations of that function are not covered.
+
 `tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
 with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
 initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry
