@@ -415,9 +415,14 @@ temporary output and diff it before replacing tracked catalogs.
      scales `dirtSideVelocity`/`dirtCumulationRate` by `KMH_TO_MS`. The six
      fields `dirtCumulationRate`, `dirtReleaseRate`, `dirtSideVelocity`,
      `maxDirt`, `sideFriction` and `fwdFriction` are required by that parser
-     and absent from every installed client resource: they are server-only.
-     Their source is a product decision to confirm with the user, not
-     something further client inspection can recover.
+     and absent from every installed client resource: they are server-only,
+     as are the whole soft and firm records (the client ships only
+     `medium/rollingFriction` for six materials). On 2026-12-19 the user
+     selected an explicit development model for exactly this gap:
+     `development_grounds` with `server-rust/development-ground-model.json`.
+     Use only that labelled resource, keep the client medium rolling friction
+     unchanged, and never describe its values as retail. Changing its numbers
+     or extending the model to other missing data needs the user's approval.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing

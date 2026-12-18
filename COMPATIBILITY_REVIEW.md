@@ -1377,6 +1377,32 @@ fields have no producer in the installed client: the stock XML holds only
 `rollingFriction`, the full parser fails on it, and
 `g_defaultTankXPhysicsCfg` has no `grounds`. They are server-only data, and
 choosing values for them is a product decision rather than a porting step.
+
+`tools/audit_ground_resource_shape_0922.py` reports what the client does ship.
+All 1,015 installed detailed chassis have one shape: six materials (`ground`,
+`metal`, `sand`, `snow`, `stone`, `wood`), each holding only
+`medium/rollingFriction`. There is no `soft` section, which
+`updatePhysicsCfg` requires, and no `firm` record, so the gap is the six
+fields of every record plus the whole soft and firm records. Within a chassis
+all six materials carry the same value. Its ratio to the same chassis's
+classic medium `terrainResistance` is 0.0805 for 926 chassis, about 0.1006 for
+69, and one of 14 other values for the remaining 20.
+
+On 2026-12-19 the user selected an explicit development model for this gap.
+`development_grounds::DevelopmentGrounds` reads a separate approved resource
+(`server-rust/development-ground-model.json`) holding the six missing fields
+per firmness, and builds a chassis `grounds` section from genuine client
+inputs: the client medium `rollingFriction` is kept unchanged, and firm and
+soft rolling friction keep the chassis's classic `terrainResistance` ratio to
+medium. That ratio rule is an inference from the catalogue relation above, not
+a reviewed producer. The section then goes through `parse_grounds`, a port of
+the original `_parseSectionList`/`_xphysicsParseGround` pair including its
+three defaults and `KMH_TO_MS` scaling, and through the existing
+`update_config` and `GroundTable::read`. The model rejects an empty approval
+record, materials that disagree and a zero medium resistance. Its friction
+values are development tuning: they are not retail data, were not measured on
+a client, and the four dirt fields are zero because no implemented kernel
+consumes them and their native consumer is untraced.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among
