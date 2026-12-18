@@ -119,6 +119,23 @@ impl DevelopmentGrounds {
     }
 }
 
+/// Parsed `grounds` for one installed chassis selection: the catalogue's
+/// client medium rolling friction and classic terrain resistance, joined to
+/// the development model and read by the original parser. Catalogue errors
+/// keep their own codes; a rejected join is reported separately.
+pub fn selected_grounds(
+    catalogue: &crate::vehicle::Catalogue,
+    selection: &crate::vehicle::Selection,
+    model: &DevelopmentGrounds,
+) -> Result<Value, &'static str> {
+    let client = catalogue.resolve_client_physics(selection)?;
+    let drive = catalogue.resolve(selection)?;
+    model
+        .section(&client.ground_rolling_friction, drive.terrain_resistance)
+        .and_then(|section| parse_grounds(&section))
+        .map_err(|_| "development_grounds_rejected")
+}
+
 /// `_xphysicsParseGround` (items/vehicles.py lines 4345-4362). A section with
 /// a `medium` child is a list of nested grounds. A leaf requires seven floats,
 /// multiplies `dirtSideVelocity` and `dirtCumulationRate` by `KMH_TO_MS` in

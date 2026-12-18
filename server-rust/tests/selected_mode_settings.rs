@@ -122,3 +122,147 @@ fn configured_modes_supply_engine_drive_and_core_settings() {
         assert_eq!(CoreMass::from_mode(&short), Err(Error::MissingMaterial));
     }
 }
+
+/// Installed MS-1 client resources, joined to the explicit development ground
+/// model, pass the original configuration assembly and every settings reader.
+/// The hull-aiming descriptor comes from another fixture and is not MS-1 data;
+/// none of the settings checked here depend on it. The complete shared
+/// configuration is the locally baked `physics.json`, not a repository fixture.
+#[test]
+#[ignore = "requires WOT_0922_PHYSICS_CORPUS with the baked physics.json"]
+fn stock_ms1_client_resources_assemble_complete_machine_settings() {
+    use wot_offline_server::{
+        development_grounds::{DevelopmentGrounds, selected_grounds},
+        material_kinds::EFFECT_MATERIALS,
+        material_settings::ChassisMaterials,
+        vehicle::{Catalogue, Selection, TurretSelection},
+        vehicle_modes::{self, DescriptorGeometry, ModeDescriptor, SelectedModules},
+    };
+    #[derive(Deserialize)]
+    struct GeometryCase {
+        geometry: DescriptorGeometry,
+    }
+    #[derive(Deserialize)]
+    struct GeometryReferences {
+        cases: Vec<GeometryCase>,
+    }
+
+    let catalogue =
+        Catalogue::read(include_bytes!("fixtures/bare-vehicles.json").as_slice()).unwrap();
+    let selection = Selection {
+        vehicle: "ussr:R11_MS-1".into(),
+        chassis: "T-18Bis".into(),
+        engine: "GAZ-M1".into(),
+        fuel_tank: "Small".into(),
+        radio: "_71-TK-1".into(),
+        turrets: vec![TurretSelection {
+            turret: "T-18_mod".into(),
+            gun: "_37mm_Gochkins".into(),
+        }],
+    };
+    let model =
+        DevelopmentGrounds::read(include_bytes!("../development-ground-model.json")).unwrap();
+    let client = catalogue.resolve_client_physics(&selection).unwrap();
+    let drive = catalogue.resolve(&selection).unwrap();
+    // The flat shape `_readXPhysicsClient` returns, with complete grounds.
+    let base = serde_json::json!({
+        "engines": {"GAZ-M1": {"smplEnginePower": client.smpl_engine_power}},
+        "chassis": {"T-18Bis": {
+            "grounds": selected_grounds(&catalogue, &selection, &model).unwrap()}}
+    });
+    let material_map: Value = EFFECT_MATERIALS
+        .iter()
+        .enumerate()
+        .map(|(index, name)| ((*name).to_string(), Value::from(index)))
+        .collect::<serde_json::Map<String, Value>>()
+        .into();
+    let root = std::path::PathBuf::from(
+        std::env::var_os("WOT_0922_PHYSICS_CORPUS").expect("set WOT_0922_PHYSICS_CORPUS"),
+    );
+    let physics: Value =
+        serde_json::from_reader(std::fs::File::open(root.join("physics.json")).unwrap()).unwrap();
+    assert_eq!(physics["default_tank"].as_object().unwrap().len(), 43);
+    let assembled = vehicle_modes::assemble_configuration(
+        &physics["default_tank"],
+        &base,
+        &SelectedModules {
+            base: &base,
+            detailed: &base,
+            engine: "GAZ-M1",
+            chassis: "T-18Bis",
+        },
+        None,
+        false,
+        &material_map,
+    )
+    .unwrap();
+
+    let geometry: GeometryReferences = serde_json::from_slice(include_bytes!(
+        "fixtures/ms1-loader-geometry-reference.json"
+    ))
+    .unwrap();
+    let modes: Value =
+        serde_json::from_slice(include_bytes!("fixtures/vehicle-modes-golden.json")).unwrap();
+    let descriptor = ModeDescriptor {
+        vehicle_name: selection.vehicle.clone(),
+        weight_kg: drive.mass_kg,
+        has_siege_mode: false,
+        hull_aiming: modes["modes"][0]["input"]["descriptor"]["hull_aiming"].clone(),
+    };
+    let configured = vehicle_modes::configure_modes_from_bounds(
+        &assembled.configuration,
+        &descriptor,
+        &geometry.cases[0].geometry,
+        1.,
+    )
+    .unwrap();
+    let mode = &configured["modes"]["normal"];
+
+    let engine = EngineSettings::read(&mode["engine"]).unwrap();
+    assert_eq!(engine.losses.points.len(), 3);
+    assert!(engine.scalars.power > 0.);
+    let drive_mode = drive_control::Mode::read(mode, &engine.scalars).unwrap();
+    assert!(drive_mode.wheel_radius > 0.);
+    let core = CoreMass::from_mode(mode).unwrap();
+    // 4.759 t with the shared default chassis mass fraction.
+    let fraction = mode["chassis"]["chassisMassFraction"].as_f64().unwrap() as f32;
+    assert_eq!(core.mass, (1. - fraction) * 4.759_f32);
+
+    let materials = ChassisMaterials::read(&mode["chassis"], 6).unwrap();
+    let grounds = &mode["chassis"]["grounds"];
+    assert_eq!(grounds.as_object().unwrap().len(), 6);
+    for group in 0..6 {
+        let medium = &grounds[group.to_string()]["medium"];
+        assert_eq!(
+            medium["rollingFriction"],
+            client.ground_rolling_friction["ground"]
+        );
+        assert_eq!(
+            medium["sideFriction"],
+            f64::from(model.medium.side_friction)
+        );
+    }
+    drop(materials);
+
+    // Without the development model the same client data cannot assemble.
+    let client_only = serde_json::json!({
+        "engines": base["engines"],
+        "chassis": {"T-18Bis": {"grounds": client.ground_rolling_friction}}
+    });
+    assert!(
+        vehicle_modes::assemble_configuration(
+            &physics["default_tank"],
+            &client_only,
+            &SelectedModules {
+                base: &client_only,
+                detailed: &client_only,
+                engine: "GAZ-M1",
+                chassis: "T-18Bis"
+            },
+            None,
+            false,
+            &material_map,
+        )
+        .is_err()
+    );
+}

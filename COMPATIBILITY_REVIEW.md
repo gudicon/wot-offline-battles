@@ -1403,6 +1403,21 @@ record, materials that disagree and a zero medium resistance. Its friction
 values are development tuning: they are not retail data, were not measured on
 a client, and the four dirt fields are zero because no implemented kernel
 consumes them and their native consumer is untraced.
+
+`development_grounds::selected_grounds` performs that join for one installed
+selection from the vehicle catalogue. The other detailed chassis and engine
+fields need no model: `_readXPhysicsClient` returns only `smplEnginePower` and
+`grounds`, and `updatePhysicsCfg` shallow-updates the shared
+`g_defaultTankXPhysicsCfg` copy with them, so the shared values are what the
+original code itself uses for client data. An ignored test with the locally
+baked 43-section `physics.json` assembles installed MS-1 this way: catalogue
+resources and development grounds enter `assemble_configuration`, the
+reviewed loader bounds enter `configure_modes_from_bounds`, and the normal
+mode then satisfies `EngineSettings::read`, `drive_control::Mode::read`,
+`CoreMass::from_mode` and `ChassisMaterials::read` with six ground groups.
+The same client data without the model is rejected. Its hull-aiming
+descriptor is borrowed from another fixture, and the test proves settings
+assembly only: no body is constructed and nothing is simulated.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among

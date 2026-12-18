@@ -94,6 +94,38 @@ mod tests {
     }
 
     #[test]
+    fn selected_chassis_joins_the_development_ground_model() {
+        use crate::development_grounds::{DevelopmentGrounds, selected_grounds};
+        let model =
+            DevelopmentGrounds::read(include_bytes!("../development-ground-model.json")).unwrap();
+        let catalogue = load(&fixture()).unwrap();
+        let grounds = selected_grounds(&catalogue, &selection(), &model).unwrap();
+        // Client medium value unchanged; firm and soft follow terrainResistance.
+        let medium = 0.0966000035405159_f64;
+        assert_eq!(grounds["sand"]["medium"]["rollingFriction"], medium);
+        let ratio = |value: f64| f64::from((medium * (value / 1.2000000476837158)) as f32);
+        assert_eq!(grounds["ground"]["firm"]["rollingFriction"], ratio(1.));
+        assert_eq!(
+            grounds["soft"]["rollingFriction"],
+            ratio(2.0999999046325684)
+        );
+
+        let mut value = fixture();
+        value["vehicles"]["ussr:R11_MS-1"]["data"]["client_physics"]["chassis"]["T-18Bis"]["sand"] =
+            serde_json::json!(0.2);
+        assert_eq!(
+            selected_grounds(&load(&value).unwrap(), &selection(), &model).unwrap_err(),
+            "development_grounds_rejected"
+        );
+        let mut selected = selection();
+        selected.vehicle = "ussr:Missing".into();
+        assert_eq!(
+            selected_grounds(&catalogue, &selected, &model).unwrap_err(),
+            "vehicle_data_unavailable"
+        );
+    }
+
+    #[test]
     fn selected_client_projection_keeps_original_units_and_material_names() {
         let catalogue = load(&fixture()).unwrap();
         let projection = catalogue.resolve_client_physics(&selection()).unwrap();

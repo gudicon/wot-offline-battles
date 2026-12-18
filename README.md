@@ -858,7 +858,15 @@ The installed client lacks most ground-record fields, so
 `development_grounds` joins the client's medium `rollingFriction` and classic
 `terrainResistance` to an explicit development model in
 `server-rust/development-ground-model.json`. Those friction values are
-development tuning, not retail data.
+development tuning, not retail data. With the locally baked `physics.json`
+the installed MS-1 resources assemble into complete engine, drive, core and
+chassis-material settings:
+
+```powershell
+$env:WOT_0922_PHYSICS_CORPUS = (Resolve-Path server-rust/target).Path
+cargo test --manifest-path server-rust/Cargo.toml --test selected_mode_settings -- --ignored
+```
+
 `drive_control::Mode::read` and `CoreMass::from_mode` take the same values
 from a configured mode dictionary. Engine construction, mode selection and
 joining these settings into a constructed machine remain unfinished steps.

@@ -423,6 +423,12 @@ temporary output and diff it before replacing tracked catalogs.
      Use only that labelled resource, keep the client medium rolling friction
      unchanged, and never describe its values as retail. Changing its numbers
      or extending the model to other missing data needs the user's approval.
+     Other detailed chassis/engine fields need no model: the original
+     `updatePhysicsCfg` overlays client data on the shared default dictionary.
+     Installed MS-1 now assembles complete engine, drive, core and
+     chassis-material settings (`tests/selected_mode_settings.rs`, ignored,
+     needs the baked `physics.json`). Its hull-aiming descriptor is still
+     borrowed; the four wheel-resistance runtime globals remain unresolved.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing
