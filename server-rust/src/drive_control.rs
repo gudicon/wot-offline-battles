@@ -29,7 +29,7 @@ pub struct State {
     pub release_timers: [f32; 2],
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 pub struct Mode {
     pub engine_ratio: f32,
     pub idle_target_speed: f32,

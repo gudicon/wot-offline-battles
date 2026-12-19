@@ -1418,6 +1418,14 @@ mode then satisfies `EngineSettings::read`, `drive_control::Mode::read`,
 The same client data without the model is rejected. Its hull-aiming
 descriptor is borrowed from another fixture, and the test proves settings
 assembly only: no body is constructed and nothing is simulated.
+`selected_mode::SelectedMode` now joins the engine, drive, core-mass and
+material readers at one reusable boundary. Runtime overrides, retained ground,
+category factors and the query provider remain explicit inputs. Reconfiguration
+publishes the complete candidate only after every reader succeeds, preserving
+the retained ground and query state. Focused tests cover late material failure,
+successful replacement and missing effective runtime overrides. This is settings
+ownership only; body/motor application and a concrete Dynamics owner remain
+unimplemented.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among

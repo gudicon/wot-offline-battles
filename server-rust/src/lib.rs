@@ -22,6 +22,7 @@ pub mod physics;
 pub mod physics_runtime;
 pub mod projectile;
 pub mod room;
+pub mod selected_mode;
 pub mod simulation;
 pub mod slip;
 pub mod slope_resistance;

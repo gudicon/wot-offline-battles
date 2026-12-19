@@ -237,6 +237,10 @@ temporary output and diff it before replacing tracked catalogs.
   ground data, so exporting the same narrow dictionary again cannot provide
   the missing ten-field records. Missing effective data must stay an explicit
   assembly error. Keep native constructor state separate from configured data.
+  `selected_mode::SelectedMode` joins engine/drive/core/material settings and
+  replaces them transactionally while retaining ground/query state. Reuse it
+  for selected-machine construction; it does not apply body/motor modes or
+  supply a concrete Dynamics owner.
   Use `cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests`
   for the composed regression entry point; full validation commands and native
   audit boundaries are documented in README.md and COMPATIBILITY_REVIEW.md.
