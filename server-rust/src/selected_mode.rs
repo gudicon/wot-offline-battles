@@ -1,4 +1,4 @@
-//! Settings and the reviewed core/motor body block for one configured mode.
+//! Selected settings, the core/motor mode block and wheel mass/tensor creation.
 //! Runtime overrides and retained ground are explicit lifecycle inputs.
 use crate::{
     body::lifecycle::RigidBody,
@@ -10,6 +10,7 @@ use crate::{
     orientation::{FrameState, Mat3, scaling_inverse},
     physics_runtime::RuntimeParameters,
     solver,
+    wheel_mass::WheelMass,
 };
 use serde_json::Value;
 
@@ -18,9 +19,11 @@ pub enum Error {
     Engine(solver::Error),
     Drive(solver::Error),
     Core(solver::Error),
+    Wheels(solver::Error),
     Materials(AssemblyError),
     CoreBody(solver::Error),
     MotorBody(solver::Error),
+    WheelBody { wheel: usize, error: solver::Error },
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -70,10 +73,30 @@ pub struct SelectedMode<Q> {
     pub engine: EngineSettings,
     pub drive: drive_control::Mode,
     pub core: CoreMass,
+    pub wheel: WheelMass,
     pub materials: SelectedMaterials<Q>,
 }
 
 impl<Q> SelectedMode<Q> {
+    /// Ten native wheel bodies with selected mass/tensors and explicit motion.
+    /// The caller owns pose production and pair/side ordering; no placement,
+    /// contact, cache, spring or chassis lifecycle state is fabricated here.
+    pub fn construct_wheels(
+        &self,
+        motions: [BodyMotion; crate::machine::WHEEL_COUNT],
+    ) -> Result<[RigidBody; crate::machine::WHEEL_COUNT], Error> {
+        let wheels = motions
+            .into_iter()
+            .enumerate()
+            .map(|(wheel, motion)| {
+                motion
+                    .build(self.wheel.inverse_mass, self.wheel.local_inverse_inertia)
+                    .map_err(|error| Error::WheelBody { wheel, error })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(wheels.try_into().expect("one body per input wheel"))
+    }
+
     /// Construct from explicit motion and motor state using selected tensors.
     /// Motor mode application owns the enabled/disabled speed/history behavior.
     pub fn construct_core_and_motor(
@@ -138,6 +161,7 @@ impl<Q> SelectedMode<Q> {
         let engine = EngineSettings::read(&mode["engine"]).map_err(Error::Engine)?;
         let drive = drive_control::Mode::read(mode, &engine.scalars).map_err(Error::Drive)?;
         let core = CoreMass::from_mode(mode).map_err(Error::Core)?;
+        let wheel = WheelMass::from_mode(mode).map_err(Error::Wheels)?;
         let materials = SelectedMaterials::from_configured_mode(
             mode,
             runtime,
@@ -150,6 +174,7 @@ impl<Q> SelectedMode<Q> {
             engine,
             drive,
             core,
+            wheel,
             materials,
         })
     }

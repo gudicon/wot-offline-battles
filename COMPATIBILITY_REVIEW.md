@@ -1289,6 +1289,32 @@ cases with the reviewed D3DX bridge; mass, local and world tensors match bit
 for bit on the reviewed host. The leading virtual call, the later chassis
 call and the callback registrations of that function are not covered.
 
+Wheel mass/tensor production now has its own selected-mode boundary.
+`wheel_mass::WheelMass::from_mode` reads the independently narrowed
+`chassisMass`, `wheelRadius`, `wheelInertiaFactor` and
+`wheelFwdInertiaFactor` from chassis offsets `+0x64/+0x60/+0xa4/+0xa8`.
+Setup `0xf8802e..0xf8805e` divides chassis mass by ten; the vector insertion
+at `0xf866f0` dereferences the two factor arguments in order before calling
+wheel constructor `0xf7f280`. Its `0xf7f6e9..0xf7f7a4` block stores mass and
+ordinary float32 inverse mass, then forms
+`Ix=(((mass*wheelFwdInertiaFactor)*radius)*radius)*0.5` and
+`Iy=Iz=(((mass*wheelInertiaFactor)*radius)*radius)*0.25`. The two D3DX calls
+produce the local inverse tensor; two `0xf705c0` products refresh world
+inertia. Rust retains this product order and the existing scaling-inverse
+profile, rather than squaring radius first or reconstructing chassis mass
+from already narrowed vehicle fields.
+`tools/audit_native_wheel_mass_0922.py` checks reader/argument anchors and
+executes both original arithmetic blocks with the reviewed D3DX bridge.
+All 256 mass/local/world tensor cases match exact bits on the reviewed host.
+Ordinary tests retain 18 captures, with a small relative/absolute tensor
+tolerance for cross-host reciprocal rounding; the full opt-in corpus remains
+an exact-bit same-host check. Missing, nonfinite and degenerate fields fail
+without substituting a mass or tensor.
+`SelectedMode` owns this reader and constructs ten wheel bodies from explicit
+`BodyMotion` inputs. A failure reports its wheel index and returns no partial
+array. This supplies body mass/tensors only: native pose/mount production,
+spring settings, caches, chassis mode lifecycle and Dynamics remain open.
+
 The Tank planner's mode inputs have three native owners, already fixed by the
 field offsets of the drive-control audit. Engine mode supplies `+0x28`
 `smplEngJoinRatio`, `+4` `idleRPM` speed, `+0x1c` `idleChoker`, `+0x20`
@@ -1441,7 +1467,7 @@ cases through selected-body construction, checking mass, local/world tensors,
 motor compensation, angular speed and history by exact bits on the reviewed
 host. It reuses the two independent audited blocks; it does not execute the
 complete Vehicle mode function. The leading virtual call, later chassis setup,
-wheel construction, concrete Dynamics owner and complete machine remain open.
+wheel pose/mount production, concrete Dynamics owner and complete machine remain open.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among

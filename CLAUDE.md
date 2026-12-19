@@ -245,6 +245,12 @@ temporary output and diff it before replacing tracked catalogs.
   native vehicle constructor, wheels/chassis setup or concrete Dynamics.
   The selected-body corpus test replays both same-host core-mass and engine
   reset corpora through this boundary.
+  `wheel_mass::WheelMass` now reads independently narrowed chassis mass,
+  radius and both inertia factors. `SelectedMode::construct_wheels` creates ten
+  bodies from explicit motion inputs; it does not derive mounts/poses, spring
+  settings, caches or chassis lifecycle. The wheel mass/tensor native audit
+  covers the setup division and constructor tensor block. Reuse these bodies
+  while tracing the remaining chassis setup rather than rebuilding their math.
   Use `cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests`
   for the composed regression entry point; full validation commands and native
   audit boundaries are documented in README.md and COMPATIBILITY_REVIEW.md.

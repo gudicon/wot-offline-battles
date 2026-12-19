@@ -37,6 +37,7 @@ pub mod vehicle;
 pub mod vehicle_geometry;
 pub mod vehicle_modes;
 pub mod wheel_joint;
+pub mod wheel_mass;
 pub mod wheel_resistance;
 
 pub const PROTOCOL_VERSION: u32 = 6;

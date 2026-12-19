@@ -227,6 +227,9 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
     // 4.759 t with the shared default chassis mass fraction.
     let fraction = mode["chassis"]["chassisMassFraction"].as_f64().unwrap() as f32;
     assert_eq!(core.mass, (1. - fraction) * 4.759_f32);
+    let wheel = wot_offline_server::wheel_mass::WheelMass::from_mode(mode).unwrap();
+    assert_eq!(wheel.mass, narrowed(&mode["chassis"], "chassisMass") / 10.);
+    assert!(wheel.inverse_mass > 0.);
 
     let materials = ChassisMaterials::read(&mode["chassis"], 6).unwrap();
     let grounds = &mode["chassis"]["grounds"];

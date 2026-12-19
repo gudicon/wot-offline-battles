@@ -117,6 +117,54 @@ fn selected_body_creation_applies_mass_and_motor_reset_with_explicit_motion() {
 }
 
 #[test]
+fn selected_wheel_construction_uses_all_explicit_motions_and_contains_late_failure() {
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    let seeds = std::array::from_fn(|index| {
+        let mut seed = motion(index % 2 == 0);
+        seed.center[0] += index as f32;
+        seed.angular_velocity[0] += index as f32;
+        seed
+    });
+    let wheels = selected.construct_wheels(seeds.clone()).unwrap();
+    assert_eq!(wheels.len(), wot_offline_server::machine::WHEEL_COUNT);
+    for (index, (wheel, seed)) in wheels.iter().zip(&seeds).enumerate() {
+        assert_eq!(wheel.inverse_mass, selected.wheel.inverse_mass);
+        assert_eq!(
+            wheel.frame.local_inverse_inertia,
+            selected.wheel.local_inverse_inertia
+        );
+        assert_eq!(wheel.frame.center, seed.center);
+        assert_eq!(wheel.frame.basis, seed.basis);
+        assert_eq!(wheel.linear_velocity, seed.linear_velocity);
+        assert_eq!(wheel.angular_velocity, seed.angular_velocity);
+        assert_eq!(wheel.frame.normalization_count, seed.normalization_count);
+        assert_eq!(wheel.history().is_some(), index % 2 == 0);
+        assert_eq!(wheel.last_dt(), None);
+        if let Some(history) = wheel.history() {
+            for snapshot in history.entries() {
+                assert_eq!(snapshot.center, seed.center);
+                assert_eq!(snapshot.angular_velocity, seed.angular_velocity);
+            }
+        }
+    }
+    let mut invalid = seeds.clone();
+    invalid[9].center[0] = f32::INFINITY;
+    assert!(matches!(
+        selected.construct_wheels(invalid),
+        Err(Error::WheelBody { wheel: 9, .. })
+    ));
+    assert_eq!(selected.construct_wheels(seeds).unwrap(), wheels);
+}
+
+#[test]
 fn body_reconfiguration_rolls_back_late_motor_failure_then_preserves_motion_history() {
     let (mode, runtime) = inputs();
     let mut selected = SelectedMode::read(
@@ -234,6 +282,7 @@ fn rejected_mode_change_preserves_every_settings_owner() {
     let engine = selected.engine.clone();
     let drive = selected.drive;
     let core = selected.core;
+    let wheel = selected.wheel;
     let ground = selected.materials.ground;
     let mut changed = mode.clone();
     changed["engine"]["smplEnginePower"] = json!(123.);
@@ -248,6 +297,7 @@ fn rejected_mode_change_preserves_every_settings_owner() {
     assert_eq!(selected.engine, engine);
     assert_eq!(selected.drive, drive);
     assert_eq!(selected.core, core);
+    assert_eq!(selected.wheel, wheel);
     assert_eq!(selected.materials.runtime, runtime);
     assert_eq!(selected.materials.ground, ground);
     assert_eq!(selected.materials.category_factors, [1., 2., 3.]);
@@ -268,6 +318,7 @@ fn incomplete_mode_reports_the_failing_reader() {
         (Some("engine"), "engineLoses", "engine"),
         (Some("chassis"), "brake", "drive"),
         (None, "hullSize", "core"),
+        (Some("chassis"), "wheelInertiaFactor", "wheels"),
         (Some("chassis"), "grounds", "materials"),
     ] {
         let mut missing = mode.clone();
@@ -290,6 +341,7 @@ fn incomplete_mode_reports_the_failing_reader() {
                 ("engine", Error::Engine(_))
                     | ("drive", Error::Drive(_))
                     | ("core", Error::Core(_))
+                    | ("wheels", Error::Wheels(_))
                     | ("materials", Error::Materials(_))
             ),
             "{key}"

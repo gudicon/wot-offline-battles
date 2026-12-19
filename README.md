@@ -578,14 +578,16 @@ cargo test --manifest-path server-rust/Cargo.toml --test orientation_corpus --te
 cargo test --manifest-path server-rust/Cargo.toml --release --test orientation_corpus --test frame_corpus -- --ignored
 ```
 
-The Engine and core mode-application audits use the same helper:
+The Engine, core and wheel mass/tensor audits use the same helper:
 
 ```powershell
 python -B tools/audit_native_engine_reset_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/engine-reset-references.json
 $env:WOT_0922_ENGINE_RESET_CORPUS = (Resolve-Path server-rust/target/engine-reset-references.json).Path
 python -B tools/audit_native_core_mass_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/core-mass-references.json
 $env:WOT_0922_CORE_MASS_CORPUS = (Resolve-Path server-rust/target/core-mass-references.json).Path
-cargo test --manifest-path server-rust/Cargo.toml --test engine_reset_corpus --test core_mass_corpus -- --ignored
+python -B tools/audit_native_wheel_mass_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/wheel-mass-references.json
+$env:WOT_0922_WHEEL_MASS_CORPUS = (Resolve-Path server-rust/target/wheel-mass-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test engine_reset_corpus --test core_mass_corpus --test wheel_mass_corpus -- --ignored
 ```
 
 The 2,051 primitive and 518 frame cases compare exact float32 bits. Hardware
@@ -858,8 +860,12 @@ derives the core body mass and inverse inertia from the selected mode fields.
 Its `construct_core_and_motor` creates those two bodies from explicit motion
 and motor state, and `reconfigure_core_and_motor` applies settings and the
 reviewed core/motor mode block atomically. Failed motor application leaves
-both bodies and all settings unchanged. This does not construct the ten wheels
-or supply chassis application, the native vehicle constructor or Dynamics.
+both bodies and all settings unchanged. `wheel_mass::WheelMass` joins the
+separately narrowed chassis mass, radius and inertia factors to the native
+wheel mass/tensor block. `construct_wheels` creates all ten wheel bodies from
+explicit motion inputs, reporting the failing wheel without returning a partial
+array. Wheel pose/mount production, spring/settings assembly, chassis application,
+the native vehicle constructor and Dynamics remain unfinished.
 The opt-in `selected_body_construction_matches_native_corpora` test uses both
 `WOT_0922_CORE_MASS_CORPUS` and `WOT_0922_ENGINE_RESET_CORPUS` from the commands
 above; its exact-bit comparison retains their same-host D3DX profile boundary.
