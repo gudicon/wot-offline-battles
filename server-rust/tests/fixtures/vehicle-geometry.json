@@ -1,0 +1,15 @@
+{
+  "format":"wot-chassis-bsp-geometry-v1",
+  "client_build":"wot-0.9.22.0.1-cn-1513",
+  "vehicles":{
+    "ussr:R11_MS-1":{"status":"available","data":{
+      "hull":{"status":"available","data":{"model":"vehicles/russian/r11_ms-1/collision_client/hull.model","triangles":228,
+        "bounds":[[-0.8268781900405884,-0.5352429747581482,-1.4478554725646973],[0.8268782496452332,0.6370934247970581,1.6281498670578003]]}},
+      "chassis":{"T-18Bis":{"status":"available","data":{
+        "bsp":{"model":"vehicles/russian/r11_ms-1/collision_client/chassis.model","triangles":368,
+          "bounds":[[-0.8857351541519165,0.028047790750861168,-1.573473572731018],[0.8857351541519165,1.0383089780807495,1.894601821899414]]},
+        "hull_position":[0,0.9042040109634399,0]}}}
+    }},
+    "ussr:Missing":{"status":"unavailable","reason":"missing collision source"}
+  }
+}

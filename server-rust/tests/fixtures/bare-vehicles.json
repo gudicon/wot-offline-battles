@@ -1,0 +1,20 @@
+{
+  "format": "wot-bare-drive-prototype-v2",
+  "client_build": "wot-0.9.22.0.1-cn-1513",
+  "vehicles": {
+    "ussr:R11_MS-1": {
+      "status": "available",
+      "data": {
+        "client_physics":{"status":"available","engines":{"GAZ-M1":58.15045928955078},"chassis":{"T-18Bis":{"ground":0.0966000035405159,"metal":0.0966000035405159,"sand":0.0966000035405159,"snow":0.0966000035405159,"stone":0.0966000035405159,"wood":0.0966000035405159}}},
+        "hull_mass_kg": 2750.0,
+        "speed_m_s": [8.88896, 2.22224],
+        "chassis": [{"name":"T-18Bis","mass_kg":1200.0,"max_load_kg":6500.0,"rotation_rad_s":0.8377580409572782,"terrain_resistance":[1.0,1.2000000476837158,2.0999999046325684]}],
+        "engines": [{"name":"GAZ-M1","mass_kg":215.0,"power_w":40452.5}],
+        "fuel_tanks": [{"name":"Small","mass_kg":200.0}],
+        "radios": [{"name":"_71-TK-1","mass_kg":50.0}],
+        "turrets": [[{"name":"T-18_mod","mass_kg":240.0,"guns":[{"name":"_37mm_Gochkins","mass_kg":104.0},{"name":"_45mm_mod_1932","mass_kg":240.0}]}]]
+      }
+    },
+    "ussr:Missing": {"status":"unavailable","reason":"missing source definition"}
+  }
+}

@@ -1,0 +1,3925 @@
+{
+  "format": "wot-drive-control-v1",
+  "cases": [
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.682474115353225,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.3
+          ]
+        },
+        "input": {
+          "requested": 16,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": true,
+          "forward_speed": -0.5,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              2.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": false,
+          "power_factor": 0.0,
+          "total_torque": 36.86505174902211,
+          "losses": 0.3977666607534185
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 0,
+        "side_bits": [
+          [
+            1065353216,
+            1091567616,
+            1073741824
+          ],
+          [
+            1065353216,
+            1091567616,
+            1073741824
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          1050253722
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.0688227653922096,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.657144892181582,
+          "moving_pivot_choker": 0.7826229510596249,
+          "neutral_brake": 1.9233978396198892,
+          "moving_pivot_brake": 8.225256123592745,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.6422637236234285,
+          "wheel_radius": 0.779009759080062
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 1,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.6423481583287578,
+          "ground_value": 1.1262058007647167
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 40.71683696178502,
+          "losses": 1.9001071415746633
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1073099239
+          ],
+          [
+            0,
+            0,
+            1073099239
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.0778016677535673,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 2,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 34.43596296515166,
+          "losses": 0.3392244684192306
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            3213489512,
+            2139095039,
+            0
+          ],
+          [
+            3213489512,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.7664443010766604,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.35788835971037847,
+          "moving_pivot_choker": 0.47616610035878293,
+          "neutral_brake": 4.822571817910794,
+          "moving_pivot_brake": 4.171747157112807,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.9443465703945995,
+          "wheel_radius": 0.5415724726828636
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 3,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.8760463298248997,
+          "ground_value": 0.6271244247954245
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 55.77321560867685,
+          "losses": 0.40817947482686845
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            3224440172,
+            2139095039,
+            0
+          ],
+          [
+            3224440172,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.3623773757158104,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 4,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 82.8666446887742,
+          "losses": 0.5233947256680591
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.1757982131261855,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.2427388509603177,
+          "moving_pivot_choker": 0.6503742682963791,
+          "neutral_brake": 1.4755406259774846,
+          "moving_pivot_brake": 9.81259479239757,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.8713433462061323,
+          "wheel_radius": 0.360394481068699
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.3
+          ]
+        },
+        "input": {
+          "requested": 5,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.8548212939334072,
+          "ground_value": 1.0211352685361985
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 78.1325295765902,
+          "losses": 1.988293693891396
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1069342340
+          ],
+          [
+            0,
+            0,
+            1069342340
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          1050253722
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.9031525872323085,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 6,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 25.89312035698132,
+          "losses": 0.5578653407196762
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1061249279,
+        "side_bits": [
+          [
+            3224190004,
+            2139095039,
+            0
+          ],
+          [
+            3225013569,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.1893717777794517,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.23869777177416476,
+          "moving_pivot_choker": 0.22073299211125402,
+          "neutral_brake": 2.7096554828749735,
+          "moving_pivot_brake": 0.34797070246779027,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.4559630851759032,
+          "wheel_radius": 0.7925649988796164
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 7,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.24706571001239416,
+          "ground_value": 1.5671593998388973
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 89.13946922279932,
+          "losses": 1.2387371356336734
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1048527499,
+        "side_bits": [
+          [
+            3191406756,
+            2139095039,
+            0
+          ],
+          [
+            3191990957,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.4263237762057943,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 8,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 17.613629102697608,
+          "losses": 2.097969789827602
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.8240382484537738,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.11919316830869423,
+          "moving_pivot_choker": 0.4661304067449833,
+          "neutral_brake": 1.2521918995309689,
+          "moving_pivot_brake": 6.0381580589232176,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.0001763423326213,
+          "wheel_radius": 0.39812975855509847
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 9,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.7157627643653999,
+          "ground_value": 0.6094433736463724
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 72.20271150323171,
+          "losses": 1.8471483437257128
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1067468755
+          ],
+          [
+            0,
+            0,
+            1067468755
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.0510365692189176,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.3
+          ]
+        },
+        "input": {
+          "requested": 10,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 74.86625422671021,
+          "losses": 1.0888855086751072
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1061219916,
+        "side_bits": [
+          [
+            3213264990,
+            2139095039,
+            0
+          ],
+          [
+            3210584127,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          1050253722
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.6011770591919334,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.27847902022585924,
+          "moving_pivot_choker": 0.6074225276791185,
+          "neutral_brake": 4.88512048524365,
+          "moving_pivot_brake": 3.1206016869121997,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.3161253642262953,
+          "wheel_radius": 0.37844194483078414
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 11,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.8705255016571882,
+          "ground_value": 1.6620677065643226
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 24.324608731033273,
+          "losses": 2.367414361921698
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1051887879,
+        "side_bits": [
+          [
+            3223746991,
+            2139095039,
+            0
+          ],
+          [
+            3223546085,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.2514094684463952,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 12,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 32.87946263146327,
+          "losses": 2.8541212291915605
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.5074078079172897,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.7369831695651861,
+          "moving_pivot_choker": 0.6296669128393212,
+          "neutral_brake": 0.7770065446198982,
+          "moving_pivot_brake": 3.7400624462308727,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.1090512474260374,
+          "wheel_radius": 0.46642664758740715
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 13,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.35908390277553826,
+          "ground_value": 0.306673689649
+        },
+        "motor": {
+          "enabled": false,
+          "power_factor": 1.0,
+          "total_torque": 53.954110460616285,
+          "losses": 2.1176388354299567
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.1719499197372394,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 14,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 22.242155247008423,
+          "losses": 1.5765215378384354
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1061456204,
+        "side_bits": [
+          [
+            3221039302,
+            2139095039,
+            0
+          ],
+          [
+            3221946682,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.7703202136583478,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.924871024941432,
+          "moving_pivot_choker": 0.11921711691886629,
+          "neutral_brake": 3.3997428669940684,
+          "moving_pivot_brake": 5.396763041112424,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.7485604336143412,
+          "wheel_radius": 0.9264458973886149
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.3
+          ]
+        },
+        "input": {
+          "requested": 15,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.2823425287303361,
+          "ground_value": 1.0537040314246204
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 48.47475833588468,
+          "losses": 1.8268158650358652
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1064140262,
+        "side_bits": [
+          [
+            3219111555,
+            2139095039,
+            0
+          ],
+          [
+            3219298778,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          1050253722
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.0552566521849442,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.913271318421817,
+          "moving_pivot_choker": 0.5871505204899546,
+          "neutral_brake": 2.5533282440838763,
+          "moving_pivot_brake": 1.058661974207249,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.5457613972506463,
+          "wheel_radius": 0.9623253118924469
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 1,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.14300820555217442,
+          "ground_value": 1.0079622775130013
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 12.813121949634073,
+          "losses": 0.5138823272554842
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          1056964608,
+          0
+        ],
+        "disabled": true
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.4961836827444923,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.9501228130964844,
+          "moving_pivot_choker": 0.4138778479457853,
+          "neutral_brake": 3.420520466237458,
+          "moving_pivot_brake": 7.155573598187825,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.9312911332400495,
+          "wheel_radius": 0.653331607456521
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 3,
+          "core_mode": 1,
+          "vehicle_state": 1,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.5935592660430461,
+          "ground_value": 0.7206304837830544
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 49.01184085406804,
+          "losses": 0.7481922518630908
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.6141085387643361,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.27366440138927295,
+          "moving_pivot_choker": 0.19934301240224866,
+          "neutral_brake": 3.835342381852762,
+          "moving_pivot_brake": 8.09348967619423,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.4359652590937687,
+          "wheel_radius": 0.7522129383058369
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 7,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": true,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.37010702897632786,
+          "ground_value": 1.0278804387049396
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 95.7527861651859,
+          "losses": 1.2341391740711318
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 1041865114,
+        "side_bits": [
+          [
+            1065353216,
+            1091567616,
+            1073741824
+          ],
+          [
+            1065353216,
+            1091567616,
+            1073741824
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.158552460756714,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.9536519948722442,
+          "moving_pivot_choker": 0.6642598819819728,
+          "neutral_brake": 4.945545103182734,
+          "moving_pivot_brake": 4.94748652251709,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.37357863739422437,
+          "wheel_radius": 0.3077660888741225
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 13,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.369335598692753,
+          "ground_value": 1.7621984105723763
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 36.21315706399362,
+          "losses": 2.384327088827426
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1084113384
+          ],
+          [
+            0,
+            0,
+            1084113384
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.2938207641408837,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.12664530833300383,
+          "moving_pivot_choker": 0.623880460099386,
+          "neutral_brake": 0.39009613556433675,
+          "moving_pivot_brake": 4.307998835276735,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.455306897902827,
+          "wheel_radius": 0.20464453113240513
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 15,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              2.0,
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ],
+          "ground_factor": 1.00943329978011,
+          "ground_value": 0.4501934225092845
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 17.359915241600028,
+          "losses": 2.440258970941049
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            3213192579,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.528036651483751,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.6651211299627323,
+          "moving_pivot_choker": 0.4525564934754419,
+          "neutral_brake": 0.34798671679270754,
+          "moving_pivot_brake": 8.895960715807991,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.3568302428097048,
+          "wheel_radius": 0.8143225581672113
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 32,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.6120257482049981,
+          "ground_value": 0.9627317643653466
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 86.49441187018999,
+          "losses": 0.4043610287088101
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1022429778,
+        "side_bits": [
+          [
+            0,
+            0,
+            1051863889
+          ],
+          [
+            0,
+            0,
+            1051863889
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.852406491533739,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 6,
+          "core_mode": 2,
+          "vehicle_state": 2,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 35.81740937330916,
+          "losses": 0.4325769072983968
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            3214237896,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.611643209551259,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.4323446873121054,
+          "moving_pivot_choker": 0.14890976270911566,
+          "neutral_brake": 0.41094769138238063,
+          "moving_pivot_brake": 6.3213951955702665,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.5867568062414912,
+          "wheel_radius": 0.545759685073059
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 9,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.6916582538166661,
+          "ground_value": 1.055953401915123
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 0.001,
+          "total_torque": 59.86890777196093,
+          "losses": 0.4697510782553007
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            1053976508
+          ],
+          [
+            0,
+            0,
+            1053976508
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.5429289927050336,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.7947500365412543,
+          "moving_pivot_choker": 0.44132195059924595,
+          "neutral_brake": 0.5257467238807267,
+          "moving_pivot_brake": 0.47081228815909815,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.13011981900747,
+          "wheel_radius": 0.4075203655860044
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 11,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": -0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.3926966256144222,
+          "ground_value": 0.8923190852735007
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 34.98654518951661,
+          "losses": 2.344388209155926
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": true
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.9515835831932162,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 0,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 88.91858869090629,
+          "losses": 1.3689617395164049
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 1021999112,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.23081140542950698,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.8560723668082488,
+          "moving_pivot_choker": 0.5141186333239186,
+          "neutral_brake": 0.6531103465914245,
+          "moving_pivot_brake": 3.358826414820265,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.3976448292233004,
+          "wheel_radius": 0.9274873073039556
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 9,
+          "core_mode": 0,
+          "vehicle_state": 3,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.2927927418397622,
+          "ground_value": 0.5074229550913012
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 99.33592085287924,
+          "losses": 0.5925592172978269
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.8439759546357897,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 10,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 21.42362002830927,
+          "losses": 2.618741621770155
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1061671608,
+        "side_bits": [
+          [
+            3210219215,
+            2139095039,
+            0
+          ],
+          [
+            3207176044,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.598334832343868,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.17070789671955058,
+          "moving_pivot_choker": 0.33225785786781736,
+          "neutral_brake": 4.378448688614029,
+          "moving_pivot_brake": 8.769513069290875,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.4930215025020785,
+          "wheel_radius": 0.5344651803797513
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 15,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.4404851577807798,
+          "ground_value": 0.14080014193655327
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 44.87695465965325,
+          "losses": 0.7567331544772137
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1044193238,
+        "side_bits": [
+          [
+            3217667287,
+            2139095039,
+            0
+          ],
+          [
+            3217856060,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.9871991929271275,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 255,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 80.84436340334325,
+          "losses": 2.135268939843711
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            3206493994,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.645459381084039,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 12,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 72.966937216682,
+          "losses": 0.4189112142631284
+        }
+      },
+      "result": {
+        "gear": 3,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            1053831945,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.184085403625366,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 2,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 16.699725098089534,
+          "losses": 2.668073722533894
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1058642330,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.7296060451932282,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 6,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 42.86612523920219,
+          "losses": 0.703640467130762
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": true
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.8887444106582677,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.7269009476801549,
+          "moving_pivot_choker": 0.8698033250322988,
+          "neutral_brake": 1.7213688975311003,
+          "moving_pivot_brake": 8.719764157421519,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 1.1518018919508297,
+          "wheel_radius": 0.20695916139033912
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.3
+          ]
+        },
+        "input": {
+          "requested": 15,
+          "core_mode": 2,
+          "vehicle_state": 1,
+          "idle_only": false,
+          "forward_speed": 0.0,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.1143274117608077,
+          "ground_value": 1.3319583887750297
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 94.55831566505398,
+          "losses": 2.847975743409232
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          0,
+          1050253722
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.133871705764006,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.2699108762567123,
+          "moving_pivot_choker": 0.9404193804186733,
+          "neutral_brake": 4.037413879868289,
+          "moving_pivot_brake": 1.6526946871915926,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.510252995788128,
+          "wheel_radius": 0.5811961799935206
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 2147483648,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 1.6693584092891627,
+          "ground_value": 0.5179143504236041
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 91.92148984415498,
+          "losses": 0.9324939243506829
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1065353216,
+        "side_bits": [
+          [
+            0,
+            2139095039,
+            0
+          ],
+          [
+            0,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.9368616400829333,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 2,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 2,
+          "core_mode": 1,
+          "vehicle_state": 2,
+          "idle_only": false,
+          "forward_speed": 0.5,
+          "motor_speed": 31.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 16.22932128134289,
+          "losses": 1.2945358315820172
+        }
+      },
+      "result": {
+        "gear": 2,
+        "throttle": 1058642330,
+        "side_bits": [
+          [
+            0,
+            0,
+            1077936128
+          ],
+          [
+            0,
+            0,
+            1077936128
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.2014530994505868,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.6273586183140277,
+          "moving_pivot_choker": 0.5539649459570609,
+          "neutral_brake": 3.6537298424382945,
+          "moving_pivot_brake": 0.5716802267848509,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 3.4962460973150797,
+          "wheel_radius": 0.8394157223016678
+        },
+        "state": {
+          "gear": 3,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 11,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.5,
+          "motor_speed": 50.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.9720435592482469,
+          "ground_value": 0.10867921620242055
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 0.0,
+          "total_torque": 64.12085833154794,
+          "losses": 2.411462742013543
+        }
+      },
+      "result": {
+        "gear": 0,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": true
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 0.9965759293177253,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.20430634420580465,
+          "moving_pivot_choker": 0.648341577671836,
+          "neutral_brake": 0.14360772236826802,
+          "moving_pivot_brake": 3.855489770330479,
+          "brake_release_time": 0.5,
+          "counter_rotation": true,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 0.8153014394645604,
+          "wheel_radius": 0.950068872985738
+        },
+        "state": {
+          "gear": 1,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": true
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.2,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 1,
+          "core_mode": 2,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 0.5,
+          "motor_speed": 30.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.20490112744886885,
+          "ground_value": 0.3448380222589551
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 43.782705616815804,
+          "losses": 0.28307817636807414
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 0,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            0,
+            0,
+            2139095039
+          ]
+        ],
+        "brake_latched": [
+          0,
+          0
+        ],
+        "release_timers": [
+          1045220557,
+          0
+        ],
+        "disabled": true
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 1.5568422356203373,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            true
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 8,
+          "core_mode": 0,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 2.0,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 1.0,
+          "total_torque": 16.26132961789459,
+          "losses": 1.603035410546165
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1055593835,
+        "side_bits": [
+          [
+            1070024347,
+            2139095039,
+            0
+          ],
+          [
+            0,
+            0,
+            1088421888
+          ]
+        ],
+        "brake_latched": [
+          0,
+          1
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    },
+    {
+      "input": {
+        "mode": {
+          "engine_ratio": 2.047144973195009,
+          "idle_target_speed": 30.0,
+          "idle_choker": 0.15,
+          "turning_choker": 0.75,
+          "moving_pivot_choker": 0.4,
+          "neutral_brake": 3.0,
+          "moving_pivot_brake": 7.0,
+          "brake_release_time": 0.5,
+          "counter_rotation": false,
+          "pivot_speed_threshold": 0.5,
+          "reverse_speed_threshold": 0.25,
+          "turning_radius_factor": 2.0,
+          "wheel_radius": 0.4
+        },
+        "state": {
+          "gear": 0,
+          "throttle": 0.6,
+          "sides": [
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 1.0,
+              "torque_limit": 9.0,
+              "brake": 2.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            true,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "input": {
+          "requested": 4,
+          "core_mode": 1,
+          "vehicle_state": 0,
+          "idle_only": false,
+          "forward_speed": 2.0,
+          "motor_speed": 20.0,
+          "bounds": [
+            [
+              -1.0,
+              -2.0,
+              -3.0
+            ],
+            [
+              1.0,
+              2.0,
+              3.0
+            ]
+          ],
+          "ground_factor": 0.7,
+          "ground_value": 0.9
+        },
+        "motor": {
+          "enabled": true,
+          "power_factor": 0.001,
+          "total_torque": 76.56465268698118,
+          "losses": 2.91752969817126
+        }
+      },
+      "result": {
+        "gear": 1,
+        "throttle": 1054376330,
+        "side_bits": [
+          [
+            0,
+            0,
+            2139095039
+          ],
+          [
+            1073939564,
+            2139095039,
+            0
+          ]
+        ],
+        "brake_latched": [
+          1,
+          0
+        ],
+        "release_timers": [
+          0,
+          0
+        ],
+        "disabled": false
+      }
+    }
+  ]
+}

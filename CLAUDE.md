@@ -1,9 +1,12 @@
 # Repository working agreement
 
 This file is the single source of truth for repository-wide agent guidance.
-`AGENTS.md` is a symlink to this file so tools that discover either filename
-receive the same instructions. Do not duplicate or independently edit the
-symlink target. Read this file before investigating or changing the repository.
+`AGENTS.md` is tracked as a symlink to `CLAUDE.md` so tools that discover either
+filename receive the same instructions. With Git `core.symlinks=false`, Windows
+checks it out as a small file containing `CLAUDE.md`; follow that pointer and
+read this file. Preserve the tracked link and keep shared guidance here rather
+than creating a second copy. Read this file before investigating or changing
+the repository.
 
 ## Working with Peng
 
@@ -181,6 +184,17 @@ temporary output and diff it before replacing tracked catalogs.
 
 ## Current operating model
 
+- The user has explicitly selected a full standalone Rust server rewrite,
+  including rooms and LAN transport. `server-rust/` is the development tree for
+  that replacement. It must not depend on Python or a hidden game process.
+  Its current geometry/transport/environment-query prototype is not gameplay-ready:
+  keep the installed launcher on the existing implementation until the missing resource,
+  simulation, protocol and client-adapter contracts are implemented and tested.
+  Do not describe prototype ray/heightfield queries as complete vehicle/combat
+  simulation or native terrain-support parity.
+  The native-worker requirements below describe the existing playable path,
+  not a prohibition on this explicitly authorized replacement architecture.
+
 - Every room has one mandatory hidden native worker. The only simulation path
   is `visible client -> LAN server -> hidden worker -> LAN server -> replicas`.
   Visible clients submit player input and fire intent; they never become Bot or
@@ -209,6 +223,297 @@ temporary output and diff it before replacing tracked catalogs.
   formulas to make a result look plausible.
 
 ## Runtime lessons from Windows playtesting
+
+### Standalone Rust continuation
+
+- Resume entry point: shared material ownership is already connected to the
+  machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,
+  `material_settings::SelectedMaterials` and `vehicle_modes::configure_modes`
+  before extending selected-tank assembly. The next deliverable is a selected
+  mode with explicit complete resources, bodies/settings, motor state and a
+  concrete Dynamics owner; reuse the existing material owner and kernels.
+  First trace the remaining selected settings and runtime overrides to their
+  actual producers. The installed client vehicle projection has only partial
+  ground data, so exporting the same narrow dictionary again cannot provide
+  the missing ten-field records. Missing effective data must stay an explicit
+  assembly error. Keep native constructor state separate from configured data.
+  `selected_mode::SelectedMode` joins engine/drive/core/material settings and
+  replaces them transactionally while retaining ground/query state. Its
+  `CoreAndMotor` construction takes explicit `BodyMotion` and `MotorState`
+  inputs; `reconfigure_core_and_motor` stages the reviewed core tensor and
+  motor-mode application together with settings. It does not implement the
+  native vehicle constructor, wheels/chassis setup or concrete Dynamics.
+  The selected-body corpus test replays both same-host core-mass and engine
+  reset corpora through this boundary.
+  `wheel_mass::WheelMass` now reads independently narrowed chassis mass,
+  radius and both inertia factors. `SelectedMode::construct_wheels` creates ten
+  bodies from explicit motion inputs; it does not derive mounts/poses, spring
+  settings, caches or chassis lifecycle. The wheel mass/tensor native audit
+  covers the setup division and constructor tensor block. Reuse these bodies
+  while tracing the remaining chassis setup rather than rebuilding their math.
+  Use `cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests`
+  for the composed regression entry point; full validation commands and native
+  audit boundaries are documented in README.md and COMPATIBILITY_REVIEW.md.
+  Verify the current Git/remote state at resumption rather than treating an
+  earlier session's hash or CI result as current evidence.
+
+- `machine::State::advance` now owns current map contacts, ten springs,
+  sliding wheel joints, angular axle rows, report groups, substep caches and
+  whole-frame rollback. `track.rs` implements alignment after core motion;
+  the owner dispatches separately produced additional phases. `motor.rs`
+  implements torque/loss curves, speed rows, resets and post-step compensation;
+  `rust_client.py` provides an engine-free Python 2 protocol-6 connection.
+  Do not rebuild these kernels as the next milestone. The next missing chain
+  is effective resource/global assembly, remaining drive effects, native hit identity,
+  selected machine construction, then room input/snapshots and presentation.
+  `Dynamics`/`Materials` remain mandatory implementations, not empty defaults.
+  `transmission::Plan` now adds genuine motor/wheel links after chassis rows,
+  including two-contact axle admission, explicit side records and per-wheel
+  cache publication. A synthetic 20-frame integration test moves the core via
+  these links and actual map contacts; it is not stock vehicle acceptance.
+  `drive_control` now implements Tank side planning/reversal guards, motor
+  actions and held-input restart ownership, with 1,024 native plans. Native
+  bounded wheel brakes are assembled before other wheel rows. Warm-cache grip
+  bounds are mandatory BEFORE the first sweep (`0xf899f0`/`0xf89090`); the later
+  TrackChassis callback alone was insufficient and caused an unstable synthetic
+  pivot trial. `TrackChassis::grip` now supplies this first publication. Do not
+  regress it to initially unlimited friction. Twenty-frame synthetic checks
+  cover forward/reverse, opposite skid pivots and neutral, not stock handling.
+  `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
+  from current contact-point velocity, with fixed/ellipse branches, blend and
+  boost predicates; 384 native cases and both composed movement policies pass.
+  Providers own selected coefficients. The machine derives live owner/control
+  flags and evaluates grip profiles against each current contact normal.
+  `wheel_resistance` now implements `0xf899f0`'s resistance tail, including
+  zero-brake admission, slope ramp, physical torque or existing-lock-row bounds;
+  384 native cases match. The machine applies it using current-contact warm
+  loads and mandatory explicit shared-material settings. `transmission::lock_row`
+  now owns static angular lock construction (256 native cases); the machine
+  owns the independent +0x49c cache and the resistance-bound consumer. Positive
+  brakes choose the separate core/wheel row; otherwise turning, low speed or
+  explicit runtime 0x2131b14 admits a lock even without contact.
+  `motor_limits` now reproduces Tank limit selection/order (768 native cases),
+  including direction adjustments and overspeed torque. `motor_phase::State`
+  owns refresh before planning, torque/rows afterward, separate soft/hard caches,
+  and accepted-tail buffer clearing without a second integration. Machine
+  acceptance has mutable staged bodies; its synthetic control path uses this
+  owner and rolls it back after a late failure. Additional preparation skips
+  limits, but native additional-body/helper eligibility and parent preparation
+  remain explicit caller contracts. Source ownership of materials/settings and
+  selected machine construction remain. Do not
+  substitute precomputed scale values or a guessed ground-material mapping.
+  `slope_resistance` now owns `0xf874f9..0xf87649`'s contributions to one shared
+  Chassis forward row, using `0xf82150`'s current mass-weighted wheel center
+  (384 native cases). Original wheel body masses are mandatory settings; do
+  not invert rounded inverse mass or substitute the core center. Chassis
+  +0x94 points to the core frame: its +0x14 is core up-axis Y, NOT an engine
+  mode field. The machine now derives it live for both resistance paths.
+  Native `0xf78b00` clears a cache without a current handle. Vehicle `0xf84000`
+  and wheel `0xf7f99b` publication supersede earlier retain-inactive-cache
+  assumptions: motor/drive/brake/lock/optional-joint/shared-row caches now clear
+  when absent (128 native cases). Preserve this post-solver ownership.
+  `material_settings` converts complete selected chassis dictionaries into
+  ground/contact/grip/slope/resistance settings. Native ground storage is
+  soft/medium/firm; firmness and contact kind are separate. Grip inserts the
+  second configured point first, deduplicates below squared distance 1e-8,
+  and uses the final x to choose sampling versus scale 1. The machine owns
+  current-normal scale evaluation. Never use peak x or stale provider scales.
+  Effective complete grounds and native hit IDs are still caller contracts;
+  neither the development physics model nor narrow vehicle projection supplies
+  a complete stock material configuration.
+  `material_kinds::MaterialKinds` now reads the explicit stock material identity
+  export from `misc.pkg/system/data/material_kinds.xml`. Its named effect-index
+  map feeds `vehicle_modes::update_config`; optional strengths and effect-ID
+  lists retain the original initializer's assignments and XML order. Water is
+  the synthetic signed ID -100, and `default: [0]` is an explicit initializer
+  entry, not a missing-ID fallback. Never cast the signed lists into native
+  GroundMaterialGroups or treat this metadata as complete chassis coefficients.
+  The baker supports type-5 packed base64 words as well as plain strings.
+  `material_settings::GroundOwner` now owns the shared Chassis ground-selection
+  transition after wheel acquisition. Count wheel contact class 1, independently
+  of active flags. Fewer than five selects explicit native material 105/firm;
+  five or more queries material then firmness at core X/Z. The threshold is
+  fixed by the reviewed mode reader, not the number of wheels. Both queries
+  must succeed; signed firmness clamps to 1..3. Failure retains the entire
+  previous ground record/factor, including across mode/map changes. Current
+  contact profiles still use the current mode. Do not replace shared ground
+  coefficients with per-wheel hit material guesses or reselect them after a
+  failed query.
+  The compiled-scene provider chain is now traced from WG creation through
+  Vehicle +0x1b0 to Chassis +8. Its SceneObstaclesCollider point slots +0x18 and
+  +0x1c are explicitly unimplemented in #1513 and return false without changing
+  output words. `SceneGroundQueries` reproduces this concrete backend; do not
+  replace it with guessed texture/material sampling or use it as a generic
+  fallback for another provider. `GroundOwner::native_initial` reproduces the
+  reviewed constructor only: use it at creation, never after query failure or
+  mode changes, and never call those values effective selected-tank settings.
+  `SelectedMaterials<Q>` now implements the machine material owner, including
+  the explicit SceneGroundQueries backend. Acquisition precedes shared-ground
+  preparation, which precedes control planning and row construction. Wheel
+  last_contact_kind is separate from active contact identity/caches: native
+  reset retains +0x3f0. Preserve that class across contact loss and replace it
+  only after accepted projection. Materials now supply resistance as well as
+  grip; do not reintroduce independent Dynamics/WheelWork resistance settings.
+  State::advance takes mutable materials and commits their shared ground/query
+  state with the complete frame. Late additional-phase failure must roll back
+  all primary substeps, material state and retained wheel classes together.
+  PrimaryContext/WheelContext carry the prepared ground snapshot. Cached
+  Chassis +0x14 factor is NOT planner input +0x18; ground-record +0x24 is
+  rotationFactor. Keep those field owners distinct in selected Dynamics.
+  The one-controllable-tank path is still unfinished and `gameplay_ready` false.
+- Native wheel descriptor `+0x5c=2` means unbounded row storage; correction
+  kind at `+0x44=2` selects split-position solving. Sliding and angular axle
+  restraints are ordinary rows with correction kind 1. Preserve this distinction
+  and the separate wheel report groups at `+0x3b4` and `+0x3b8`.
+- The active rewrite branch is `feature/standalone-rust-simulation`, reviewed
+  in draft PR #1 against `win7-classic-launcher`. Continue on that branch;
+  verify its current worktree and remote state before relying on a handoff.
+  Use `--repo gudicon/wot-offline-battles` with `gh`: the default repository
+  can resolve to the upstream fork parent instead of this working repository.
+- Discuss this user's work in Russian. Keep source, comments, documentation
+  and commits in English.
+- Implemented library boundaries include native row preparation/sweeps,
+  body registration and motion arithmetic, reviewed orientation/inertia math,
+  force-buffer lifecycle, three-slot motion history, all seven prepared solver
+  buckets and the reviewed TrackChassis intermediate callback. Read
+  `server-rust/src/solver/passes.rs`,
+  `server-rust/src/body/lifecycle.rs` and their canonical evidence in
+  `COMPATIBILITY_REVIEW.md` before continuing.
+- Prepared one-body/static-surface sweeps are in `solver/surface.rs`; their
+  native oracle is `tools/audit_native_surface_0922.py`. Type-0/type-1
+  preparation and cached seeding use `SurfaceConstraint::prepare`, with oracle
+  `tools/audit_native_surface_prepare_0922.py`. The machine composes static map
+  contacts and cross-frame caches; production native hit identity, dynamic
+  vehicle contacts and selected-machine integration still require completion.
+- Friction and type-2 preparation/sweeps are in `solver/friction.rs` and
+  `solver/split.rs`; `solver/callbacks.rs` covers report groups and TrackChassis
+  grip updates; `solver/helpers.rs` adds Anchor and `solver/gimlet.rs` adds
+  Gimlet; `solver/rail.rs` adds Rail. The composed native
+  oracle uses actual Vehicle dispatch with an explicitly empty helper list or
+  `--with-anchors`, `--gimlets <corpus>` and `--rails <corpus>`. Preserve frozen friction limits and the
+  two-body split executor's zero-feedback behavior.
+- Gimlet's two independent profiles feed its third interpolation. Preserve
+  descending ranges, the strict small-span midpoint and the audited PC53
+  projection/narrowing. Its raw configured fields are explicit inputs, not
+  substitutes for selected-mode/control assembly.
+- TrackChassis also publishes track factors `+0x38c/+0x390`. Preserve inactive
+  values and let Rail consume the updated `+0x390` in the same callback phase.
+  Row-bound-only callback tests do not prove this producer/consumer contract.
+  `physics_runtime.rs` consumes an explicitly exported PE-loader initial state
+  and explicit later overrides. Initial image values do not prove effective
+  game configuration. Never silently replace an unknown later override.
+- Engine status: `engine_settings::EngineSettings::read` reproduces reader
+  `0xf7ecd0` (loss curve, then scalars) and `motor_mode()` feeds the motor
+  kernels; `MotorState::apply_mode` reproduces mode application `0xf7ea60`.
+  The loss-curve abscissae are the inline mode-constructor immediates, because
+  the only reader call passes a fresh object; do not substitute configured
+  RPM. `MotorMode::idle_speed` is mode `+8`, stored from `startRPM`; `idleRPM`
+  is mode `+4`, the idle-throttle target of `0xf7f220`. Inertia tensors come
+  from `D3DXMatrixScaling` plus `D3DXMatrixInverse`, whose SSE path uses RCPSS
+  with one Newton step: use `orientation::scaling_inverse`, never `1/x`.
+  `core_mass::CoreMass::read` reproduces the core mass and tensor block of
+  Vehicle mode application `0xf84370`; its later chassis call and callback
+  registrations are untraced. `drive_control::Mode::read` and
+  `CoreMass::from_mode` read their traced keys from one configured mode
+  dictionary. Still open: the `engineTorque` projection consumer, engine
+  construction and mode selection. The reviewed core/motor mode block now joins
+  these readers, `apply_mode` and `motor_mode` through `SelectedMode`; full
+  selected-machine construction still needs the remaining chassis/drive work.
+- Next physics work, in dependency order:
+
+  1. Establish complete effective selected resources, runtime overrides and
+     the material map from reviewed #1513 producers. `GroundRecord::read`
+     requires all ten fields for every firm/medium/soft record in every group.
+     Do not fill missing fields from the development model or narrow exporter.
+     The pinned `_xphysicsParseGround` defaults only `hbComSideFriction`
+     (0.0), `hbSideFrictionAddition` (0.0) and `rotationFactor` (1.0) and
+     scales `dirtSideVelocity`/`dirtCumulationRate` by `KMH_TO_MS`. The six
+     fields `dirtCumulationRate`, `dirtReleaseRate`, `dirtSideVelocity`,
+     `maxDirt`, `sideFriction` and `fwdFriction` are required by that parser
+     and absent from every installed client resource: they are server-only,
+     as are the whole soft and firm records (the client ships only
+     `medium/rollingFriction` for six materials). On 2026-12-19 the user
+     selected an explicit development model for exactly this gap:
+     `development_grounds` with `server-rust/development-ground-model.json`.
+     Use only that labelled resource, keep the client medium rolling friction
+     unchanged, and never describe its values as retail. Changing its numbers
+     or extending the model to other missing data needs the user's approval.
+     Other detailed chassis/engine fields need no model: the original
+     `updatePhysicsCfg` overlays client data on the shared default dictionary.
+     Installed MS-1 now assembles complete engine, drive, core and
+     chassis-material settings (`tests/selected_mode_settings.rs`, ignored,
+     needs the baked `physics.json`). Its hull-aiming descriptor is still
+     borrowed; the four wheel-resistance runtime globals remain unresolved.
+  2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
+     `material_settings::ChassisMaterials::read` into selected-machine settings.
+     Keep the four wheel-resistance runtime globals explicit. Use the existing
+     `SelectedMaterials<SceneGroundQueries>` with complete resources and finish
+     selected `Dynamics`; preserve the separation between
+     effect-material ID, ground firmness and terrain/static/dynamic contact kind.
+  3. Construct and advance the selected tank with real resources and map
+     contacts, retaining transactional failures and cache ownership. Complete
+     native parent/helper eligibility and dynamic contact production; the
+     optional additional phase mechanism already exists in `solver::owner`.
+  4. Connect room input/snapshots and client presentation, then verify behavior
+     on the exact Windows client before changing `gameplay_ready`.
+
+  Resume from these missing joins rather than reimplementing audited kernels.
+  `modes::build_configurations` implements JSON-shaped mode copying and recursive
+  overrides. `vehicle_modes.rs` adds reviewed scalar/configuration projection
+  using explicit descriptor and preprojected native geometry inputs; its oracle
+  skips the two native-vector geometry blocks. The separate native-vector audit
+  covers those blocks. `bake_vehicle_model_bounds_0922.py` now exports the
+  reviewed NodelessModel embedded-BSP-v2 loader box and radius, with explicit
+  fresh/cached BSP state; never substitute triangle extrema or assume padding.
+  Its 256 native arithmetic cases pass, with 18 ordinary-test captures.
+  `bake_vehicle_descriptor_geometry_0922.py` joins default-mode single-turret
+  installable components and mounting positions into DescriptorGeometry; both
+  installed MS-1 cache-state exports pass the original-bytecode/native-vector
+  projector check in Rust. It does not create a live machine.
+  `drive_frame.rs` derives the Tank pre-step flag snapshot before planner side
+  updates. Plans must carry it; the machine owns paired grip, fixed/dynamic slip
+  and owner boost flags instead of taking them from Materials. All 1,024 native
+  flag cases match; 26 captures are included. Preserve the numeric comparison
+  of raw masks 2 and 8, strict doubled reverse threshold, and pre-planner order.
+  The oracle excludes parent preparation, COM aggregation and timer updates.
+  Control +0xd is reset by parent preparation and ORs current wheel +0x3c8
+  contacts by side at f82035; it is not a persistent material/slip flag. The
+  machine now acquires all ten contacts before rows/grip, requires two side
+  controls and owns both contact flags per substep. The last-wheel-contact
+  regression checks first-wheel boost and clearing after contact loss.
+  Complete descriptor/equipment/crew projection, loader-bounds integration and
+  selected settings assembly remain required. Material conversion is already
+  implemented; effective complete material resources are still missing.
+  Do not substitute raw defaults for the complete selected-mode assembly.
+  `vehicle_modes::configure_modes` joins mode expansion and projection only;
+  it requires explicit geometry for every resulting mode.
+  Vehicle resource/contact production and LAN tank integration remain incomplete.
+  Keep `gameplay_ready: false`; the installed launcher retains its existing
+  playable implementation. Do not claim an FPS gain without client measurements.
+- D3DX normalization uses processor-dependent RSQRTSS estimates. Exact-bit
+  orientation/contact corpora are same-host evidence; ordinary contact CI uses
+  a documented geometry tolerance. Do not claim cross-CPU bit identity.
+- Solver dt and body dt are distinct contracts. The reviewed solver owner
+  clamps its timestep while forwarding the original timestep to the reviewed
+  object/body update path. `solver/owner.rs` traces the Vehicle/Tank dispatch:
+  core and internal track bodies consume clamped solver dt. The final additional
+  pass reconstructs frame dt from float32(substeps)*requested_substep_dt;
+  it uses freshly prepared bodies/rows after registration reset, not the primary
+  arrays twice. Full track integration also has a separate alignment step.
+  Preserve explicit
+  iteration settings, stable row
+  bucket order and transactional failures.
+- Local native audits use bounded read-only-image x86 emulation. Optional
+  D3DX math oracles run only in an owned helper; the Rust runtime has no D3DX
+  dependency. Installed-system DLL/CPU profile evidence does not prove which
+  profile the stock game loads. Keep native binaries, resource exports and
+  generated reference corpora under ignored `server-rust/target/`.
+- Never launch or terminate `WorldOfTanks.exe` without asking the user, who
+  may be playing. Read-only executable inspection and owned audit helpers do
+  not require launching the game. Never modify the online `D:\\Games\\Tanki`.
+- REA MCP transport was unavailable during this investigation. Existing offline
+  REA CLI/Ghidra analysis is available; do not repeat stale transport calls or
+  alter tool registration merely to resume known static analysis.
 
 ### Bot motion and navigation
 

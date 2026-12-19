@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  rust-server:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.85.0
+        with:
+          components: rustfmt, clippy
+      - name: Check standalone Rust server formatting
+        run: cargo fmt --manifest-path server-rust/Cargo.toml -- --check
+      - name: Check standalone Rust server
+        run: cargo clippy --manifest-path server-rust/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Test standalone Rust room, transport and collision
+        run: cargo test --manifest-path server-rust/Cargo.toml --locked
+
   test:
     needs: windows-server
     runs-on: ubuntu-latest

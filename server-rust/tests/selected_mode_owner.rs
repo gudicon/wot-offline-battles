@@ -1,0 +1,486 @@
+//! Composition uses reviewed configured modes and explicit synthetic runtime
+//! and ground records. These cases do not establish stock vehicle handling.
+use serde_json::{Value, json};
+use wot_offline_server::{
+    material_settings::{AssemblyError, GROUND_FIELDS, GroundOwner, SceneGroundQueries},
+    motor::MotorState,
+    physics_runtime::{Override, RuntimeParameters, WheelResistanceParameter::*},
+    selected_mode::{BodyMotion, Error, SelectedMode},
+};
+
+fn inputs() -> (Value, RuntimeParameters) {
+    let modes: Value =
+        serde_json::from_slice(include_bytes!("fixtures/vehicle-modes-golden.json")).unwrap();
+    let mut mode = modes["modes"][0]["result"].clone();
+    let record: Value = GROUND_FIELDS
+        .iter()
+        .map(|key| ((*key).into(), json!(1.)))
+        .collect::<serde_json::Map<String, Value>>()
+        .into();
+    mode["chassis"]["grounds"] = json!({"0": {"firm": record, "medium": record, "soft": record}});
+    let fixture: Value =
+        serde_json::from_slice(include_bytes!("fixtures/physics-runtime-golden.json")).unwrap();
+    let mut runtime = RuntimeParameters::read_initial(
+        serde_json::to_vec(&fixture["initial"]).unwrap().as_slice(),
+    )
+    .unwrap();
+    runtime
+        .apply_overrides(&[
+            Override::GroundMaterialGroups(vec![vec![105]]),
+            Override::WheelResistance(HullTiltCosineSlack, 0.),
+            Override::WheelResistance(ArgOne, 0.5),
+            Override::WheelResistance(ArgMax, 1.),
+            Override::WheelResistance(ValMax, 2.),
+        ])
+        .unwrap();
+    (mode, runtime)
+}
+
+fn motion(record_history: bool) -> BodyMotion {
+    BodyMotion {
+        basis: [[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]],
+        center: [7., 8., 9.],
+        linear_velocity: [1., 2., 3.],
+        angular_velocity: [12., 0., 0.],
+        normalization_count: 17,
+        record_history,
+    }
+}
+
+fn motor(enabled: bool) -> MotorState {
+    MotorState {
+        enabled,
+        throttle: 0.3,
+        power_factor: 0.8,
+        total_torque: 4.,
+        losses: 5.,
+        compensation: 0.25,
+        previous_speed: 6.,
+        earlier_speed: 7.,
+        previous_dt: 0.02,
+    }
+}
+
+#[test]
+fn selected_body_creation_applies_mass_and_motor_reset_with_explicit_motion() {
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    for enabled in [false, true] {
+        for record in [false, true] {
+            let initial = motor(enabled);
+            let bodies = selected
+                .construct_core_and_motor(motion(record), motion(record), initial.clone())
+                .unwrap();
+            assert_eq!(bodies.core.inverse_mass, selected.core.inverse_mass);
+            assert_eq!(
+                bodies.core.frame.local_inverse_inertia,
+                selected.core.local_inverse_inertia
+            );
+            assert_eq!(bodies.core.frame.basis, motion(record).basis);
+            assert_eq!(bodies.core.frame.center, motion(record).center);
+            assert_eq!(bodies.core.linear_velocity, [1., 2., 3.]);
+            assert_eq!(bodies.core.angular_velocity, [12., 0., 0.]);
+            assert_eq!(bodies.core.frame.normalization_count, 17);
+            assert_eq!(bodies.motor_body.inverse_mass, 1.);
+            assert_eq!(bodies.motor_body.frame.center, motion(record).center);
+            assert_eq!(bodies.motor_body.frame.basis, motion(record).basis);
+            let speed = if enabled { [0.; 3] } else { [12., 0., 0.] };
+            assert_eq!(bodies.motor_body.angular_velocity, speed);
+            assert_eq!(bodies.motor_body.linear_velocity, [1., 2., 3.]);
+            assert!(!bodies.motor.enabled);
+            let mut expected = initial;
+            expected.enabled = false;
+            if enabled {
+                expected.compensation = 0.;
+            }
+            assert_eq!(bodies.motor, expected);
+            assert_eq!(bodies.core.last_dt(), None);
+            assert_eq!(bodies.motor_body.last_dt(), None);
+            assert_eq!(bodies.core.history().is_some(), record);
+            assert_eq!(bodies.motor_body.history().is_some(), record);
+            if record {
+                for saved in bodies.motor_body.history().unwrap().entries() {
+                    assert_eq!(saved.angular_velocity, speed);
+                    assert_eq!(saved.center, motion(true).center);
+                    assert_eq!(saved.linear_velocity, [1., 2., 3.]);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_wheel_construction_uses_all_explicit_motions_and_contains_late_failure() {
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    let seeds = std::array::from_fn(|index| {
+        let mut seed = motion(index % 2 == 0);
+        seed.center[0] += index as f32;
+        seed.angular_velocity[0] += index as f32;
+        seed
+    });
+    let wheels = selected.construct_wheels(seeds.clone()).unwrap();
+    assert_eq!(wheels.len(), wot_offline_server::machine::WHEEL_COUNT);
+    for (index, (wheel, seed)) in wheels.iter().zip(&seeds).enumerate() {
+        assert_eq!(wheel.inverse_mass, selected.wheel.inverse_mass);
+        assert_eq!(
+            wheel.frame.local_inverse_inertia,
+            selected.wheel.local_inverse_inertia
+        );
+        assert_eq!(wheel.frame.center, seed.center);
+        assert_eq!(wheel.frame.basis, seed.basis);
+        assert_eq!(wheel.linear_velocity, seed.linear_velocity);
+        assert_eq!(wheel.angular_velocity, seed.angular_velocity);
+        assert_eq!(wheel.frame.normalization_count, seed.normalization_count);
+        assert_eq!(wheel.history().is_some(), index % 2 == 0);
+        assert_eq!(wheel.last_dt(), None);
+        if let Some(history) = wheel.history() {
+            for snapshot in history.entries() {
+                assert_eq!(snapshot.center, seed.center);
+                assert_eq!(snapshot.angular_velocity, seed.angular_velocity);
+            }
+        }
+    }
+    let mut invalid = seeds.clone();
+    invalid[9].center[0] = f32::INFINITY;
+    assert!(matches!(
+        selected.construct_wheels(invalid),
+        Err(Error::WheelBody { wheel: 9, .. })
+    ));
+    assert_eq!(selected.construct_wheels(seeds).unwrap(), wheels);
+}
+
+#[test]
+fn body_reconfiguration_rolls_back_late_motor_failure_then_preserves_motion_history() {
+    let (mode, runtime) = inputs();
+    let mut selected = SelectedMode::read(
+        &mode,
+        runtime.clone(),
+        GroundOwner::native_initial(),
+        [1.; 3],
+        vec![42_u32],
+    )
+    .unwrap();
+    let mut bodies = selected
+        .construct_core_and_motor(motion(true), motion(true), motor(false))
+        .unwrap();
+    bodies.core.advance(0.01).unwrap();
+    bodies.motor_body.advance(0.01).unwrap();
+    bodies.core.buffers.force = [1., 2., 3.];
+    bodies.motor_body.buffers.torque = [4., 5., 6.];
+    bodies.motor.enabled = true;
+    let before = bodies.clone();
+    let old_engine = selected.engine.clone();
+    let old_core = selected.core;
+    let old_ground = selected.materials.ground;
+    let mut changed = mode.clone();
+    changed["fullMass"] = json!(mode["fullMass"].as_f64().unwrap() * 2.);
+    // The scalar reader accepts zero; the later motor tensor inverse rejects it.
+    changed["engine"]["engineInertia"] = json!(0.);
+    assert!(matches!(
+        selected.reconfigure_core_and_motor(&mut bodies, &changed, runtime.clone(), [2.; 3]),
+        Err(Error::MotorBody(_))
+    ));
+    assert_eq!(bodies, before);
+    assert_eq!(selected.engine, old_engine);
+    assert_eq!(selected.core, old_core);
+    assert_eq!(selected.materials.ground, old_ground);
+    assert_eq!(selected.materials.runtime, runtime);
+    assert_eq!(selected.materials.category_factors, [1.; 3]);
+    assert_eq!(selected.materials.queries, vec![42]);
+
+    changed["engine"]["engineInertia"] =
+        json!(mode["engine"]["engineInertia"].as_f64().unwrap() * 2.);
+    selected
+        .reconfigure_core_and_motor(&mut bodies, &changed, runtime, [2.; 3])
+        .unwrap();
+    assert_eq!(selected.core.mass, old_core.mass * 2.);
+    assert_eq!(bodies.core.inverse_mass, selected.core.inverse_mass);
+    assert_eq!(
+        bodies.core.frame.local_inverse_inertia,
+        selected.core.local_inverse_inertia
+    );
+    let mut expected_core = before.core.clone();
+    expected_core.inverse_mass = selected.core.inverse_mass;
+    expected_core.frame.local_inverse_inertia = selected.core.local_inverse_inertia;
+    assert_eq!(bodies.core, expected_core);
+    let mut expected_motor_body = before.motor_body.clone();
+    expected_motor_body.frame.local_inverse_inertia =
+        wot_offline_server::orientation::scaling_inverse([selected.engine.scalars.inertia; 3])
+            .unwrap();
+    expected_motor_body
+        .set_angular_velocity_with_history([0.; 3])
+        .unwrap();
+    assert_eq!(bodies.motor_body, expected_motor_body);
+    assert!(!bodies.motor.enabled);
+    assert_eq!(bodies.motor.compensation, 0.);
+    assert_eq!(selected.materials.ground, old_ground);
+    assert_eq!(selected.materials.queries, vec![42]);
+    assert_eq!(selected.materials.category_factors, [2.; 3]);
+}
+
+#[test]
+fn invalid_explicit_body_motion_is_rejected_without_changing_the_inputs() {
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    let mut invalid = motion(true);
+    invalid.center[0] = f32::INFINITY;
+    assert!(matches!(
+        selected.construct_core_and_motor(invalid.clone(), motion(true), motor(true)),
+        Err(Error::CoreBody(_))
+    ));
+    assert!(matches!(
+        selected.construct_core_and_motor(motion(true), invalid, motor(true)),
+        Err(Error::MotorBody(_))
+    ));
+    let mut bodies = selected
+        .construct_core_and_motor(motion(true), motion(true), motor(true))
+        .unwrap();
+    bodies.motor_body.frame.center[0] = f32::INFINITY;
+    bodies.motor.enabled = true;
+    bodies.motor.compensation = 9.;
+    let before = bodies.clone();
+    assert!(matches!(
+        selected.apply_core_and_motor(&mut bodies),
+        Err(Error::MotorBody(_))
+    ));
+    assert_eq!(bodies, before);
+}
+
+#[test]
+fn rejected_mode_change_preserves_every_settings_owner() {
+    let (mode, runtime) = inputs();
+    let mut selected = SelectedMode::read(
+        &mode,
+        runtime.clone(),
+        GroundOwner::native_initial(),
+        [1., 2., 3.],
+        vec![42_u32],
+    )
+    .unwrap();
+    let engine = selected.engine.clone();
+    let drive = selected.drive;
+    let core = selected.core;
+    let wheel = selected.wheel;
+    let ground = selected.materials.ground;
+    let mut changed = mode.clone();
+    changed["engine"]["smplEnginePower"] = json!(123.);
+    changed["chassis"]["grounds"]["0"]["firm"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sideFriction");
+    assert!(matches!(
+        selected.reconfigure(&changed, runtime.clone(), [4.; 3]),
+        Err(Error::Materials(AssemblyError::Materials(_)))
+    ));
+    assert_eq!(selected.engine, engine);
+    assert_eq!(selected.drive, drive);
+    assert_eq!(selected.core, core);
+    assert_eq!(selected.wheel, wheel);
+    assert_eq!(selected.materials.runtime, runtime);
+    assert_eq!(selected.materials.ground, ground);
+    assert_eq!(selected.materials.category_factors, [1., 2., 3.]);
+    assert_eq!(selected.materials.queries, vec![42]);
+
+    changed["chassis"]["grounds"] = mode["chassis"]["grounds"].clone();
+    selected.reconfigure(&changed, runtime, [4.; 3]).unwrap();
+    assert_ne!(selected.engine, engine);
+    assert_eq!(selected.materials.ground, ground);
+    assert_eq!(selected.materials.queries, vec![42]);
+    assert_eq!(selected.materials.category_factors, [4.; 3]);
+}
+
+#[test]
+fn incomplete_mode_reports_the_failing_reader() {
+    let (mode, runtime) = inputs();
+    for (owner, key, reader) in [
+        (Some("engine"), "engineLoses", "engine"),
+        (Some("chassis"), "brake", "drive"),
+        (None, "hullSize", "core"),
+        (Some("chassis"), "wheelInertiaFactor", "wheels"),
+        (Some("chassis"), "grounds", "materials"),
+    ] {
+        let mut missing = mode.clone();
+        let target = match owner {
+            Some(name) => &mut missing[name],
+            None => &mut missing,
+        };
+        target.as_object_mut().unwrap().remove(key);
+        let error = SelectedMode::read(
+            &missing,
+            runtime.clone(),
+            GroundOwner::native_initial(),
+            [1.; 3],
+            SceneGroundQueries,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                (reader, error),
+                ("engine", Error::Engine(_))
+                    | ("drive", Error::Drive(_))
+                    | ("core", Error::Core(_))
+                    | ("wheels", Error::Wheels(_))
+                    | ("materials", Error::Materials(_))
+            ),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn loader_initial_runtime_does_not_supply_missing_effective_overrides() {
+    let (mode, _) = inputs();
+    let fixture: Value =
+        serde_json::from_slice(include_bytes!("fixtures/physics-runtime-golden.json")).unwrap();
+    let mut runtime = RuntimeParameters::read_initial(
+        serde_json::to_vec(&fixture["initial"]).unwrap().as_slice(),
+    )
+    .unwrap();
+    runtime
+        .apply_overrides(&[Override::GroundMaterialGroups(vec![vec![105]])])
+        .unwrap();
+    let error = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        Error::Materials(AssemblyError::Runtime(
+            wot_offline_server::physics_runtime::Error::MissingWheelResistanceParameter
+        ))
+    );
+}
+
+#[test]
+#[ignore = "requires WOT_0922_CORE_MASS_CORPUS and WOT_0922_ENGINE_RESET_CORPUS from the reviewed same-host D3DX audits"]
+fn selected_body_construction_matches_native_corpora() {
+    use wot_offline_server::orientation::Mat3;
+    let (base, runtime) = inputs();
+    let load = |key| -> Value {
+        serde_json::from_reader(std::fs::File::open(std::env::var_os(key).expect(key)).unwrap())
+            .unwrap()
+    };
+    let words = |value: &Value| -> Vec<u32> { serde_json::from_value(value.clone()).unwrap() };
+    let bits =
+        |matrix: Mat3| -> Vec<u32> { matrix.into_iter().flatten().map(f32::to_bits).collect() };
+    for (key, format, is_core) in [
+        (
+            "WOT_0922_CORE_MASS_CORPUS",
+            "wot-core-mass-reference-v1",
+            true,
+        ),
+        (
+            "WOT_0922_ENGINE_RESET_CORPUS",
+            "wot-engine-reset-reference-v1",
+            false,
+        ),
+    ] {
+        let corpus = load(key);
+        assert_eq!(corpus["format"], format);
+        assert_eq!(corpus["profile"][0], "fpcw 639");
+        assert_eq!(corpus["profile"][1], "mxcsr_control 8064");
+        let cases = corpus["cases"].as_array().unwrap();
+        assert!(!cases.is_empty());
+        for (index, case) in cases.iter().enumerate() {
+            let input = &case["input"];
+            let mut mode = base.clone();
+            let mut seed = motion(true);
+            seed.basis = serde_json::from_value(input["basis"].clone()).unwrap();
+            if is_core {
+                mode["fullMass"] = input["full_mass"].clone();
+                mode["hullInertiaFactors"] = input["inertia_factors"].clone();
+                mode["hullSize"] = input["hull_size"].clone();
+                mode["chassis"]["chassisMassFraction"] = input["chassis_mass_fraction"].clone();
+            } else {
+                mode["engine"]["engineInertia"] = input["inertia"].clone();
+                seed.center = serde_json::from_value(input["center"].clone()).unwrap();
+                seed.angular_velocity = serde_json::from_value(input["speed"].clone()).unwrap();
+            }
+            let selected = SelectedMode::read(
+                &mode,
+                runtime.clone(),
+                GroundOwner::native_initial(),
+                [1.; 3],
+                SceneGroundQueries,
+            )
+            .unwrap();
+            let bodies = selected
+                .construct_core_and_motor(
+                    seed.clone(),
+                    seed,
+                    motor(!is_core && input["enabled"].as_bool().unwrap()),
+                )
+                .unwrap();
+            let body = if is_core {
+                &bodies.core
+            } else {
+                &bodies.motor_body
+            };
+            let mass = if is_core { selected.core.mass } else { 1. };
+            assert_eq!(
+                vec![mass.to_bits(), body.inverse_mass.to_bits()],
+                words(&case["mass_bits"]),
+                "mass {key} {index}"
+            );
+            assert_eq!(
+                bits(body.frame.local_inverse_inertia),
+                words(&case["local_bits"]),
+                "local {key} {index}"
+            );
+            assert_eq!(
+                bits(body.frame.world_inverse_inertia().unwrap()),
+                words(&case["world_bits"]),
+                "world {key} {index}"
+            );
+            if !is_core {
+                assert_eq!(bodies.motor.enabled, case["enabled"].as_bool().unwrap());
+                assert_eq!(
+                    bodies.motor.compensation.to_bits(),
+                    case["compensation_bits"].as_u64().unwrap() as u32
+                );
+                assert_eq!(
+                    body.angular_velocity.map(f32::to_bits).to_vec(),
+                    words(&case["angular_bits"])
+                );
+                let history: Vec<u32> = body
+                    .history()
+                    .unwrap()
+                    .entries()
+                    .iter()
+                    .flat_map(|entry| entry.angular_velocity.map(f32::to_bits))
+                    .collect();
+                assert_eq!(history, words(&case["history_bits"]), "history {index}");
+            }
+        }
+        eprintln!(
+            "Validated {} native cases through selected body construction: {key}",
+            cases.len()
+        );
+    }
+}

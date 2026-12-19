@@ -1,0 +1,28 @@
+{
+  "format": "wot-development-ground-model-v1",
+  "approval": "Proposed 2026-12-19 after the user selected an explicit development model; friction values await the user's confirmation.",
+  "soft": {
+    "dirtCumulationRate": 0.0,
+    "dirtReleaseRate": 0.0,
+    "dirtSideVelocity": 0.0,
+    "maxDirt": 0.0,
+    "sideFriction": 0.5,
+    "fwdFriction": 0.6
+  },
+  "medium": {
+    "dirtCumulationRate": 0.0,
+    "dirtReleaseRate": 0.0,
+    "dirtSideVelocity": 0.0,
+    "maxDirt": 0.0,
+    "sideFriction": 0.7,
+    "fwdFriction": 0.8
+  },
+  "firm": {
+    "dirtCumulationRate": 0.0,
+    "dirtReleaseRate": 0.0,
+    "dirtSideVelocity": 0.0,
+    "maxDirt": 0.0,
+    "sideFriction": 0.8,
+    "fwdFriction": 0.9
+  }
+}

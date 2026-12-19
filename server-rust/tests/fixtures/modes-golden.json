@@ -1,0 +1,1025 @@
+{
+  "cases": [
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 0,
+        "modes": {
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 54.56807294321465
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 29.85005749891345
+              }
+            },
+            "vehicleType": 0,
+            "value": 0
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 54.56807294321465
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 29.85005749891345
+          }
+        },
+        "vehicleType": 0,
+        "value": 0
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 1,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 55.71448921815821
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 33.4076815652486
+              }
+            },
+            "vehicleType": 1,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 55.71448921815821
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    1
+                  ]
+                },
+                "chassis": {
+                  "new": 1
+                }
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                1
+              ],
+              "power": 10.267815888048915
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 33.4076815652486
+              },
+              "new": 1
+            },
+            "vehicleType": 1,
+            "value": 1,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 55.71448921815821
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    1
+                  ]
+                },
+                "chassis": {
+                  "new": 1
+                }
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 10.267815888048915
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 33.4076815652486
+              }
+            },
+            "vehicleType": 1,
+            "value": 1
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 10.267815888048915
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 33.4076815652486
+          }
+        },
+        "vehicleType": 1,
+        "value": 1,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 55.71448921815821
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                1
+              ]
+            },
+            "chassis": {
+              "new": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 2,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 82.25256123592744
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 38.467956792397786
+              }
+            },
+            "vehicleType": 2,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 82.25256123592744
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    2
+                  ]
+                },
+                "chassis": {
+                  "new": 2
+                }
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                2
+              ],
+              "power": 75.84699456218054
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 38.467956792397786
+              },
+              "new": 2
+            },
+            "vehicleType": 2,
+            "value": 2,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 82.25256123592744
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    2
+                  ]
+                },
+                "chassis": {
+                  "new": 2
+                }
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 75.84699456218054
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 38.467956792397786
+              }
+            },
+            "vehicleType": 2,
+            "value": 2
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 75.84699456218054
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 38.467956792397786
+          }
+        },
+        "vehicleType": 2,
+        "value": 2,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 82.25256123592744
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                2
+              ]
+            },
+            "chassis": {
+              "new": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 3,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 81.1762188594083
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 72.37621988500776
+              }
+            },
+            "vehicleType": 3,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 81.1762188594083
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    3
+                  ]
+                },
+                "chassis": {
+                  "new": 3
+                }
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                3
+              ],
+              "power": 65.18624932367766
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 72.37621988500776
+              },
+              "new": 3
+            },
+            "vehicleType": 3,
+            "value": 3,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 81.1762188594083
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    3
+                  ]
+                },
+                "chassis": {
+                  "new": 3
+                }
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 65.18624932367766
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 72.37621988500776
+              }
+            },
+            "vehicleType": 3,
+            "value": 3
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 65.18624932367766
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 72.37621988500776
+          }
+        },
+        "vehicleType": 3,
+        "value": 3,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 81.1762188594083
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                3
+              ]
+            },
+            "chassis": {
+              "new": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 0,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 62.07266005429874
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 34.129818846427796
+              }
+            },
+            "vehicleType": 0,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 62.07266005429874
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    4
+                  ]
+                },
+                "chassis": {
+                  "new": 4
+                }
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                4
+              ],
+              "power": 54.010831619195606
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 34.129818846427796
+              },
+              "new": 4
+            },
+            "vehicleType": 0,
+            "value": 4,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 62.07266005429874
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    4
+                  ]
+                },
+                "chassis": {
+                  "new": 4
+                }
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 54.010831619195606
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 34.129818846427796
+              }
+            },
+            "vehicleType": 0,
+            "value": 4
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 54.010831619195606
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 34.129818846427796
+          }
+        },
+        "vehicleType": 0,
+        "value": 4,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 62.07266005429874
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                4
+              ]
+            },
+            "chassis": {
+              "new": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 1,
+        "modes": {
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 33.717298888054046
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 27.151069961279617
+              }
+            },
+            "vehicleType": 1,
+            "value": 5
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 33.717298888054046
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 27.151069961279617
+          }
+        },
+        "vehicleType": 1,
+        "value": 5
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 2,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 25.788835971037848
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 91.94635520954002
+              }
+            },
+            "vehicleType": 2,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 25.788835971037848
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    6
+                  ]
+                },
+                "chassis": {
+                  "new": 6
+                }
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                6
+              ],
+              "power": 8.249119600663125
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 91.94635520954002
+              },
+              "new": 6
+            },
+            "vehicleType": 2,
+            "value": 6,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 25.788835971037848
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    6
+                  ]
+                },
+                "chassis": {
+                  "new": 6
+                }
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 8.249119600663125
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 91.94635520954002
+              }
+            },
+            "vehicleType": 2,
+            "value": 6
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 8.249119600663125
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 91.94635520954002
+          }
+        },
+        "vehicleType": 2,
+        "value": 6,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 25.788835971037848
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                6
+              ]
+            },
+            "chassis": {
+              "new": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 3,
+        "modes": {
+          "siege": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 41.71747157112807
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 96.45143635821589
+              }
+            },
+            "vehicleType": 3,
+            "value": null,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 41.71747157112807
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    7
+                  ]
+                },
+                "chassis": {
+                  "new": 7
+                }
+              },
+              "normal": {
+                "value": -7
+              }
+            }
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                7
+              ],
+              "power": 41.7962333731981
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 96.45143635821589
+              },
+              "new": 7
+            },
+            "vehicleType": 3,
+            "value": 7,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 41.71747157112807
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    7
+                  ]
+                },
+                "chassis": {
+                  "new": 7
+                }
+              },
+              "normal": {
+                "value": -7
+              }
+            }
+          },
+          "normal": {
+            "engine": {
+              "rates": [
+                1,
+                2,
+                3
+              ],
+              "power": 41.7962333731981
+            },
+            "chassis": {
+              "spring": {
+                "damping": 0.1,
+                "stiffness": 96.45143635821589
+              }
+            },
+            "vehicleType": 3,
+            "value": -7,
+            "modes": {
+              "siege": {
+                "engine": {
+                  "power": 41.71747157112807
+                },
+                "value": null
+              },
+              "fast": {
+                "engine": {
+                  "rates": [
+                    7
+                  ]
+                },
+                "chassis": {
+                  "new": 7
+                }
+              },
+              "normal": {
+                "value": -7
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "engine": {
+          "rates": [
+            1,
+            2,
+            3
+          ],
+          "power": 41.7962333731981
+        },
+        "chassis": {
+          "spring": {
+            "damping": 0.1,
+            "stiffness": 96.45143635821589
+          }
+        },
+        "vehicleType": 3,
+        "value": 7,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 41.71747157112807
+            },
+            "value": null
+          },
+          "fast": {
+            "engine": {
+              "rates": [
+                7
+              ]
+            },
+            "chassis": {
+              "new": 7
+            }
+          },
+          "normal": {
+            "value": -7
+          }
+        }
+      }
+    },
+    {
+      "failed": true,
+      "result": null,
+      "input": {}
+    },
+    {
+      "failed": true,
+      "result": null,
+      "input": []
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 1,
+        "modes": {
+          "normal": {
+            "vehicleType": 1,
+            "modes": null
+          }
+        }
+      },
+      "input": {
+        "vehicleType": 1,
+        "modes": null
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 1,
+        "modes": {
+          "normal": {
+            "vehicleType": 1
+          }
+        }
+      },
+      "input": {
+        "vehicleType": 1,
+        "modes": {}
+      }
+    },
+    {
+      "failed": true,
+      "result": null,
+      "input": {
+        "vehicleType": 1,
+        "modes": 3
+      }
+    },
+    {
+      "failed": true,
+      "result": null,
+      "input": {
+        "vehicleType": 1,
+        "modes": {
+          "bad": 3
+        }
+      }
+    },
+    {
+      "failed": false,
+      "result": {
+        "vehicleType": 1,
+        "modes": {
+          "siege": {
+            "engine": 3,
+            "vehicleType": 1,
+            "modes": {
+              "siege": {
+                "engine": {}
+              }
+            }
+          },
+          "normal": {
+            "engine": 3,
+            "vehicleType": 1
+          }
+        }
+      },
+      "input": {
+        "engine": 3,
+        "vehicleType": 1,
+        "modes": {
+          "siege": {
+            "engine": {}
+          }
+        }
+      }
+    },
+    {
+      "failed": true,
+      "result": null,
+      "input": {
+        "engine": 3,
+        "vehicleType": 1,
+        "modes": {
+          "siege": {
+            "engine": {
+              "power": 5
+            }
+          }
+        }
+      }
+    }
+  ],
+  "format": "wot-mode-assembly-reference-v1"
+}

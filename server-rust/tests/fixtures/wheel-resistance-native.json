@@ -1,0 +1,2449 @@
+{
+  "format": "wot-wheel-resistance-v1",
+  "cases": [
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.3318463686950279,
+          0.11428978436316406,
+          0.516939891243611
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.44752439770015506,
+          0.623524377188166,
+          0.08021663238391219
+        ],
+        "dt": 0.017723611234749623,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.414974656634108,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.4304024281027015
+      },
+      "indirect": false,
+      "torque_bits": [
+        1055203819,
+        1059037003,
+        1034176670
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.164075332536038,
+          0.9290287271643176,
+          -0.16565056857743854
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.4451321844258689,
+          0.017182569081707788,
+          -0.7874624311538838
+        ],
+        "dt": 0.02232982462416369,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.6693929069329071,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.9177280152821754
+      },
+      "indirect": false,
+      "torque_bits": [
+        3202607198,
+        1015857782,
+        3209271075
+      ],
+      "bounds_bits": [
+        3175643831,
+        1028160183
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.9625189584795142,
+          -0.6044393096378808,
+          -0.5990137973282526
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.30227151302854893,
+          0.9332086808498681,
+          -0.6468195476226373
+        ],
+        "dt": 0.008736345412160045,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.6409213099192426,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.757324068161272
+      },
+      "indirect": true,
+      "torque_bits": [
+        1050724492,
+        1064232644,
+        3206911479
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.481412497199041,
+          -0.8451939894606377,
+          0.5443783156198918
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.8308082421622753,
+          0.37791019988110497,
+          -0.5006632769284318
+        ],
+        "dt": 0.0019404652471260169,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.0767096816341557,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.058697448872377
+      },
+      "indirect": true,
+      "torque_bits": [
+        3209998297,
+        1052867954,
+        3204459384
+      ],
+      "bounds_bits": [
+        3162471690,
+        1014988042
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.4637438172143449,
+          0.3822824778495937,
+          0.20492989222462943
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.7249496959944368,
+          -0.6430419595482815,
+          0.12760561706470774
+        ],
+        "dt": 0.048874180755387776,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.3161253642262953,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.192956912088553
+      },
+      "indirect": false,
+      "torque_bits": [
+        1060194288,
+        3206848102,
+        1040362252
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.5637340427046194,
+          0.4837306678940656,
+          -0.49156749707859393
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.17703758408738035,
+          -0.6891973821520407,
+          -0.2519875107538254
+        ],
+        "dt": 0.0388060284933015,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.6318038004339994,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.6330005680421579
+      },
+      "indirect": false,
+      "torque_bits": [
+        1043679575,
+        3207622461,
+        3196126338
+      ],
+      "bounds_bits": [
+        3176326252,
+        1028842604
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.727952105622035,
+          0.018290715750645115,
+          0.1519449749367916
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.07935260822248469,
+          -0.15458439301828664,
+          0.816114743471537
+        ],
+        "dt": 0.005702517846203405,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.7672395278883362,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.0177233581640484
+      },
+      "indirect": true,
+      "torque_bits": [
+        1034060703,
+        3189656415,
+        1062268133
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.3484528635758237,
+          0.626542636843634,
+          0.08255671219989913
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.9058132797311171,
+          -0.9547282046819217,
+          -0.04425023419684071
+        ],
+        "dt": 0.002531588617022996,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.6381687586202622,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.725301027254008
+      },
+      "indirect": true,
+      "torque_bits": [
+        1063773025,
+        3212077329,
+        3174383548
+      ],
+      "bounds_bits": [
+        3155079277,
+        1007595629
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.3024936712315882,
+          0.3682081864949833,
+          0.4311147196375651
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.34670475391257427,
+          -0.1330702032429325,
+          -0.5529708607840753
+        ],
+        "dt": 0.007623083345987552,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.252174576629081,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.518629510109775
+      },
+      "indirect": false,
+      "torque_bits": [
+        3198094754,
+        3188212622,
+        3205336960
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.35129775082408377,
+          0.689046306241698,
+          0.8304814073926627
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.27652709222423977,
+          0.6531498626311636,
+          -0.6132154030611381
+        ],
+        "dt": 0.04549651688600411,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.7772911654181646,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.6408675119677983
+      },
+      "indirect": false,
+      "torque_bits": [
+        3196949750,
+        1059534036,
+        3206347695
+      ],
+      "bounds_bits": [
+        3180861434,
+        1033377786
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.38053234576459216,
+          -0.7156768116038654,
+          -0.023283748731642406
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.8893993974985517,
+          -0.3777178284581659,
+          0.5808813907257788
+        ],
+        "dt": 0.03545974325331149,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.2367367368387616,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.4848497360464752
+      },
+      "indirect": true,
+      "torque_bits": [
+        1060703239,
+        3200345147,
+        1058321573
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.22908261712356048,
+          -0.37972279809680276,
+          -0.8805713052789867
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.3782763576125252,
+          -0.7645812114469388,
+          0.46975491020748916
+        ],
+        "dt": 0.037048128681425534,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.727880610796891,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.601314792280778
+      },
+      "indirect": true,
+      "torque_bits": [
+        3200363888,
+        3208887192,
+        1055949751
+      ],
+      "bounds_bits": [
+        3188303940,
+        1040820292
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.9492308996578889,
+          -0.9504987668859168,
+          0.7861677821987185
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.25391084884882864,
+          0.9782180412730939,
+          -0.010502695496582115
+        ],
+        "dt": 0.00443727005956846,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.7054783341588085,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.386722216739286
+      },
+      "indirect": false,
+      "torque_bits": [
+        1048707226,
+        1064987775,
+        3157005183
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.5552903836066323,
+          -0.7103398587613232,
+          0.5129798373385406
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.13840023294465298,
+          0.7206702040527317,
+          -0.9883886721689872
+        ],
+        "dt": 0.024453806152223898,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.41892966046933444,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.0542306750383235
+      },
+      "indirect": false,
+      "torque_bits": [
+        3188570314,
+        1060666840,
+        3212642058
+      ],
+      "bounds_bits": [
+        3165666468,
+        1018182820
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.4099114339378027,
+          -0.02389145454217334,
+          0.8031853901277177
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.22789037523223832,
+          -0.6728366176317453,
+          -0.6699178319887984
+        ],
+        "dt": 0.00767209518147429,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.344571297864278,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.6388666765877082
+      },
+      "indirect": true,
+      "torque_bits": [
+        1049101620,
+        3207347973,
+        3207299004
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.744645318904732,
+          -0.04136485664632228,
+          -0.06816105880410128
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.8314813742975535,
+          -0.8616333076059743,
+          0.2605508563850272
+        ],
+        "dt": 0.008154866092425965,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.1567325352233973,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.512889514575993
+      },
+      "indirect": true,
+      "torque_bits": [
+        1062525943,
+        3210515456,
+        1048930028
+      ],
+      "bounds_bits": [
+        3164751644,
+        1017267996
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.7791921431615982,
+          0.670169355287028,
+          0.5358063954180283
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.7900958422697861,
+          0.20855620105775108,
+          -0.4262797917042409
+        ],
+        "dt": 0.006619402916421188,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 3.2469160155868706,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.7243756227473215
+      },
+      "indirect": false,
+      "torque_bits": [
+        3210072489,
+        1045794754,
+        3201974616
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.18859214852120276,
+          -0.4733702127762751,
+          0.3019707964171616
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.13991385962201863,
+          -0.7495143481239379,
+          0.7321677307250063
+        ],
+        "dt": 0.017284889678293166,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.4205391992782569,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.197483645829431
+      },
+      "indirect": false,
+      "torque_bits": [
+        1041188244,
+        3208634412,
+        1060859736
+      ],
+      "bounds_bits": [
+        3162118500,
+        1014634852
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.006266738858024423,
+          0.10819795048802061,
+          -0.7449992563756547
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.6847786156586437,
+          0.38950007308250867,
+          -0.24150677644612006
+        ],
+        "dt": 0.006152317894031123,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 1.13011981900747,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.371062239214277
+      },
+      "indirect": true,
+      "torque_bits": [
+        1060064679,
+        1053256846,
+        3195489677
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.5478539373489144,
+          -0.3664311326584886,
+          0.3208764149572907
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.43463983244742077,
+          0.6412339139175627,
+          -0.3037384789890494
+        ],
+        "dt": 0.008405428329153804,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 0.13636086326504918,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.4831609188268557
+      },
+      "indirect": true,
+      "torque_bits": [
+        3202255133,
+        1059334120,
+        3197862812
+      ],
+      "bounds_bits": [
+        3139288599,
+        991804951
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.522604144080101,
+          0.8933955734898127,
+          0.7309698715345188
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.6193297740154771,
+          0.5305313850387869,
+          -0.2622730424624873
+        ],
+        "dt": 0.021901960264251126,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.942826698670486,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.1559421755927275
+      },
+      "indirect": false,
+      "torque_bits": [
+        1061237471,
+        1057476840,
+        3196471463
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.939056262613831,
+          0.012531187301632274,
+          -0.3727035376936716
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.5680902400433911,
+          -0.8116022812643395,
+          0.6251037325769286
+        ],
+        "dt": 0.02161223852778958,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 3.4368520187612024,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.341269803985841
+      },
+      "indirect": false,
+      "torque_bits": [
+        3205590621,
+        3209676075,
+        1059063500
+      ],
+      "bounds_bits": [
+        3189750336,
+        1042266688
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          -0.14205523068156256,
+          0.6942783857826562,
+          -0.5935313037390546
+        ],
+        "angular_velocity": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.045691677797836894,
+          0.22157233807802634,
+          0.4307409748253732
+        ],
+        "dt": 0.0055009373276937844,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.876190844620631,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.0948752329322944
+      },
+      "indirect": true,
+      "torque_bits": [
+        3187807210,
+        1046668252,
+        1054640661
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "contact_normal": [
+          0.042033086730756564,
+          -0.19201875366950127,
+          0.6602067886912253
+        ],
+        "angular_velocity": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.10134447668642799,
+          -0.07458497629304994,
+          0.7933344258233785
+        ],
+        "dt": 0.0338053859484172,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.7,
+        "mode_factor": 2.4723914967318987,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.4887537407705245
+      },
+      "indirect": true,
+      "torque_bits": [
+        3184496049,
+        3180904450,
+        1061885943
+      ],
+      "bounds_bits": [
+        3191061267,
+        1043577619
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 1.0,
+        "axis": [
+          0.06816452798526496,
+          -0.6173561748016041,
+          0.5525227681793086
+        ],
+        "contact_normal": [
+          -0.7668484359218775,
+          -0.6897480483712062,
+          -0.9818121867235645
+        ],
+        "angular_velocity": [
+          -0.6475461431472918,
+          -0.10744713430855812,
+          -0.9403263443969587
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.5086013040265718,
+          0.37918454576419247,
+          -0.9097852376348228
+        ],
+        "dt": 0.0380475459736042,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.8405272592174158,
+        "mode_factor": 0.6094260703413111,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.7458249432619302
+      },
+      "indirect": false,
+      "torque_bits": [
+        1057108914,
+        1052910714,
+        3211323311
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          0.05779866949990131,
+          -0.48497280701980894,
+          -0.2619122969968859
+        ],
+        "contact_normal": [
+          0.04596770776716985,
+          0.6669376578128294,
+          0.936135424461757
+        ],
+        "angular_velocity": [
+          0.5070778224956736,
+          -0.7830709444195729,
+          0.6947492490782823
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          -0.7817266393407905,
+          0.8135214104780886,
+          -0.2696416613510624
+        ],
+        "dt": 0.011199442375657703,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 2.279612301926359,
+        "mode_factor": 2.4219387553081066,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.366577316565751
+      },
+      "indirect": false,
+      "torque_bits": [
+        3209174845,
+        1062224624,
+        3196718713
+      ],
+      "bounds_bits": [
+        2147483648,
+        0
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": -1.0,
+        "axis": [
+          -0.17618218511585026,
+          -0.20128658152656165,
+          0.6372440754602824
+        ],
+        "contact_normal": [
+          -0.041638551350372754,
+          0.23444663917386377,
+          -0.6924936727882218
+        ],
+        "angular_velocity": [
+          -0.8490852915233438,
+          0.190744809722726,
+          0.2955817409664532
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.4208136104412705,
+          -0.9843555119843457,
+          0.4235846211321981
+        ],
+        "dt": 0.03891394719149453,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": -0.8378917227946343,
+        "mode_factor": 3.557833336158239,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.504596180422456
+      },
+      "indirect": true,
+      "torque_bits": [
+        1054307554,
+        3212574393,
+        1054400533
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          -0.0344398419835934,
+          0.2556732855806656,
+          0.5080934399375359
+        ],
+        "contact_normal": [
+          -0.7551538686575778,
+          0.40142208539369206,
+          0.10468080913638511
+        ],
+        "angular_velocity": [
+          0.6222134929161789,
+          -0.08549014381574782,
+          0.19048127602341092
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          -0.30339829037045485,
+          0.1357456688093801,
+          0.9296731880933216
+        ],
+        "dt": 0.039818684370505404,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": -0.4836319300950227,
+        "mode_factor": 0.4595408546705849,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.6513625077669112
+      },
+      "indirect": true,
+      "torque_bits": [
+        3197851397,
+        1040908522,
+        1064173328
+      ],
+      "bounds_bits": [
+        2147483648,
+        0
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": -1.0,
+        "axis": [
+          0.12014929986547784,
+          0.9012608329282341,
+          -0.11212856300857044
+        ],
+        "contact_normal": [
+          -0.5626176384249386,
+          -0.7869176715390565,
+          -0.5013408551843497
+        ],
+        "angular_velocity": [
+          -0.7322264702982677,
+          0.6166232688089186,
+          0.904066883391444
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.3664760722212492,
+          0.7596898256130016,
+          -0.5913136711762825
+        ],
+        "dt": 0.015001424622197525,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.9601117418207061,
+        "mode_factor": 0.14711729179856173,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.586838458102179
+      },
+      "indirect": false,
+      "torque_bits": [
+        3199967936,
+        1061321480,
+        3205980245
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.9484116588177893,
+          -0.9432996899301047,
+          0.8260572881290973
+        ],
+        "contact_normal": [
+          -0.8187399903563848,
+          -0.6230929988030993,
+          0.38468425020040775
+        ],
+        "angular_velocity": [
+          -0.6271727910117975,
+          -0.19885776335833572,
+          0.7792267512704876
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          0.7238750939882064,
+          0.5633158464662311,
+          0.017423538262357763
+        ],
+        "dt": 0.02379388221984664,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 2.470433143780955,
+        "mode_factor": 3.1158811810251943,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.338370145442618
+      },
+      "indirect": false,
+      "torque_bits": [
+        1060720609,
+        1058026872,
+        1015987151
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": -1.0,
+        "axis": [
+          0.16260880973671643,
+          0.8925202040610665,
+          0.41172698300132726
+        ],
+        "contact_normal": [
+          -0.5018330194802805,
+          0.37026243763765043,
+          0.923735101258714
+        ],
+        "angular_velocity": [
+          0.8094004825548162,
+          0.5351481051295748,
+          0.6895492220622244
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.10170787706808837,
+          -0.3810775513071192,
+          -0.22921773024197645
+        ],
+        "dt": 0.014606696184349278,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.620878930166576,
+        "mode_factor": 3.404607746227309,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.17420127408948388
+      },
+      "indirect": true,
+      "torque_bits": [
+        1037061176,
+        3200457881,
+        3194664973
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 1.0,
+        "axis": [
+          -0.6163869397160986,
+          -0.6226826364786449,
+          -0.9975003367767485
+        ],
+        "contact_normal": [
+          0.7806573658613842,
+          -0.2596889536837603,
+          -0.6776248902398725
+        ],
+        "angular_velocity": [
+          -0.5167597729649562,
+          -0.8500000881131111,
+          -0.4973486124328963
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.40144769840832906,
+          0.7616070702530708,
+          0.09179639855562804
+        ],
+        "dt": 0.044447749165764217,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": 1.992825807462875,
+        "mode_factor": 1.5365077557513336,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.110907526170669
+      },
+      "indirect": true,
+      "torque_bits": [
+        3201141389,
+        1061353646,
+        1035730880
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          -0.9595869957260006,
+          -0.7040079388687976,
+          -0.5040835706351234
+        ],
+        "contact_normal": [
+          -0.09610465055950712,
+          0.08881021644510745,
+          0.30991077606585593
+        ],
+        "angular_velocity": [
+          0.3580887297250681,
+          0.18218472306155165,
+          0.49179825985787207
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.9097570150693535,
+          0.21834209933300697,
+          -0.3880460660954572
+        ],
+        "dt": 0.03759732011670373,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 2.445084149838601,
+        "mode_factor": 3.8252896503199714,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.930491503063388
+      },
+      "indirect": false,
+      "torque_bits": [
+        3184660480,
+        3204856926,
+        3211491908
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.6610474458126137,
+          -0.38061901395938724,
+          0.9133887069037021
+        ],
+        "contact_normal": [
+          -0.6048771196411833,
+          0.1061252685244749,
+          0.9816752796334318
+        ],
+        "angular_velocity": [
+          0.6647283179669277,
+          -0.879194971100842,
+          0.9939528063685767
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.23503344216556177,
+          0.15274211870551269,
+          -0.2813123796019701
+        ],
+        "dt": 0.045468731694174626,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 1.3469269308621814,
+        "mode_factor": 0.42262785552674487,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.668520671806649
+      },
+      "indirect": false,
+      "torque_bits": [
+        3195055259,
+        1042049134,
+        3197110317
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": false,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          -0.27033283634701055,
+          0.20890061839727214,
+          -0.6906228077563423
+        ],
+        "contact_normal": [
+          -0.6621233651689147,
+          0.4248260756193336,
+          -0.002434111644677106
+        ],
+        "angular_velocity": [
+          0.9109598194536608,
+          -0.2841589811949101,
+          -0.734719683136565
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.7975763639672726,
+          0.05229058821500909,
+          0.7174486619501856
+        ],
+        "dt": 0.007834986142981377,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.4675132091693084,
+        "mode_factor": 0.24771973000479386,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.8410117567751068
+      },
+      "indirect": true,
+      "torque_bits": [
+        1061957111,
+        1029058216,
+        1060612791
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": -1.0,
+        "axis": [
+          0.2520418487352172,
+          -0.39758523507497623,
+          0.5555445853983503
+        ],
+        "contact_normal": [
+          0.4105487488077999,
+          0.41196063965715446,
+          -0.3077796241902797
+        ],
+        "angular_velocity": [
+          -0.17867939062697857,
+          -0.5760768668916529,
+          -0.3987948553812122
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.5162379125739489,
+          -0.22385188586716698,
+          -0.5637932636503886
+        ],
+        "dt": 0.016567407551560186,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 2.8831454700239867,
+        "mode_factor": 3.5418223846402177,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.6092753717947625
+      },
+      "indirect": true,
+      "torque_bits": [
+        3204720683,
+        3194304878,
+        3205518529
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          -0.5039487977587314,
+          -0.32572114801039964,
+          -0.485718512055733
+        ],
+        "contact_normal": [
+          -0.4704244527750292,
+          0.4993918102853596,
+          -0.8108053517863729
+        ],
+        "angular_velocity": [
+          -0.7945029133372239,
+          0.8857322239361674,
+          0.614551134224409
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.8935911150499316,
+          -0.9388191217915172,
+          -0.20161848048428666
+        ],
+        "dt": 0.03367800358906221,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.3969329493782374,
+        "mode_factor": 2.907906348093453,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.1482880803661883
+      },
+      "indirect": false,
+      "torque_bits": [
+        1062581983,
+        3212447700,
+        3196336873
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": -1.0,
+        "axis": [
+          -0.8943072034077402,
+          0.06687676702585454,
+          -0.5898136460977139
+        ],
+        "contact_normal": [
+          -0.3111824071731413,
+          0.5957468075512315,
+          -0.883331191280978
+        ],
+        "angular_velocity": [
+          -0.12192489354521618,
+          -0.37554226512330113,
+          -0.4342786331361854
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.8744068066162096,
+          -0.7526267800091075,
+          0.9643032273443841
+        ],
+        "dt": 0.023043681060605368,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.2923421560846631,
+        "mode_factor": 0.18525142666583183,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.113778655258833
+      },
+      "indirect": false,
+      "torque_bits": [
+        3210729760,
+        3208686630,
+        1064754324
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.5563060213076894,
+          -0.5756996326839159,
+          0.3186472455973264
+        ],
+        "contact_normal": [
+          0.4685327804205719,
+          0.2562322586604808,
+          0.2623044831531307
+        ],
+        "angular_velocity": [
+          0.47708842265953133,
+          0.8965397872728655,
+          -0.33674946639552794
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          -0.53254237280206,
+          0.8275911507348879,
+          -0.4728268724953797
+        ],
+        "dt": 0.016252527808339086,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": -0.819795461881625,
+        "mode_factor": 1.6853545316233762,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.0088319022736127
+      },
+      "indirect": true,
+      "torque_bits": [
+        3204994226,
+        1062460675,
+        3203536477
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": -1.0,
+        "axis": [
+          0.03930479029191236,
+          0.7819876596237951,
+          0.700035867628463
+        ],
+        "contact_normal": [
+          0.5517364266272413,
+          -0.6504693282736136,
+          -0.009550115784089375
+        ],
+        "angular_velocity": [
+          0.05645938176681642,
+          -0.6145152250769779,
+          -0.6475666344609925
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.30117827934137864,
+          -0.19827261623222503,
+          0.6201236356999997
+        ],
+        "dt": 0.03085633814649081,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": -0.6111552042189041,
+        "mode_factor": 3.4633635516640053,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.7864405384360922
+      },
+      "indirect": true,
+      "torque_bits": [
+        3197776906,
+        3192588282,
+        1058979948
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 1.0,
+        "axis": [
+          0.9516819814336164,
+          -0.018844234925369463,
+          -0.12624254226743625
+        ],
+        "contact_normal": [
+          -0.41770631186962914,
+          0.9093722691499881,
+          0.7761995407291304
+        ],
+        "angular_velocity": [
+          0.4489008223978086,
+          -0.0003104288814961276,
+          -0.4032604387040457
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          -0.08903896476420603,
+          0.586835634101438,
+          0.24944103054678424
+        ],
+        "dt": 0.03761444748763228,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": 0.006654736644513104,
+        "mode_factor": 0.4365784124849521,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.3141143169798695
+      },
+      "indirect": false,
+      "torque_bits": [
+        3182844432,
+        1058421468,
+        1048538488
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          0.9001112414999459,
+          0.4393570302796681,
+          0.5163969428074793
+        ],
+        "contact_normal": [
+          -0.09707756613193586,
+          0.3066893329988949,
+          0.59064970665871
+        ],
+        "angular_velocity": [
+          0.19301106886581176,
+          -0.33888198819892246,
+          -0.2650836487790067
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          0.5928517490919702,
+          0.9638084482895779,
+          -0.6602039416114092
+        ],
+        "dt": 0.0476277909155862,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 1.5456384227236457,
+        "mode_factor": 1.0333998574296082,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.1244711308700857
+      },
+      "indirect": false,
+      "torque_bits": [
+        1058522402,
+        1064746023,
+        3207136032
+      ],
+      "bounds_bits": [
+        3197881530,
+        1050397882
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.4505860582220107,
+          0.23476532464755362,
+          -0.09976977218274441
+        ],
+        "contact_normal": [
+          -0.645593935687161,
+          -0.5599312747318475,
+          0.3870327501636943
+        ],
+        "angular_velocity": [
+          0.30023886092263363,
+          0.14734416099883219,
+          -0.6227875655443533
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          0.7185715522037033,
+          0.747988953621054,
+          -0.548514574152039
+        ],
+        "dt": 0.03755990974165548,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": -0.3915905483882973,
+        "mode_factor": 2.4483089643723868,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.23472848853448
+      },
+      "indirect": true,
+      "torque_bits": [
+        1060631630,
+        1061125172,
+        3205262195
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 0.0,
+        "axis": [
+          -0.23991299816761136,
+          0.7867569814726016,
+          0.6057948429745694
+        ],
+        "contact_normal": [
+          -0.008915586527450392,
+          0.85123788372838,
+          -0.3106467878765331
+        ],
+        "angular_velocity": [
+          -0.7300836171649905,
+          0.6038109596592949,
+          0.8572817997290214
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.914264959454125,
+          0.7578648214607433,
+          -0.42272847099632993
+        ],
+        "dt": 0.0022775249747788847,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": 0.45081845883502636,
+        "mode_factor": 1.7473827112825395,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 0.2685165951677412
+      },
+      "indirect": true,
+      "torque_bits": [
+        3211398469,
+        1061290862,
+        3201855454
+      ],
+      "bounds_bits": [
+        3152750813,
+        1005267165
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": -1.0,
+        "axis": [
+          0.6322201002921182,
+          -0.15275939812232453,
+          0.8091010240893945
+        ],
+        "contact_normal": [
+          -0.24417867592511233,
+          0.182351408717359,
+          -0.3159609415575866
+        ],
+        "angular_velocity": [
+          -0.9031429701263463,
+          0.4122066155655082,
+          0.17994951385536329
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          0.6863978109169802,
+          0.3053577776409071,
+          -0.9903578418759318
+        ],
+        "dt": 0.013932740213018553,
+        "has_lock_row": false,
+        "core_up_y": 1.0,
+        "rolling_friction": 0.11275884137697867,
+        "mode_factor": 2.9961310669495878,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.698681647493417
+      },
+      "indirect": false,
+      "torque_bits": [
+        1060091844,
+        1050433499,
+        3212675095
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": false,
+        "ratio": -2.0,
+        "brake": 0.0,
+        "axis": [
+          -0.045753888358113004,
+          -0.7569513601896309,
+          -0.669995172190806
+        ],
+        "contact_normal": [
+          0.9270818873558253,
+          -0.5966949049645471,
+          -0.19850964862611375
+        ],
+        "angular_velocity": [
+          -0.07286940908635753,
+          0.09618123454665706,
+          -0.22219013247701547
+        ],
+        "normal_cache": -4.0,
+        "initial_torque": [
+          -0.2162684981208729,
+          -0.8304297779366481,
+          0.3426081457347936
+        ],
+        "dt": 0.0017513309238145194,
+        "has_lock_row": true,
+        "core_up_y": 0.0,
+        "rolling_friction": 1.1587185222707115,
+        "mode_factor": 1.0695256284950572,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.2605473045433726
+      },
+      "indirect": false,
+      "torque_bits": [
+        3193795965,
+        3209991948,
+        1051683414
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": -1.0,
+        "axis": [
+          0.6814880541716544,
+          0.3853114212133124,
+          -0.9206353216451073
+        ],
+        "contact_normal": [
+          -0.5761781154968537,
+          -0.9198425015456873,
+          -0.4279399079277548
+        ],
+        "angular_velocity": [
+          -0.04188989061621484,
+          0.25595363286085226,
+          -0.768261230970791
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          -0.5915528448421843,
+          -0.9210749537506204,
+          -0.9729567531838654
+        ],
+        "dt": 0.031658923801424675,
+        "has_lock_row": false,
+        "core_up_y": 2.0,
+        "rolling_friction": 2.6107234694699253,
+        "mode_factor": 1.474610764824662,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.9155247344009845
+      },
+      "indirect": true,
+      "torque_bits": [
+        3205984258,
+        3211512721,
+        3212383154
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.13765011713859665,
+          -0.7021327863976099,
+          0.8737094850145171
+        ],
+        "contact_normal": [
+          -0.0297514149679603,
+          0.5996354220468958,
+          -0.29913959692578485
+        ],
+        "angular_velocity": [
+          0.49755021572306646,
+          -0.17165988758963713,
+          -0.21110627765200807
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.10497663808464819,
+          0.49827106591871395,
+          0.46184471548434747
+        ],
+        "dt": 0.04338161555267424,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": -0.23018361032067292,
+        "mode_factor": 1.8170513104327985,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 3.9576257469112757
+      },
+      "indirect": true,
+      "torque_bits": [
+        3184983550,
+        1056906595,
+        1055684329
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": -1.0,
+        "axis": [
+          0.1303637825611037,
+          -0.8811691284580312,
+          -0.05388879652452494
+        ],
+        "contact_normal": [
+          0.8658127276635739,
+          0.7235898670569771,
+          -0.8245700286241735
+        ],
+        "angular_velocity": [
+          0.3134260774771316,
+          0.970682613622867,
+          -0.10697717114309202
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          0.04594044373060324,
+          -0.80279321029044,
+          0.09477359734707869
+        ],
+        "dt": 0.04562337173128473,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": -0.8716442088763099,
+        "mode_factor": 1.6004425288656252,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 4.338703448943493
+      },
+      "indirect": false,
+      "torque_bits": [
+        1027353612,
+        3209528283,
+        1036130473
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 0.0,
+        "brake": 1.0,
+        "axis": [
+          -0.6796818575238108,
+          0.012295484702665949,
+          0.6952158287201677
+        ],
+        "contact_normal": [
+          0.9308490528516526,
+          -0.3120221251625612,
+          -0.43720862914814673
+        ],
+        "angular_velocity": [
+          -0.07088141697422379,
+          0.7639134187183947,
+          -0.8532758367423883
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          -0.8020522819721354,
+          -0.5103989570511636,
+          0.36655516101549845
+        ],
+        "dt": 0.009576162766124278,
+        "has_lock_row": true,
+        "core_up_y": 1.0,
+        "rolling_friction": -0.5206785127779816,
+        "mode_factor": 2.060509561566008,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 2.862553621976029
+      },
+      "indirect": false,
+      "torque_bits": [
+        3209515852,
+        3204622722,
+        1052486942
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": 2.0,
+        "brake": 0.0,
+        "axis": [
+          0.8916797367319813,
+          0.8854836103380765,
+          0.3586752208099957
+        ],
+        "contact_normal": [
+          0.9612834518352549,
+          0.2931436108165568,
+          -0.22600101829675778
+        ],
+        "angular_velocity": [
+          0.587983215103602,
+          -0.329185976184017,
+          0.5122619554597809
+        ],
+        "normal_cache": 0.0,
+        "initial_torque": [
+          0.5328396234399846,
+          0.0362059123713645,
+          0.9443138000248523
+        ],
+        "dt": 0.014929057478605234,
+        "has_lock_row": false,
+        "core_up_y": 0.0,
+        "rolling_friction": -0.8298337921886181,
+        "mode_factor": 1.0262376918759,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.7493303028981524
+      },
+      "indirect": true,
+      "torque_bits": [
+        1057515565,
+        1024740519,
+        1064418957
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    },
+    {
+      "input": {
+        "contact": true,
+        "ratio": -2.0,
+        "brake": 1.0,
+        "axis": [
+          -0.15166328125231732,
+          0.07295509021626878,
+          0.4339075510056971
+        ],
+        "contact_normal": [
+          -0.4351975989615764,
+          0.4995836536348288,
+          -0.761666921198582
+        ],
+        "angular_velocity": [
+          -0.4970271789120462,
+          0.8834472306317287,
+          0.14680066841055806
+        ],
+        "normal_cache": 3.0,
+        "initial_torque": [
+          0.22879709413736782,
+          -0.03223552381802519,
+          0.8202330465378405
+        ],
+        "dt": 0.008934207912782498,
+        "has_lock_row": true,
+        "core_up_y": 2.0,
+        "rolling_friction": -0.28790898170365553,
+        "mode_factor": 2.5051276344338915,
+        "slope_threshold": 1.0,
+        "slope_start": -0.2,
+        "slope_end": 0.4,
+        "slope_factor": 1.3029200768297524
+      },
+      "indirect": true,
+      "torque_bits": [
+        1047153097,
+        3171158374,
+        1062337227
+      ],
+      "bounds_bits": [
+        3235905536,
+        1088421888
+      ]
+    }
+  ]
+}

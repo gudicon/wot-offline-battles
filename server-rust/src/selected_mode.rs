@@ -1,0 +1,225 @@
+//! Selected settings, the core/motor mode block and wheel mass/tensor creation.
+//! Runtime overrides and retained ground are explicit lifecycle inputs.
+use crate::{
+    body::lifecycle::RigidBody,
+    core_mass::CoreMass,
+    drive_control,
+    engine_settings::EngineSettings,
+    material_settings::{AssemblyError, GroundOwner, SelectedMaterials},
+    motor::MotorState,
+    orientation::{FrameState, Mat3, scaling_inverse},
+    physics_runtime::RuntimeParameters,
+    solver,
+    wheel_mass::WheelMass,
+};
+use serde_json::Value;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Error {
+    Engine(solver::Error),
+    Drive(solver::Error),
+    Core(solver::Error),
+    Wheels(solver::Error),
+    Materials(AssemblyError),
+    CoreBody(solver::Error),
+    MotorBody(solver::Error),
+    WheelBody { wheel: usize, error: solver::Error },
+}
+
+/// Explicit creation state, independent of selected mass/inertia. These are
+/// caller inputs, not an inference about the native vehicle constructor.
+#[derive(Clone, Debug)]
+pub struct BodyMotion {
+    pub basis: Mat3,
+    pub center: [f32; 3],
+    pub linear_velocity: [f32; 3],
+    pub angular_velocity: [f32; 3],
+    pub normalization_count: u32,
+    pub record_history: bool,
+}
+
+impl BodyMotion {
+    fn build(
+        self,
+        inverse_mass: f32,
+        local_inverse_inertia: Mat3,
+    ) -> Result<RigidBody, solver::Error> {
+        RigidBody::new(
+            FrameState {
+                basis: self.basis,
+                center: self.center,
+                local_inverse_inertia,
+                normalization_count: self.normalization_count,
+            },
+            inverse_mass,
+            self.linear_velocity,
+            self.angular_velocity,
+            self.record_history,
+        )
+    }
+}
+
+/// Only the bodies covered by Vehicle 0xf8438a..0xf844e9. This is not a
+/// complete machine: wheels, chassis application and Dynamics remain separate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoreAndMotor {
+    pub core: RigidBody,
+    pub motor_body: RigidBody,
+    pub motor: MotorState,
+}
+
+#[derive(Clone, Debug)]
+pub struct SelectedMode<Q> {
+    pub engine: EngineSettings,
+    pub drive: drive_control::Mode,
+    pub core: CoreMass,
+    pub wheel: WheelMass,
+    pub materials: SelectedMaterials<Q>,
+}
+
+impl<Q> SelectedMode<Q> {
+    /// Ten native wheel bodies with selected mass/tensors and explicit motion.
+    /// The caller owns pose production and pair/side ordering; no placement,
+    /// contact, cache, spring or chassis lifecycle state is fabricated here.
+    pub fn construct_wheels(
+        &self,
+        motions: [BodyMotion; crate::machine::WHEEL_COUNT],
+    ) -> Result<[RigidBody; crate::machine::WHEEL_COUNT], Error> {
+        let wheels = motions
+            .into_iter()
+            .enumerate()
+            .map(|(wheel, motion)| {
+                motion
+                    .build(self.wheel.inverse_mass, self.wheel.local_inverse_inertia)
+                    .map_err(|error| Error::WheelBody { wheel, error })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(wheels.try_into().expect("one body per input wheel"))
+    }
+
+    /// Construct from explicit motion and motor state using selected tensors.
+    /// Motor mode application owns the enabled/disabled speed/history behavior.
+    pub fn construct_core_and_motor(
+        &self,
+        core_motion: BodyMotion,
+        motor_motion: BodyMotion,
+        motor: MotorState,
+    ) -> Result<CoreAndMotor, Error> {
+        let core = core_motion
+            .build(self.core.inverse_mass, self.core.local_inverse_inertia)
+            .map_err(Error::CoreBody)?;
+        let motor_mode = self.engine.motor_mode();
+        let tensor = scaling_inverse([motor_mode.inertia; 3]).map_err(Error::MotorBody)?;
+        let motor_body = motor_motion.build(1., tensor).map_err(Error::MotorBody)?;
+        let mut bodies = CoreAndMotor {
+            core,
+            motor_body,
+            motor,
+        };
+        self.apply_core_and_motor(&mut bodies)?;
+        Ok(bodies)
+    }
+
+    /// Reviewed core mass/tensor block followed by Engine mode application.
+    /// Validate both world tensors before publishing any body or motor state.
+    /// Pose, history, buffers and dt retain their existing owners; this does
+    /// not execute the untraced leading virtual call or later chassis setup.
+    pub fn apply_core_and_motor(&self, bodies: &mut CoreAndMotor) -> Result<(), Error> {
+        let mut candidate = bodies.clone();
+        candidate.core.inverse_mass = self.core.inverse_mass;
+        candidate.core.frame.local_inverse_inertia = self.core.local_inverse_inertia;
+        candidate
+            .core
+            .frame
+            .world_inverse_inertia()
+            .map_err(Error::CoreBody)?;
+        if !candidate.core.inverse_mass.is_finite() {
+            return Err(Error::CoreBody(solver::Error::NonFiniteInput));
+        }
+        candidate
+            .motor
+            .apply_mode(&self.engine.motor_mode(), &mut candidate.motor_body)
+            .map_err(Error::MotorBody)?;
+        candidate
+            .motor_body
+            .frame
+            .world_inverse_inertia()
+            .map_err(Error::MotorBody)?;
+        *bodies = candidate;
+        Ok(())
+    }
+
+    /// All readers consume the same configured dictionary. No defaults or
+    /// material identity conversion are introduced at this boundary.
+    pub fn read(
+        mode: &Value,
+        runtime: RuntimeParameters,
+        ground: GroundOwner,
+        category_factors: [f32; 3],
+        queries: Q,
+    ) -> Result<Self, Error> {
+        let engine = EngineSettings::read(&mode["engine"]).map_err(Error::Engine)?;
+        let drive = drive_control::Mode::read(mode, &engine.scalars).map_err(Error::Drive)?;
+        let core = CoreMass::from_mode(mode).map_err(Error::Core)?;
+        let wheel = WheelMass::from_mode(mode).map_err(Error::Wheels)?;
+        let materials = SelectedMaterials::from_configured_mode(
+            mode,
+            runtime,
+            ground,
+            category_factors,
+            queries,
+        )
+        .map_err(Error::Materials)?;
+        Ok(Self {
+            engine,
+            drive,
+            core,
+            wheel,
+            materials,
+        })
+    }
+}
+
+impl<Q: Clone> SelectedMode<Q> {
+    /// Stage settings and the reviewed body block together. A late motor/body
+    /// failure cannot leave the settings, shared ground or core partly changed.
+    pub fn reconfigure_core_and_motor(
+        &mut self,
+        bodies: &mut CoreAndMotor,
+        mode: &Value,
+        runtime: RuntimeParameters,
+        category_factors: [f32; 3],
+    ) -> Result<(), Error> {
+        let candidate = Self::read(
+            mode,
+            runtime,
+            self.materials.ground,
+            category_factors,
+            self.materials.queries.clone(),
+        )?;
+        candidate.apply_core_and_motor(bodies)?;
+        *self = candidate;
+        Ok(())
+    }
+
+    /// Publish the complete settings together, retaining shared ground and
+    /// query state across mode changes. Body/motor application remains a
+    /// separate lifecycle operation; use reconfigure_core_and_motor to include
+    /// the reviewed body block in the same transaction.
+    pub fn reconfigure(
+        &mut self,
+        mode: &Value,
+        runtime: RuntimeParameters,
+        category_factors: [f32; 3],
+    ) -> Result<(), Error> {
+        let candidate = Self::read(
+            mode,
+            runtime,
+            self.materials.ground,
+            category_factors,
+            self.materials.queries.clone(),
+        )?;
+        *self = candidate;
+        Ok(())
+    }
+}

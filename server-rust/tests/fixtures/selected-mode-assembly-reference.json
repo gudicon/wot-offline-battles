@@ -1,0 +1,5431 @@
+{
+  "cases": [
+    {
+      "input": {
+        "current_detailed": null,
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": true,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {},
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.816502733546847,
+                "grounds": {
+                  "hard": {
+                    "f": 1.2155707469795358
+                  },
+                  "medium": {
+                    "f": 2.485324275841896
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.715720187326588
+              }
+            },
+            "fakegearbox": {
+              "label": "siege"
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.816502733546847,
+                "grounds": {
+                  "hard": {
+                    "f": 1.2155707469795358
+                  },
+                  "medium": {
+                    "f": 2.485324275841896
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.715720187326588
+              }
+            },
+            "fakegearbox": {
+              "label": "siege"
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "previous": "normal"
+        },
+        "siege_detailed": null
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "previous": "normal"
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": false,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.6464347743653804,
+                "grounds": {
+                  "hard": {
+                    "f": 2.4541103469228407
+                  },
+                  "medium": {
+                    "f": 1.6663141169566726
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.990401230386652
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.141560342660638,
+                "grounds": {
+                  "hard": {
+                    "f": 1.0778016677535673
+                  },
+                  "medium": {
+                    "f": 0.8873810288771088
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.089764746546406
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.141560342660638,
+                "grounds": {
+                  "hard": {
+                    "f": 1.0778016677535673
+                  },
+                  "medium": {
+                    "f": 0.8873810288771088
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.089764746546406
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 3.6464347743653804,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "grounds": {
+              "4": {
+                "f": 2.4541103469228407,
+                "soft": {
+                  "f": 0.1
+                }
+              },
+              "7": {
+                "f": 1.6663141169566726,
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            },
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.990401230386652,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 3.6464347743653804,
+              "grounds": {
+                "hard": {
+                  "f": 2.4541103469228407
+                },
+                "medium": {
+                  "f": 1.6663141169566726
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 1.990401230386652
+            }
+          },
+          "previous": "normal"
+        },
+        "siege_detailed": null
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "fakegearbox": {
+            "label": "current"
+          }
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": true,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 4.60537140526746,
+                "grounds": {
+                  "hard": {
+                    "f": 0.8478762431600976
+                  },
+                  "medium": {
+                    "f": 1.312090767822745
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.3392244684192306
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 2.144156106985276,
+                "grounds": {
+                  "hard": {
+                    "f": 1.4714371933703432
+                  },
+                  "medium": {
+                    "f": 1.3382002134753803
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 2.8970916543882606
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 2.144156106985276,
+                "grounds": {
+                  "hard": {
+                    "f": 1.4714371933703432
+                  },
+                  "medium": {
+                    "f": 1.3382002134753803
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 2.8970916543882606
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 4.60537140526746,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "grounds": {
+              "4": {
+                "f": 0.8478762431600976,
+                "soft": {
+                  "f": 0.1
+                }
+              },
+              "7": {
+                "f": 1.312090767822745,
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            },
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 0.3392244684192306,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "label": "current"
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "chassis": {
+                "bodyHeight": 2.144156106985276,
+                "grounds": {
+                  "4": {
+                    "f": 1.4714371933703432,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  },
+                  "7": {
+                    "f": 1.3382002134753803,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  }
+                }
+              },
+              "engine": {
+                "powerFactor": 2.8970916543882606,
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 4.60537140526746,
+              "grounds": {
+                "hard": {
+                  "f": 0.8478762431600976
+                },
+                "medium": {
+                  "f": 1.312090767822745
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 0.3392244684192306
+            }
+          },
+          "previous": "normal"
+        },
+        "siege_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 2.144156106985276,
+              "grounds": {
+                "hard": {
+                  "f": 1.4714371933703432
+                },
+                "medium": {
+                  "f": 1.3382002134753803
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 2.8970916543882606
+            }
+          },
+          "previous": "siege"
+        }
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "previous": "normal"
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": false,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 1.4594261481566215,
+                "grounds": {
+                  "hard": {
+                    "f": 1.5749147251684763
+                  },
+                  "medium": {
+                    "f": 0.40817947482686845
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.2844917665748472
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 4.06718398861104,
+                "grounds": {
+                  "hard": {
+                    "f": 0.5233947256680591
+                  },
+                  "medium": {
+                    "f": 1.1757982131261855
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.3623773757158104
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 4.06718398861104,
+                "grounds": {
+                  "hard": {
+                    "f": 0.5233947256680591
+                  },
+                  "medium": {
+                    "f": 1.1757982131261855
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.3623773757158104
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 1.4594261481566215,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "grounds": {
+              "4": {
+                "f": 1.5749147251684763,
+                "soft": {
+                  "f": 0.1
+                }
+              },
+              "7": {
+                "f": 0.40817947482686845,
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            },
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.2844917665748472,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 1.4594261481566215,
+              "grounds": {
+                "hard": {
+                  "f": 1.5749147251684763
+                },
+                "medium": {
+                  "f": 0.40817947482686845
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 1.2844917665748472
+            }
+          },
+          "previous": "normal"
+        },
+        "siege_detailed": null
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "fakegearbox": {
+            "label": "current"
+          }
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": true,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.096482127391398,
+                "grounds": {
+                  "hard": {
+                    "f": 0.955813563066941
+                  },
+                  "medium": {
+                    "f": 2.9456524897952954
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.5139426677849213
+              }
+            },
+            "fakegearbox": {
+              "label": "normal"
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 1.0824161965457813,
+                "grounds": {
+                  "hard": {
+                    "f": 1.2520956591615164
+                  },
+                  "medium": {
+                    "f": 1.505943304607882
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.6735630010250727
+              }
+            },
+            "fakegearbox": {
+              "label": "siege"
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 1.0824161965457813,
+                "grounds": {
+                  "hard": {
+                    "f": 1.2520956591615164
+                  },
+                  "medium": {
+                    "f": 1.505943304607882
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.6735630010250727
+              }
+            },
+            "fakegearbox": {
+              "label": "siege"
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 3.096482127391398,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "grounds": {
+              "4": {
+                "f": 0.955813563066941,
+                "soft": {
+                  "f": 0.1
+                }
+              },
+              "7": {
+                "f": 2.9456524897952954,
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            },
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 0.5139426677849213,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "label": "normal"
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "chassis": {
+                "bodyHeight": 1.0824161965457813,
+                "grounds": {
+                  "4": {
+                    "f": 1.2520956591615164,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  },
+                  "7": {
+                    "f": 1.505943304607882,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  }
+                }
+              },
+              "engine": {
+                "powerFactor": 0.6735630010250727,
+                "smplEnginePower": 1.0
+              },
+              "fakegearbox": {
+                "label": "siege"
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 3.096482127391398,
+              "grounds": {
+                "hard": {
+                  "f": 0.955813563066941
+                },
+                "medium": {
+                  "f": 2.9456524897952954
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 0.5139426677849213
+            }
+          },
+          "fakegearbox": {
+            "label": "normal"
+          },
+          "previous": "normal"
+        },
+        "siege_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 1.0824161965457813,
+              "grounds": {
+                "hard": {
+                  "f": 1.2520956591615164
+                },
+                "medium": {
+                  "f": 1.505943304607882
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 0.6735630010250727
+            }
+          },
+          "fakegearbox": {
+            "label": "siege"
+          },
+          "previous": "siege"
+        }
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "previous": "normal"
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": false,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": null,
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 0.25100748659286665,
+                "grounds": {
+                  "hard": {
+                    "f": 0.5022235381450778
+                  },
+                  "medium": {
+                    "f": 0.4890285301362629
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.5578653407196762
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 0.25100748659286665,
+                "grounds": {
+                  "hard": {
+                    "f": 0.5022235381450778
+                  },
+                  "medium": {
+                    "f": 0.4890285301362629
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.5578653407196762
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "previous": "normal"
+        },
+        "siege_detailed": null
+      }
+    },
+    {
+      "input": {
+        "current_detailed": null,
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": true,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 0.27050564420921724,
+                "grounds": {
+                  "hard": {
+                    "f": 0.36469049923336394
+                  },
+                  "medium": {
+                    "f": 2.2480481209386096
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 1.6716001800674847
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.8837268732687353,
+                "grounds": {
+                  "hard": {
+                    "f": 2.6500495638457555
+                  },
+                  "medium": {
+                    "f": 1.2387371356336734
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.3244687152820753
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 3.8837268732687353,
+                "grounds": {
+                  "hard": {
+                    "f": 2.6500495638457555
+                  },
+                  "medium": {
+                    "f": 1.2387371356336734
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.3244687152820753
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 0.27050564420921724,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "grounds": {
+              "4": {
+                "f": 0.36469049923336394,
+                "soft": {
+                  "f": 0.1
+                }
+              },
+              "7": {
+                "f": 2.2480481209386096,
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            },
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.6716001800674847,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "chassis": {
+                "bodyHeight": 3.8837268732687353,
+                "grounds": {
+                  "4": {
+                    "f": 2.6500495638457555,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  },
+                  "7": {
+                    "f": 1.2387371356336734,
+                    "soft": {
+                      "f": 0.1
+                    }
+                  }
+                }
+              },
+              "engine": {
+                "powerFactor": 0.3244687152820753,
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 0.27050564420921724,
+              "grounds": {
+                "hard": {
+                  "f": 0.36469049923336394
+                },
+                "medium": {
+                  "f": 2.2480481209386096
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 1.6716001800674847
+            }
+          },
+          "previous": "normal"
+        },
+        "siege_detailed": {
+          "chassis": {
+            "tracks": {
+              "bodyHeight": 3.8837268732687353,
+              "grounds": {
+                "hard": {
+                  "f": 2.6500495638457555
+                },
+                "medium": {
+                  "f": 1.2387371356336734
+                },
+                "soft": {
+                  "f": 0.1
+                }
+              }
+            }
+          },
+          "engines": {
+            "motor": {
+              "powerFactor": 0.3244687152820753
+            }
+          },
+          "previous": "siege"
+        }
+      }
+    },
+    {
+      "input": {
+        "current_detailed": {
+          "previous": "normal"
+        },
+        "default_configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "has_siege_mode": false,
+        "material_map": {
+          "hard": 4,
+          "medium": 7
+        },
+        "normal": {
+          "base": {},
+          "chassis": "tracks",
+          "detailed": {
+            "previous": "normal"
+          },
+          "engine": "motor"
+        },
+        "siege": {
+          "base": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 2.0933766589449094,
+                "grounds": {
+                  "hard": {
+                    "f": 0.8262713017279619
+                  },
+                  "medium": {
+                    "f": 1.851065837087733
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.15566018809521323
+              }
+            }
+          },
+          "chassis": "tracks",
+          "detailed": {
+            "chassis": {
+              "tracks": {
+                "bodyHeight": 2.0933766589449094,
+                "grounds": {
+                  "hard": {
+                    "f": 0.8262713017279619
+                  },
+                  "medium": {
+                    "f": 1.851065837087733
+                  },
+                  "soft": {
+                    "f": 0.1
+                  }
+                }
+              }
+            },
+            "engines": {
+              "motor": {
+                "powerFactor": 0.15566018809521323
+              }
+            },
+            "previous": "siege"
+          },
+          "engine": "motor"
+        }
+      },
+      "result": {
+        "configuration": {
+          "absoluteSpeedLimit": 25.0,
+          "allowedRPMExcessUnbounded": 1.4,
+          "anchor": {
+            "anchorConstFraction": 0.0,
+            "anchorMaxReactionFactor": 0.5,
+            "anchorVelFactor": 0.0
+          },
+          "angVelocityFactor": 1.0,
+          "angVelocityFactor0": 1.0,
+          "chassis": {
+            "angVelocityFactor": 1.0,
+            "angVelocityFactor0": 1.0,
+            "bkLagRatio": 1.0,
+            "bodyHeight": 2.5,
+            "brake": 1000.0,
+            "centerRotationFwdSpeed": 1.0,
+            "chassisMassFraction": 0.3,
+            "clearance": 0.25,
+            "comFrictionYOffs": 1.0,
+            "comSideFriction": 1.0,
+            "damping": 0.2,
+            "flatSideFriction": true,
+            "fwLagRatio": 1.0,
+            "gimletGoalWOnMove": 1.0,
+            "gimletGoalWOnSpot": 1.0,
+            "gimletPushOnMoveFinal": 1.0,
+            "gimletPushOnMoveInit": 1.0,
+            "gimletPushOnSpotFinal": 1.0,
+            "gimletPushOnSpotInit": 1.0,
+            "gimletVelScaleMax": 1.0,
+            "gimletVelScaleMin": 1.0,
+            "hullCOMShiftY": -0.25,
+            "hullInertiaFactors": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "isRotationAroundCenter": false,
+            "movementRevertSpeed": 1.0,
+            "pushRotOnMoveFixedPeriod": 1.0,
+            "pushRotOnMoveGrowPeriod": 1.0,
+            "pushRotOnSpotFixedPeriod": 1.0,
+            "pushRotOnSpotGrowPeriod": 1.0,
+            "pushStop": 1.0,
+            "roadWheelPositions": [
+              -2.5,
+              -1.25,
+              0.0,
+              1.25,
+              2.5
+            ],
+            "rotFritionFactor": 1.0,
+            "rotationBrake": 1000.0,
+            "rotationByLockChoker": 1.0,
+            "sideFrictionConstantRatio": 0.0,
+            "slopeGripLngDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripLngTerrain": [
+              0.8870108331782217,
+              1.0,
+              0.848048096156426,
+              0.1
+            ],
+            "slopeGripSdwDynamicObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwStaticObject": [
+              0.9396926207859084,
+              1.0,
+              0.9063077870366499,
+              0.1
+            ],
+            "slopeGripSdwTerrain": [
+              0.9099612708765432,
+              1.0,
+              0.8746197071393957,
+              0.1
+            ],
+            "slopeResistDynamicObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistStaticObject": [
+              1.5,
+              0.9659258262890683,
+              0.3420201433256687
+            ],
+            "slopeResistTerrain": [
+              1.5,
+              0.9659258262890683,
+              0.48480962024633706
+            ],
+            "stiffness0": 1.0,
+            "stiffness1": 1.0,
+            "stiffnessFactors": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "trackGaugeFactor": 0.96,
+            "trackToBeLockedDelay": 1.0,
+            "wheelDetachOnRoll": false,
+            "wheelFwdInertiaFactor": 3.0,
+            "wheelInertiaFactor": 1.5,
+            "wheelPenetration": 0.02,
+            "wheelRadius": 0.4,
+            "wheelRestitution": 0.9,
+            "wheelSinkageResistFactor": 0.2,
+            "wheelUsePseudoContacts": true
+          },
+          "clearance": 0.7,
+          "comFrictionYOffs": 0.7,
+          "enableSabilization": true,
+          "engine": {
+            "engineInertia": 0.02,
+            "engineLoses": [
+              0.5,
+              0.8
+            ],
+            "engineTorque": [
+              [
+                500.0,
+                2.0
+              ],
+              [
+                1000.0,
+                3.0
+              ],
+              [
+                2000.0,
+                2.5
+              ],
+              [
+                2500.0,
+                2.0
+              ]
+            ],
+            "idleChoker": 0.2,
+            "idleRPM": 800.0,
+            "powerFactor": 1.0,
+            "rotationChoker": 1.0,
+            "rotationFactor": 1.0,
+            "smplBkMaxSpeed": 10.0,
+            "smplEngPower": 800.0,
+            "smplEnginePower": 1.0,
+            "smplFwMaxSpeed": 15.0,
+            "smplMinRPM": 150.0,
+            "startRPM": 1000.0
+          },
+          "engineLoses": [
+            0.5,
+            0.8
+          ],
+          "fakegearbox": {
+            "bkwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            },
+            "fwdgears": {
+              "highRpm": [
+                0.9,
+                0.9,
+                0.9
+              ],
+              "lowRpm": [
+                0.2,
+                0.2,
+                0.2
+              ],
+              "switchHysteresis": [
+                1,
+                2,
+                3
+              ],
+              "switchSpeed": [
+                2,
+                5,
+                15
+              ]
+            }
+          },
+          "gimlet": {
+            "pushInContact": 2.5
+          },
+          "gimletGoalWOnMove": 0.0,
+          "gimletGoalWOnSpot": 0.0,
+          "gimletVelScaleMax": 5.0,
+          "gimletVelScaleMin": 1.0,
+          "gravity": 9.81,
+          "hullAiming": {
+            "pitch": {
+              "correctionCenterZ": 0.0,
+              "correctionDamping": 0.25,
+              "correctionScale": 0.5,
+              "correctionSpeed": 0.3,
+              "correctionStiffness": 30.0,
+              "pitchMax": 0.2,
+              "pitchMin": -0.2
+            },
+            "yaw": {
+              "damping": 400.0,
+              "dampingYawDist": 0.03,
+              "gimletForce": 4.0,
+              "preciseRestitution": 0.3,
+              "preciseYawDist": 0.03,
+              "stiffness": 8000.0
+            }
+          },
+          "hullCOMShiftY": 0.0,
+          "hullInertiaFactors": [
+            1.0,
+            1.0,
+            1.8
+          ],
+          "mode_index": 0,
+          "modes": {
+            "siegeMode": {
+              "angVelocityFactor": 1.0,
+              "angVelocityFactor0": 1.0,
+              "engine": {
+                "smplEnginePower": 1.0
+              },
+              "gimletGoalWOnMove": 0.0,
+              "gimletGoalWOnSpot": 0.0,
+              "mode_index": 1,
+              "powerFactor": 1.0,
+              "rotationFactor": 1.0
+            }
+          },
+          "overspeedResistBaseFactor": 0.5,
+          "powerFactor": 1.0,
+          "pushRotOnMoveFixedPeriod": 0.2,
+          "pushRotOnMoveGrowPeriod": 2.0,
+          "pushRotOnSpotFixedPeriod": 0.2,
+          "pushRotOnSpotGrowPeriod": 2.0,
+          "pushStop": 0.3,
+          "rail": {
+            "railFactorInContact": 0.5
+          },
+          "rotationFactor": 1.0,
+          "shape": {
+            "auxClearance": 0.8,
+            "isParametricShape": true,
+            "tankAftChamferFraction": 0.25,
+            "tankBoardAngle": 0.0,
+            "tankFrontChamferFraction": 0.25,
+            "terrAftChamferFraction": 0.5,
+            "terrBoardAngle": 0.0,
+            "terrFrontChamferFraction": 0.5,
+            "useComplexForm": false
+          },
+          "smplBkMaxSpeed": 5.5,
+          "smplFwMaxSpeed": 10.0,
+          "swingCompensatorCollisionExtend": 0.2,
+          "swingCompensatorDampingFactor": 1.0,
+          "swingCompensatorMaxPitchDeviation": 0.1,
+          "swingCompensatorMaxRollDeviation": 0.1,
+          "swingCompensatorRestitution": 0.8,
+          "swingCompensatorStabilisationCenter": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "swingCompensatorStiffnesFactor0": 1.0,
+          "swingCompensatorStiffnesFactor1": 1.0,
+          "vehicleType": 0
+        },
+        "normal_detailed": {
+          "previous": "normal"
+        },
+        "siege_detailed": null
+      }
+    }
+  ],
+  "format": "wot-selected-mode-assembly-v1"
+}

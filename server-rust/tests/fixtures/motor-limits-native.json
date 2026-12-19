@@ -1,0 +1,4130 @@
+{
+  "format": "wot-motor-limits-v1",
+  "cases": [
+    {
+      "input": {
+        "additional": true,
+        "gear": 0,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          198.49298828274914,
+          413.0375500560445,
+          329.41262168602054
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.0119472826964169,
+        "overspeed_gain": 1.2414532010859747,
+        "vehicle_factors": [
+          0.7406286788730269,
+          0.6158703292643126
+        ],
+        "chassis_factors": [
+          0.25673327241259936,
+          1.8469807489812602,
+          0.5899878834497191
+        ],
+        "engine_field_28": 0.8941284340907638
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          1
+        ],
+        [
+          "torque",
+          0
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          259.2097294250184,
+          62.071704367298466,
+          223.29824624163692
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.7141082764404765,
+        "overspeed_gain": 1.2230539295475091,
+        "vehicle_factors": [
+          0.6607054378714441,
+          1.9643930105555385
+        ],
+        "chassis_factors": [
+          0.47578265584401314,
+          0.4809368925381601,
+          0.8548212939334072
+        ],
+        "engine_field_28": 1.0211352685361985
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1132567256,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1127815827,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          77.96190816934073,
+          75.7324068161272,
+          275.5462373217474
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.6161045079045218,
+        "overspeed_gain": 1.5443783156198918,
+        "vehicle_factors": [
+          1.7707221280368743,
+          0.8460691578289584
+        ],
+        "chassis_factors": [
+          1.6241431637210377,
+          0.2607321699458384,
+          1.4090146898870497
+        ],
+        "engine_field_28": 0.5743698869179897
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1117222654,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1111139045,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          426.6967129152874,
+          141.3827647824855,
+          348.65920707315047
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.0114925044871244,
+        "overspeed_gain": 1.7249496959944368,
+        "vehicle_factors": [
+          0.4391101384291326,
+          1.1712253362114724
+        ],
+        "chassis_factors": [
+          1.956345784392587,
+          0.6929143205133179,
+          0.20529184411024642
+        ],
+        "engine_field_28": 0.5237996189731123
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1135498337,
+          1,
+          897140420
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          475.3515180358154,
+          416.76890547567996,
+          322.12175308694117
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.6573274028561684,
+        "overspeed_gain": 0.6660666189685178,
+        "vehicle_factors": [
+          0.35908390277553826,
+          0.306673689649
+        ],
+        "chassis_factors": [
+          1.0279201097241215,
+          1.4219013059713508,
+          1.4574844301726742
+        ],
+        "engine_field_28": 0.3584454996590667
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1134628758,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1141208862,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          217.12682371051977,
+          454.9481121505266,
+          57.02517846203405
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.7038204676751776,
+        "overspeed_gain": 0.7259656749283137,
+        "vehicle_factors": [
+          1.1238399476070318,
+          1.3810302203970326
+        ],
+        "chassis_factors": [
+          1.6452155050014523,
+          1.1284288765899042,
+          1.0702647327518728
+        ],
+        "engine_field_28": 0.3011457750993773
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1113856456,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1120031299,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          203.25710044203294,
+          272.53010272540075,
+          109.7952483407092
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.5261561398712375,
+        "overspeed_gain": 1.431114719637565,
+        "vehicle_factors": [
+          1.9665264495272035,
+          1.1766625677092375
+        ],
+        "chassis_factors": [
+          0.5935592660430461,
+          0.7206304837830544,
+          0.9235833069192141
+        ],
+        "engine_field_28": 0.5246776822551285
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1129005521,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1134238174,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          80.58033238772293,
+          168.93205104809948,
+          423.816345029216
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.9835350991068301,
+        "overspeed_gain": 0.7234729077757602,
+        "vehicle_factors": [
+          1.6704923694996054,
+          0.46744536709191875
+        ],
+        "chassis_factors": [
+          1.825375144559343,
+          1.0920021460869789,
+          0.4299623626396186
+        ],
+        "engine_field_28": 0.30972413729363607
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1126755995,
+          0,
+          885648201
+        ],
+        [
+          "limit",
+          1126573710,
+          1,
+          885648201
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          476.8762802326787,
+          201.6304121706395,
+          66.43663884010657
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.554890099591168,
+        "overspeed_gain": 1.2243997715440056,
+        "vehicle_factors": [
+          1.1409743076906789,
+          0.24922744867108218
+        ],
+        "chassis_factors": [
+          0.19616119775414204,
+          1.1863133770070988,
+          1.7700608530510098
+        ],
+        "engine_field_28": 0.8323715137326175
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1116004239,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          67.67760319549998,
+          370.08995300083484,
+          370.4812868142553
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.7727586376730755,
+        "overspeed_gain": 1.0613188594576743,
+        "vehicle_factors": [
+          0.22149569515027215,
+          1.9517693546749944
+        ],
+        "chassis_factors": [
+          0.147026171458379,
+          1.7968593930887826,
+          0.22160863440977865
+        ],
+        "engine_field_28": 1.4487067846337092
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1136213403,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1133454709,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 2,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          337.35497018918363,
+          438.6722216739286,
+          152.71607734840973
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.7172451059290076,
+        "overspeed_gain": 1.5129798373385406,
+        "vehicle_factors": [
+          0.15062608583270726,
+          1.2059698602098148
+        ],
+        "chassis_factors": [
+          0.24823653151444797,
+          0.9185197787025796,
+          1.7346366938500952
+        ],
+        "engine_field_28": 0.11103076143946218
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1125693265,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1121653209,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 2,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          314.43074210127696,
+          355.42830131476165,
+          249.14659363716754
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.6108045638029238,
+        "overspeed_gain": 1.2278903752322383,
+        "vehicle_factors": [
+          0.410805213249842,
+          0.41357805961064154
+        ],
+        "chassis_factors": [
+          0.3587138947918602,
+          1.177850756166132,
+          1.1935090938313149
+        ],
+        "engine_field_28": 1.4722136092891112
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1134376739,
+          0,
+          876616979
+        ],
+        [
+          "limit",
+          1140670021,
+          1,
+          876616979
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 2,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          142.3363583280441,
+          438.47933604883707,
+          253.95518704509183
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.7190265130334479,
+        "overspeed_gain": 1.5244293451860895,
+        "vehicle_factors": [
+          0.6148184145960139,
+          1.0356102199376298
+        ],
+        "chassis_factors": [
+          1.1737301469291914,
+          0.8442859306703774,
+          0.23223495238122888
+        ],
+        "engine_field_28": 1.7902325360035183
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1138441563,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1134404510,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": true,
+        "gear": 3,
+        "gear_before": 2,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          306.09626925914904,
+          150.56145103246098,
+          66.19402916421188
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.6572611776422506,
+        "overspeed_gain": 0.9280783194875,
+        "vehicle_factors": [
+          1.341663224414001,
+          1.2291625410951426
+        ],
+        "chassis_factors": [
+          0.6002982978625386,
+          1.3368722565963036,
+          1.3122960419934941
+        ],
+        "engine_field_28": 0.3396833061666673
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          1
+        ],
+        [
+          "torque",
+          3
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 2,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          50.2728737554733,
+          319.74836458294305,
+          196.7976500149566
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.3311484628660155,
+        "overspeed_gain": 0.2550007436243453,
+        "vehicle_factors": [
+          0.15238563828648322,
+          0.6279838582065708
+        ],
+        "chassis_factors": [
+          0.7586467709108231,
+          1.7005396848757115,
+          1.4200250694283834
+        ],
+        "engine_field_28": 0.8205685623761859
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1128582195,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1132657603,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 3,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          146.03785714292377,
+          389.22421465048404,
+          165.2243724986703
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.640250816376198,
+        "overspeed_gain": 0.5653601675525792,
+        "vehicle_factors": [
+          1.6591722182216846,
+          0.7614484449604031
+        ],
+        "chassis_factors": [
+          0.3871492617426985,
+          1.6461056560951204,
+          0.11771426671887011
+        ],
+        "engine_field_28": 1.0240828052593929
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1126513008,
+          0,
+          882837967
+        ],
+        [
+          "limit",
+          1132953908,
+          1,
+          882837967
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 3,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          138.17929891875292,
+          65.61603719312438,
+          188.8666738916806
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.139855926456667,
+        "overspeed_gain": 1.373227448498885,
+        "vehicle_factors": [
+          1.484966853198442,
+          0.5094469660461596
+        ],
+        "chassis_factors": [
+          1.9682788993334865,
+          1.7660590945857995,
+          0.9313887258900583
+        ],
+        "engine_field_28": 1.9421034494831395
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1124740583,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1126007079,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 3,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          56.157441090236816,
+          408.1504144813475,
+          216.12238527789577
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.8014294185102666,
+        "overspeed_gain": 1.6419019675777138,
+        "vehicle_factors": [
+          1.438771981259638,
+          0.9150475308525156
+        ],
+        "chassis_factors": [
+          1.7095644664935234,
+          0.48614526144789816,
+          1.6783400113968074
+        ],
+        "engine_field_28": 0.9837430439973777
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1137447745,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1144508484,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 3,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          358.8034650933613,
+          209.4875232932294,
+          166.49698525198522
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.105985934747874,
+        "overspeed_gain": 1.6602067886912253,
+        "vehicle_factors": [
+          1.0955721360845296,
+          1.9765933972931897
+        ],
+        "chassis_factors": [
+          0.9495080299378724,
+          0.9537227471478934,
+          0.9791442725216025
+        ],
+        "engine_field_28": 1.8036677045322096
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1126596410,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 3,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          390.3680782039306,
+          67.12213319914002,
+          86.01172814905449
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 0.544755241702281,
+        "overspeed_gain": 1.5086013040265718,
+        "vehicle_factors": [
+          1.410225318475983,
+          0.18570402424691837
+        ],
+        "chassis_factors": [
+          1.5365374969356729,
+          0.9742504481282724,
+          0.3481819317047413
+        ],
+        "engine_field_28": 0.7381770188158503
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1118569985,
+          0,
+          889597067
+        ],
+        [
+          "limit",
+          1111190493,
+          1,
+          889597067
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 0,
+        "effective_signals": 1,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          135.70628199018515,
+          72.19526459857269,
+          435.58048091978475
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.1494867392180101,
+        "overspeed_gain": 1.2505959270747524,
+        "vehicle_factors": [
+          0.43656940337683514,
+          1.9885100137541054
+        ],
+        "chassis_factors": [
+          0.5788642577260902,
+          1.39056465548702,
+          1.8750480241065304
+        ],
+        "engine_field_28": 0.8859333730934376
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1138346573,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1140480213,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": true,
+        "gear": 4,
+        "gear_before": 3,
+        "effective_signals": 1,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          10.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          316.17090358166604,
+          14.134731181132663,
+          277.48163374653166
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.3247753763809302,
+        "overspeed_gain": 0.40463650698769826,
+        "vehicle_factors": [
+          1.6582098943232997,
+          0.6839685096113683
+        ],
+        "chassis_factors": [
+          1.2465177640572256,
+          1.4317098276557785,
+          1.9586334883301977
+        ],
+        "engine_field_28": 0.2315078937172388
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          1
+        ],
+        [
+          "torque",
+          4
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 3,
+        "effective_signals": 2,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -10.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "engine_targets": [
+          122.95262868909542,
+          196.71205923478598,
+          481.44190697454786
+        ],
+        "speed_limits": [
+          10.0,
+          5.0,
+          3.0
+        ],
+        "hard_multiplier": 1.8748448526428645,
+        "overspeed_gain": 0.4421654663517751,
+        "vehicle_factors": [
+          1.525227386379842,
+          1.3566678359789501
+        ],
+        "chassis_factors": [
+          1.2086211377005114,
+          0.295755322128331,
+          0.33473289374772486
+        ],
+        "engine_field_28": 1.0352551092004347
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1139849360,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 3,
+        "effective_signals": 3,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          1.3043151529940333,
+          4.3313899236126865,
+          3.387142895278588
+        ],
+        "forward": [
+          -4.877055304491948,
+          -3.8095464362229006,
+          -0.606692010180514
+        ],
+        "engine_targets": [
+          84.65465733663562,
+          186.55350090526989,
+          305.20713320581035
+        ],
+        "speed_limits": [
+          4.944602262426093,
+          8.54906609145684,
+          7.910639087355224
+        ],
+        "hard_multiplier": 0.9460574981452823,
+        "overspeed_gain": 0.05958356390323738,
+        "vehicle_factors": [
+          1.5540038175703526,
+          1.99837188336155
+        ],
+        "chassis_factors": [
+          0.3076666051940865,
+          0.23149127081596416,
+          0.38127726830359054
+        ],
+        "engine_field_28": 0.2286902069545098
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1119522226,
+          0,
+          1046730383
+        ],
+        [
+          "limit",
+          1118862727,
+          1,
+          1046730383
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 3,
+        "effective_signals": 4,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          -1.5201358049146574,
+          1.643976433417203,
+          -3.0112543829274663
+        ],
+        "forward": [
+          0.29206858671927094,
+          -4.345472709303325,
+          -3.9149453282369286
+        ],
+        "engine_targets": [
+          424.99900978613334,
+          359.2667082207124,
+          244.7880469212624
+        ],
+        "speed_limits": [
+          7.789149945783912,
+          7.87109230789861,
+          1.3517570728002444
+        ],
+        "hard_multiplier": 0.9063900423618512,
+        "overspeed_gain": 1.3283182899630293,
+        "vehicle_factors": [
+          1.218338996813058,
+          0.4963453554436329
+        ],
+        "chassis_factors": [
+          1.3138061874093383,
+          1.4972854365955655,
+          1.0981604896893458
+        ],
+        "engine_field_28": 0.888535243583232
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1137999840,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1136696194,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 3,
+        "effective_signals": 5,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -2.4213960901516485,
+          2.095064354638046,
+          -1.5686306924729818
+        ],
+        "forward": [
+          -0.952941363732287,
+          -0.6184288450725663,
+          4.621800217900958
+        ],
+        "engine_targets": [
+          33.61074853208228,
+          285.75348064411764,
+          450.2367580385115
+        ],
+        "speed_limits": [
+          0.367007211606454,
+          1.0550267822223465,
+          7.42563121377668
+        ],
+        "hard_multiplier": 0.580156180550625,
+        "overspeed_gain": 1.7339678363407511,
+        "vehicle_factors": [
+          0.7958671434976881,
+          0.7133765334805838
+        ],
+        "chassis_factors": [
+          0.7103837828361316,
+          1.7625077291569733,
+          1.2725662968610987
+        ],
+        "engine_field_28": 0.9245928538770593
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1138826830,
+          0,
+          1088652408
+        ],
+        [
+          "limit",
+          1132632724,
+          1,
+          1088652408
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 2,
+        "effective_signals": 6,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          -1.9939742769060609,
+          -2.5811895628697448,
+          -1.1192594293358349
+        ],
+        "forward": [
+          -2.818966318251943,
+          -1.8229780507020035,
+          4.707863675059967
+        ],
+        "engine_targets": [
+          442.43409448043764,
+          160.92753717947622,
+          379.99604440989754
+        ],
+        "speed_limits": [
+          7.357039828666645,
+          7.950008607190036,
+          7.725877041990518
+        ],
+        "hard_multiplier": 1.2511106190015093,
+        "overspeed_gain": 0.5739486646856831,
+        "vehicle_factors": [
+          1.8855591521207504,
+          1.2582343260196092
+        ],
+        "chassis_factors": [
+          1.3552776117088194,
+          0.32145978107119383,
+          1.1316716369092723
+        ],
+        "engine_field_28": 0.27935376789245014
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1136525182,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1139651939,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 2,
+        "effective_signals": 7,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          -3.412884436153111,
+          1.581363022247249,
+          2.1852404094143605
+        ],
+        "forward": [
+          1.2849711949426421,
+          4.892570822513608,
+          1.0241562519995808
+        ],
+        "engine_targets": [
+          204.03648266356993,
+          335.04727693062614,
+          144.62194171003992
+        ],
+        "speed_limits": [
+          7.395942570163909,
+          6.472186751943308,
+          6.414017469265539
+        ],
+        "hard_multiplier": 0.5980831676267724,
+        "overspeed_gain": 1.9576144003321103,
+        "vehicle_factors": [
+          1.6711156123927673,
+          1.934613257918942
+        ],
+        "chassis_factors": [
+          0.20642793154027164,
+          0.4957458663615337,
+          0.23045899474815335
+        ],
+        "engine_field_28": 0.767005631440777
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1125162808,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 2,
+        "effective_signals": 8,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          2.1307514786260695,
+          4.513758276979228,
+          1.6348491972602375
+        ],
+        "forward": [
+          1.8127672936961234,
+          2.245690105543093,
+          0.17902899578305398
+        ],
+        "engine_targets": [
+          347.0523219556727,
+          249.91217911325023,
+          316.7793836861882
+        ],
+        "speed_limits": [
+          3.340860155619283,
+          1.4907689126040666,
+          5.696291147600871
+        ],
+        "hard_multiplier": 1.3639951543926805,
+        "overspeed_gain": 0.9218838891239007,
+        "vehicle_factors": [
+          1.5589735195418957,
+          0.9803237534977529
+        ],
+        "chassis_factors": [
+          1.544191766178197,
+          1.3889720623554835,
+          0.16271165959956962
+        ],
+        "engine_field_28": 1.0605752825791597
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1132063109,
+          0,
+          1105263941
+        ],
+        [
+          "limit",
+          1135243396,
+          1,
+          1105263941
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 2,
+        "effective_signals": 9,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          2.4116180511384435,
+          4.271586423290714,
+          1.8028650659821182
+        ],
+        "forward": [
+          -4.822138565046271,
+          4.718656208069726,
+          -4.020368264009804
+        ],
+        "engine_targets": [
+          482.6977319250435,
+          193.4317958145284,
+          350.8392602840586
+        ],
+        "speed_limits": [
+          5.583453512410254,
+          3.322221508126003,
+          7.318440664199936
+        ],
+        "hard_multiplier": 1.2925005049992375,
+        "overspeed_gain": 1.3859339115897797,
+        "vehicle_factors": [
+          0.7426838644497783,
+          0.8831663530486612
+        ],
+        "chassis_factors": [
+          0.9744752447377663,
+          1.5213443886144085,
+          1.4196108504321177
+        ],
+        "engine_field_28": 0.1554809229468933
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1131501903,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1134295237,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 2,
+        "effective_signals": 10,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -2.1244997005012847,
+          -2.245898055138963,
+          -0.14643943812535287
+        ],
+        "forward": [
+          -1.8394894255454517,
+          3.0760228367220233,
+          -1.5879034084932355
+        ],
+        "engine_targets": [
+          25.66596021092358,
+          281.13597655256547,
+          210.6992491141294
+        ],
+        "speed_limits": [
+          4.2180117136679725,
+          0.9199792441175764,
+          1.0959413548770534
+        ],
+        "hard_multiplier": 0.9484767065483886,
+        "overspeed_gain": 1.9263016054788027,
+        "vehicle_factors": [
+          0.6229400826164443,
+          0.7707669447566363
+        ],
+        "chassis_factors": [
+          0.23796658945586624,
+          0.7787117187445364,
+          1.1581455628260322
+        ],
+        "engine_field_28": 1.863707003013724
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1129493250,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1128781797,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 1,
+        "effective_signals": 11,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -0.11942263191289992,
+          4.595755473803303,
+          2.905272132063578
+        ],
+        "forward": [
+          -4.467584070255373,
+          -1.9080423438193939,
+          -3.6760888153672475
+        ],
+        "engine_targets": [
+          37.38534364770629,
+          314.5560161925027,
+          115.76784113303393
+        ],
+        "speed_limits": [
+          5.608830074769929,
+          8.54734074790896,
+          9.626680679237209
+        ],
+        "hard_multiplier": 0.575308643566131,
+        "overspeed_gain": 0.7431356525371038,
+        "vehicle_factors": [
+          1.1533983276397104,
+          1.521771877077548
+        ],
+        "chassis_factors": [
+          1.3463721675371945,
+          1.6138778587599434,
+          1.9945757639399366
+        ],
+        "engine_field_28": 1.699951102702549
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1122470178,
+          0,
+          1117883027
+        ],
+        [
+          "limit",
+          1116025944,
+          1,
+          1117883027
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 1,
+        "effective_signals": 12,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          3.407440270858272,
+          1.9265571060665625,
+          -4.603176608225537
+        ],
+        "forward": [
+          -2.8808905774842684,
+          -4.599212507728437,
+          -2.139699539638774
+        ],
+        "engine_targets": [
+          244.73697679902736,
+          317.7086400509088,
+          66.7759984121562
+        ],
+        "speed_limits": [
+          2.121813418031188,
+          0.4906789789344289,
+          0.23386407173986612
+        ],
+        "hard_multiplier": 1.4385384837170818,
+        "overspeed_gain": 1.8053617347349626,
+        "vehicle_factors": [
+          0.7696821674786813,
+          1.5794891827269122
+        ],
+        "chassis_factors": [
+          0.13196381890462053,
+          0.9319030952073889,
+          0.7785370504031132
+        ],
+        "engine_field_28": 1.499835606267404
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1116048720,
+          1,
+          1082003672
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 1,
+        "effective_signals": 13,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -0.18024188836055632,
+          -0.31131856317275464,
+          -4.161974751096667
+        ],
+        "forward": [
+          -1.7858676964105227,
+          3.0807596569810105,
+          1.7610911511283254
+        ],
+        "engine_targets": [
+          257.7955603460143,
+          214.17383075955857,
+          483.9122196737554
+        ],
+        "speed_limits": [
+          7.174819538077693,
+          4.029202644859567,
+          1.1317304339741736
+        ],
+        "hard_multiplier": 0.7462869210413876,
+        "overspeed_gain": 1.8610826013088158,
+        "vehicle_factors": [
+          1.4416251009614331,
+          0.8989130962822904
+        ],
+        "chassis_factors": [
+          0.773103704328484,
+          1.7998814368867375,
+          0.41205762225253595
+        ],
+        "engine_field_28": 1.9725588988930935
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1129720960,
+          0,
+          1082101684
+        ],
+        [
+          "limit",
+          1126159819,
+          1,
+          1082101684
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": true,
+        "gear": 1,
+        "gear_before": 1,
+        "effective_signals": 14,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          2.3848305598061916,
+          -4.794106315373645,
+          3.692549885129207
+        ],
+        "forward": [
+          3.617981214267484,
+          2.0128757130414403,
+          -0.2550736215809568
+        ],
+        "engine_targets": [
+          282.6723271328842,
+          442.2662229700446,
+          400.4259473826724
+        ],
+        "speed_limits": [
+          0.2447199350106091,
+          8.64678892453442,
+          7.066485614171527
+        ],
+        "hard_multiplier": 0.8244720022633776,
+        "overspeed_gain": 0.21030611430801138,
+        "vehicle_factors": [
+          0.6440515740215808,
+          0.7630787925505219
+        ],
+        "chassis_factors": [
+          0.36659788863773113,
+          0.4558074754360345,
+          1.1905575396326256
+        ],
+        "engine_field_28": 0.37042622421524785
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          1
+        ],
+        [
+          "torque",
+          1
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 1,
+        "effective_signals": 15,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          3.318389729762167,
+          -2.3809044100943852,
+          4.38788724822431
+        ],
+        "forward": [
+          0.20284113778912616,
+          1.839396352331356,
+          -0.26640739179304873
+        ],
+        "engine_targets": [
+          311.91147747905615,
+          409.9876159518011,
+          39.70482280514811
+        ],
+        "speed_limits": [
+          7.201937902467714,
+          7.02958792317704,
+          2.08138475604322
+        ],
+        "hard_multiplier": 0.6809896757722274,
+        "overspeed_gain": 1.9887696806021042,
+        "vehicle_factors": [
+          0.7187259282543133,
+          0.6026616725632586
+        ],
+        "chassis_factors": [
+          1.5515546457397922,
+          0.4663139654893611,
+          1.2105771813343116
+        ],
+        "engine_field_28": 0.34998689532361144
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1109316029,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1104695040,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 0,
+        "effective_signals": 0,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          3.450625598047578,
+          3.119760917957226,
+          -3.4677602274046135
+        ],
+        "forward": [
+          -2.9672101357626444,
+          -3.318792980246612,
+          2.713741667195684
+        ],
+        "engine_targets": [
+          488.1494140779092,
+          382.0248120583291,
+          60.03307920761422
+        ],
+        "speed_limits": [
+          4.317018001855466,
+          2.183935344545256,
+          1.642066890986521
+        ],
+        "hard_multiplier": 0.807153346706647,
+        "overspeed_gain": 1.6306727612285445,
+        "vehicle_factors": [
+          1.2913125918616952,
+          1.349708577318248
+        ],
+        "chassis_factors": [
+          1.1273791228267622,
+          0.6409150083854603,
+          1.805751677433308
+        ],
+        "engine_field_28": 0.30722510322195196
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1114644960,
+          0,
+          1109371570
+        ],
+        [
+          "limit",
+          1111610072,
+          1,
+          1109371570
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 0,
+        "effective_signals": 1,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          -0.4095222811133148,
+          -2.1996352710983205,
+          -3.3735514355079843
+        ],
+        "forward": [
+          -1.2462290155086175,
+          3.848101806573233,
+          2.7370431874315706
+        ],
+        "engine_targets": [
+          471.52545552254975,
+          399.7862151247012,
+          282.4942745798552
+        ],
+        "speed_limits": [
+          4.0426834510934,
+          1.0756653203892739,
+          5.571714289605323
+        ],
+        "hard_multiplier": 1.6571044318236887,
+        "overspeed_gain": 1.3423877953145373,
+        "vehicle_factors": [
+          0.9258130943074001,
+          1.1083425789171573
+        ],
+        "chassis_factors": [
+          1.6811575738494964,
+          1.1555764508944424,
+          0.13462660053245093
+        ],
+        "engine_field_28": 1.1292937581178857
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1133330244,
+          1,
+          1108619932
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 0,
+        "effective_signals": 2,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -4.198393138846774,
+          2.012284288951993,
+          0.9047293079284344
+        ],
+        "forward": [
+          3.5616181949334607,
+          0.41027076286599407,
+          -0.8843598814743086
+        ],
+        "engine_targets": [
+          307.45829883703993,
+          97.01516845343792,
+          155.88187648123218
+        ],
+        "speed_limits": [
+          7.565666422484418,
+          4.781712041344278,
+          5.384173965013545
+        ],
+        "hard_multiplier": 0.5377285478501,
+        "overspeed_gain": 1.0138745585838325,
+        "vehicle_factors": [
+          1.6402266459199095,
+          1.643808883006449
+        ],
+        "chassis_factors": [
+          0.8224164970216491,
+          1.331622046998218,
+          1.0824070562928867
+        ],
+        "engine_field_28": 1.0621312294540244
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1120012228,
+          0,
+          1106377860
+        ],
+        [
+          "limit",
+          1112583130,
+          1,
+          1106377860
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 0,
+        "effective_signals": 3,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -4.5643278655897035,
+          -2.9822081961201508,
+          -1.5708707763721974
+        ],
+        "forward": [
+          -4.53422094777324,
+          -1.5251150088041356,
+          0.47517220653643744
+        ],
+        "engine_targets": [
+          460.70534978555804,
+          431.9970932074621,
+          51.76286635784023
+        ],
+        "speed_limits": [
+          7.916893010979251,
+          0.23287967837233522,
+          9.214251943818324
+        ],
+        "hard_multiplier": 1.2671234717622006,
+        "overspeed_gain": 0.8037990637431274,
+        "vehicle_factors": [
+          1.1298207172074592,
+          1.5774343888298406
+        ],
+        "chassis_factors": [
+          0.27472260771777834,
+          1.2702292049554604,
+          0.10544040957147859
+        ],
+        "engine_field_28": 1.1188430935096718
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1139169865,
+          0,
+          1090078053
+        ],
+        [
+          "limit",
+          1142026577,
+          1,
+          1090078053
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 0,
+        "effective_signals": 4,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          3.590723797525243,
+          2.1939150039821076,
+          -1.0094088927711597
+        ],
+        "forward": [
+          3.031481863074241,
+          2.143420284225349,
+          -4.9479068117161145
+        ],
+        "engine_targets": [
+          298.1361891504476,
+          287.2861323195091,
+          398.1894459441854
+        ],
+        "speed_limits": [
+          7.948305098605329,
+          2.2261977454308775,
+          5.284889032190749
+        ],
+        "hard_multiplier": 1.406270157984423,
+        "overspeed_gain": 1.6406514146347526,
+        "vehicle_factors": [
+          1.6369346015294313,
+          0.10920962817491325
+        ],
+        "chassis_factors": [
+          1.3087986213239116,
+          0.1622807865028999,
+          1.3704944328484991
+        ],
+        "engine_field_28": 1.4986899313612538
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1137121344,
+          0,
+          1090599236
+        ],
+        [
+          "limit",
+          1141636496,
+          1,
+          1090599236
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 3,
+        "effective_signals": 4,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -2.4927537646681754,
+          4.274535583095727,
+          2.7714063816535646
+        ],
+        "forward": [
+          4.112686318784185,
+          -2.9637388119621564,
+          -1.0601187001624468
+        ],
+        "engine_targets": [
+          322.2884303371318,
+          110.63902975156087,
+          168.57231331608884
+        ],
+        "speed_limits": [
+          5.520154564715512,
+          6.047984986697201,
+          0.14464094667825228
+        ],
+        "hard_multiplier": 1.3788406691470794,
+        "overspeed_gain": 0.6002438358921323,
+        "vehicle_factors": [
+          0.9755176172494968,
+          0.7235388776021743
+        ],
+        "chassis_factors": [
+          0.19886051594803872,
+          0.8515061135202499,
+          1.6248838313435674
+        ],
+        "engine_field_28": 1.1104544475957943
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1126732419,
+          0,
+          1078504839
+        ],
+        [
+          "limit",
+          1130917682,
+          1,
+          1078504839
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 3,
+        "effective_signals": 5,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          -0.2148394293596878,
+          0.8516234410102062,
+          -2.6850785097318255
+        ],
+        "forward": [
+          4.0273329832853975,
+          3.155609839280821,
+          -3.004868698675308
+        ],
+        "engine_targets": [
+          455.72154889131644,
+          290.67190021589636,
+          320.6224894573489
+        ],
+        "speed_limits": [
+          9.744437586274806,
+          9.447409958288238,
+          7.9670486055221685
+        ],
+        "hard_multiplier": 0.7492747108136864,
+        "overspeed_gain": 1.6555999168778126,
+        "vehicle_factors": [
+          1.8336217699997395,
+          0.8794276171216341
+        ],
+        "chassis_factors": [
+          0.44258221233178996,
+          0.6883382833579081,
+          1.1277188487434855
+        ],
+        "engine_field_28": 1.1258183704092675
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1134579630,
+          1,
+          1049235508
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 3,
+        "effective_signals": 6,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          1.0920738493694317,
+          -2.8215050463485203,
+          -0.7865684790094853
+        ],
+        "forward": [
+          1.2191618436459404,
+          4.136759471791914,
+          -1.8807475212173186
+        ],
+        "engine_targets": [
+          426.3788529361983,
+          427.841833886057,
+          399.62917400458355
+        ],
+        "speed_limits": [
+          3.0225208027113886,
+          2.5567157609522617,
+          2.110092498665963
+        ],
+        "hard_multiplier": 1.723908168571675,
+        "overspeed_gain": 0.7316774493298202,
+        "vehicle_factors": [
+          0.9542129128006255,
+          0.2279161830673268
+        ],
+        "chassis_factors": [
+          1.9458464837378517,
+          0.2799360306453038,
+          0.5909934039418505
+        ],
+        "engine_field_28": 1.6537517936566009
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1138092993,
+          0,
+          1078930254
+        ],
+        [
+          "limit",
+          1144546264,
+          1,
+          1078930254
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 3,
+        "effective_signals": 7,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -3.389095612679991,
+          2.603098749456394,
+          -4.478282321501791
+        ],
+        "forward": [
+          3.249421679883497,
+          1.3583788392025173,
+          -2.4058788984799517
+        ],
+        "engine_targets": [
+          407.19748972682214,
+          149.1336157455993,
+          427.80567651995204
+        ],
+        "speed_limits": [
+          4.133021656304702,
+          1.2382392532939652,
+          8.340190723627593
+        ],
+        "hard_multiplier": 1.0069286794052945,
+        "overspeed_gain": 1.2873724944732448,
+        "vehicle_factors": [
+          1.6829518947894275,
+          1.0246647036099898
+        ],
+        "chassis_factors": [
+          1.038348700350689,
+          1.193160665267645,
+          1.911452817987891
+        ],
+        "engine_field_28": 0.22137545052729862
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1137416519,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1137508969,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 3,
+        "effective_signals": 8,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          -1.4984949534302738,
+          -2.1543604219568566,
+          -1.3689256518729187
+        ],
+        "forward": [
+          1.1013718377582062,
+          -4.471226965846008,
+          1.4632800732732765
+        ],
+        "engine_targets": [
+          172.79783808994603,
+          30.364678583916564,
+          69.39530678598715
+        ],
+        "speed_limits": [
+          5.1159123352139435,
+          6.005239229462557,
+          2.9272672843767937
+        ],
+        "hard_multiplier": 1.370803582111849,
+        "overspeed_gain": 0.3335868563930593,
+        "vehicle_factors": [
+          1.2488240183221606,
+          1.1341978353280249
+        ],
+        "chassis_factors": [
+          0.6352267743067787,
+          0.3351965179312464,
+          1.1620277754685648
+        ],
+        "engine_field_28": 1.7646703149701997
+      },
+      "events": [
+        [
+          "refresh",
+          1
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1116392038,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1119764787,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 2,
+        "effective_signals": 9,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          3.2869489856156715,
+          -4.7798372838575185,
+          -4.363596816312835
+        ],
+        "forward": [
+          0.607826574734851,
+          -0.3870219394855141,
+          -0.6936728643175201
+        ],
+        "engine_targets": [
+          382.4932000518607,
+          401.1176413085019,
+          52.30288983722909
+        ],
+        "speed_limits": [
+          6.614088277766542,
+          5.312074341523911,
+          6.598523896472941
+        ],
+        "hard_multiplier": 1.0700691822377602,
+        "overspeed_gain": 1.6521825932355632,
+        "vehicle_factors": [
+          0.3933853813689,
+          1.2127019694967773
+        ],
+        "chassis_factors": [
+          0.21372093352712557,
+          0.6620269459959665,
+          0.8092525982596077
+        ],
+        "engine_field_28": 0.40225351055001834
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1112618537,
+          0,
+          1018653561
+        ],
+        [
+          "limit",
+          1113579248,
+          1,
+          1018653561
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": true,
+        "gear": 3,
+        "gear_before": 2,
+        "effective_signals": 10,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -4.226467891403054,
+          -2.8134213100891,
+          1.4668026546233754
+        ],
+        "forward": [
+          0.07949219857145629,
+          4.260828356102223,
+          -3.4907445428364783
+        ],
+        "engine_targets": [
+          236.33584053161567,
+          190.1399485991261,
+          284.161700539882
+        ],
+        "speed_limits": [
+          7.86722511124066,
+          1.1583530969889753,
+          6.362714269014141
+        ],
+        "hard_multiplier": 0.653430150872217,
+        "overspeed_gain": 1.803695083341158,
+        "vehicle_factors": [
+          0.7456576656437133,
+          1.7276619347899982
+        ],
+        "chassis_factors": [
+          1.0960174097381103,
+          1.9673214452715966,
+          1.0140359972860866
+        ],
+        "engine_field_28": 1.299955261263953
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          1
+        ],
+        [
+          "torque",
+          3
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 2,
+        "effective_signals": 11,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          -1.6448285391972606,
+          -4.068528151393198,
+          -3.6465345038707464
+        ],
+        "forward": [
+          1.256200174059944,
+          -0.7442002168722448,
+          -2.812736367171007
+        ],
+        "engine_targets": [
+          364.4924968825593,
+          131.19532951673654,
+          347.7038393651807
+        ],
+        "speed_limits": [
+          2.711604838353555,
+          5.527368786993996,
+          4.27995969938976
+        ],
+        "hard_multiplier": 0.8291827518410596,
+        "overspeed_gain": 1.475441163932087,
+        "vehicle_factors": [
+          1.7995028769443473,
+          0.6502843164058203
+        ],
+        "chassis_factors": [
+          1.6955716894537818,
+          0.5987250055962696,
+          1.8376665306331885
+        ],
+        "engine_field_28": 1.15290938646965
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1124282881,
+          0,
+          1106129310
+        ],
+        [
+          "limit",
+          1121554911,
+          1,
+          1106129310
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 2,
+        "effective_signals": 12,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          4.601373856828198,
+          -4.469910576679615,
+          -1.6513794345205
+        ],
+        "forward": [
+          -2.3225296662174877,
+          3.880459140117294,
+          1.9146378550758563
+        ],
+        "engine_targets": [
+          415.24258465490925,
+          240.83630715399994,
+          285.0275230645213
+        ],
+        "speed_limits": [
+          9.911391292826153,
+          7.972261358245016,
+          9.388722506918924
+        ],
+        "hard_multiplier": 1.3281814231030666,
+        "overspeed_gain": 1.0664098653852025,
+        "vehicle_factors": [
+          1.442791961873885,
+          0.7732747054597544
+        ],
+        "chassis_factors": [
+          1.4731006156299353,
+          1.5939407067504554,
+          1.3501907277348701
+        ],
+        "engine_field_28": 0.43567934796722474
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1137680141,
+          0,
+          1107751973
+        ],
+        [
+          "limit",
+          1141498142,
+          1,
+          1107751973
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 2,
+        "effective_signals": 13,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          0.44831478447951767,
+          -3.1331819011147086,
+          0.5332862734697539
+        ],
+        "forward": [
+          -1.5407452157059796,
+          -4.170363933103028,
+          3.705407432324737
+        ],
+        "engine_targets": [
+          188.21651487093652,
+          54.65539717986667,
+          399.2156403641259
+        ],
+        "speed_limits": [
+          3.278750357987625,
+          5.234223696752107,
+          7.2458614914860044
+        ],
+        "hard_multiplier": 0.5236724078820454,
+        "overspeed_gain": 1.8352486095331833,
+        "vehicle_factors": [
+          0.7420173124632263,
+          0.5851357841311331
+        ],
+        "chassis_factors": [
+          1.052766811152391,
+          1.418366337515529,
+          0.31834786677086235
+        ],
+        "engine_field_28": 0.9535689742084655
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1137154970,
+          0,
+          1091504706
+        ],
+        [
+          "limit",
+          1129385703,
+          1,
+          1091504706
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 1,
+        "effective_signals": 14,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          -3.7382983615163923,
+          2.4929994944747484,
+          1.5062677839759786
+        ],
+        "forward": [
+          -0.08363771036177425,
+          -1.1594983560721408,
+          1.5578412515271536
+        ],
+        "engine_targets": [
+          242.87916651606633,
+          472.95424732296243,
+          335.1878818850927
+        ],
+        "speed_limits": [
+          6.985284439640069,
+          6.658205811416164,
+          4.704949841006036
+        ],
+        "hard_multiplier": 1.353914914869492,
+        "overspeed_gain": 1.333403011474025,
+        "vehicle_factors": [
+          1.1092991427083276,
+          0.13936388865601188
+        ],
+        "chassis_factors": [
+          0.2651155617266742,
+          0.4502629147940562,
+          1.190586315221592
+        ],
+        "engine_field_28": 0.5556903637803897
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1135056909,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1138944111,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 1,
+        "effective_signals": 15,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -3.4490085023392405,
+          -1.1151152736413894,
+          1.169224181731277
+        ],
+        "forward": [
+          1.688202289664532,
+          -1.202440393394939,
+          -3.7972121955741844
+        ],
+        "engine_targets": [
+          446.18547963426215,
+          176.48886043314042,
+          374.6832633623448
+        ],
+        "speed_limits": [
+          9.32176598892879,
+          4.713011007222976,
+          5.74583491061888
+        ],
+        "hard_multiplier": 1.5551178938882284,
+        "overspeed_gain": 1.1966934031986698,
+        "vehicle_factors": [
+          0.26100694580599226,
+          0.6702974903775147
+        ],
+        "chassis_factors": [
+          1.9966415783746965,
+          1.6910874012149075,
+          0.30802575902046736
+        ],
+        "engine_field_28": 0.2574284019403633
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1136351093,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 1,
+        "effective_signals": 0,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          -3.0981718203157094,
+          2.8206709598203252,
+          -3.7248118739899203
+        ],
+        "forward": [
+          2.0863932659516946,
+          4.069194816501277,
+          3.262356587753599
+        ],
+        "engine_targets": [
+          113.55348577194655,
+          299.1305648122715,
+          347.8932134751619
+        ],
+        "speed_limits": [
+          6.897183697307674,
+          4.85823495948052,
+          7.7483749408502085
+        ],
+        "hard_multiplier": 0.7292629130111772,
+        "overspeed_gain": 0.47006452078539596,
+        "vehicle_factors": [
+          0.2851751235734802,
+          1.1006455078462405
+        ],
+        "chassis_factors": [
+          0.6839416865454857,
+          0.4745128215157257,
+          1.8077898515990471
+        ],
+        "engine_field_28": 0.525307080089418
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1133875382,
+          0,
+          1016418054
+        ],
+        [
+          "limit",
+          1129981202,
+          1,
+          1016418054
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 1,
+        "effective_signals": 1,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          4.1598906199601196,
+          -4.608446918020413,
+          -4.351806284940547
+        ],
+        "forward": [
+          2.01071072406159,
+          -1.5183714606984022,
+          4.3317317309132495
+        ],
+        "engine_targets": [
+          52.00672337477922,
+          262.7182482821067,
+          453.1326210131423
+        ],
+        "speed_limits": [
+          5.261914100039558,
+          9.723340231025892,
+          4.5971914317237985
+        ],
+        "hard_multiplier": 1.3807565096340435,
+        "overspeed_gain": 1.8423469642870056,
+        "vehicle_factors": [
+          0.8261512604797019,
+          0.30647611996765234
+        ],
+        "chassis_factors": [
+          0.8747746589942007,
+          0.9363938187680992,
+          1.1924134464958982
+        ],
+        "engine_field_28": 0.48116602878732795
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1104152290,
+          0,
+          0
+        ],
+        [
+          "limit",
+          1108319747,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 0,
+        "gear_before": 1,
+        "effective_signals": 2,
+        "requested_forward": false,
+        "requested_backward": true,
+        "linear_velocity": [
+          -2.9557695808960274,
+          1.3983321184517497,
+          4.123072768880014
+        ],
+        "forward": [
+          -0.9557274612166999,
+          1.3806575650847126,
+          0.6066803934850302
+        ],
+        "engine_targets": [
+          166.44596136318535,
+          470.16714701520687,
+          195.588343884623
+        ],
+        "speed_limits": [
+          6.044376667766761,
+          6.223529668086851,
+          2.605661430267017
+        ],
+        "hard_multiplier": 0.8940005552533081,
+        "overspeed_gain": 1.6668635998071317,
+        "vehicle_factors": [
+          1.9429424883444537,
+          1.6973431721299923
+        ],
+        "chassis_factors": [
+          1.923611415832914,
+          1.2750297870565876,
+          1.3379527348217286
+        ],
+        "engine_field_28": 1.4088445616814964
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          0
+        ],
+        [
+          "limit",
+          1128502942,
+          0,
+          1105474832
+        ],
+        [
+          "limit",
+          1127144233,
+          1,
+          1105474832
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 4,
+        "gear_before": 0,
+        "effective_signals": 3,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          0.40194816422610824,
+          -4.047933160430658,
+          0.994472005945676
+        ],
+        "forward": [
+          -2.109205314987185,
+          -3.718169072471338,
+          3.152376227021591
+        ],
+        "engine_targets": [
+          168.73301595641252,
+          490.6010021994621,
+          427.07819440460185
+        ],
+        "speed_limits": [
+          7.183626964616612,
+          9.527768511519923,
+          4.295848271649552
+        ],
+        "hard_multiplier": 1.340758911918742,
+        "overspeed_gain": 0.8380549128903845,
+        "vehicle_factors": [
+          0.9499556611629413,
+          1.4811502736320763
+        ],
+        "chassis_factors": [
+          1.8570588118702809,
+          0.5820888119735256,
+          1.2357499080258414
+        ],
+        "engine_field_28": 1.4582052299958892
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          4
+        ],
+        [
+          "limit",
+          1138067970,
+          0,
+          1107796713
+        ],
+        [
+          "limit",
+          1141843704,
+          1,
+          1107796713
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 3,
+        "gear_before": 0,
+        "effective_signals": 4,
+        "requested_forward": true,
+        "requested_backward": false,
+        "linear_velocity": [
+          -0.654368041574215,
+          -0.041579989298856646,
+          1.269587982829874
+        ],
+        "forward": [
+          -3.1997334899552166,
+          1.6920076505166275,
+          -1.3068069622512057
+        ],
+        "engine_targets": [
+          326.07396377846635,
+          314.21267873647895,
+          436.23887028835173
+        ],
+        "speed_limits": [
+          0.611546432263823,
+          3.276380812030303,
+          6.710171145976643
+        ],
+        "hard_multiplier": 1.7059255153175537,
+        "overspeed_gain": 0.6501862250023216,
+        "vehicle_factors": [
+          1.2063604682076663,
+          0.19417442059731707
+        ],
+        "chassis_factors": [
+          1.2152951189354022,
+          0.7889820872842498,
+          1.1536556603261179
+        ],
+        "engine_field_28": 1.5900466444256587
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          3
+        ],
+        [
+          "limit",
+          1138368147,
+          1,
+          0
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 2,
+        "gear_before": 0,
+        "effective_signals": 5,
+        "requested_forward": true,
+        "requested_backward": true,
+        "linear_velocity": [
+          3.5154476889861783,
+          -1.2731630884003864,
+          1.5707090790186227
+        ],
+        "forward": [
+          -3.602533341333327,
+          1.3634382286858386,
+          2.5348513356076285
+        ],
+        "engine_targets": [
+          173.22824924506648,
+          387.33903701429375,
+          405.8528809038286
+        ],
+        "speed_limits": [
+          9.911990690103117,
+          6.031760999011335,
+          6.452071631763115
+        ],
+        "hard_multiplier": 0.9831461788267826,
+        "overspeed_gain": 0.3021774166022606,
+        "vehicle_factors": [
+          1.4839996472296066,
+          1.35347319460539
+        ],
+        "chassis_factors": [
+          1.5516066123156969,
+          0.7969846659782509,
+          1.0814524303909807
+        ],
+        "engine_field_28": 0.8728604348328483
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          2
+        ],
+        [
+          "limit",
+          1128377190,
+          0,
+          1058579021
+        ],
+        [
+          "limit",
+          1128163276,
+          1,
+          1058579021
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    },
+    {
+      "input": {
+        "additional": false,
+        "gear": 1,
+        "gear_before": 0,
+        "effective_signals": 6,
+        "requested_forward": false,
+        "requested_backward": false,
+        "linear_velocity": [
+          4.671067186978808,
+          4.458364573895254,
+          1.9891899804418065
+        ],
+        "forward": [
+          -4.798057593830498,
+          -4.7304724276104135,
+          3.4673029671956357
+        ],
+        "engine_targets": [
+          117.69577671808864,
+          460.28196445230463,
+          190.6375236535456
+        ],
+        "speed_limits": [
+          4.960002791740262,
+          0.8149975555212252,
+          8.28925243739152
+        ],
+        "hard_multiplier": 1.5988361336593613,
+        "overspeed_gain": 1.6894220396690702,
+        "vehicle_factors": [
+          1.1813824080183237,
+          0.9659994455856119
+        ],
+        "chassis_factors": [
+          0.9776527923045769,
+          1.7619310360488052,
+          0.4520378441444748
+        ],
+        "engine_field_28": 1.2261524849863392
+      },
+      "events": [
+        [
+          "refresh",
+          0
+        ],
+        [
+          "control",
+          0
+        ],
+        [
+          "torque",
+          1
+        ],
+        [
+          "limit",
+          1122722877,
+          0,
+          1120700103
+        ],
+        [
+          "limit",
+          1128017184,
+          1,
+          1120700103
+        ],
+        [
+          "minimum"
+        ]
+      ]
+    }
+  ]
+}
