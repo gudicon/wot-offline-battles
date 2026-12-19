@@ -238,9 +238,13 @@ temporary output and diff it before replacing tracked catalogs.
   the missing ten-field records. Missing effective data must stay an explicit
   assembly error. Keep native constructor state separate from configured data.
   `selected_mode::SelectedMode` joins engine/drive/core/material settings and
-  replaces them transactionally while retaining ground/query state. Reuse it
-  for selected-machine construction; it does not apply body/motor modes or
-  supply a concrete Dynamics owner.
+  replaces them transactionally while retaining ground/query state. Its
+  `CoreAndMotor` construction takes explicit `BodyMotion` and `MotorState`
+  inputs; `reconfigure_core_and_motor` stages the reviewed core tensor and
+  motor-mode application together with settings. It does not implement the
+  native vehicle constructor, wheels/chassis setup or concrete Dynamics.
+  The selected-body corpus test replays both same-host core-mass and engine
+  reset corpora through this boundary.
   Use `cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests`
   for the composed regression entry point; full validation commands and native
   audit boundaries are documented in README.md and COMPATIBILITY_REVIEW.md.
@@ -406,8 +410,9 @@ temporary output and diff it before replacing tracked catalogs.
   registrations are untraced. `drive_control::Mode::read` and
   `CoreMass::from_mode` read their traced keys from one configured mode
   dictionary. Still open: the `engineTorque` projection consumer, engine
-  construction, mode selection, and joining these readers, `apply_mode` and
-  `motor_mode` into selected-machine construction.
+  construction and mode selection. The reviewed core/motor mode block now joins
+  these readers, `apply_mode` and `motor_mode` through `SelectedMode`; full
+  selected-machine construction still needs the remaining chassis/drive work.
 - Next physics work, in dependency order:
 
   1. Establish complete effective selected resources, runtime overrides and

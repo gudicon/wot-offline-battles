@@ -854,6 +854,15 @@ motor kernels; its abscissae are the reviewed mode-constructor constants, not
 configured RPM values. `MotorState::apply_mode` applies a mode to the motor
 body with the reviewed D3DX scaling-inverse profile, and `core_mass::CoreMass`
 derives the core body mass and inverse inertia from the selected mode fields.
+`selected_mode::SelectedMode` joins these readers with the material owner.
+Its `construct_core_and_motor` creates those two bodies from explicit motion
+and motor state, and `reconfigure_core_and_motor` applies settings and the
+reviewed core/motor mode block atomically. Failed motor application leaves
+both bodies and all settings unchanged. This does not construct the ten wheels
+or supply chassis application, the native vehicle constructor or Dynamics.
+The opt-in `selected_body_construction_matches_native_corpora` test uses both
+`WOT_0922_CORE_MASS_CORPUS` and `WOT_0922_ENGINE_RESET_CORPUS` from the commands
+above; its exact-bit comparison retains their same-host D3DX profile boundary.
 The installed client lacks most ground-record fields, so
 `development_grounds` joins the client's medium `rollingFriction` and classic
 `terrainResistance` to an explicit development model in

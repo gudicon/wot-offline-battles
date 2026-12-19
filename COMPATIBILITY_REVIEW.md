@@ -1424,8 +1424,24 @@ category factors and the query provider remain explicit inputs. Reconfiguration
 publishes the complete candidate only after every reader succeeds, preserving
 the retained ground and query state. Focused tests cover late material failure,
 successful replacement and missing effective runtime overrides. This is settings
-ownership only; body/motor application and a concrete Dynamics owner remain
-unimplemented.
+ownership plus the reviewed core/motor mode block: `construct_core_and_motor`
+creates the two bodies from explicit `BodyMotion` and `MotorState` inputs,
+using selected mass/tensors and the existing motor reset. Its creation inputs
+do not claim to reproduce the untraced native vehicle constructor.
+`apply_core_and_motor` stages core mass/tensor publication before motor-mode
+application, validating both world tensors before committing. The combined
+`reconfigure_core_and_motor` transaction retains all settings and bodies on a
+late motor failure. Successful application preserves core pose, velocities,
+history, normalization state, buffers and dt; the existing motor reset owns
+the enabled/disabled angular-speed and recorded-history behavior. Tests cover
+both enable states with/without history, invalid motion, zero motor inertia
+after valid core settings, and successful replacement after body advancement.
+An opt-in test replays 256 saved core-mass and 256 saved engine-reset native
+cases through selected-body construction, checking mass, local/world tensors,
+motor compensation, angular speed and history by exact bits on the reviewed
+host. It reuses the two independent audited blocks; it does not execute the
+complete Vehicle mode function. The leading virtual call, later chassis setup,
+wheel construction, concrete Dynamics owner and complete machine remain open.
 `tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
 search reproducible after pinned-client inspection. Across 125 packages and
 3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among
