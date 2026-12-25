@@ -551,6 +551,13 @@ per-pair static compression/stiffness with selected `wheelPenetration`,
 phase-owned axis factor explicitly. These are ten inputs for the existing
 implicit spring producer; sliding-joint settings and runtime query/limit
 parameters are still separate contracts.
+`SelectedConstruction::wheel_settings` bridges these spring products and the
+original selected wheel mass to `machine::WheelSettings`, preserving pair-major
+side control identities (`wheel % 2`). `WheelPhaseSettings` requires current
+reference/axis fields, all ten joint offsets and report identities, query
+extension and effective limit deadzone explicitly. Finite checks contain
+invalid late-wheel offsets before publishing the array. This provides settings
+for the existing sliding/axle producers, not native contact identity or Dynamics.
 
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected

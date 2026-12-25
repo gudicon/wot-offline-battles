@@ -116,6 +116,32 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
             std::array::from_fn(|index| index as f32 * 0.1),
         )
         .unwrap();
+    let phase = wot_offline_server::selected_mode::WheelPhaseSettings {
+        reference_axis: 0.75,
+        axis_factors: [0.2; 10],
+        joint_offsets: std::array::from_fn(|wheel| wheel as f32 * 0.01),
+        joint_report_groups: std::array::from_fn(|wheel| 20 + wheel),
+        query_extension: 0.05,
+        joint_limit_deadzone: 0.003,
+    };
+    let wheel_settings = result.wheel_settings(&geometry, phase).unwrap();
+    for (wheel, settings) in wheel_settings.iter().enumerate() {
+        assert_eq!(settings.drive_control, wheel % 2);
+        assert_eq!(settings.joint_report_group, 20 + wheel);
+        assert_eq!(settings.joint_offset, wheel as f32 * 0.01);
+        assert_eq!(settings.body_mass, result.settings.wheel.mass);
+        assert_eq!(settings.spring.local_mount, result.layout.mounts[wheel]);
+        assert_eq!(
+            settings.spring.rest_compression,
+            result.suspension.rest_compressions[wheel / 2]
+        );
+    }
+    let mut bad_phase = phase;
+    bad_phase.joint_offsets[9] = f32::NAN;
+    assert!(matches!(
+        result.wheel_settings(&geometry, bad_phase),
+        Err(Error::WheelSettings(_))
+    ));
     for (wheel, mount) in mounts.iter().enumerate() {
         assert_eq!(mount.local_mount, result.layout.mounts[wheel]);
         assert_eq!(mount.reference_axis, 0.75);

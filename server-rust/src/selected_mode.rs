@@ -27,6 +27,7 @@ pub enum Error {
     WheelBody { wheel: usize, error: solver::Error },
     WheelPlacement(solver::Error),
     Layout(solver::Error),
+    WheelSettings(solver::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -103,7 +104,48 @@ pub struct ConstructionInput {
     pub wheel_record_history: bool,
 }
 
+/// Phase-owned/runtime fields whose producers are separate from selected
+/// descriptor assembly. Report-group IDs are identities, not wheel indices.
+#[derive(Clone, Copy, Debug)]
+pub struct WheelPhaseSettings {
+    pub reference_axis: f32,
+    pub axis_factors: [f32; crate::machine::WHEEL_COUNT],
+    pub joint_offsets: [f32; crate::machine::WHEEL_COUNT],
+    pub joint_report_groups: [usize; crate::machine::WHEEL_COUNT],
+    pub query_extension: f32,
+    pub joint_limit_deadzone: f32,
+}
+
 impl<Q> SelectedConstruction<Q> {
+    /// Bridge selected spring/mass products to the existing machine row owner.
+    /// Phase state and effective runtime globals stay mandatory caller inputs.
+    pub fn wheel_settings(
+        &self,
+        mode: &Value,
+        phase: WheelPhaseSettings,
+    ) -> Result<[crate::machine::WheelSettings; crate::machine::WHEEL_COUNT], Error> {
+        if ![phase.query_extension, phase.joint_limit_deadzone]
+            .into_iter()
+            .chain(phase.joint_offsets)
+            .all(f32::is_finite)
+        {
+            return Err(Error::WheelSettings(solver::Error::NonFiniteInput));
+        }
+        let springs = self
+            .suspension
+            .spring_mounts(mode, &self.layout, phase.reference_axis, phase.axis_factors)
+            .map_err(Error::WheelSettings)?;
+        Ok(std::array::from_fn(|wheel| crate::machine::WheelSettings {
+            spring: springs[wheel],
+            query_extension: phase.query_extension,
+            joint_offset: phase.joint_offsets[wheel],
+            joint_limit_deadzone: phase.joint_limit_deadzone,
+            joint_report_group: phase.joint_report_groups[wheel],
+            drive_control: wheel % 2,
+            body_mass: self.settings.wheel.mass,
+        }))
+    }
+
     /// Stage all readers and body creation before returning any products.
     /// Explicit geometry/lifecycle inputs retain their existing ownership.
     pub fn read(
