@@ -558,6 +558,11 @@ reference/axis fields, all ten joint offsets and report identities, query
 extension and effective limit deadzone explicitly. Finite checks contain
 invalid late-wheel offsets before publishing the array. This provides settings
 for the existing sliding/axle producers, not native contact identity or Dynamics.
+Deferred wheel settings read an immutable configured-mode snapshot owned by
+`SelectedConstruction`; the method cannot accept a second mode dictionary.
+This prevents travel geometry from silently changing independently of the
+already-created mass, layout and static compression. A focused regression
+mutates the original mode after construction and verifies retained geometry.
 
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected

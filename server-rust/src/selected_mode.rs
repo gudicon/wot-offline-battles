@@ -85,6 +85,8 @@ pub struct SelectedMode<Q> {
 /// not machine::State: contacts, joints, helpers and Dynamics are not invented.
 #[derive(Clone, Debug)]
 pub struct SelectedConstruction<Q> {
+    /// Immutable source snapshot for deferred travel-geometry assembly.
+    configured_mode: Value,
     pub settings: SelectedMode<Q>,
     pub suspension: crate::selected_suspension::SelectedSuspension,
     pub layout: crate::wheel_layout::WheelLayout,
@@ -121,7 +123,6 @@ impl<Q> SelectedConstruction<Q> {
     /// Phase state and effective runtime globals stay mandatory caller inputs.
     pub fn wheel_settings(
         &self,
-        mode: &Value,
         phase: WheelPhaseSettings,
     ) -> Result<[crate::machine::WheelSettings; crate::machine::WHEEL_COUNT], Error> {
         if ![phase.query_extension, phase.joint_limit_deadzone]
@@ -133,7 +134,12 @@ impl<Q> SelectedConstruction<Q> {
         }
         let springs = self
             .suspension
-            .spring_mounts(mode, &self.layout, phase.reference_axis, phase.axis_factors)
+            .spring_mounts(
+                &self.configured_mode,
+                &self.layout,
+                phase.reference_axis,
+                phase.axis_factors,
+            )
             .map_err(Error::WheelSettings)?;
         Ok(std::array::from_fn(|wheel| crate::machine::WheelSettings {
             spring: springs[wheel],
@@ -182,6 +188,7 @@ impl<Q> SelectedConstruction<Q> {
             input.wheel_record_history,
         )?;
         Ok(Self {
+            configured_mode: mode.clone(),
             settings,
             suspension,
             layout,

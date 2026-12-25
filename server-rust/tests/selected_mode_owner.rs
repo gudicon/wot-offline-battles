@@ -72,6 +72,9 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     mode["chassis"]["stiffnessFactors"] = json!([1., 2., 3., 4., 5.]);
     mode["chassis"]["roadWheelPositions"] = json!([-2., -1., 0., 1., 2.]);
     mode["chassis"]["trackGaugeFactor"] = json!(0.8);
+    mode["chassis"]["wheelPenetration"] = json!(0.04);
+    mode["chassis"]["clearance"] = json!(0.3);
+    mode["chassis"]["wheelRadius"] = json!(0.2);
     let input = ConstructionInput {
         dimensions: [4., 2.],
         vertical_offset: 0.25,
@@ -124,13 +127,14 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         query_extension: 0.05,
         joint_limit_deadzone: 0.003,
     };
-    let wheel_settings = result.wheel_settings(&geometry, phase).unwrap();
+    let wheel_settings = result.wheel_settings(phase).unwrap();
     for (wheel, settings) in wheel_settings.iter().enumerate() {
         assert_eq!(settings.drive_control, wheel % 2);
         assert_eq!(settings.joint_report_group, 20 + wheel);
         assert_eq!(settings.joint_offset, wheel as f32 * 0.01);
         assert_eq!(settings.body_mass, result.settings.wheel.mass);
         assert_eq!(settings.spring.local_mount, result.layout.mounts[wheel]);
+        assert_eq!(settings.spring.radius, 0.2);
         assert_eq!(
             settings.spring.rest_compression,
             result.suspension.rest_compressions[wheel / 2]
@@ -139,7 +143,7 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     let mut bad_phase = phase;
     bad_phase.joint_offsets[9] = f32::NAN;
     assert!(matches!(
-        result.wheel_settings(&geometry, bad_phase),
+        result.wheel_settings(bad_phase),
         Err(Error::WheelSettings(_))
     ));
     for (wheel, mount) in mounts.iter().enumerate() {
@@ -176,6 +180,11 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     bad.core_motion.basis = [[f32::MAX; 3]; 3];
     assert!(build(bad).is_err());
     assert_eq!(result.wheels[9].frame.center, centers[9]);
+    mode["chassis"]["wheelRadius"] = json!(999.);
+    mode["chassis"]["clearance"] = json!(888.);
+    let retained = result.wheel_settings(phase).unwrap();
+    assert_eq!(retained[9].spring.radius, 0.2);
+    assert_eq!(retained[9].spring.clearance, 0.3);
 }
 
 #[test]
