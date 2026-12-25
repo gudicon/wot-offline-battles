@@ -514,6 +514,17 @@ spring-force integration and driving acceptance remain unresolved.
 
 ## Standalone Rust native spring arithmetic
 
+`vehicle_preparation::center_of_mass` reproduces parent setup
+`0xf858a1..0xf8596f`: multiply current core center by original core mass,
+accumulate all ten current wheel centers times their original masses in storage
+order, then multiply by the float32 reciprocal of selected fullMass. The
+denominator is not a recomputed mass sum. `release_timers` reproduces
+`0xf8969e..0xf89701`, including inactive signed zero and below-zero clamping.
+`tools/audit_native_vehicle_preparation_0922.py` executes only these fenced
+original arithmetic intervals against private objects; 256 COM/timer cases
+match Rust bit-for-bit, with nine captures in ordinary CI. Parent helper
+dispatch, core/wheel force-buffer setup and complete Dynamics remain separate.
+
 `wheel_layout::WheelLayout` reads the five `roadWheelPositions` and
 `trackGaugeFactor` used by `0xf87ee4..0xf880a1`. It preserves ordered float32
 centering (`0xf82b30`), negative/positive X pair ordering, and the setup Y

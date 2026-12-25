@@ -36,6 +36,7 @@ pub mod transport;
 pub mod vehicle;
 pub mod vehicle_geometry;
 pub mod vehicle_modes;
+pub mod vehicle_preparation;
 pub mod wheel_joint;
 pub mod wheel_layout;
 pub mod wheel_mass;
