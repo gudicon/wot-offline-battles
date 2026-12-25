@@ -62,6 +62,50 @@ fn motor(enabled: bool) -> MotorState {
 }
 
 #[test]
+fn placed_wheels_use_explicit_frame_without_replacing_motion_owners() {
+    use wot_offline_server::{orientation::FrameState, wheel_layout::WheelLayout};
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    let layout = WheelLayout {
+        mounts: std::array::from_fn(|i| [i as f32, 2., 3.]),
+    };
+    let frame = FrameState {
+        basis: [[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]],
+        center: [10., 20., 30.],
+        local_inverse_inertia: selected.core.local_inverse_inertia,
+        normalization_count: 0,
+    };
+    let motions = std::array::from_fn(|_| motion(true));
+    let wheels = selected
+        .construct_placed_wheels(&layout, &frame, motions)
+        .unwrap();
+    for (index, wheel) in wheels.iter().enumerate() {
+        assert_eq!(wheel.frame.center, [13., 22., 30. - index as f32]);
+        assert_eq!(wheel.frame.basis, motion(true).basis);
+        assert_eq!(wheel.linear_velocity, motion(true).linear_velocity);
+        assert_eq!(wheel.angular_velocity, motion(true).angular_velocity);
+        assert_eq!(wheel.frame.normalization_count, 17);
+        assert_eq!(
+            wheel.history().unwrap().entries()[0].center,
+            wheel.frame.center
+        );
+    }
+    let mut bad = layout;
+    bad.mounts[9][2] = f32::NAN;
+    assert!(matches!(
+        selected.construct_placed_wheels(&bad, &frame, std::array::from_fn(|_| motion(true))),
+        Err(Error::WheelPlacement(_))
+    ));
+}
+
+#[test]
 fn combined_settings_and_suspension_use_one_mode_and_contain_setup_failure() {
     let (mut mode, runtime) = inputs();
     mode["gravity"] = json!(10.);

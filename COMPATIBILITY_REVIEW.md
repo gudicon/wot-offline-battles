@@ -514,6 +514,26 @@ spring-force integration and driving acceptance remain unresolved.
 
 ## Standalone Rust native spring arithmetic
 
+`wheel_layout::WheelLayout` reads the five `roadWheelPositions` and
+`trackGaugeFactor` used by `0xf87ee4..0xf880a1`. It preserves ordered float32
+centering (`0xf82b30`), negative/positive X pair ordering, and the setup Y
+expression `height * -0.5 - offset` (image constant `0x14beeb8`). Dimensions
+and vertical offset remain explicit caller arguments. `world_centers` uses
+the reviewed affine transform with an explicit placement frame;
+`SelectedMode::construct_placed_wheels` replaces only body centers before
+constructing selected wheel bodies, including their initial histories.
+The placement frame origin, native constructor matrix/lifecycle, wheel
+orientation and motion remain caller contracts. This adapter does not prove
+that core COM or spawn position is the native constructor's placement origin.
+The original wheel constructor at `0xf7f674..0xf7f6e4` builds a translation
+matrix from its explicit position argument, multiplies it by the matrix
+pointed to by `Chassis +0x94` through `0xf527b0`, then assigns the body frame
+through `0xf80870`. The later `0xf7f7a4..0xf7f836` block zeros angular and
+linear velocity and their three retained history slots. The generic placed
+wheel adapter deliberately retains explicit caller motion; it is not this
+complete native creation lifecycle. The producer of `Chassis +0x94` still
+needs tracing before selecting its origin automatically.
+
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected
 `fullMass`, `gravity`, `chassisMassFraction`, `stiffness0`, `stiffness1`,

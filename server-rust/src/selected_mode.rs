@@ -25,6 +25,7 @@ pub enum Error {
     CoreBody(solver::Error),
     MotorBody(solver::Error),
     WheelBody { wheel: usize, error: solver::Error },
+    WheelPlacement(solver::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -79,6 +80,24 @@ pub struct SelectedMode<Q> {
 }
 
 impl<Q> SelectedMode<Q> {
+    /// Use reviewed layout coordinates with an explicit placement frame.
+    /// Only centers are replaced; wheel orientation, velocities and history
+    /// remain explicit caller state. Native constructor lifecycle is separate.
+    pub fn construct_placed_wheels(
+        &self,
+        layout: &crate::wheel_layout::WheelLayout,
+        placement: &FrameState,
+        mut motions: [BodyMotion; crate::machine::WHEEL_COUNT],
+    ) -> Result<[RigidBody; crate::machine::WHEEL_COUNT], Error> {
+        let centers = layout
+            .world_centers(placement)
+            .map_err(Error::WheelPlacement)?;
+        for (motion, center) in motions.iter_mut().zip(centers) {
+            motion.center = center;
+        }
+        self.construct_wheels(motions)
+    }
+
     /// Assemble selected settings and static suspension from one dictionary.
     /// Native load weights remain explicit and independent of stiffness.
     /// Neither result is published when any reader or spring setup fails.
