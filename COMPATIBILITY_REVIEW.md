@@ -1445,7 +1445,24 @@ keeping an independent array. Inactive wheel resistance still does not request
 unavailable globals. The stock scripts.pkg contains no literal references to
 these four keys, and `physics_shared.updateCommonConf` does not publish them;
 this is a static search boundary, not proof against dynamic/native callers.
-Effective values and complete selected ground resources remain unresolved.
+Live observation on 2026-12-26 now supplies the four wheel-resistance words
+for one installed offline #1513 session: all are positive zero (`0x00000000`).
+`tools/capture_live_physics_runtime_0922.py` opens only QUERY_INFORMATION and
+VM_READ access, verifies the exact executable and four live setter anchors,
+relocates addresses against the main module base, and reads the 16-byte block
+at preferred VA `0x2131b00`. Visible player PID 30064 and worker PID 32928
+matched in hangar and twice during `38_mannerheim_line`; current player/worker
+logs independently established the battle stage. Raw captures with timestamps
+remain under ignored `server-rust/target/live-runtime-*.json`. This is observed
+runtime state for this session, not an inference from image zero-fill, a
+universal retail default, or proof against later changes. Complete selected
+ground resources retain their separately documented development-model scope.
+`RuntimeParameters::apply_live_wheel_resistance` imports an explicitly selected
+capture, checks build/format, four unique keys, finite words and matching numeric
+values, then publishes all four overrides together. Missing captures remain
+missing inputs. The actual worker battle repeat capture passed the ignored
+`live_capture_applies_explicit_wheel_resistance_words` integration test; ordinary
+tests cover explicit zeros and transactional rejection of a mismatched word.
 `SelectedMaterials::from_configured_mode` joins an already projected mode to
 the existing native material reader and runtime owner. It rejects missing
 chassis data, incomplete material groups, unavailable resistance globals and

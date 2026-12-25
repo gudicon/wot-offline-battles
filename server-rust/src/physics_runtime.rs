@@ -110,6 +110,56 @@ fn word_origin(word: &ImageWord, address: u32, storage: &str) -> bool {
 }
 
 impl RuntimeParameters {
+    /// Explicit observed runtime state, never a replacement for missing input.
+    /// Only the four wheel-resistance words are applied; other globals retain
+    /// their own configured owners. All validation precedes publication.
+    pub fn apply_live_wheel_resistance(&mut self, source: impl Read) -> io::Result<()> {
+        let resource: serde_json::Value =
+            serde_json::from_reader(source.take(16_385)).map_err(io::Error::other)?;
+        if resource["format"] != "wot-live-physics-runtime-v1"
+            || resource["client_build"] != crate::CLIENT_BUILD
+            || resource["stage_label"].as_str().is_none_or(str::is_empty)
+            || resource["captured_at"].as_str().is_none_or(str::is_empty)
+        {
+            return Err(invalid("unsupported live runtime capture"));
+        }
+        let entries = resource["values"]
+            .as_array()
+            .filter(|entries| entries.len() == 4)
+            .ok_or_else(|| invalid("live capture requires four wheel-resistance words"))?;
+        let parameters = [
+            WheelResistanceParameter::HullTiltCosineSlack,
+            WheelResistanceParameter::ArgOne,
+            WheelResistanceParameter::ArgMax,
+            WheelResistanceParameter::ValMax,
+        ];
+        let mut overrides = Vec::new();
+        for parameter in parameters {
+            let mut matching = entries
+                .iter()
+                .filter(|entry| entry["key"] == parameter.native_key());
+            let entry = matching
+                .next()
+                .ok_or_else(|| invalid("missing live runtime key"))?;
+            if matching.next().is_some() {
+                return Err(invalid("duplicate live runtime key"));
+            }
+            let word = entry["bits"]
+                .as_u64()
+                .and_then(|word| u32::try_from(word).ok())
+                .ok_or_else(|| invalid("invalid live runtime word"))?;
+            let value = f32::from_bits(word);
+            if !value.is_finite()
+                || entry["value"].as_f64().map(|v| (v as f32).to_bits()) != Some(word)
+            {
+                return Err(invalid("live runtime value/word mismatch"));
+            }
+            overrides.push(Override::WheelResistance(parameter, f64::from(value)));
+        }
+        self.apply_overrides(&overrides)
+            .map_err(|_| invalid("invalid live runtime overrides"))
+    }
+
     /// Require an explicit resource exported from the pinned image. There is
     /// deliberately no Default implementation or missing-resource fallback.
     pub fn read_initial(mut source: impl Read) -> io::Result<Self> {
@@ -282,6 +332,40 @@ mod tests {
     fn initial() -> RuntimeParameters {
         RuntimeParameters::read_initial(serde_json::to_vec(&resource()).unwrap().as_slice())
             .unwrap()
+    }
+
+    #[test]
+    fn observed_runtime_words_apply_atomically_without_becoming_defaults() {
+        let mut runtime = initial();
+        assert!(runtime.wheel_resistance_globals().is_err());
+        let keys = [
+            WheelResistanceParameter::HullTiltCosineSlack,
+            WheelResistanceParameter::ArgOne,
+            WheelResistanceParameter::ArgMax,
+            WheelResistanceParameter::ValMax,
+        ];
+        let mut capture = serde_json::json!({"format": "wot-live-physics-runtime-v1",
+            "client_build": crate::CLIENT_BUILD, "stage_label": "battle",
+            "captured_at": "2026-12-25T20:16:30Z", "values": keys.map(|key|
+                serde_json::json!({"key": key.native_key(), "value": 0., "bits": 0}))});
+        runtime
+            .apply_live_wheel_resistance(serde_json::to_vec(&capture).unwrap().as_slice())
+            .unwrap();
+        assert_eq!(
+            runtime
+                .wheel_resistance_globals()
+                .unwrap()
+                .map(f32::to_bits),
+            [0; 4]
+        );
+        let before = runtime.clone();
+        capture["values"][3]["bits"] = serde_json::json!(0x3f800000_u32);
+        assert!(
+            runtime
+                .apply_live_wheel_resistance(serde_json::to_vec(&capture).unwrap().as_slice())
+                .is_err()
+        );
+        assert_eq!(runtime, before);
     }
 
     #[test]

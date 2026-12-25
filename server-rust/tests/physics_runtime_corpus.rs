@@ -4,6 +4,36 @@ use wot_offline_server::physics_runtime::{
     Error, Override, RuntimeParameters, WheelResistanceParameter,
 };
 
+#[test]
+#[ignore = "requires WOT_0922_LIVE_RUNTIME_CAPTURE from a reviewed running client"]
+fn live_capture_applies_explicit_wheel_resistance_words() {
+    let corpus: Value =
+        serde_json::from_slice(include_bytes!("fixtures/physics-runtime-golden.json")).unwrap();
+    let mut runtime =
+        RuntimeParameters::read_initial(serde_json::to_vec(&corpus["initial"]).unwrap().as_slice())
+            .unwrap();
+    let path = std::env::var_os("WOT_0922_LIVE_RUNTIME_CAPTURE").unwrap();
+    let bytes = std::fs::read(path).unwrap();
+    runtime
+        .apply_live_wheel_resistance(bytes.as_slice())
+        .unwrap();
+    let capture: Value = serde_json::from_slice(&bytes).unwrap();
+    let expected: Vec<u32> = capture["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["bits"].as_u64().unwrap() as u32)
+        .collect();
+    assert_eq!(
+        runtime
+            .wheel_resistance_globals()
+            .unwrap()
+            .map(f32::to_bits)
+            .to_vec(),
+        expected
+    );
+}
+
 #[derive(Deserialize)]
 struct Groups {
     groups: Vec<Vec<u32>>,
