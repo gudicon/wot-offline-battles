@@ -522,17 +522,21 @@ and vertical offset remain explicit caller arguments. `world_centers` uses
 the reviewed affine transform with an explicit placement frame;
 `SelectedMode::construct_placed_wheels` replaces only body centers before
 constructing selected wheel bodies, including their initial histories.
-The placement frame origin, native constructor matrix/lifecycle, wheel
-orientation and motion remain caller contracts. This adapter does not prove
-that core COM or spawn position is the native constructor's placement origin.
+The generic adapter retains caller ownership of the placement frame and motion.
 The original wheel constructor at `0xf7f674..0xf7f6e4` builds a translation
 matrix from its explicit position argument, multiplies it by the matrix
 pointed to by `Chassis +0x94` through `0xf527b0`, then assigns the body frame
 through `0xf80870`. The later `0xf7f7a4..0xf7f836` block zeros angular and
 linear velocity and their three retained history slots. The generic placed
 wheel adapter deliberately retains explicit caller motion; it is not this
-complete native creation lifecycle. The producer of `Chassis +0x94` still
-needs tracing before selecting its origin automatically.
+complete native creation lifecycle. The producer is now traced: Vehicle
+`0xf90115..0xf90144` passes `this+0x1c8` and `this+0x308` to TrackChassis
+constructor `0xf86a50`, which forwards both arguments to Chassis constructor
+`0xf81380`. Stores `0xf8144d`/`0xf81456` retain them at `+0x90/+0x94`.
+Vehicle `+0x1c8` is the core body, and `+0x308` is its frame at body `+0x140`.
+`construct_wheels_for_core` therefore uses the current core frame and basis,
+with both velocities zero. History allocation and normalization count remain
+explicit; complete native construction and gameplay acceptance remain open.
 
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected

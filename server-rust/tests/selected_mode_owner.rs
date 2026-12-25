@@ -86,6 +86,24 @@ fn placed_wheels_use_explicit_frame_without_replacing_motion_owners() {
     let wheels = selected
         .construct_placed_wheels(&layout, &frame, motions)
         .unwrap();
+    let core = selected
+        .construct_core_and_motor(motion(true), motion(true), motor(true))
+        .unwrap()
+        .core;
+    let initial = selected
+        .construct_wheels_for_core(&layout, &core, 0, true)
+        .unwrap();
+    for (index, wheel) in initial.iter().enumerate() {
+        assert_eq!(wheel.frame.center, [10., 10., 9. - index as f32]);
+        assert_eq!(wheel.frame.basis, core.frame.basis);
+        assert_eq!(wheel.linear_velocity, [0.; 3]);
+        assert_eq!(wheel.angular_velocity, [0.; 3]);
+        for entry in wheel.history().unwrap().entries() {
+            assert_eq!(entry.center, wheel.frame.center);
+            assert_eq!(entry.linear_velocity, [0.; 3]);
+            assert_eq!(entry.angular_velocity, [0.; 3]);
+        }
+    }
     for (index, wheel) in wheels.iter().enumerate() {
         assert_eq!(wheel.frame.center, [13., 22., 30. - index as f32]);
         assert_eq!(wheel.frame.basis, motion(true).basis);

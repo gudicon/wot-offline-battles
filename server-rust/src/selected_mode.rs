@@ -80,6 +80,31 @@ pub struct SelectedMode<Q> {
 }
 
 impl<Q> SelectedMode<Q> {
+    /// Native creation passes the current core frame to TrackChassis:
+    /// f90115..f90144 -> f86a50 -> f81453..f81456. Wheel translation
+    /// composition retains this basis; f7f7a4..f7f836 zeros both velocities.
+    /// History allocation and normalization counter remain explicit inputs.
+    pub fn construct_wheels_for_core(
+        &self,
+        layout: &crate::wheel_layout::WheelLayout,
+        core: &RigidBody,
+        normalization_count: u32,
+        record_history: bool,
+    ) -> Result<[RigidBody; crate::machine::WHEEL_COUNT], Error> {
+        self.construct_placed_wheels(
+            layout,
+            &core.frame,
+            std::array::from_fn(|_| BodyMotion {
+                basis: core.frame.basis,
+                center: [0.; 3],
+                linear_velocity: [0.; 3],
+                angular_velocity: [0.; 3],
+                normalization_count,
+                record_history,
+            }),
+        )
+    }
+
     /// Use reviewed layout coordinates with an explicit placement frame.
     /// Only centers are replaced; wheel orientation, velocities and history
     /// remain explicit caller state. Native constructor lifecycle is separate.
