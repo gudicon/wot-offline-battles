@@ -538,6 +538,13 @@ Vehicle `+0x1c8` is the core body, and `+0x308` is its frame at body `+0x140`.
 with both velocities zero. History allocation and normalization count remain
 explicit; complete native construction and gameplay acceptance remain open.
 
+`SelectedConstruction::read` now stages selected settings, static suspension,
+layout, core/motor and all ten wheel bodies from one configured dictionary.
+Dimensions, vertical offset, load weights and body/history creation state
+remain explicit `ConstructionInput` fields. Any reader or body/placement error
+returns no construction product. This bundle is not `machine::State` and does
+not supply contact caches, joints, helper eligibility or selected Dynamics.
+
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected
 `fullMass`, `gravity`, `chassisMassFraction`, `stiffness0`, `stiffness1`,

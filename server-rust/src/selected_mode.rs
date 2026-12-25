@@ -26,6 +26,7 @@ pub enum Error {
     MotorBody(solver::Error),
     WheelBody { wheel: usize, error: solver::Error },
     WheelPlacement(solver::Error),
+    Layout(solver::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -77,6 +78,75 @@ pub struct SelectedMode<Q> {
     pub core: CoreMass,
     pub wheel: WheelMass,
     pub materials: SelectedMaterials<Q>,
+}
+
+/// Selected construction products share one configured-mode input. This is
+/// not machine::State: contacts, joints, helpers and Dynamics are not invented.
+#[derive(Clone, Debug)]
+pub struct SelectedConstruction<Q> {
+    pub settings: SelectedMode<Q>,
+    pub suspension: crate::selected_suspension::SelectedSuspension,
+    pub layout: crate::wheel_layout::WheelLayout,
+    pub bodies: CoreAndMotor,
+    pub wheels: [RigidBody; crate::machine::WHEEL_COUNT],
+}
+
+#[derive(Clone, Debug)]
+pub struct ConstructionInput {
+    pub dimensions: [f32; 2],
+    pub vertical_offset: f32,
+    pub load_weights: [f32; 5],
+    pub core_motion: BodyMotion,
+    pub motor_motion: BodyMotion,
+    pub motor: MotorState,
+    pub wheel_normalization_count: u32,
+    pub wheel_record_history: bool,
+}
+
+impl<Q> SelectedConstruction<Q> {
+    /// Stage all readers and body creation before returning any products.
+    /// Explicit geometry/lifecycle inputs retain their existing ownership.
+    pub fn read(
+        mode: &Value,
+        runtime: RuntimeParameters,
+        ground: GroundOwner,
+        category_factors: [f32; 3],
+        queries: Q,
+        input: ConstructionInput,
+    ) -> Result<Self, Error> {
+        let (settings, suspension) = SelectedMode::read_with_suspension(
+            mode,
+            runtime,
+            ground,
+            category_factors,
+            queries,
+            input.load_weights,
+        )?;
+        let layout = crate::wheel_layout::WheelLayout::from_mode(
+            mode,
+            input.dimensions,
+            input.vertical_offset,
+        )
+        .map_err(Error::Layout)?;
+        let bodies = settings.construct_core_and_motor(
+            input.core_motion,
+            input.motor_motion,
+            input.motor,
+        )?;
+        let wheels = settings.construct_wheels_for_core(
+            &layout,
+            &bodies.core,
+            input.wheel_normalization_count,
+            input.wheel_record_history,
+        )?;
+        Ok(Self {
+            settings,
+            suspension,
+            layout,
+            bodies,
+            wheels,
+        })
+    }
 }
 
 impl<Q> SelectedMode<Q> {

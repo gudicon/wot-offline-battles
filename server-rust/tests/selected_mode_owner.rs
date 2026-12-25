@@ -62,6 +62,55 @@ fn motor(enabled: bool) -> MotorState {
 }
 
 #[test]
+fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
+    use wot_offline_server::selected_mode::{ConstructionInput, SelectedConstruction};
+    let (mut mode, runtime) = inputs();
+    mode["gravity"] = json!(10.);
+    mode["chassis"]["stiffness0"] = json!(100.);
+    mode["chassis"]["stiffness1"] = json!(0.);
+    mode["chassis"]["damping"] = json!(3.);
+    mode["chassis"]["stiffnessFactors"] = json!([1., 2., 3., 4., 5.]);
+    mode["chassis"]["roadWheelPositions"] = json!([-2., -1., 0., 1., 2.]);
+    mode["chassis"]["trackGaugeFactor"] = json!(0.8);
+    let input = ConstructionInput {
+        dimensions: [4., 2.],
+        vertical_offset: 0.25,
+        load_weights: [1.; 5],
+        core_motion: motion(true),
+        motor_motion: motion(true),
+        motor: motor(true),
+        wheel_normalization_count: 0,
+        wheel_record_history: true,
+    };
+    let build = |input| {
+        SelectedConstruction::read(
+            &mode,
+            runtime.clone(),
+            GroundOwner::native_initial(),
+            [1.; 3],
+            SceneGroundQueries,
+            input,
+        )
+    };
+    let result = build(input.clone()).unwrap();
+    let centers = result
+        .layout
+        .world_centers(&result.bodies.core.frame)
+        .unwrap();
+    for (index, wheel) in result.wheels.iter().enumerate() {
+        assert_eq!(wheel.frame.center, centers[index]);
+        assert_eq!(wheel.inverse_mass, result.settings.wheel.inverse_mass);
+        assert_eq!(wheel.linear_velocity, [0.; 3]);
+    }
+    assert_eq!(result.suspension.springs[4].factor, 5.);
+    let mut bad = input;
+    bad.core_motion.center = [f32::MAX; 3];
+    bad.core_motion.basis = [[f32::MAX; 3]; 3];
+    assert!(build(bad).is_err());
+    assert_eq!(result.wheels[9].frame.center, centers[9]);
+}
+
+#[test]
 fn placed_wheels_use_explicit_frame_without_replacing_motion_owners() {
     use wot_offline_server::{orientation::FrameState, wheel_layout::WheelLayout};
     let (mode, runtime) = inputs();
