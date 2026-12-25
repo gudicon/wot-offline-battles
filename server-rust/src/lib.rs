@@ -43,3 +43,4 @@ pub mod wheel_resistance;
 pub const PROTOCOL_VERSION: u32 = 6;
 pub const CLIENT_BUILD: &str = "wot-0.9.22.0.1-cn-1513";
 pub const TICK_HZ: u32 = 30;
+pub mod selected_suspension;

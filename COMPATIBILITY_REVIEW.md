@@ -514,6 +514,17 @@ spring-force integration and driving acceptance remain unresolved.
 
 ## Standalone Rust native spring arithmetic
 
+`selected_suspension::SelectedSuspension::from_mode` joins the reviewed
+carrying-load, weight-share and static-compression kernels with selected
+`fullMass`, `gravity`, `chassisMassFraction`, `stiffness0`, `stiffness1`,
+`damping` and all five `stiffnessFactors`. Load weights remain explicit
+settings-owner inputs, independent of stiffness factors. Per-wheel shares and
+rest compressions repeat on both sides of each pair. Missing fields and
+non-finite or undefined setup results fail without supplying fallback values.
+`SelectedMode::read_with_suspension` reads both outputs from the same mode and
+returns neither on failure. This is static setup composition, not wheel
+placement, chassis mode application, dynamic damping or Windows acceptance.
+
 Static analysis of the exact x86 image identifies the TrackChassis vtable at
 `0x0174dd08` (setup slot `0x00f87e90`). The configuration reader at
 `0x00f824b9`/`0x00f82524` narrows the stiffness/damping settings to float32:

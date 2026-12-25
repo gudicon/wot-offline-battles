@@ -62,6 +62,55 @@ fn motor(enabled: bool) -> MotorState {
 }
 
 #[test]
+fn combined_settings_and_suspension_use_one_mode_and_contain_setup_failure() {
+    let (mut mode, runtime) = inputs();
+    mode["gravity"] = json!(10.);
+    mode["fullMass"] = json!(20.);
+    mode["chassis"]["chassisMassFraction"] = json!(0.25);
+    mode["chassis"]["stiffness0"] = json!(100.);
+    mode["chassis"]["stiffness1"] = json!(0.);
+    mode["chassis"]["damping"] = json!(3.);
+    mode["chassis"]["stiffnessFactors"] = json!([1., 2., 3., 4., 5.]);
+    let assemble = |value: &Value, weights| {
+        SelectedMode::read_with_suspension(
+            value,
+            runtime.clone(),
+            GroundOwner::native_initial(),
+            [1.; 3],
+            SceneGroundQueries,
+            weights,
+        )
+    };
+    let original = mode.clone();
+    let (selected, suspension) = assemble(&mode, [1., 2., 3., 4., 5.]).unwrap();
+    assert_eq!(selected.core.mass, 15.);
+    assert_eq!(suspension.load_scale, 150.);
+    for index in 0..5 {
+        assert_eq!(suspension.springs[index].factor, (index + 1) as f32);
+        let expected = suspension.springs[index]
+            .static_compression(suspension.load_scale, suspension.load_shares[index])
+            .unwrap();
+        assert_eq!(
+            suspension.rest_compressions[index].to_bits(),
+            expected.to_bits()
+        );
+    }
+    assert!(matches!(
+        assemble(&mode, [0.; 5]),
+        Err(Error::Suspension(_))
+    ));
+    mode["chassis"]["stiffnessFactors"][4] = json!(0.);
+    assert!(matches!(
+        assemble(&mode, [1.; 5]),
+        Err(Error::Suspension(_))
+    ));
+    assert_eq!(original["chassis"]["stiffnessFactors"][4], json!(5.));
+    // A failed later setup does not invalidate the previously returned owner.
+    assert_eq!(suspension.springs[4].factor, 5.);
+    assert_eq!(selected.core.mass, 15.);
+}
+
+#[test]
 fn selected_body_creation_applies_mass_and_motor_reset_with_explicit_motion() {
     let (mode, runtime) = inputs();
     let selected = SelectedMode::read(

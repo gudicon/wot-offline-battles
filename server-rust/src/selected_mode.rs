@@ -20,6 +20,7 @@ pub enum Error {
     Drive(solver::Error),
     Core(solver::Error),
     Wheels(solver::Error),
+    Suspension(solver::Error),
     Materials(AssemblyError),
     CoreBody(solver::Error),
     MotorBody(solver::Error),
@@ -78,6 +79,23 @@ pub struct SelectedMode<Q> {
 }
 
 impl<Q> SelectedMode<Q> {
+    /// Assemble selected settings and static suspension from one dictionary.
+    /// Native load weights remain explicit and independent of stiffness.
+    /// Neither result is published when any reader or spring setup fails.
+    pub fn read_with_suspension(
+        mode: &Value,
+        runtime: RuntimeParameters,
+        ground: GroundOwner,
+        category_factors: [f32; 3],
+        queries: Q,
+        weights: [f32; 5],
+    ) -> Result<(Self, crate::selected_suspension::SelectedSuspension), Error> {
+        let selected = Self::read(mode, runtime, ground, category_factors, queries)?;
+        let suspension = crate::selected_suspension::SelectedSuspension::from_mode(mode, weights)
+            .map_err(Error::Suspension)?;
+        Ok((selected, suspension))
+    }
+
     /// Ten native wheel bodies with selected mass/tensors and explicit motion.
     /// The caller owns pose production and pair/side ordering; no placement,
     /// contact, cache, spring or chassis lifecycle state is fabricated here.
