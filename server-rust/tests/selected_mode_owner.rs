@@ -103,6 +103,48 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         assert_eq!(wheel.linear_velocity, [0.; 3]);
     }
     assert_eq!(result.suspension.springs[4].factor, 5.);
+    let mut geometry = mode.clone();
+    geometry["chassis"]["wheelPenetration"] = json!(0.04);
+    geometry["chassis"]["clearance"] = json!(0.3);
+    geometry["chassis"]["wheelRadius"] = json!(0.2);
+    let mounts = result
+        .suspension
+        .spring_mounts(
+            &geometry,
+            &result.layout,
+            0.75,
+            std::array::from_fn(|index| index as f32 * 0.1),
+        )
+        .unwrap();
+    for (wheel, mount) in mounts.iter().enumerate() {
+        assert_eq!(mount.local_mount, result.layout.mounts[wheel]);
+        assert_eq!(mount.reference_axis, 0.75);
+        assert_eq!(mount.axis_factor, wheel as f32 * 0.1);
+        assert_eq!(
+            mount.rest_compression,
+            result.suspension.rest_compressions[wheel / 2]
+        );
+        assert_eq!(mount.spring.factor, (wheel / 2 + 1) as f32);
+        assert_eq!(mount.penetration, 0.04);
+        assert_eq!(mount.clearance, 0.3);
+        assert_eq!(mount.radius, 0.2);
+    }
+    assert!(
+        result
+            .suspension
+            .spring_mounts(&geometry, &result.layout, f32::NAN, [0.; 10])
+            .is_err()
+    );
+    geometry["chassis"]
+        .as_object_mut()
+        .unwrap()
+        .remove("wheelPenetration");
+    assert!(
+        result
+            .suspension
+            .spring_mounts(&geometry, &result.layout, 0., [0.; 10])
+            .is_err()
+    );
     let mut bad = input;
     bad.core_motion.center = [f32::MAX; 3];
     bad.core_motion.basis = [[f32::MAX; 3]; 3];

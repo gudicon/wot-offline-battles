@@ -544,6 +544,13 @@ Dimensions, vertical offset, load weights and body/history creation state
 remain explicit `ConstructionInput` fields. Any reader or body/placement error
 returns no construction product. This bundle is not `machine::State` and does
 not supply contact caches, joints, helper eligibility or selected Dynamics.
+`SelectedSuspension::spring_mounts` joins pair-major setup coordinates and
+per-pair static compression/stiffness with selected `wheelPenetration`,
+`clearance` and `wheelRadius` (reader stores `0xf825b5`, `0xf82368`,
+`0xf8243d`). It requires the current mode reference axis and each wheel's
+phase-owned axis factor explicitly. These are ten inputs for the existing
+implicit spring producer; sliding-joint settings and runtime query/limit
+parameters are still separate contracts.
 
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected

@@ -25,6 +25,43 @@ fn convert(error: spring::Error) -> Error {
 }
 
 impl SelectedSuspension {
+    /// Join static setup with selected travel geometry. The current reference
+    /// axis (mode +0x1b8) and per-wheel axis factors (+0x3bc) belong to the
+    /// phase owner and must be supplied explicitly, without guessed defaults.
+    pub fn spring_mounts(
+        &self,
+        mode: &Value,
+        layout: &crate::wheel_layout::WheelLayout,
+        reference_axis: f32,
+        axis_factors: [f32; 10],
+    ) -> Result<[crate::suspension::SpringMount; 10], Error> {
+        let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
+        let penetration = scalar(chassis, "wheelPenetration")?;
+        let clearance = scalar(chassis, "clearance")?;
+        let radius = scalar(chassis, "wheelRadius")?;
+        if ![reference_axis]
+            .into_iter()
+            .chain(axis_factors)
+            .chain(layout.mounts.into_iter().flatten())
+            .all(f32::is_finite)
+        {
+            return Err(Error::NonFiniteInput);
+        }
+        Ok(std::array::from_fn(|wheel| {
+            crate::suspension::SpringMount {
+                local_mount: layout.mounts[wheel],
+                reference_axis,
+                axis_factor: axis_factors[wheel],
+                penetration,
+                clearance,
+                radius,
+                rest_compression: self.rest_compressions[wheel / 2],
+                spring: self.springs[wheel / 2],
+                damping: self.damping,
+            }
+        }))
+    }
+
     /// Weights are explicit native settings +0x40, independent of the selected
     /// stiffnessFactors at +0x2c. Do not infer one array from the other.
     pub fn from_mode(mode: &Value, weights: [f32; 5]) -> Result<Self, Error> {
@@ -85,11 +122,8 @@ mod tests {
         let result = SelectedSuspension::from_mode(&mode, [1.; 5]).unwrap();
         assert_eq!(result.load_scale, 150.);
         assert_eq!(result.load_shares, [0.1; 5]);
-        for index in 0..5 {
-            assert_eq!(
-                result.rest_compressions[index],
-                (15_f64 / (100. * (index + 1) as f64)) as f32
-            );
+        for (index, compression) in result.rest_compressions.iter().enumerate() {
+            assert_eq!(*compression, (15_f64 / (100. * (index + 1) as f64)) as f32);
         }
         assert!(SelectedSuspension::from_mode(&mode, [0.; 5]).is_err());
         let mut missing = mode.clone();

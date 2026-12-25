@@ -10,29 +10,6 @@ pub struct WheelLayout {
     pub mounts: [[f32; 3]; 10],
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn pair_major_setup_centers_positions_and_keeps_caller_height_offset() {
-        let mut mode = json!({"chassis": {"trackGaugeFactor": 0.8,
-            "roadWheelPositions": [-4., -1., 0., 2., 8.]}});
-        let layout = WheelLayout::from_mode(&mode, [4., 2.], 0.25).unwrap();
-        for pair in 0..5 {
-            assert_eq!(layout.mounts[pair * 2][0], -1.6);
-            assert_eq!(layout.mounts[pair * 2 + 1][0], 1.6);
-            assert_eq!(layout.mounts[pair * 2][1], -1.25);
-            assert_eq!(layout.mounts[pair * 2][2], [-5., -2., -1., 1., 7.][pair]);
-            assert_eq!(layout.mounts[pair * 2][2], layout.mounts[pair * 2 + 1][2]);
-        }
-        assert!(WheelLayout::from_mode(&mode, [f32::NAN, 2.], 0.).is_err());
-        mode["chassis"]["roadWheelPositions"] = json!([0., 1.]);
-        assert!(WheelLayout::from_mode(&mode, [4., 2.], 0.).is_err());
-    }
-}
-
 impl WheelLayout {
     /// Transform setup coordinates using an explicitly supplied placement
     /// frame. The caller owns its origin; this does not infer the native
@@ -83,5 +60,28 @@ impl WheelLayout {
             return Err(Error::UndefinedResult);
         }
         Ok(Self { mounts })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn pair_major_setup_centers_positions_and_keeps_caller_height_offset() {
+        let mut mode = json!({"chassis": {"trackGaugeFactor": 0.8,
+            "roadWheelPositions": [-4., -1., 0., 2., 8.]}});
+        let layout = WheelLayout::from_mode(&mode, [4., 2.], 0.25).unwrap();
+        for pair in 0..5 {
+            assert_eq!(layout.mounts[pair * 2][0], -1.6);
+            assert_eq!(layout.mounts[pair * 2 + 1][0], 1.6);
+            assert_eq!(layout.mounts[pair * 2][1], -1.25);
+            assert_eq!(layout.mounts[pair * 2][2], [-5., -2., -1., 1., 7.][pair]);
+            assert_eq!(layout.mounts[pair * 2][2], layout.mounts[pair * 2 + 1][2]);
+        }
+        assert!(WheelLayout::from_mode(&mode, [f32::NAN, 2.], 0.).is_err());
+        mode["chassis"]["roadWheelPositions"] = json!([0., 1.]);
+        assert!(WheelLayout::from_mode(&mode, [4., 2.], 0.).is_err());
     }
 }
