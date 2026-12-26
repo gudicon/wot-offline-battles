@@ -30,6 +30,7 @@ pub enum Error {
     WheelSettings(solver::Error),
     Helpers(solver::Error),
     Dynamics(crate::machine::Error),
+    Chassis(solver::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -146,6 +147,9 @@ pub struct DynamicsConstruction {
 }
 
 impl<Q> SelectedConstruction<Q> {
+    pub fn chassis_settings(&self) -> Result<crate::selected_chassis::Settings, Error> {
+        crate::selected_chassis::Settings::read(&self.configured_mode).map_err(Error::Chassis)
+    }
     /// Complete both Dynamics phases from this immutable selected mode. This
     /// joins body/settings products; world registration, wheel memories and
     /// effective material resources retain their separate owners.

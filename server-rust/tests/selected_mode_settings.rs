@@ -230,6 +230,22 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
     let wheel = wot_offline_server::wheel_mass::WheelMass::from_mode(mode).unwrap();
     assert_eq!(wheel.mass, narrowed(&mode["chassis"], "chassisMass") / 10.);
     assert!(wheel.inverse_mass > 0.);
+    let callback = wot_offline_server::selected_chassis::Settings::read(mode).unwrap();
+    assert_eq!(callback.gravity, 9.81_f32);
+    assert_eq!(callback.full_mass, 4.759_f32);
+    assert_eq!(
+        callback.impulse_gain,
+        narrowed(&mode["chassis"], "wheelDryFrictionFactor")
+    );
+    assert_eq!(
+        callback.load_gain,
+        narrowed(&mode["chassis"], "wheelSinkageResistFactor")
+    );
+    let forces = callback
+        .gravity_forces(core.mass, [wheel.mass; 10])
+        .unwrap();
+    assert_eq!(forces[0][1], 0.0_f32 - (core.mass * 9.81_f32));
+    assert_eq!(forces[1][1], 0.0_f32 - (wheel.mass * 9.81_f32));
 
     let materials = ChassisMaterials::read(&mode["chassis"], 6).unwrap();
     let grounds = &mode["chassis"]["grounds"];

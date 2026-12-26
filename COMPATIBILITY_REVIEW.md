@@ -701,6 +701,40 @@ Vehicle `+0x1c8` is the core body, and `+0x308` is its frame at body `+0x140`.
 with both velocities zero. History allocation and normalization count remain
 explicit; complete native construction and gameplay acceptance remain open.
 
+`selected_chassis::Settings` supplies selected callback fields from the reviewed
+reader stores: Vehicle gravity/fullMass at `0xf84720/0xf84753`, Chassis
+wheelSinkageResistFactor at `0xf82681` and wheelDryFrictionFactor at `0xf826b8`.
+The unconditional `0xf823b1` assignment stores five at mode `+0x19c`; virtual
+slot `+0x20` reads it for the callback divisor. This is five axles, not the ten
+individual track bodies. Effective impulse cap `0x1a5ba30`, Chassis `+0x48`
+bound scale and raw brake factors keep separate mandatory runtime owners.
+
+Vehicle `0xf8598f..0xf859de` and TrackChassis `0xf8971c..0xf8977c` clear forces
+then subtract original body mass times selected gravity from positive-zero Y.
+`gravity_forces` preserves that operation order, including signed zero, using
+the original selected core/wheel masses rather than inversions of inverse mass.
+The original reader-publication/gravity audit covers 256 cases with exact bits
+in debug/release; it seeds narrowed source floats, excludes dictionary
+conversion, and runs original force clear and scalar instructions from the
+read-only image. Installed MS-1 configured settings also pass the new reader.
+
+`selected_machine::SelectedMachine::build` now joins selected body/settings and
+concrete Dynamics products with selected materials, these forces and the
+callback. Body order is core, ten pair-major tracks, motor, additional helper.
+Track factor identities come from selected side controls. Report/group IDs,
+warm wheel memories, slope/frame identity, runtime scales, joint/axis inputs,
+normal policy, helper eligibility and owner iteration counts stay explicit;
+there is no Default or substitute physical profile. Construction validates
+group bounds, supported static policy and runtime scales before returning any
+product. Its synthetic two-frame test exercises actual scene contact
+acquisition and both owner phases, then proves whole-frame rollback after a
+last-wheel additional failure. Individual tracks may separate after solving;
+retained contact class is distinct from current active contact identity.
+`WorldSettings` validates the owner header and forwards actual frame dt to the
+existing audited `OwnerTimeSteps`; no new timestep or iteration policy is
+invented. Complete effective stock/creation inputs, dynamic vehicle contacts,
+room/client integration and Windows handling remain outside this composition.
+
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
 Dimensions, vertical offset, load weights and body/history creation state

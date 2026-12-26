@@ -839,6 +839,30 @@ and additional rows share its selected wheel mounts. Its helper body follows
 native `f91170`: copy current core state, reseed saved poses, clear force/main
 and current/saved velocities while retaining core dt, ring and split buffers.
 
+`SelectedMachine::build` now joins those products into one machine: core, ten
+tracks, motor/helper, selected materials, original-mass gravity and the chassis
+callback. `selected_chassis::Settings` reads gravity/fullMass and the selected
+dry-friction/sinkage gains. Its load divisor is the native reader's five axles,
+not ten track bodies. Runtime grip scales, report identities, wheel memory,
+joint/axis state, helper eligibility and world iteration counts remain explicit
+inputs; no complete stock runtime profile is implied. `WorldSettings` forwards
+each actual frame dt to the existing owner timing kernel, and `advance` retains
+whole-frame rollback and work budgets. Synthetic two-frame tests exercise
+contacts and both phases, construction errors and late additional failure.
+
+```powershell
+python -B tools/audit_native_selected_chassis_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/selected-chassis-references.json
+$env:WOT_0922_SELECTED_CHASSIS_CORPUS = (Resolve-Path server-rust/target/selected-chassis-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test selected_chassis_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --locked --test selected_chassis_corpus -- --include-ignored
+```
+
+The audit runs original scalar publication, force clearing and gravity
+instructions for 256 cases, including signed zero and distinct wheel masses.
+It excludes dictionary conversion, helpers, contacts and world execution. The
+installed MS-1 settings check also reads these chassis fields; its complete
+runtime/creation inputs and actual map movement remain separate work.
+
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
 absent pitch/yaw sections rather than another vehicle's fixture. The exporter
@@ -914,7 +938,7 @@ substep binds that pair after the current side plan; changing brake flags may
 not reuse the previous substep's coefficients. The native selection audit
 supplies explicit register inputs after the two global loads and preserves the
 read-only image; it does not establish effective stock override values.
-Complete selected-resource/machine assembly and Windows acceptance remain
+Complete effective stock inputs, room integration and Windows acceptance remain
 required; these checks do not establish gameplay readiness.
 
 The concrete additional owner runs after the last primary substep. It aligns

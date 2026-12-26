@@ -307,6 +307,13 @@ temporary output and diff it before replacing tracked catalogs.
   phase. `SelectedConstruction::dynamics` joins them with the constructed motor
   and shared wheel mounts; `RigidBody::additional_from_core` follows f91170's
   full core copy/reset, including retained dt/ring/split and reseeded poses.
+  `selected_machine::SelectedMachine::build` joins these products with selected
+  materials, original-mass gravity and the selected chassis callback. Reuse
+  this owner rather than creating another frame adapter. Callback scalar keys
+  are gravity/fullMass and wheelDryFrictionFactor/wheelSinkageResistFactor;
+  native +0x19c is FIVE axles, not ten wheel bodies. Runtime/group/memory and
+  creation inputs remain explicit, and WorldSettings forwards actual frame dt
+  through the existing OwnerTimeSteps kernel.
   Effective sway fields, zero vector and entity eligibility remain
   explicit inputs; do not infer them from similarly named Python keys.
   Preserve raw provider planes for proximity-only hits and keep primary force
