@@ -147,6 +147,7 @@ impl<Q: Clone> SelectedMachine<Q> {
                 static_normal_policy: input.static_normal_policy,
                 chassis: callback,
                 brake_factors: input.chassis_runtime.brake_factors,
+                roller_friction: input.chassis_runtime.roller_friction,
                 report_group_count: input.report_group_count,
                 force_wheel_lock: input.force_wheel_lock,
             },
@@ -347,7 +348,12 @@ mod tests {
             },
             chassis_runtime: selected_chassis::Runtime {
                 impulse_cap_scale: 3.,
-                bound_scale: 1.,
+                roller_friction: crate::roller_friction::Settings {
+                    gain_min: 0.05,
+                    gain_max: 0.25,
+                    angle_min_degrees: 20.,
+                    angle_max_degrees: 45.,
+                },
                 brake_factors: BrakeFactors {
                     braked: 1.,
                     released: 1.,
@@ -462,6 +468,9 @@ mod tests {
         assert!(SelectedMachine::build(&construction, &mode, bad).is_err());
         let mut bad = input.clone();
         bad.chassis_runtime.impulse_cap_scale = f32::NAN;
+        assert!(SelectedMachine::build(&construction, &mode, bad).is_err());
+        let mut bad = input.clone();
+        bad.chassis_runtime.roller_friction.angle_max_degrees = f32::INFINITY;
         assert!(SelectedMachine::build(&construction, &mode, bad).is_err());
         let mut bad = input;
         bad.squared_alignment_threshold = -1.;

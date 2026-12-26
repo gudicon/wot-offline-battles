@@ -163,6 +163,14 @@ pub(crate) mod tests {
     use crate::environment::{EnvironmentAsset, HeightChunk};
 
     pub(crate) fn flat_scene(static_y: f32) -> CollisionScene {
+        flat_scene_extent(static_y, 1000.)
+    }
+
+    pub(crate) fn mixed_support_scene() -> CollisionScene {
+        flat_scene_extent(0.5, 30.)
+    }
+
+    fn flat_scene_extent(static_y: f32, extent: f32) -> CollisionScene {
         let mut bytes = b"WOTCOLL2".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
         let identity = MapIdentity {
@@ -173,7 +181,7 @@ pub(crate) mod tests {
         bytes.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
         bytes.extend_from_slice(&metadata);
         for value in [
-            -1000., static_y, -1000., 1000., static_y, -1000., 0., static_y, 1000.,
+            -extent, static_y, -extent, extent, static_y, -extent, 0., static_y, extent,
         ] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }

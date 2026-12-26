@@ -863,6 +863,33 @@ It excludes dictionary conversion, helpers, contacts and world execution. The
 installed MS-1 settings check also reads these chassis fields; its complete
 runtime/creation inputs and actual map movement remain separate work.
 
+`roller_friction::Settings` replaces the fixed chassis bound-scale input with
+four explicit effective `ROLLER_FRICTION_GAIN_MIN/MAX` and
+`ROLLER_FRICTION_ANGLE_MIN/MAX` globals. Each primary substep aggregates current
+accepted terrain/static physical normals separately, validates both normalized
+groups, and derives Chassis `+0x48/+0x4c` before initial grip and solver callbacks.
+Lost or cancelling support returns 1; retained contact classes and proximity
+planes do not enter this calculation. The range retains native degree conversion,
+descending/zero spans and its lower-only MAXSS clamp. No stock runtime defaults
+are supplied. A mixed-map regression covers support loss and restoration.
+
+```powershell
+# Rebuild the owned x86 helper with the command above, then:
+python -B tools/audit_native_roller_friction_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/roller-friction-references.json
+$env:WOT_0922_ROLLER_CORPUS = (Resolve-Path server-rust/target/roller-friction-references.json).Path
+$env:WOT_0922_ROLLER_EXACT = '1' # exact sampled bound publications, not exact acos
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --locked --test roller_friction_corpus
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --release --locked --test roller_friction_corpus
+```
+
+The fenced original producer covers 384 contact configurations, excluding row
+construction. Its D3DX and imported SSE2 UCRT acos calls run in the owned helper.
+The Rust runtime uses double acos narrowed to float32: 16,390 isolated captures
+include nine one-ULP differences from this installed UCRT profile. The sampled
+final bounds match exactly on this host; ordinary CI uses a geometry tolerance.
+This is not exact transcendental parity, particularly at branch thresholds, or
+evidence of the stock game's loaded DLL profile or handling.
+
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
 absent pitch/yaw sections rather than another vehicle's fixture. The exporter

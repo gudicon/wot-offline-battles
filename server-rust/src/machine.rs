@@ -68,6 +68,7 @@ pub struct Settings {
     /// Effective 0x1a5ba00/04; rebound from current side brake flags each
     /// substep, rather than retaining a previously selected per-side pair.
     pub brake_factors: solver::callbacks::BrakeFactors,
+    pub roller_friction: crate::roller_friction::Settings,
     pub report_group_count: usize,
     /// Explicit runtime 0x2131b14, not its PE-loader default.
     pub force_wheel_lock: bool,
@@ -365,6 +366,18 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             .config
             .brake_factors
             .select([drive.controls[0].brake_flag, drive.controls[1].brake_flag]);
+        chassis.bound_scale = self.config.roller_friction.scale(
+            acquired.iter().filter_map(|(_, hit)| {
+                let hit = hit.as_ref()?;
+                let normal = hit.contact.as_ref()?.normal;
+                let kind = match hit.hit {
+                    CollisionHit::Terrain { .. } => ContactKind::Terrain,
+                    CollisionHit::AuthoredStatic { .. } => ContactKind::StaticObject,
+                };
+                Some((kind, normal))
+            }),
+            bodies[CORE_BODY].frame.basis[1],
+        )?;
         self.brakes = [None; WHEEL_COUNT];
         self.locks = [None; WHEEL_COUNT];
         self.slope_row = None;
@@ -1051,6 +1064,12 @@ mod tests {
                     tracks: vec![track; 10],
                 },
                 report_group_count: 1,
+                roller_friction: crate::roller_friction::Settings {
+                    gain_min: 0.05,
+                    gain_max: 0.25,
+                    angle_min_degrees: 20.,
+                    angle_max_degrees: 45.,
+                },
                 brake_factors: solver::callbacks::BrakeFactors {
                     braked: 1.,
                     released: 1.,
@@ -1310,6 +1329,62 @@ mod tests {
                 // the existing lock. The former dynamics-supplied value differs.
                 assert!((row.upper - 0.005).abs() < 1e-8);
                 assert_eq!(row.lower, -row.upper);
+            }
+        }
+    }
+
+    #[test]
+    fn chassis_scale_uses_current_mixed_contacts_and_replaces_stale_bounds() {
+        let scene = crate::collision::tests::mixed_support_scene();
+        let (mut state, mut settings) = fixture();
+        // Synthetic range admits level terrain, so this tests publication
+        // ownership without introducing a tilted ray/terrain fixture.
+        settings.roller_friction = crate::roller_friction::Settings {
+            gain_min: 0.2,
+            gain_max: 0.8,
+            angle_min_degrees: -90.,
+            angle_max_degrees: 90.,
+        };
+        settings.chassis.bound_scale = f32::NAN;
+        for (i, wheel) in settings.wheels.iter_mut().enumerate() {
+            wheel.spring.local_mount = [if i < 5 { 0. } else { 40. }, -0.3, 0.];
+            state.bodies[i + 1].frame.center = [
+                if i < 5 { 10. } else { 50. },
+                if i < 5 { 0.6 } else { 0.1 },
+                10.,
+            ];
+        }
+        let mut producer = ground_producer(&scene, &settings, &state, selected_materials());
+        let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
+        for substep in 0..3 {
+            // Lose terrain support while its retained class remains Terrain;
+            // then restore it. A frozen or retained-class scale fails here.
+            for body in &mut state.bodies[6..=10] {
+                body.frame.center[1] = if substep == 1 { 3. } else { 0.1 };
+            }
+            let phase = producer
+                .produce(OwnerPhase::Primary { substep }, &mut state.bodies, pass)
+                .unwrap()
+                .unwrap();
+            let chassis = &phase.callbacks.as_ref().unwrap().chassis[0];
+            let active = chassis.tracks.iter().filter(|t| t.active).count();
+            assert_eq!(active, if substep == 1 { 5 } else { 10 });
+            assert!((chassis.bound_scale - if substep == 1 { 1. } else { 0.5 }).abs() < 1e-6);
+            assert!(
+                producer.wheels[5..]
+                    .iter()
+                    .all(|w| w.last_contact_kind == Some(ContactKind::Terrain))
+            );
+            let mut initial = chassis.clone();
+            for track in &mut initial.tracks {
+                track.impulse = ImpulseSource::Constant(0.);
+            }
+            for limit in initial.grip(&[]).unwrap().limits {
+                let row = match &phase.constraints[limit.constraint] {
+                    Constraint::Surface(row) | Constraint::SplitSurface(row) => row,
+                    _ => panic!(),
+                };
+                assert_eq!([row.lower, row.upper], [limit.lower, limit.upper]);
             }
         }
     }

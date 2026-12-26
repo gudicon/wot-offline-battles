@@ -50,7 +50,7 @@ class Oracle:
         rows = [[int(value) for value in line.split()] for line in output.stdout.splitlines()]
         if len(rows)!=len(requests):raise ValueError('incomplete D3DX output')
         for (op,_),row in zip(requests,rows):
-            if len(row)!=[3,3,4,16,4,16][op] or any(v<0 or v>0xffffffff for v in row):raise ValueError('invalid D3DX output')
+            if len(row)!=[3,3,4,16,4,16,1][op] or any(v<0 or v>0xffffffff for v in row):raise ValueError('invalid math output')
         return rows
 
     def __enter__(self):
@@ -70,7 +70,7 @@ class Oracle:
         line=self.lines.get(timeout=10)
         if line is None:raise ValueError('D3DX helper exited before replying')
         result=[int(value) for value in line.split()]
-        if len(result)!=[3,3,4,16,4,16][op]:raise ValueError('invalid D3DX streamed result')
+        if len(result)!=[3,3,4,16,4,16,1][op]:raise ValueError('invalid math streamed result')
         return result
 
     def __exit__(self,kind,value,trace):

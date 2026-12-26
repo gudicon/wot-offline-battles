@@ -735,6 +735,34 @@ existing audited `OwnerTimeSteps`; no new timestep or iteration policy is
 invented. Complete effective stock/creation inputs, dynamic vehicle contacts,
 room/client integration and Windows handling remain outside this composition.
 
+Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
+creation/runtime setting. `roller_friction` now derives it each primary substep
+before initial tangent bounds and callback registration. `f83830` sums active
+physical normals from `f802f0` in wheel order, separately for classes 1 and 2;
+both sums must normalize within the image's 0.1 squared-length tolerance. It
+ignores class 3, retained inactive classes and raw proximity planes. `11bb100`
+normalizes the terrain sum again and core up, clamps their dot to [-1,1] and
+calls imported `__libm_sse2_acosf`. With both valid groups and angle at least
+the converted minimum, the producer interpolates the two gains with a lower
+MAXSS clamp; otherwise it publishes 1 to both lanes. Degrees convert by two
+separate float32 multiplications (1/180, pi). Reversed/zero spans retain native
+arithmetic, including unordered MAXSS selection.
+
+The setter branches at `f6065d..f606dc` map the four named
+`ROLLER_FRICTION_GAIN_MIN/MAX` and `ROLLER_FRICTION_ANGLE_MIN/MAX` parameters to
+globals `1a5b9f0/4/8/c`. All remain explicit effective inputs; packaged
+`updateCommonConf` arguments alone do not establish the last runtime override.
+The read-only-image oracle executes full aggregation, angle and publication,
+substituting those globals after their loads and using owned system-D3DX/UCRT
+math helpers. It stops before `f87000` and excludes security-cookie checks.
+All 384 sampled bound publications match on this host. Double-acos/narrowing
+has nine one-ULP differences in 16,390 direct installed SSE2 UCRT captures;
+these are explicitly tested with a one-ULP limit, not claimed exact. Normal
+CI allows a 2e-6 geometry tolerance for composed bounds. Threshold-adjacent
+transcendental parity and the stock process's loaded math profile remain
+unproved. Mixed-scene tests cover scale reset/reacquisition and publication to
+both initial tangent bounds and the registered callback.
+
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
 Dimensions, vertical offset, load weights and body/history creation state

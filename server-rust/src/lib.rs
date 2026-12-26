@@ -24,6 +24,7 @@ pub mod orientation;
 pub mod physics;
 pub mod physics_runtime;
 pub mod projectile;
+pub mod roller_friction;
 pub mod room;
 pub mod selected_additional;
 pub mod selected_chassis;

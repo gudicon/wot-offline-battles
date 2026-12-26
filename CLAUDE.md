@@ -281,6 +281,12 @@ temporary output and diff it before replacing tracked catalogs.
   callback globals independently of the selected per-side pair; rebind that
   pair after each current control plan, including
   when flags change between substeps. Never freeze it in machine settings.
+  Chassis bound scale +0x48/4c is also phase-owned: `roller_friction` derives it
+  from both active terrain/static normal groups before initial grip and rows.
+  Require its four effective named roller globals; never freeze a prior scale
+  or use retained classes/proximity planes as active support. Its standard
+  double-acos/narrowing has a documented one-ULP difference from some installed
+  SSE2 UCRT captures; exact sampled bounds are not exact transcendental parity.
   Twenty-frame synthetic checks cover forward/reverse, opposite skid pivots
   and neutral, not stock handling.
   `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales

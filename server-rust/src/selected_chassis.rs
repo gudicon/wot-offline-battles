@@ -26,8 +26,8 @@ pub struct Settings {
 pub struct Runtime {
     /// 0x1a5ba30, consumed at f890f7.
     pub impulse_cap_scale: f32,
-    /// Chassis +0x48, consumed at f8934d and the initial grip publication.
-    pub bound_scale: f32,
+    /// Four effective roller globals; Chassis +0x48/4c are derived each phase.
+    pub roller_friction: crate::roller_friction::Settings,
     pub brake_factors: BrakeFactors,
 }
 
@@ -52,7 +52,6 @@ impl Settings {
         }
         if ![
             runtime.impulse_cap_scale,
-            runtime.bound_scale,
             runtime.brake_factors.braked,
             runtime.brake_factors.released,
         ]
@@ -61,6 +60,7 @@ impl Settings {
         {
             return Err(Error::NonFiniteInput);
         }
+        runtime.roller_friction.validate()?;
         Ok(TrackChassis {
             owner_mode_0: self.gravity,
             owner_mode_4: self.full_mass,
@@ -68,7 +68,8 @@ impl Settings {
             impulse_cap_scale: runtime.impulse_cap_scale,
             impulse_gain: self.impulse_gain,
             load_gain: self.load_gain,
-            bound_scale: runtime.bound_scale,
+            // Registration lane only; machine replaces it before grip/rows.
+            bound_scale: 1.,
             any_brake: false,
             paired_mode: false,
             brake_factors: runtime.brake_factors.select([false; 2]),
