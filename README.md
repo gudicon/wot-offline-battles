@@ -928,6 +928,29 @@ lanes and wrapper-to-wheel offset publication. Generic/resumed owners retain
 explicit state; this profile does not claim an existing game's runtime values
 and does not read the unused `swingCompensator*` projection keys.
 
+`hydro_resistance` supplies Vehicle `f84090`'s linear and angular resistance
+rows before motor rows. Its two properties, `hydroResistanceFactor` and
+`hydroResistanceRotFactor`, remain explicit current inputs. The parent computes
+the current full-vehicle COM before these rows; the linear anchor is that COM,
+not core center or a retained previous frame. The angular bound intentionally
+consumes the linear factor twice in the native grouping. Both rows keep strict
+speed gates, ordinary reciprocal-square-root normalization, zero warm caches
+and no contact-report group. No guessed water coefficients are supplied.
+
+```powershell
+python -B tools/audit_native_hydro_resistance_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/hydro-resistance-references.json
+$env:WOT_0922_HYDRO_RESISTANCE_CORPUS = (Resolve-Path server-rust/target/hydro-resistance-references.json).Path
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --locked --test hydro_resistance_corpus
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --release --locked --test hydro_resistance_corpus
+```
+
+All 512 original descriptor sets match exact float32 order, including speed
+threshold neighbors and independent admission. A separate original dispatch
+trace places the minimum motor row before Anchor/Gimlet/Rail production.
+`Parent::after_motor` follows that order and reads updated planner brakes and
+motor state. Solver tests verify reduced physical translation/spin; machine
+tests exercise active resistance and rollback after a late additional error.
+
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
 absent pitch/yaw sections rather than another vehicle's fixture. The exporter

@@ -24,6 +24,14 @@ pub trait Parent: Clone {
         drive: &selected_drive::State,
         input: &selected_drive::Input,
     ) -> Result<(), machine::Error>;
+    /// f91831..f91865: helpers see current motor/planner results and follow
+    /// motor-limit rows, before chassis/wheel row production.
+    fn after_motor(
+        &mut self,
+        context: &mut PrimaryContext<'_>,
+        drive: &selected_drive::State,
+        input: &selected_drive::Input,
+    ) -> Result<(), machine::Error>;
     fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, machine::Error>;
     fn helpers(
         &mut self,
@@ -120,7 +128,7 @@ impl<P: Parent> Dynamics for SelectedDynamics<P> {
         self.parent
             .prepare(&mut context, &self.drive, &self.input)?;
         let (before, motor_and_after) = context.bodies.split_at_mut(self.motor_index);
-        Ok(self.drive.begin_prepared(
+        let plan = self.drive.begin_prepared(
             &self.settings,
             self.input,
             selected_drive::Primary {
@@ -131,7 +139,10 @@ impl<P: Parent> Dynamics for SelectedDynamics<P> {
                 settings: context.settings,
                 rows: context.constraints,
             },
-        )?)
+        )?;
+        self.parent
+            .after_motor(&mut context, &self.drive, &self.input)?;
+        Ok(plan)
     }
 
     fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, machine::Error> {

@@ -326,6 +326,10 @@ mod tests {
                         target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
                     },
                     category_factors: [1.; 3],
+                    hydro: crate::hydro_resistance::Parameters {
+                        linear: 0.,
+                        angular: 0.,
+                    },
                 },
                 helper_caches: [0.; 3],
                 aiming_state: crate::hull_aiming::State::native_initial(),
@@ -514,5 +518,30 @@ mod tests {
         bad.squared_alignment_threshold = -1.;
         assert!(SelectedMachine::build(&construction, &mode, bad).is_err());
         assert_eq!(construction.bodies, saved);
+    }
+
+    #[test]
+    fn hydro_parent_derives_current_com_and_rolls_back_a_late_failure() {
+        let (construction, mode, mut input) = fixture();
+        input.dynamics.parent.hydro = crate::hydro_resistance::Parameters {
+            linear: 0.2,
+            angular: 0.5,
+        };
+        let mut machine = SelectedMachine::build(&construction, &mode, input).unwrap();
+        machine.state.bodies[0].linear_velocity = [2., 0., 0.];
+        machine.state.bodies[0].angular_velocity = [0., 0.2, 0.];
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let budgets = machine::Budgets {
+            phases: 3,
+            channel_updates: 100000,
+        };
+        machine.advance(&scene, 0.01, budgets).unwrap();
+        assert_eq!(machine.state.accepted_frames, 1);
+        let saved = machine.state.bodies.clone();
+        let aiming = machine.dynamics.parent.aiming;
+        machine.dynamics.parent.additional.mounts[9].damping = f32::NAN;
+        assert!(machine.advance(&scene, 0.01, budgets).is_err());
+        assert_eq!(machine.state.bodies, saved);
+        assert_eq!(machine.dynamics.parent.aiming, aiming);
     }
 }

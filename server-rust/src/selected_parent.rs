@@ -21,6 +21,7 @@ pub struct Settings {
     pub core_mass: f32,
     pub wheel_mass: f32,
     pub aiming: crate::hull_aiming::Settings,
+    pub hull_size: [f32; 3],
 }
 
 impl Settings {
@@ -33,6 +34,7 @@ impl Settings {
             core_mass: CoreMass::from_mode(mode)?.mass,
             wheel_mass: WheelMass::from_mode(mode)?.mass,
             aiming: crate::hull_aiming::Settings::read(mode)?,
+            hull_size: crate::engine_settings::triple(mode, "hullSize")?,
         })
     }
 }
@@ -45,6 +47,7 @@ pub struct Input {
     pub flag_730: bool,
     pub idle_predicate: bool,
     pub aiming: crate::hull_aiming::Input,
+    pub hydro: crate::hydro_resistance::Parameters,
     pub category_factors: [f32; 3],
 }
 
@@ -77,11 +80,18 @@ pub struct State<A> {
     pub additional: A,
     pub contact_bits: [bool; 2],
     pub aiming: crate::hull_aiming::State,
-    pending_motion: Option<([f32; 3], f32)>,
+    pending_motion: Option<PendingMotion>,
     current_contacts: [bool; 2],
     current_factors: [f32; WHEEL_COUNT],
     visited_wheels: u16,
     current_ground: Option<crate::material_settings::GroundRecord>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct PendingMotion {
+    angular_velocity: [f32; 3],
+    dt: f32,
+    center: [f32; 3],
 }
 
 impl<A> State<A> {
@@ -113,8 +123,8 @@ impl<A: Additional> crate::selected_dynamics::Parent for State<A> {
     fn prepare(
         &mut self,
         context: &mut PrimaryContext<'_>,
-        drive: &selected_drive::State,
-        input: &selected_drive::Input,
+        _: &selected_drive::State,
+        _: &selected_drive::Input,
     ) -> Result<(), machine::Error> {
         let wheels: &[RigidBody; WHEEL_COUNT] = context
             .bodies
@@ -129,6 +139,14 @@ impl<A: Additional> crate::selected_dynamics::Parent for State<A> {
             [self.settings.wheel_mass; WHEEL_COUNT],
             self.settings.helpers.full_mass,
         )?;
+        context.constraints.extend(crate::hydro_resistance::rows(
+            0,
+            &context.bodies[0],
+            self.settings.hull_size,
+            self.input.hydro,
+            center,
+            context.settings,
+        )?);
         let category = context
             .previous_helper_material
             .category
@@ -154,7 +172,34 @@ impl<A: Additional> crate::selected_dynamics::Parent for State<A> {
             },
         )?;
         *context.spring_axes = [axis; WHEEL_COUNT];
-        self.pending_motion = Some((context.bodies[0].angular_velocity, context.settings.dt()));
+        self.pending_motion = Some(PendingMotion {
+            angular_velocity: context.bodies[0].angular_velocity,
+            dt: context.settings.dt(),
+            center,
+        });
+        Ok(())
+    }
+
+    fn after_motor(
+        &mut self,
+        context: &mut PrimaryContext<'_>,
+        drive: &selected_drive::State,
+        input: &selected_drive::Input,
+    ) -> Result<(), machine::Error> {
+        let center = self
+            .pending_motion
+            .ok_or(machine::Error::InvalidLayout)?
+            .center;
+        let category = context
+            .previous_helper_material
+            .category
+            .checked_sub(1)
+            .ok_or(machine::Error::InvalidLayout)? as usize;
+        let factor = *self
+            .input
+            .category_factors
+            .get(category)
+            .ok_or(machine::Error::InvalidLayout)?;
         let friction: [[f32; 2]; WHEEL_COUNT] = context
             .chassis
             .tracks
@@ -254,12 +299,15 @@ impl<A: Additional> crate::selected_dynamics::Parent for State<A> {
     ) -> Result<(), machine::Error> {
         match phase {
             OwnerPhase::Primary { .. } => {
-                let (before, dt) = self
+                let motion = self
                     .pending_motion
                     .take()
                     .ok_or(machine::Error::InvalidLayout)?;
-                self.aiming
-                    .accept_primary(before, bodies[0].angular_velocity, dt)?;
+                self.aiming.accept_primary(
+                    motion.angular_velocity,
+                    bodies[0].angular_velocity,
+                    motion.dt,
+                )?;
                 self.helpers.accept(report)?;
                 self.contact_bits = self.current_contacts;
             }

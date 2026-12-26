@@ -802,6 +802,32 @@ active aim and relaxation, and reject late additional errors without publishing
 new aim state. The client command/eligibility producer and Windows handling
 remain outside this local phase contract.
 
+Vehicle base preparation `f84090..f84327` now has its own `hydro_resistance`
+producer. Python setters `f54a40/f54a90` publish hydroResistanceFactor and
+hydroResistanceRotFactor at Vehicle `+604/+608`; both remain explicit current
+properties. Linear and angular admission are independent positive-coefficient
+tests followed by speed strictly above 0.0001. Linear normalization is ordinary
+`1/sqrt(x*x+y*y+z*z)`, not D3DX RSQRT. Its symmetric bound is
+`((hullSize.z*hullSize.x)*linearFactor)*speedSquared`. The angular row's base is
+`(((hullSize.z*hullSize.x)*0.5)*linearFactor)*angularSpeed`; its symmetric bound
+is `(angularFactor*base)*base`. In particular, a zero linear factor can produce
+an admitted angular row with zero bounds. Both descriptors have zero warm
+caches and no contact-report group.
+
+The linear anchor is CURRENT full-vehicle COM: World `f57e31 -> f528c0`, then
+`f52c24 -> Tank f910d0 -> f85890` prepares it before row construction.
+The parent now derives it from current core/wheel masses and poses for each
+substep; it neither guesses a missing anchor nor substitutes core center.
+The read-only-image oracle executes 512 original descriptor sets with exact
+bit equality, intercepting only registration. It also executes the helper
+dispatch at `f9182c..f9186a`, recording minimum motor row, Anchor, Gimlet, Rail
+and FakeGearBox order. `Parent::after_motor` now produces physical helper rows
+after motor planning/limits, so admission sees CURRENT side brake flags rather
+than the preceding plan. FakeGearBox `f970b0..f97498` updates its readout state
+without producing physical rows; engine display state is a separate boundary.
+Physical solver tests check drag, and composed machine tests check active
+coefficients with current COM and full rollback after a late failure.
+
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
 Dimensions, vertical offset and body/history creation state

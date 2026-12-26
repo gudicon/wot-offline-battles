@@ -288,6 +288,10 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
                 target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
             },
             category_factors: [1.; 3],
+            hydro: wot_offline_server::hydro_resistance::Parameters {
+                linear: 0.,
+                angular: 0.,
+            },
         },
         helper_caches: [0.; 3],
         aiming_state: wot_offline_server::hull_aiming::State::native_initial(),

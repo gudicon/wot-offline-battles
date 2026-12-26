@@ -182,7 +182,7 @@ pub struct PrimaryContext<'a> {
     /// Per-wheel +0x3bc for this phase; concrete Dynamics derives it from the
     /// current chassis correction, before implicit spring production.
     pub spring_axes: &'a mut [f32; WHEEL_COUNT],
-    /// Native motor rows precede chassis/wheel rows.
+    /// Native parent/motor/helper rows precede chassis/wheel rows.
     pub constraints: &'a mut Vec<Constraint>,
     /// Prepared shared ground. +0x14 factor is distinct from the planner's
     /// selected Chassis +0x18 factor; ground-record +0x24 is rotationFactor.
@@ -1928,6 +1928,21 @@ mod tests {
             self.prepared_loads.push(context.previous_report_loads);
             Ok(())
         }
+        fn after_motor(
+            &mut self,
+            context: &mut PrimaryContext<'_>,
+            _: &crate::selected_drive::State,
+            _: &crate::selected_drive::Input,
+        ) -> Result<(), Error> {
+            assert!(
+                context
+                    .constraints
+                    .iter()
+                    .any(|c| matches!(c,Constraint::MixedSurface(row) if row.body==11)),
+                "motor rows precede helper admission"
+            );
+            Ok(())
+        }
         fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<WheelWork, Error> {
             self.wheels += 1;
             // This synthetic scene deliberately has no extra wheel producers.
@@ -2187,6 +2202,7 @@ mod tests {
                         helpers: helper_settings,
                         core_mass: 1.,
                         wheel_mass: 1.,
+                        hull_size: [1.; 3],
                         aiming: crate::hull_aiming::Settings::read(&modes["modes"][0]["result"])
                             .unwrap(),
                     },
@@ -2201,6 +2217,10 @@ mod tests {
                             target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
                         },
                         category_factors: [1.; 3],
+                        hydro: crate::hydro_resistance::Parameters {
+                            linear: 0.,
+                            angular: 0.,
+                        },
                     },
                     crate::selected_helpers::State::new([0.; 3], 0.),
                     [false; 2],
@@ -2354,6 +2374,7 @@ mod tests {
                         helpers: helper_settings,
                         core_mass: 1.,
                         wheel_mass: 1.,
+                        hull_size: [1.; 3],
                         aiming: crate::hull_aiming::Settings::read(&modes["modes"][0]["result"])
                             .unwrap(),
                     },
@@ -2368,6 +2389,10 @@ mod tests {
                             target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
                         },
                         category_factors: [1.; 3],
+                        hydro: crate::hydro_resistance::Parameters {
+                            linear: 0.,
+                            angular: 0.,
+                        },
                     },
                     crate::selected_helpers::State::new([0.; 3], 0.),
                     [false; 2],

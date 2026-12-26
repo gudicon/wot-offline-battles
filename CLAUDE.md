@@ -294,6 +294,12 @@ temporary output and diff it before replacing tracked catalogs.
   between primary substeps and clear it for additional dispatch. Aim commands,
   eligibility and resumed state stay explicit; native_initial is fresh creation
   only. All this state must roll back with a late frame failure.
+  `hydro_resistance` owns Vehicle f84090 linear/angular rows from explicit
+  hydroResistanceFactor/RotFactor. Compute CURRENT full-vehicle COM before
+  these rows; native world preparation precedes Tank row production. Angular
+  bounds also consume the linear factor; never simplify that grouping.
+  `Parent::after_motor` follows f91831..f91865: physical helper rows follow
+  motor planning/limits and read current brakes, before chassis/wheel rows.
   Twenty-frame synthetic checks cover forward/reverse, opposite skid pivots
   and neutral, not stock handling.
   `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
