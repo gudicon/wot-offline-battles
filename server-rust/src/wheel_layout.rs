@@ -1,5 +1,5 @@
 //! TrackChassis setup 0xf87ee4..0xf880a1, before wheel construction.
-//! Dimensions and the vertical offset are explicit native caller arguments.
+//! Selected caller arguments come from Vehicle mode application f843ec/f84506.
 use crate::{engine_settings::scalar, solver::Error};
 use serde_json::Value;
 
@@ -10,7 +10,40 @@ pub struct WheelLayout {
     pub mounts: [[f32; 3]; 10],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SelectedGeometry {
+    pub dimensions: [f32; 2],
+    pub vertical_offset: f32,
+}
+
+impl SelectedGeometry {
+    /// Vehicle f843ec copies mode hullSize; f84506 forwards hullCOMShiftY.
+    pub fn read(mode: &Value) -> Result<Self, Error> {
+        let size = mode["hullSize"]
+            .as_array()
+            .filter(|v| v.len() == 3)
+            .ok_or(Error::MissingMaterial)?;
+        let mut narrowed = [0.; 3];
+        for (output, value) in narrowed.iter_mut().zip(size) {
+            *output = value.as_f64().ok_or(Error::MissingMaterial)? as f32;
+        }
+        let vertical_offset = scalar(mode, "hullCOMShiftY")?;
+        if !narrowed.into_iter().all(f32::is_finite) {
+            return Err(Error::NonFiniteInput);
+        }
+        Ok(Self {
+            dimensions: [narrowed[0], narrowed[1]],
+            vertical_offset,
+        })
+    }
+}
+
 impl WheelLayout {
+    pub fn from_selected_mode(mode: &Value) -> Result<Self, Error> {
+        let geometry = SelectedGeometry::read(mode)?;
+        Self::from_mode(mode, geometry.dimensions, geometry.vertical_offset)
+    }
+
     /// Transform setup coordinates using an explicitly supplied placement
     /// frame. The caller owns its origin; this does not infer the native
     /// constructor's frame from a vehicle spawn position or a core COM.

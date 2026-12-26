@@ -141,6 +141,14 @@ impl RuntimeParameters {
     /// returning the remaining raw chassis/wheel globals. No initial-image or
     /// package value fills a missing capture field. Stage labels are observations.
     pub fn apply_live_dynamics(&mut self, source: impl Read) -> io::Result<DynamicsGlobals> {
+        let (runtime, globals) = Self::read_live_dynamics(source)?;
+        *self = runtime;
+        Ok(globals)
+    }
+
+    /// Construct all runtime owners directly from a complete observed snapshot.
+    /// No PE-loader initial resource or prior runtime is required.
+    pub fn read_live_dynamics(source: impl Read) -> io::Result<(Self, DynamicsGlobals)> {
         let r: serde_json::Value =
             serde_json::from_reader(source.take(32769)).map_err(io::Error::other)?;
         if r["format"] != "wot-live-dynamics-globals-v1"
@@ -237,14 +245,16 @@ impl RuntimeParameters {
             force_wheel_lock: byte != 0,
             squared_alignment_threshold: values[14],
         };
-        let mut candidate = self.clone();
-        candidate.arg_one = values[12];
-        candidate.arg_zero = values[13];
-        candidate.wheel_resistance = std::array::from_fn(|i| Some(values[i]));
-        candidate.material_map = material_map;
-        candidate.group_count = count;
-        *self = candidate;
-        Ok(output)
+        Ok((
+            Self {
+                arg_one: values[12],
+                arg_zero: values[13],
+                wheel_resistance: std::array::from_fn(|i| Some(values[i])),
+                material_map,
+                group_count: count,
+            },
+            output,
+        ))
     }
     /// Explicit observed runtime state, never a replacement for missing input.
     /// Only the four wheel-resistance words are applied; other globals retain

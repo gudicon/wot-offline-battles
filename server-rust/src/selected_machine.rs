@@ -76,6 +76,22 @@ pub struct SelectedMachine<Q> {
 }
 
 impl<Q: Clone> SelectedMachine<Q> {
+    /// Explicit engine command after construction/mode application, which
+    /// disables the native motor. Held movement input does not enable it.
+    pub fn set_engine_enabled(&mut self, enabled: bool) -> Result<(), machine::Error> {
+        let index = self.dynamics.motor_index();
+        let body = self
+            .state
+            .bodies
+            .get_mut(index)
+            .ok_or(machine::Error::InvalidLayout)?;
+        self.dynamics
+            .drive
+            .motor
+            .set_enabled(&self.dynamics.settings.engine.motor_mode(), body, enabled)
+            .map_err(Into::into)
+    }
+
     /// Bodies are core, ten pair-major tracks, motor, then additional helper.
     /// All products stage locally; a late reader/layout failure changes neither
     /// the construction nor its material/query owner.
@@ -210,6 +226,8 @@ mod tests {
         let mut mode = modes["modes"][0]["result"].clone();
         mode["fullMass"] = json!(10.);
         mode["gravity"] = json!(10.);
+        mode["hullSize"] = json!([2., 1., 4.]);
+        mode["hullCOMShiftY"] = json!(-0.3);
         let chassis = &mut mode["chassis"];
         for (name, value) in [
             ("chassisMass", 3.),
@@ -282,8 +300,6 @@ mod tests {
             [1.; 3],
             SceneGroundQueries,
             ConstructionInput {
-                dimensions: [2., 1.],
-                vertical_offset: -0.3,
                 core_motion: motion.clone(),
                 motor_motion: motion,
                 motor,
@@ -392,6 +408,36 @@ mod tests {
             world: WorldSettings::new(2, 4, 20).unwrap(),
         };
         (construction, mode, input)
+    }
+
+    #[test]
+    fn engine_command_after_mode_application_updates_the_owned_body_atomically() {
+        let (construction, mode, input) = fixture();
+        let mut machine = SelectedMachine::build(&construction, &mode, input).unwrap();
+        let index = machine.dynamics.motor_index();
+        let initial = machine.state.bodies[index].clone();
+        assert!(!machine.dynamics.drive.motor.motor.enabled);
+        machine.set_engine_enabled(true).unwrap();
+        assert!(machine.dynamics.drive.motor.motor.enabled);
+        assert_eq!(
+            machine.state.bodies[index].angular_velocity[0],
+            machine.dynamics.settings.engine.motor_mode().idle_speed
+        );
+        assert_eq!(machine.state.bodies[index].frame, initial.frame);
+        let enabled_body = machine.state.bodies[index].clone();
+        machine.set_engine_enabled(true).unwrap();
+        assert_eq!(machine.state.bodies[index], enabled_body);
+        let mode = machine.dynamics.settings.engine.motor_mode();
+        machine
+            .dynamics
+            .drive
+            .motor
+            .begin(&mode, &enabled_body, 0)
+            .unwrap();
+        let before = machine.dynamics.drive.motor.clone();
+        assert!(machine.set_engine_enabled(false).is_err());
+        assert_eq!(machine.dynamics.drive.motor, before);
+        assert_eq!(machine.state.bodies[index], enabled_body);
     }
 
     #[test]

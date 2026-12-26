@@ -185,6 +185,34 @@ pub fn parse_grounds(section: &Value) -> Result<Value, Error> {
     Ok(Value::Object(grounds))
 }
 
+/// Explicit, lossless reduction of an indexed development table to one group.
+/// Every required field in every firmness must have identical native float32
+/// bits across all source groups. No runtime map is changed or inferred. This
+/// is an opt-in development assembly step, not native configure behavior.
+pub fn uniform_single_group(configuration: &Value) -> Result<Value, Error> {
+    use crate::material_settings::GroundTable;
+    let source = configuration.as_object().ok_or(Error::MissingMaterial)?;
+    let count = u32::try_from(source.len()).map_err(|_| Error::MissingMaterial)?;
+    let table = GroundTable::read(configuration, count)?;
+    if count == 0 {
+        return Err(Error::MissingMaterial);
+    }
+    for category in 1..=3 {
+        let first = table.select_mapped(0, category)?.fields.map(f32::to_bits);
+        for group in 1..count {
+            if table
+                .select_mapped(group as i32, category)?
+                .fields
+                .map(f32::to_bits)
+                != first
+            {
+                return Err(Error::MissingMaterial);
+            }
+        }
+    }
+    Ok(json!({"0": configuration["0"]}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,5 +346,52 @@ mod tests {
             DevelopmentGrounds::read(unapproved),
             Err(Error::MissingMaterial)
         );
+    }
+
+    #[test]
+    fn uniform_reduction_preserves_every_field_and_rejects_any_distinct_group() {
+        let record =
+            parse_ground(&model().section(&rolling(), [0.9, 1., 2.]).unwrap()["soft"]).unwrap();
+        let mut groups = json!({
+            "0": {"firm": record, "medium": record, "soft": record},
+            "1": {"firm": record, "medium": record, "soft": record},
+            "2": {"firm": record, "medium": record, "soft": record}
+        });
+        let saved = groups.clone();
+        let reduced = uniform_single_group(&groups).unwrap();
+        let before = crate::material_settings::GroundTable::read(&groups, 3).unwrap();
+        let after = crate::material_settings::GroundTable::read(&reduced, 1).unwrap();
+        for group in -1..5 {
+            for category in 0..5 {
+                assert_eq!(
+                    before
+                        .select_mapped(group, category)
+                        .unwrap()
+                        .fields
+                        .map(f32::to_bits),
+                    after
+                        .select_mapped(group, category)
+                        .unwrap()
+                        .fields
+                        .map(f32::to_bits)
+                );
+            }
+        }
+        assert_eq!(groups, saved);
+        for category in ["firm", "medium", "soft"] {
+            for key in crate::material_settings::GROUND_FIELDS {
+                groups = saved.clone();
+                let current = groups["2"][category][key].as_f64().unwrap() as f32;
+                groups["2"][category][key] = json!(f32::from_bits(current.to_bits() + 1));
+                assert!(uniform_single_group(&groups).is_err(), "{category}/{key}");
+            }
+        }
+        groups = saved.clone();
+        groups["1"]["firm"]["hbComSideFriction"] = json!(-0.0);
+        assert!(uniform_single_group(&groups).is_err());
+        assert!(uniform_single_group(&json!({})).is_err());
+        groups = saved;
+        groups.as_object_mut().unwrap().remove("1");
+        assert!(uniform_single_group(&groups).is_err());
     }
 }

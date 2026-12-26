@@ -46,6 +46,25 @@ pub struct Preparation {
 }
 
 impl State {
+    /// Explicit between-phase engine transition, including native speed/history
+    /// publication. Mode application deliberately leaves the engine disabled.
+    pub fn set_enabled(
+        &mut self,
+        mode: &MotorMode,
+        body: &mut RigidBody,
+        enabled: bool,
+    ) -> Result<(), Error> {
+        if self.pending.is_some() {
+            return Err(Error::InvalidConstraint);
+        }
+        let mut motor = self.motor.clone();
+        let mut candidate = body.clone();
+        motor.set_enabled(mode, &mut candidate, enabled)?;
+        self.motor = motor;
+        *body = candidate;
+        Ok(())
+    }
+
     pub fn new(motor: MotorState, caches: Caches) -> Self {
         Self {
             motor,

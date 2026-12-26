@@ -4,6 +4,8 @@ use serde_json::Value;
 use wot_offline_server::{
     core_mass::CoreMass, drive_control, engine_settings::EngineSettings, solver::Error,
 };
+#[path = "support/selected_scenario.rs"]
+mod selected_scenario;
 
 #[derive(Deserialize)]
 struct ModeCase {
@@ -129,7 +131,7 @@ fn configured_modes_supply_engine_drive_and_core_settings() {
 /// The complete shared
 /// configuration is the locally baked `physics.json`, not a repository fixture.
 #[test]
-#[ignore = "requires WOT_0922_PHYSICS_CORPUS with the baked physics.json"]
+#[ignore = "requires WOT_0922_PHYSICS_CORPUS with physics.json and exported 38_mannerheim_line collision/environment"]
 fn stock_ms1_client_resources_assemble_complete_machine_settings() {
     use wot_offline_server::{
         development_grounds::{DevelopmentGrounds, selected_grounds},
@@ -263,6 +265,8 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
     }
     drop(materials);
 
+    advance_development_ms1_on_exported_terrain(mode, &geometry.cases[0].geometry, &root);
+
     // Without the development model the same client data cannot assemble.
     let client_only = serde_json::json!({
         "engines": base["engines"],
@@ -284,4 +288,182 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
         )
         .is_err()
     );
+}
+
+/// Actual selected settings, observed globals and exported terrain; controlled
+/// spawn/control/cache state. Dynamic vehicle collisions remain outside scope.
+fn advance_development_ms1_on_exported_terrain(
+    configured: &Value,
+    geometry: &wot_offline_server::vehicle_modes::DescriptorGeometry,
+    root: &std::path::Path,
+) {
+    use wot_offline_server::{
+        collision::CollisionScene,
+        development_grounds::uniform_single_group,
+        environment::Environment,
+        geometry::World,
+        material_settings::{GroundOwner, SceneGroundQueries},
+        motor::MotorState,
+        physics_runtime::RuntimeParameters,
+        selected_machine::SelectedMachine,
+        selected_mode::{BodyMotion, ConstructionInput, SelectedConstruction},
+    };
+    let (runtime, globals) = RuntimeParameters::read_live_dynamics(
+        include_bytes!("fixtures/live-dynamics-player-20261227.json").as_slice(),
+    )
+    .unwrap();
+    assert_eq!(runtime.group_count(), 1);
+    let mut mode = configured.clone();
+    // Explicit coefficient-preserving development reduction. The captured
+    // map remains unchanged; every source field must match across groups.
+    mode["chassis"]["grounds"] = uniform_single_group(&mode["chassis"]["grounds"]).unwrap();
+    let environment = Environment::read(
+        std::fs::File::open(root.join("environment/38_mannerheim_line.json")).unwrap(),
+    )
+    .unwrap();
+    let mut spawn = None;
+    for x in (-400..=400).step_by(20) {
+        for z in (-400..=400).step_by(20) {
+            let sample = environment.query(f64::from(x), f64::from(z)).unwrap();
+            if sample.water_depth.is_some_and(|v| v > 0.) {
+                continue;
+            }
+            if let Some(terrain) = sample.terrain {
+                if terrain.normal.0[1] > 0.999 {
+                    spawn = Some([x as f32, terrain.height as f32, z as f32]);
+                    break;
+                }
+            }
+        }
+        if spawn.is_some() {
+            break;
+        }
+    }
+    let mut center = spawn.expect("a dry, nearly horizontal real terrain point");
+    let start = center;
+    center[1] += mode["hullSize"][1].as_f64().unwrap() as f32 * 0.5
+        + narrowed(&mode, "hullCOMShiftY")
+        + narrowed(&mode["chassis"], "wheelRadius");
+    let scene = CollisionScene::new(
+        World::read(std::fs::File::open(root.join("38_mannerheim_line.wotcoll")).unwrap()).unwrap(),
+        Some(environment),
+    )
+    .unwrap();
+    let motion = BodyMotion {
+        basis: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+        center,
+        linear_velocity: [0.; 3],
+        angular_velocity: [0.; 3],
+        normalization_count: 0,
+        record_history: true,
+    };
+    let construction = SelectedConstruction::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+        ConstructionInput {
+            core_motion: motion.clone(),
+            motor_motion: motion,
+            motor: MotorState {
+                enabled: true,
+                throttle: 0.,
+                power_factor: 1.,
+                total_torque: 0.,
+                losses: 0.,
+                compensation: 0.,
+                previous_speed: 0.,
+                earlier_speed: 0.,
+                previous_dt: 0.01,
+            },
+            wheel_normalization_count: 0,
+            wheel_record_history: true,
+        },
+    )
+    .unwrap();
+    let input = selected_scenario::scripted_input(globals, geometry.chassis_bounds);
+    let mut machine = SelectedMachine::build(&construction, &mode, input).unwrap();
+    machine.set_engine_enabled(true).unwrap();
+    machine.dynamics.input.requested = 0;
+    let mut contacted = false;
+    for _ in 0..100 {
+        machine
+            .advance(
+                &scene,
+                0.01,
+                wot_offline_server::machine::Budgets {
+                    phases: 2,
+                    channel_updates: 100_000,
+                },
+            )
+            .unwrap();
+        contacted |= machine.state.wheels.iter().any(|w| {
+            matches!(
+                w.contact,
+                Some(wot_offline_server::machine::ContactIdentity::Terrain { .. })
+            )
+        });
+    }
+    let settled = machine.state.bodies[0].frame.center;
+    let mut scenarios: Vec<_> = [0, 1, 2, 4, 8]
+        .into_iter()
+        .map(|requested| {
+            let mut owner = machine.clone();
+            owner.dynamics.input.requested = requested;
+            owner
+        })
+        .collect();
+    for _ in 0..200 {
+        for owner in &mut scenarios {
+            owner
+                .advance(
+                    &scene,
+                    0.01,
+                    wot_offline_server::machine::Budgets {
+                        phases: 2,
+                        channel_updates: 100_000,
+                    },
+                )
+                .unwrap();
+        }
+    }
+    let centers: Vec<_> = scenarios
+        .iter()
+        .map(|owner| owner.state.bodies[0].frame.center)
+        .collect();
+    let neutral_center = centers[0];
+    let final_center = centers[1];
+    eprintln!(
+        "development MS-1 scenarios spawn={start:?}, settled={settled:?}, neutral/forward/reverse/turn4/turn8={centers:?}"
+    );
+    assert!(
+        contacted,
+        "selected MS-1 must acquire actual terrain contacts"
+    );
+    assert!(final_center.into_iter().all(f32::is_finite));
+    assert!(
+        final_center[2] > neutral_center[2] + 0.001,
+        "forward command must add movement beyond the same neutral terrain trial"
+    );
+    assert!(
+        centers[2][2] < neutral_center[2] - 0.001,
+        "reverse command must reverse travel"
+    );
+    let turn4 = scenarios[3].state.bodies[0].frame.basis[2][0];
+    let turn8 = scenarios[4].state.bodies[0].frame.basis[2][0];
+    assert!(
+        turn4 * turn8 < 0.,
+        "opposite pivots must turn opposite ways: {turn4} / {turn8}"
+    );
+    for owner in scenarios {
+        assert_eq!(owner.state.accepted_frames, 300);
+        assert!(
+            owner
+                .state
+                .bodies
+                .iter()
+                .all(|body| body.frame.center.into_iter().all(f32::is_finite))
+        );
+    }
 }

@@ -494,6 +494,19 @@ temporary output and diff it before replacing tracked catalogs.
      wheel/rail globals plus the full ground map atomically. Require a labelled
      actual snapshot for effective data; the ordinary import fixture is
      explicitly synthetic. The collector never launches the game itself.
+     Labelled 2026-12-27 player/worker captures now agree on all sixteen globals
+     and a single all-zero material map. `read_live_dynamics` needs no initial
+     image resource. Do not silently apply that one-group map to six groups.
+     The opt-in development `uniform_single_group` permits reduction only when
+     every native float32 field matches across groups within each firmness.
+     It changes no coefficients/map and rejects even signed-zero differences.
+     Installed MS-1 now advances on exported 38_mannerheim_line static/terrain
+     contacts in a controlled 100-frame settle plus five 200-frame trials.
+     These are development-model/resource integration checks, not stock handling
+     or complete creation/eligibility ownership. Mode application disables the
+     motor; use the separate `set_engine_enabled` command before driving.
+     Selected wheel dimensions/offset now derive from hullSize/hullCOMShiftY
+     through the audited Vehicle-to-TrackChassis caller.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing

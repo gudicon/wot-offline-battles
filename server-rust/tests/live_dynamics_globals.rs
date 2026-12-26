@@ -1,4 +1,4 @@
-//! Explicit synthetic import contracts, not captured stock runtime settings.
+//! Synthetic import contracts and separately labelled observed process snapshots.
 use serde_json::{Value, json};
 use wot_offline_server::physics_runtime::RuntimeParameters;
 
@@ -130,4 +130,60 @@ fn capture_addresses_follow_the_actual_relocated_image_base() {
         .unwrap();
     assert_eq!(globals.chassis.impulse_cap_scale, 2.5);
     assert_eq!(runtime.group_count(), 2);
+}
+
+#[test]
+fn observed_player_and_worker_globals_construct_without_initial_image_defaults() {
+    let player = include_bytes!("fixtures/live-dynamics-player-20261227.json");
+    let worker = include_bytes!("fixtures/live-dynamics-worker-20261227.json");
+    let (runtime, globals) = RuntimeParameters::read_live_dynamics(player.as_slice()).unwrap();
+    let (other, other_globals) = RuntimeParameters::read_live_dynamics(worker.as_slice()).unwrap();
+    assert_eq!(runtime, other);
+    assert_eq!(runtime.wheel_resistance_globals().unwrap(), [0.; 4]);
+    assert_eq!(runtime.rail_blend_range(), [0.5, 0.]);
+    assert_eq!(runtime.group_count(), 1);
+    for id in 0..256 {
+        assert_eq!(runtime.mapped_material(id), 0);
+    }
+    assert_eq!(globals.chassis.impulse_cap_scale, 3.);
+    assert_eq!(globals.chassis.brake_factors.braked, 1.);
+    assert_eq!(globals.chassis.brake_factors.released, 1.);
+    let roller = globals.chassis.roller_friction;
+    assert_eq!([roller.gain_min, roller.gain_max], [0.05, 0.25]);
+    assert_eq!(
+        [roller.angle_min_degrees, roller.angle_max_degrees],
+        [20., 45.]
+    );
+    assert_eq!(globals.joint_limit_deadzone, 0.15);
+    assert_eq!(globals.squared_alignment_threshold, 1e-8);
+    assert!(!globals.force_wheel_lock);
+    assert_eq!(
+        other_globals.joint_limit_deadzone,
+        globals.joint_limit_deadzone
+    );
+    let mut replaced = initial();
+    replaced.apply_live_dynamics(player.as_slice()).unwrap();
+    assert_eq!(replaced, runtime);
+
+    // A labelled process-global observation is not a six-group configured
+    // selected vehicle. Do not silently resize the captured map or table.
+    let record = json!({
+        "dirtCumulationRate": 0., "dirtReleaseRate": 0., "dirtSideVelocity": 0.,
+        "maxDirt": 0., "hbComSideFriction": 0., "sideFriction": 1.,
+        "fwdFriction": 1., "rollingFriction": 0.,
+        "hbSideFrictionAddition": 0., "rotationFactor": 1.
+    });
+    let groups: Value = (0..6)
+        .map(|index| {
+            (
+                index.to_string(),
+                json!({"soft": record, "medium": record, "firm": record}),
+            )
+        })
+        .collect::<serde_json::Map<String, Value>>()
+        .into();
+    assert!(
+        wot_offline_server::material_settings::GroundTable::read(&groups, runtime.group_count())
+            .is_err()
+    );
 }

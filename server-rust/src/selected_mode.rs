@@ -100,8 +100,6 @@ pub struct SelectedConstruction<Q> {
 
 #[derive(Clone, Debug)]
 pub struct ConstructionInput {
-    pub dimensions: [f32; 2],
-    pub vertical_offset: f32,
     pub core_motion: BodyMotion,
     pub motor_motion: BodyMotion,
     pub motor: MotorState,
@@ -272,12 +270,8 @@ impl<Q> SelectedConstruction<Q> {
             queries,
             mode_construction.load_weights,
         )?;
-        let layout = crate::wheel_layout::WheelLayout::from_mode(
-            mode,
-            input.dimensions,
-            input.vertical_offset,
-        )
-        .map_err(Error::Layout)?;
+        let layout =
+            crate::wheel_layout::WheelLayout::from_selected_mode(mode).map_err(Error::Layout)?;
         let bodies = settings.construct_core_and_motor(
             input.core_motion,
             input.motor_motion,

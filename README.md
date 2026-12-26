@@ -849,6 +849,10 @@ inputs; no complete stock runtime profile is implied. `WorldSettings` forwards
 each actual frame dt to the existing owner timing kernel, and `advance` retains
 whole-frame rollback and work budgets. Synthetic two-frame tests exercise
 contacts and both phases, construction errors and late additional failure.
+Mode application disables the motor as the native implementation does.
+`SelectedMachine::set_engine_enabled` supplies the separate explicit engine
+command with speed/history updates; movement signals alone do not enable it.
+The command rejects an unfinished motor phase without changing body or state.
 
 ```powershell
 python -B tools/audit_native_selected_chassis_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/selected-chassis-references.json
@@ -969,7 +973,39 @@ state. It returns the typed chassis runtime, joint deadzone, alignment threshold
 flag for selected-machine assembly. Missing entries have no image/package
 fallback, and any late import error preserves the complete previous runtime.
 Stage labels remain caller observations, not proof of battle/vehicle identity.
-The included import fixture is explicitly synthetic, not a retail capture.
+`read_live_dynamics` constructs the complete runtime directly from a snapshot,
+without requiring an initial-image resource. The synthetic import fixture stays
+separate from the labelled 2026-12-27 visible-player and hidden-worker captures.
+Those captures agree on all sixteen globals and the map: four zero resistance
+words, a single group, and all 256 material IDs mapped to group zero. These are
+observed process globals, not universal defaults or a selected-mode capture.
+
+The installed MS-1 resource integration now advances `SelectedMachine` on the
+exported static/terrain scene for `38_mannerheim_line`. It settles one shared
+spawn, then compares neutral, forward, reverse and both pivots over 200 frames
+each. Forward and reverse move about 7.4/7.5 m relative to the neutral trial;
+opposite pivots produce opposite headings. The test uses explicit controlled
+spawn/cache/eligibility state and the approved development ground model.
+`development_grounds::uniform_single_group` explicitly reduces that model's
+six indexed groups only after every native float32 field matches across all
+groups in each firmness. It preserves the captured map; distinct records,
+including one-ULP and signed-zero differences, fail. This is a lossless
+development transformation, not an assertion about native configuration.
+
+```powershell
+python -B tools/bake_collision_0922.py --client $env:WOT_0922_CLIENT --map 38_mannerheim_line --output server-rust/target/38_mannerheim_line.wotcoll
+# Also provide the baked physics.json and environment/38_mannerheim_line.json.
+$env:WOT_0922_PHYSICS_CORPUS = (Resolve-Path server-rust/target).Path
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --locked --test selected_mode_settings stock_ms1_client_resources_assemble_complete_machine_settings -- --ignored --nocapture
+```
+
+Selected wheel geometry now comes from the same mode: `hullSize` supplies width
+and height and `hullCOMShiftY` supplies the vertical offset. A separate bounded
+audit executes original argument-copy/publication instructions for 256 cases.
+Body pose/history, report identities and helper eligibility remain explicit.
+The real-resource scenarios do not prove stock handling, dynamic vehicle
+contacts, LAN tank input/snapshots or client presentation; `gameplay_ready`
+remains false and the installed launcher is unchanged.
 
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual

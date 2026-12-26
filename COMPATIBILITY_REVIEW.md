@@ -845,14 +845,46 @@ does it replace rail/resistance/map state and return `DynamicsGlobals` for the
 remaining selected chassis, joint and lock inputs. It retains the old
 four-word capture/import path. Tests cover complete and rebased imports,
 duplicates, missing/invalid words and late map failure without partial state.
-The test fixture is synthetic; no new effective game values are asserted until
-a labelled real capture is provided. This resource supplies process globals,
-not World header, selected creation state, eligibility or native handling.
+`read_live_dynamics` also constructs the complete runtime without an initial
+image resource. The synthetic import fixture remains separate from labelled
+2026-12-27 captures of visible PID 32872 and hidden-worker PID 23844. Their
+sixteen globals and 256 map entries agree. Both show group_count=1 and every
+mapped entry zero; both retain zero for all four resistance words. These are
+process-global observations, not a six-group selected native configuration.
+They do not supply World headers, creation state, eligibility or handling.
+
+The development model's six selected MS-1 groups have identical native words
+within each firmness. The opt-in `uniform_single_group` checks all ten words
+in every firmness across every group before reducing that table to group zero.
+It does not alter the observed runtime map or invent material identities or
+coefficients. Any distinct native word, including signed zero, rejects the
+reduction. The ordinary native table reader still rejects count mismatches.
+
+The installed-resource integration now advances selected MS-1 against exported
+`38_mannerheim_line` static BSP and terrain, with controlled spawn/lifecycle
+inputs and the approved ground model. After 100 neutral settling frames it
+compares 200-frame neutral/forward/reverse/two-pivot trials from identical
+state. Both travel directions and opposite pivot headings are exercised.
+No game process is needed during those Rust trials. Dynamic vehicle contact,
+complete creation/eligibility ownership, room transport and native handling
+acceptance remain separate integration boundaries.
+
+The first trial exposed a missing explicit engine command: native mode
+application disables the motor and movement publication does not enable it.
+`SelectedMachine::set_engine_enabled` now calls the reviewed f7f1c0 transition
+through the motor phase owner, publishing body/history and enabled state
+together. Pending phases reject the command without partial writes.
 
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
-Dimensions, vertical offset and body/history creation state
-remain explicit `ConstructionInput` fields. Any reader or body/placement error
+Selected dimensions and vertical offset now follow the original caller:
+f843ec copies `hullSize` to the local vector, then f84506 forwards mode +20
+(`hullCOMShiftY`, reader f847d5..f847f8) beside that vector to TrackChassis.
+`SelectedGeometry::read` joins these fields to `WheelLayout::from_selected_mode`;
+they are no longer unrelated `ConstructionInput` arguments. The bounded
+`audit_native_wheel_setup_0922.py` executes both publication slices and checks
+the offset's key/storage route. Its corpus covers 256 selected-mode cases.
+Body/history creation state remains explicit. Any reader or body/placement error
 returns no construction product. This bundle is not `machine::State` and does
 not supply contact caches, joints, helper eligibility or selected Dynamics.
 `SelectedSuspension::spring_mounts` joins pair-major setup coordinates and

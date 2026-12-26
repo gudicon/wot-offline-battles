@@ -188,8 +188,6 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     mode["chassis"]["clearance"] = json!(0.3);
     mode["chassis"]["wheelRadius"] = json!(0.2);
     let input = ConstructionInput {
-        dimensions: [4., 2.],
-        vertical_offset: 0.25,
         core_motion: motion(true),
         motor_motion: motion(true),
         motor: motor(true),
