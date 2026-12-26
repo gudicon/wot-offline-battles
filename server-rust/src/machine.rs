@@ -645,8 +645,8 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             if loads.len() != WHEEL_COUNT || !loads.iter().all(|load| load.is_finite()) {
                 return Err(Error::InvalidLayout);
             }
-            for wheel in 0..WHEEL_COUNT {
-                self.wheels[wheel].report_load = loads[wheel];
+            for (wheel, &load) in loads.iter().enumerate() {
+                self.wheels[wheel].report_load = load;
                 let impulse = |index: usize| {
                     report
                         .rows
