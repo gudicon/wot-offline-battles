@@ -219,6 +219,20 @@ last-wheel additional failure. This completes the concrete selected Dynamics
 phase owner with explicit inputs; resource export, full world/vehicle assembly,
 LAN integration and native Windows handling remain separate requirements.
 
+Brake-factor ownership correction: `0xf89256..0xf89297` loads effective raw
+globals `0x1a5ba00/04`, then independently selects each side's coefficient
+using the CURRENT control `+0xc` flag. The old machine copied a configured
+already-selected pair and could retain stale values after a side plan changed.
+`machine::Settings::brake_factors` now requires separate raw braked/released
+values, and every substep selects the pair after planning and before initial
+grip limits. Unused factors retain the consumer's branch-specific validation.
+The native callback audit now also captures 128 selections with explicit SSE
+inputs supplied after the two global loads; the image is never modified and
+this does not establish effective stock overrides. Signed zero and all four
+flag combinations are covered. The composed two-substep regression alternates
+the braked side, starts with a stale NaN pair, and executes both first-boundary
+callbacks successfully with the current coefficients.
+
 Publication-order corrections: `0xf89792` calls wheel reset `0xf80760` before
 acquisition. Reset clears `+0x38c/+0x390` and restores `+0x3b0=1`; the earlier
 parent helpers have already consumed previous values. TrackChassis callbacks

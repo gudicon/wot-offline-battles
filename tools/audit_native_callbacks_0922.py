@@ -24,6 +24,37 @@ CALLBACK_SCRATCH=0x41000000
 CHASSIS,OWNER,CONSTRAINTS,ROWS,TRACKS,GROUPS,OWNER_MODE,CHASSIS_MODE=[HEAP+x for x in (0x1000,0x2000,0x3000,0x4000,0x5000,0x7000,0x8000,0x8400)]
 
 
+def brake_selection(client):
+    """Original side-selection branches with explicit effective global words.
+
+    Only the two loaded SSE lanes are supplied at f89266. The image remains
+    read-only; this does not claim those overrides were installed in the game.
+    """
+    import unicorn
+    kernel=NativeSolver(client/'WorldOfTanks.exe',[(0xf89256,0xf89297)])
+    u,r=kernel.uc,kernel.reg
+    def inject(uc,address,size,unused):
+        if address==0xf89266:
+            for reg,value in [(r.UC_X86_REG_XMM1,kernel.braked),(r.UC_X86_REG_XMM0,kernel.released)]:
+                uc.reg_write(reg,struct.unpack('<I',struct.pack('<f',value))[0])
+    u.hook_add(unicorn.UC_HOOK_CODE,inject)
+    rng=random.Random(1513);cases=[]
+    for i in range(128):
+        kernel.braked=rng.uniform(-4,4);kernel.released=rng.uniform(-4,4)
+        if i<8:kernel.braked=-0.;kernel.released=0.
+        flags=[bool(i&1),bool(i&2)]
+        u.mem_write(HEAP,bytes(0x10000))
+        u.mem_write(HEAP+0xb4,struct.pack('<I',HEAP+0x1000))
+        for offset,flag in zip([0xc,0x28],flags):u.mem_write(HEAP+0x1000+offset,bytes([flag]))
+        u.reg_write(r.UC_X86_REG_EBP,STACK);u.reg_write(r.UC_X86_REG_ESP,STACK-0x100)
+        u.reg_write(r.UC_X86_REG_ECX,HEAP)
+        u.emu_start(0xf89256,0xf89297,count=100)
+        if u.reg_read(r.UC_X86_REG_EIP)!=0xf89297:raise ValueError('brake selection budget')
+        cases.append(dict(braked=kernel.braked,released=kernel.released,flags=flags,
+            result_bits=list(struct.unpack('<2I',u.mem_read(STACK-0x1c,8)))))
+    return cases
+
+
 def install_track_callback(kernel,case,world,constraint_base,constraint_addresses):
     """Install the original Vehicle wrapper with TrackChassis and no helpers.
 
@@ -177,7 +208,8 @@ def main():
             impulse_cap_scale=3.,impulse_gain=rng.uniform(.1,2),load_gain=rng.uniform(.01,1),
             bound_scale=rng.uniform(.01,2),any_brake=i%3==0,paired_mode=i%2==0,brake_factors=[1.,1.],tracks=tracks)
         cases.append(dict(input=case,**kernel.evaluate(case)))
-    args.output.write_text(json.dumps(dict(format='wot-track-callback-reference-v1',cases=cases),allow_nan=False),encoding='utf-8')
+    args.output.write_text(json.dumps(dict(format='wot-track-callback-reference-v1',cases=cases,
+        brake_selection=brake_selection(args.client)),allow_nan=False),encoding='utf-8')
     print('Captured %d native report-group/TrackChassis callbacks'%len(cases))
 
 

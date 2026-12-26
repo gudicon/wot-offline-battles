@@ -277,8 +277,12 @@ temporary output and diff it before replacing tracked catalogs.
   bounds are mandatory BEFORE the first sweep (`0xf899f0`/`0xf89090`); the later
   TrackChassis callback alone was insufficient and caused an unstable synthetic
   pivot trial. `TrackChassis::grip` now supplies this first publication. Do not
-  regress it to initially unlimited friction. Twenty-frame synthetic checks
-  cover forward/reverse, opposite skid pivots and neutral, not stock handling.
+  regress it to initially unlimited friction. Require raw braked/released
+  callback globals independently of the selected per-side pair; rebind that
+  pair after each current control plan, including
+  when flags change between substeps. Never freeze it in machine settings.
+  Twenty-frame synthetic checks cover forward/reverse, opposite skid pivots
+  and neutral, not stock handling.
   `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
   from current contact-point velocity, with fixed/ellipse branches, blend and
   boost predicates; 384 native cases and both composed movement policies pass.

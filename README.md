@@ -908,6 +908,12 @@ Wheel reset clears published friction before acquisition and restores profile
 factor `+0x3b0` to one; initial parent helpers have already read the old values.
 Planner/helper material lookup selects current mode records under the retained
 ground identity, independently of the older cached Chassis ground record.
+Machine settings require the effective raw braked/released grip coefficients
+(`+0x1a5ba00/04`) separately from TrackChassis's selected per-side pair. Each
+substep binds that pair after the current side plan; changing brake flags may
+not reuse the previous substep's coefficients. The native selection audit
+supplies explicit register inputs after the two global loads and preserves the
+read-only image; it does not establish effective stock override values.
 Complete selected-resource/machine assembly and Windows acceptance remain
 required; these checks do not establish gameplay readiness.
 

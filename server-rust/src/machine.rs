@@ -65,6 +65,9 @@ pub struct Settings {
     pub static_normal_policy: NormalPolicy,
     /// Selected native fields. Track row/group indices are rebound each phase.
     pub chassis: TrackChassis,
+    /// Effective 0x1a5ba00/04; rebound from current side brake flags each
+    /// substep, rather than retaining a previously selected per-side pair.
+    pub brake_factors: solver::callbacks::BrakeFactors,
     pub report_group_count: usize,
     /// Explicit runtime 0x2131b14, not its PE-loader default.
     pub force_wheel_lock: bool,
@@ -358,6 +361,10 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         }
         chassis.paired_mode = drive.frame.paired_mode;
         chassis.any_brake = drive.controls.iter().any(|control| control.brake_flag);
+        chassis.brake_factors = self
+            .config
+            .brake_factors
+            .select([drive.controls[0].brake_flag, drive.controls[1].brake_flag]);
         self.brakes = [None; WHEEL_COUNT];
         self.locks = [None; WHEEL_COUNT];
         self.slope_row = None;
@@ -1044,6 +1051,10 @@ mod tests {
                     tracks: vec![track; 10],
                 },
                 report_group_count: 1,
+                brake_factors: solver::callbacks::BrakeFactors {
+                    braked: 1.,
+                    released: 1.,
+                },
                 force_wheel_lock: false,
             },
         )
@@ -1585,6 +1596,106 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn chassis_rebinds_brake_factors_after_each_control_plan() {
+        #[derive(Clone)]
+        struct Alternating {
+            inner: TransactionProbe,
+            selected: Vec<[f32; 2]>,
+        }
+        impl Dynamics for Alternating {
+            fn begin_primary(
+                &mut self,
+                context: PrimaryContext<'_>,
+            ) -> Result<Transmission, Error> {
+                let side = context.substep as usize % 2;
+                let mut plan = self.inner.begin_primary(context)?;
+                plan.controls[side].brake_flag = true;
+                plan.controls[side ^ 1].brake_flag = false;
+                Ok(plan)
+            }
+            fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, Error> {
+                self.inner.wheel_rows(context)
+            }
+            fn finish_primary(
+                &mut self,
+                bodies: &mut [RigidBody],
+                settings: PassSettings,
+                rows: &mut Vec<Constraint>,
+                chassis: &mut TrackChassis,
+            ) -> Result<Helpers, Error> {
+                self.selected.push(chassis.brake_factors);
+                self.inner.finish_primary(bodies, settings, rows, chassis)
+            }
+            fn additional(
+                &mut self,
+                bodies: &mut [RigidBody],
+                settings: PassSettings,
+            ) -> Result<Option<PhaseInput>, Error> {
+                self.inner.additional(bodies, settings)
+            }
+            fn accept(
+                &mut self,
+                phase: OwnerPhase,
+                bodies: &mut [RigidBody],
+                input: &PhaseInput,
+                report: &StepReport,
+            ) -> Result<(), Error> {
+                self.inner.accept(phase, bodies, input, report)
+            }
+        }
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, mut config) = fixture();
+        for body in &mut state.bodies {
+            body.frame.center[1] = 0.9;
+        }
+        for (i, wheel) in config.wheels.iter_mut().enumerate() {
+            wheel.spring.local_mount[1] = -0.3;
+            wheel.drive_control = i % 2;
+            config.chassis.tracks[i].factor_index = i % 2;
+        }
+        config.chassis.brake_factors = [f32::NAN; 2];
+        config.brake_factors = solver::callbacks::BrakeFactors {
+            braked: 2.,
+            released: 0.25,
+        };
+        let mut dynamics = Alternating {
+            inner: TransactionProbe {
+                produced: 0,
+                accepted: 0,
+                reject_additional: false,
+                motor_torque: 0.,
+                keyboard: None,
+            },
+            selected: vec![],
+        };
+        let mut materials = TestMaterials {
+            reject: None,
+            fixed_profile: true,
+        };
+        let report = state
+            .advance(
+                &scene,
+                &config,
+                &mut dynamics,
+                &mut materials,
+                OwnerTimeSteps::from_owner(0.01, 2, 4, 20).unwrap(),
+                Budgets {
+                    phases: 3,
+                    channel_updates: 100000,
+                },
+            )
+            .unwrap();
+        assert_eq!(dynamics.selected, vec![[2., 0.25], [0.25, 2.]]);
+        assert!(
+            report
+                .primary
+                .iter()
+                .all(|r| r.solver.first_boundary.is_some())
+        );
+        assert_eq!(dynamics.inner.accepted, 2);
     }
 
     #[test]

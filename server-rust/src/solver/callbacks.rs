@@ -3,6 +3,22 @@
 //! (Anchor/Gimlet/Rail), contact production and complete world ownership remain external.
 use super::Error;
 
+/// Effective globals 0x1a5ba00/04. These are raw braked/released values,
+/// distinct from the two CURRENT per-side choices stored in TrackChassis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BrakeFactors {
+    pub braked: f32,
+    pub released: f32,
+}
+
+impl BrakeFactors {
+    /// f89256..f89297. Selection itself does not validate unused values;
+    /// the reviewed grip consumer checks a factor only when it uses it.
+    pub fn select(self, brakes: [bool; 2]) -> [f32; 2] {
+        brakes.map(|braked| if braked { self.braked } else { self.released })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReportGroup {
     /// Published constraint-cache indices in native group order, including repeats.

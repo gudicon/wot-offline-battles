@@ -44,11 +44,40 @@ struct Case {
 struct References {
     format: String,
     cases: Vec<Case>,
+    #[serde(default)]
+    brake_selection: Vec<BrakeCase>,
+}
+
+#[derive(Deserialize)]
+struct BrakeCase {
+    braked: f32,
+    released: f32,
+    flags: [bool; 2],
+    result_bits: [u32; 2],
+}
+
+fn check_brakes(cases: Vec<BrakeCase>) {
+    for case in cases {
+        let actual = wot_offline_server::solver::callbacks::BrakeFactors {
+            braked: case.braked,
+            released: case.released,
+        }
+        .select(case.flags);
+        assert_eq!(actual.map(f32::to_bits), case.result_bits);
+    }
+}
+
+#[test]
+fn current_side_brakes_match_original_native_selection() {
+    check_brakes(
+        serde_json::from_slice(include_bytes!("fixtures/callback-brake-selection.json")).unwrap(),
+    );
 }
 
 fn check(references: References) {
     assert_eq!(references.format, "wot-track-callback-reference-v1");
     assert!(!references.cases.is_empty());
+    check_brakes(references.brake_selection);
     for (index, case) in references.cases.into_iter().enumerate() {
         let input = case.input;
         let groups: Vec<_> = input
