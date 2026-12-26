@@ -38,6 +38,13 @@ struct References {
     format: String,
     cases: Vec<Case>,
     reset: Reset,
+    creation: Creation,
+}
+#[derive(Deserialize)]
+struct Creation {
+    substeps: u32,
+    first: u32,
+    total: u32,
 }
 fn settings(actual: PassSettings, expected: Settings) {
     assert_eq!(actual.dt().to_bits(), expected.dt_bits);
@@ -46,6 +53,15 @@ fn settings(actual: PassSettings, expected: Settings) {
 }
 fn check(references: References) {
     assert_eq!(references.format, "wot-owner-reference-v1");
+    assert_eq!(
+        wot_offline_server::selected_machine::WorldSettings::native_creation(),
+        wot_offline_server::selected_machine::WorldSettings::new(
+            references.creation.substeps,
+            references.creation.first,
+            references.creation.total,
+        )
+        .unwrap()
+    );
     assert!(!references.cases.is_empty());
     for case in references.cases {
         let timing =

@@ -1910,6 +1910,15 @@ python3 tools/audit_physics_resource_sources_0922.py \
 
 ## Standalone Rust owner timing and reset boundary
 
+`WorldSettings::native_creation` is an explicit fresh-owner profile, not an
+effective live-world default. Original constructor stores at `f56fad`,
+`f56fb7` and `f57056` initialize one substep, ten total iterations and four
+first-pass iterations. The owner audit executes these stores on poisoned
+scratch memory; the corpus checks the typed creation profile independently
+of the timing cases. Exposed `numSubsteps`, `numIterations` and
+`midSolvingIterations` setters can replace the header, so configured/resumed
+worlds must continue to provide their actual values through `new`.
+
 `solver::owner::OwnerTimeSteps` preserves the outer owner's float32 frame-dt
 division by its explicit `+0xdc` substep count (`0x00f57cbb`). The primary
 solver clamps each requested substep. Object update `0x00f7cc00` passes the

@@ -26,6 +26,8 @@ OBJECT = (0xf7cc00, 0xf7cc21)
 ENGINE = (0xf7f040, 0xf7f07e)
 POST_BODY = (0xf8b874, 0xf8b887)
 RESET = (0xf718e0, 0xf719e0)
+CREATION_COUNTS = (0xf56fad, 0xf56fc1)
+CREATION_FIRST = (0xf57056, 0xf57060)
 OWNER, WORLD = HEAP + 0x100, HEAP + 0x118
 WRAPPER, CORE_OBJECT, TRACK_OBJECT = HEAP + 0x2000, HEAP + 0x4000, HEAP + 0x7000
 ELEMENT, OBJECT_OBJECT, ENGINE_OBJECT = HEAP + 0x9000, HEAP + 0xb000, HEAP + 0xd000
@@ -34,7 +36,8 @@ ELEMENT, OBJECT_OBJECT, ENGINE_OBJECT = HEAP + 0x9000, HEAP + 0xb000, HEAP + 0xd
 class NativeOwner(NativeSolver):
     def __init__(self, client):
         ranges = [OUTER, HEADER, ADDITIONAL, VEHICLE, CORE, TRACK_DISPATCH,
-                  TRACK, TRACK_BODY, OBJECT, ENGINE, POST_BODY, RESET]
+                  TRACK, TRACK_BODY, OBJECT, ENGINE, POST_BODY, RESET,
+                  CREATION_COUNTS, CREATION_FIRST]
         super().__init__(client / 'WorldOfTanks.exe', ranges)
         import pefile
         image = pefile.PE(str(client / 'WorldOfTanks.exe'))
@@ -78,6 +81,15 @@ class NativeOwner(NativeSolver):
                     inverse_dt_bits=self.words(WORLD + 0x24, 1)[0],
                     first=self.words(WORLD + 0x28, 1)[0],
                     second=self.words(WORLD + 0x2c, 1)[0])
+
+    def creation(self):
+        self.uc.mem_write(OWNER, bytes([0xa5]) * 0x114)
+        self.uc.reg_write(self.reg.UC_X86_REG_ESI, OWNER)
+        self.run(*CREATION_COUNTS)
+        self.run(*CREATION_FIRST)
+        return dict(substeps=self.words(OWNER + 0xdc, 1)[0],
+                    first=self.words(OWNER + 0x10c, 1)[0],
+                    total=self.words(OWNER + 0xe0, 1)[0])
 
     def body_argument(self, start, end, expected_body):
         self.run(start, end)
@@ -199,7 +211,7 @@ def main():
             case = dict(frame_dt=dt, substeps=count, first=0, total=0)
             cases.append(dict(**case, **kernel.select(**case)))
     args.output.write_text(json.dumps(dict(format='wot-owner-reference-v1', cases=cases,
-                                         reset=kernel.reset()), allow_nan=False), encoding='utf-8')
+                                         reset=kernel.reset(), creation=kernel.creation()), allow_nan=False), encoding='utf-8')
     print('Captured %d owner timing/body-dispatch cases and registration reset' % len(cases))
 
 

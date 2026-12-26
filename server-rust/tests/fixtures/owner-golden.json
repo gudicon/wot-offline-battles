@@ -481,5 +481,10 @@
     "report_sum_bits": 0,
     "callbacks_preserved": true,
     "buffers_preserved": true
+  },
+  "creation": {
+    "substeps": 1,
+    "first": 4,
+    "total": 10
   }
 }

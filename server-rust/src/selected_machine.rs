@@ -14,7 +14,7 @@ use crate::{
     },
 };
 
-/// Exact owner header +dc/+10c/+e0. No timestep/count defaults are supplied.
+/// Exact owner header +dc/+10c/+e0, supplied explicitly or at fresh creation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorldSettings {
     substeps: u32,
@@ -23,6 +23,16 @@ pub struct WorldSettings {
 }
 
 impl WorldSettings {
+    /// Fresh WGPhysics owner construction (f56fad/f56fb7/f57056).
+    /// Never use this to infer an existing world's configured header.
+    pub fn native_creation() -> Self {
+        Self {
+            substeps: 1,
+            first: 4,
+            total: 10,
+        }
+    }
+
     pub fn new(substeps: u32, first: u32, total: u32) -> Result<Self, solver::Error> {
         if substeps == 0 || total < first {
             return Err(solver::Error::InvalidIterations);
