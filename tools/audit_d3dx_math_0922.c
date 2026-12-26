@@ -23,7 +23,7 @@ int main(int argc,char **argv) {
     wchar_t path[MAX_PATH];
     HMODULE dll;
     HMODULE crt = NULL;
-    FARPROC acos_sse = NULL;
+    FARPROC transcendental[3] = {NULL,NULL,NULL};
     Transform transform;
     TransformPoint point;
     Normalize normalize;
@@ -88,8 +88,8 @@ int main(int argc,char **argv) {
         FreeLibrary(dll); return 0;
     }
     while (scanf_s("%u",&op)==1) {
-        count = op==6?1:op==0 || op==4?19:op==1 || op==5?3:4;
-        if (op>6) return 5;
+        count = op>=6?1:op==0 || op==4?19:op==1 || op==5?3:4;
+        if (op>8) return 5;
         for (i=0;i<count;i++) {
             if (scanf_s("%u",&word)!=1) return 6;
             memcpy(&input[i],&word,4);
@@ -104,19 +104,22 @@ int main(int argc,char **argv) {
             if (!inverse((M4 *)output,NULL,&scaled)) return 7;
             count=16;
         }
-        else if (op==6) {
+        else if (op>=6) {
             /* #1513 imports this XMM0-in/XMM0-out CRT entry, not C acos. */
             float argument=input[0], result;
-            if (!acos_sse) {
+            FARPROC function;
+            const char *math_names[]={"__libm_sse2_acosf","__libm_sse2_asinf","__libm_sse2_tanf"};
+            if (!crt) {
                 length=GetSystemWow64DirectoryW(path,MAX_PATH);
                 if (!length || length>=MAX_PATH || wcscat_s(path,MAX_PATH,L"\\ucrtbase.dll")) return 8;
                 crt=LoadLibraryExW(path,NULL,LOAD_LIBRARY_SEARCH_SYSTEM32);
                 if (!crt) return 9;
-                acos_sse=GetProcAddress(crt,"__libm_sse2_acosf");
-                if (!acos_sse) return 10;
             }
+            if (!transcendental[op-6]) transcendental[op-6]=GetProcAddress(crt,math_names[op-6]);
+            function=transcendental[op-6];
+            if (!function) return 10;
             __asm { movss xmm0,argument }
-            __asm { call acos_sse }
+            __asm { call function }
             __asm { movss result,xmm0 }
             output[0]=result;count=1;
         }

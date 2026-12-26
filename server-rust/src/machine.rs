@@ -179,6 +179,9 @@ pub struct PrimaryContext<'a> {
     pub bodies: &'a mut [RigidBody],
     pub settings: PassSettings,
     pub chassis: &'a mut TrackChassis,
+    /// Per-wheel +0x3bc for this phase; concrete Dynamics derives it from the
+    /// current chassis correction, before implicit spring production.
+    pub spring_axes: &'a mut [f32; WHEEL_COUNT],
     /// Native motor rows precede chassis/wheel rows.
     pub constraints: &'a mut Vec<Constraint>,
     /// Prepared shared ground. +0x14 factor is distinct from the planner's
@@ -331,11 +334,13 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             self.wheels.map(|wheel| wheel.last_contact_kind),
         )?;
         let mut constraints = Vec::new();
+        let mut spring_axes = self.config.wheels.map(|w| w.spring.axis_factor);
         let drive = self.dynamics.begin_primary(PrimaryContext {
             substep,
             bodies,
             settings,
             chassis: &mut chassis,
+            spring_axes: &mut spring_axes,
             constraints: &mut constraints,
             ground,
             previous_report_loads: self.wheels.map(|wheel| wheel.report_load),
@@ -616,7 +621,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 settings,
             )?);
             self.axles[wheel] = [first, first + 1];
-            let spring = wheel_settings.spring.produce(
+            let mut spring_mount = wheel_settings.spring;
+            spring_mount.axis_factor = spring_axes[wheel];
+            let spring = spring_mount.produce(
                 CORE_BODY,
                 body_index,
                 &bodies[CORE_BODY].frame,
@@ -2180,18 +2187,25 @@ mod tests {
                         helpers: helper_settings,
                         core_mass: 1.,
                         wheel_mass: 1.,
+                        aiming: crate::hull_aiming::Settings::read(&modes["modes"][0]["result"])
+                            .unwrap(),
                     },
                     selected_parent::Input {
                         flag_610: false,
                         flag_730: false,
                         idle_predicate: false,
-                        yaw_active: false,
-                        yaw: 0.,
+                        aiming: crate::hull_aiming::Input {
+                            pitch_active: false,
+                            yaw_active: false,
+                            correction_enabled: false,
+                            target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                        },
                         category_factors: [1.; 3],
                     },
                     crate::selected_helpers::State::new([0.; 3], 0.),
                     [false; 2],
                     PrimaryOnlyTail { reject },
+                    crate::hull_aiming::State::native_initial(),
                 );
                 let mut dynamics = SelectedDynamics::new(
                     settings,
@@ -2340,18 +2354,25 @@ mod tests {
                         helpers: helper_settings,
                         core_mass: 1.,
                         wheel_mass: 1.,
+                        aiming: crate::hull_aiming::Settings::read(&modes["modes"][0]["result"])
+                            .unwrap(),
                     },
                     selected_parent::Input {
                         flag_610: false,
                         flag_730: false,
                         idle_predicate: false,
-                        yaw_active: false,
-                        yaw: 0.,
+                        aiming: crate::hull_aiming::Input {
+                            pitch_active: false,
+                            yaw_active: false,
+                            correction_enabled: false,
+                            target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                        },
                         category_factors: [1.; 3],
                     },
                     crate::selected_helpers::State::new([0.; 3], 0.),
                     [false; 2],
                     additional,
+                    crate::hull_aiming::State::native_initial(),
                 );
                 let mut dynamics = Concrete::selected(
                     drive_settings,

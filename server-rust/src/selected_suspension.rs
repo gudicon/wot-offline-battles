@@ -25,20 +25,19 @@ fn convert(error: spring::Error) -> Error {
 }
 
 impl SelectedSuspension {
-    /// Join static setup with selected travel geometry. The current reference
-    /// axis (mode +0x1b8) and per-wheel axis factors (+0x3bc) belong to the
-    /// phase owner and must be supplied explicitly, without guessed defaults.
+    /// Join selected travel geometry and mode +0x1b8 correctionCenterZ.
+    /// Per-wheel +0x3bc belongs to the current phase's hull correction owner.
     pub fn spring_mounts(
         &self,
         mode: &Value,
         layout: &crate::wheel_layout::WheelLayout,
-        reference_axis: f32,
         axis_factors: [f32; 10],
     ) -> Result<[crate::suspension::SpringMount; 10], Error> {
         let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
         let penetration = scalar(chassis, "wheelPenetration")?;
         let clearance = scalar(chassis, "clearance")?;
         let radius = scalar(chassis, "wheelRadius")?;
+        let reference_axis = scalar(&chassis["hullAiming"]["pitch"], "correctionCenterZ")?;
         if ![reference_axis]
             .into_iter()
             .chain(axis_factors)

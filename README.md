@@ -844,7 +844,7 @@ tracks, motor/helper, selected materials, original-mass gravity and the chassis
 callback. `selected_chassis::Settings` reads gravity/fullMass and the selected
 dry-friction/sinkage gains. Its load divisor is the native reader's five axles,
 not ten track bodies. Runtime grip scales, report identities, wheel memory,
-joint/axis state, helper eligibility and world iteration counts remain explicit
+joint state, aim commands, helper eligibility and world iteration counts remain explicit
 inputs; no complete stock runtime profile is implied. `WorldSettings` forwards
 each actual frame dt to the existing owner timing kernel, and `advance` retains
 whole-frame rollback and work budgets. Synthetic two-frame tests exercise
@@ -890,6 +890,44 @@ final bounds match exactly on this host; ordinary CI uses a geometry tolerance.
 This is not exact transcendental parity, particularly at branch thresholds, or
 evidence of the stock game's loaded DLL profile or handling.
 
+`hull_aiming` now owns the Chassis pitch/yaw errors and wheel-correction angle.
+It reads the selected pitch settings and the selected Vehicle `gimlet.wPushedRot`
+independently of normal-mode helper constants. Relative aim uses the target
+basis times the inverse core basis, two native normalizations, FPATAN yaw and
+the imported asin profile. Correction follows the native acceleration/stiffness,
+angular-velocity/damping, yaw-capacity, rate and pitch-limit branches. Disabling
+pitch returns correction toward zero instead of leaving a frozen wheel factor.
+Concrete Dynamics publishes `tan(correction)` to all ten current spring axes
+before row production; `correctionCenterZ` comes from the configured mode.
+The previous physical angular acceleration is retained between primary
+substeps and cleared by additional dispatch. Aim commands/eligibility and
+resumed state stay explicit; `native_initial()` is for fresh construction only.
+
+```powershell
+python -B tools/audit_native_hull_correction_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/hull-correction-references.json
+$env:WOT_0922_HULL_CORRECTION_CORPUS = (Resolve-Path server-rust/target/hull-correction-references.json).Path
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --locked --test hull_correction_corpus
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --release --locked --test hull_correction_corpus
+```
+
+The audit executes the original aim/correction/axis and angular-acceleration
+instructions for 512 cases, supplying only the selected material lookup and
+owned D3DX/UCRT math calls. Asin/tan captures qualify double math narrowed to
+float32 with a one-ULP limit; composed geometry uses 2e-6 tolerance. Solver,
+command ownership in the client and stock Windows handling are excluded.
+Machine tests cover current-axis replacement, target inactivity, correction
+relaxation across frames and rollback of aim state after late failure.
+
+Fresh selected construction also follows the native constructor-owned arrays:
+five load weights of 1 and five joint offsets of 10. The configured reader
+replaces stiffness factors independently and leaves those arrays untouched.
+`ModeConstruction` keeps the Vehicle's seven additional-phase fields in the
+same labelled fresh-mode profile; its collision extension supplies both primary
+queries and additional geometry. The audit verifies the original constructor
+lanes and wrapper-to-wheel offset publication. Generic/resumed owners retain
+explicit state; this profile does not claim an existing game's runtime values
+and does not read the unused `swingCompensator*` projection keys.
+
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
 absent pitch/yaw sections rather than another vehicle's fixture. The exporter
@@ -902,7 +940,7 @@ python -B tools/bake_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT -
 python -B tools/bake_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT --all --output server-rust/target/hull-aiming-stock-references.json
 & $env:WOT_0922_PYTHON27 -B tools/audit_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT --input server-rust/target/hull-aiming-stock-references.json
 $env:WOT_0922_HULL_AIMING_CORPUS = (Resolve-Path server-rust/target/hull-aiming-stock-references.json).Path
-cargo test --manifest-path server-rust/Cargo.toml --locked --test hull_aiming_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --locked --test hull_correction_corpus -- --include-ignored
 ```
 The adapter accepts the motor only in primary phases; a freshly produced
 additional helper phase cannot integrate or accept that motor a second time.

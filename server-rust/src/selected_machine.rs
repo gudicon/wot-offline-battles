@@ -274,7 +274,6 @@ mod tests {
             ConstructionInput {
                 dimensions: [2., 1.],
                 vertical_offset: -0.3,
-                load_weights: [1.; 5],
                 core_motion: motion.clone(),
                 motor_motion: motion,
                 motor,
@@ -285,11 +284,7 @@ mod tests {
         .unwrap();
         let input = Input {
             wheel_phase: WheelPhaseSettings {
-                reference_axis: 0.,
-                axis_factors: [1.; 10],
-                joint_offsets: [0.; 10],
                 joint_report_groups: std::array::from_fn(|i| i % 2),
-                query_extension: 0.2,
                 joint_limit_deadzone: 0.02,
             },
             dynamics: DynamicsInput {
@@ -324,22 +319,18 @@ mod tests {
                     flag_610: false,
                     flag_730: false,
                     idle_predicate: false,
-                    yaw_active: false,
-                    yaw: 0.,
+                    aiming: crate::hull_aiming::Input {
+                        pitch_active: false,
+                        yaw_active: false,
+                        correction_enabled: false,
+                        target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                    },
                     category_factors: [1.; 3],
                 },
                 helper_caches: [0.; 3],
+                aiming_state: crate::hull_aiming::State::native_initial(),
                 anchor_factor: 0.,
                 contact_bits: [false; 2],
-                additional_settings: crate::additional_rows::Settings {
-                    collision_extend: 0.2,
-                    stiffness0: 1.,
-                    stiffness1: 1.,
-                    damping: 1.,
-                    max_pitch: 0.1,
-                    max_roll: 0.,
-                    restitution: 0.8,
-                },
                 additional_eligibility: crate::selected_additional::Eligibility {
                     flag_b8: false,
                     flag_38: false,
@@ -440,6 +431,7 @@ mod tests {
         let before = machine.state.bodies.clone();
         let motor = machine.dynamics.drive.motor.clone();
         let ground = machine.materials.ground;
+        let aiming = machine.dynamics.parent.aiming;
         machine.dynamics.parent.additional.mounts[9].damping = f32::NAN;
         assert!(
             machine
@@ -457,6 +449,52 @@ mod tests {
         assert_eq!(machine.state.accepted_frames, 2);
         assert_eq!(machine.dynamics.drive.motor, motor);
         assert_eq!(machine.materials.ground, ground);
+        assert_eq!(machine.dynamics.parent.aiming, aiming);
+    }
+
+    #[test]
+    fn current_hull_correction_overwrites_spring_axes_and_relaxes_between_frames() {
+        let (construction, mode, mut input) = fixture();
+        input.dynamics.aiming_state.correction = 0.1;
+        input.dynamics.parent.aiming.pitch_active = true;
+        input.dynamics.parent.aiming.correction_enabled = true;
+        // A synthetic X-axis target rotation, with a nonzero pitch error.
+        let (s, c) = 0.25_f32.sin_cos();
+        input.dynamics.parent.aiming.target = [[1., 0., 0.], [0., c, s], [0., -s, c]];
+        let mut machine = SelectedMachine::build(&construction, &mode, input).unwrap();
+        machine.dynamics.parent.settings.aiming = crate::hull_aiming::Settings {
+            reference_axis: 0.,
+            speed: 0.5,
+            minimum: -0.4,
+            maximum: 0.4,
+            stiffness: 2.,
+            damping: 0.5,
+            scale: 0.8,
+            yaw_push: 1.,
+        };
+        // A stale numeric lane must be replaced by concrete Dynamics before
+        // either implicit spring rows or their finite-input checks consume it.
+        for wheel in &mut machine.settings.wheels {
+            wheel.spring.axis_factor = f32::NAN;
+        }
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let budgets = machine::Budgets {
+            phases: 3,
+            channel_updates: 100000,
+        };
+        machine.advance(&scene, 0.01, budgets).unwrap();
+        assert!(machine.dynamics.parent.aiming.pitch_error.abs() > 0.1);
+        assert!((-0.4..=0.4).contains(&machine.dynamics.parent.aiming.correction));
+        assert_eq!(machine.dynamics.parent.aiming.angular_acceleration, [0.; 3]);
+        machine.dynamics.parent.input.aiming.pitch_active = false;
+        machine.dynamics.parent.input.aiming.target = [[f32::NAN; 3]; 3];
+        machine.dynamics.parent.aiming.correction = 0.003;
+        machine.advance(&scene, 0.01, budgets).unwrap();
+        assert_eq!(machine.dynamics.parent.aiming.correction.to_bits(), 0);
+        let saved = machine.dynamics.parent.aiming;
+        machine.dynamics.parent.additional.mounts[9].damping = f32::NAN;
+        assert!(machine.advance(&scene, 0.01, budgets).is_err());
+        assert_eq!(machine.dynamics.parent.aiming, saved);
     }
 
     #[test]

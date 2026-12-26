@@ -190,7 +190,6 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     let input = ConstructionInput {
         dimensions: [4., 2.],
         vertical_offset: 0.25,
-        load_weights: [1.; 5],
         core_motion: motion(true),
         motor_motion: motion(true),
         motor: motor(true),
@@ -236,21 +235,17 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     geometry["chassis"]["wheelPenetration"] = json!(0.04);
     geometry["chassis"]["clearance"] = json!(0.3);
     geometry["chassis"]["wheelRadius"] = json!(0.2);
+    geometry["chassis"]["hullAiming"]["pitch"]["correctionCenterZ"] = json!(0.75);
     let mounts = result
         .suspension
         .spring_mounts(
             &geometry,
             &result.layout,
-            0.75,
             std::array::from_fn(|index| index as f32 * 0.1),
         )
         .unwrap();
     let phase = wot_offline_server::selected_mode::WheelPhaseSettings {
-        reference_axis: 0.75,
-        axis_factors: [0.2; 10],
-        joint_offsets: std::array::from_fn(|wheel| wheel as f32 * 0.01),
         joint_report_groups: std::array::from_fn(|wheel| 20 + wheel),
-        query_extension: 0.05,
         joint_limit_deadzone: 0.003,
     };
     let wheel_settings = result.wheel_settings(phase).unwrap();
@@ -286,22 +281,18 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
             flag_610: false,
             flag_730: false,
             idle_predicate: false,
-            yaw_active: false,
-            yaw: 0.,
+            aiming: wot_offline_server::hull_aiming::Input {
+                pitch_active: false,
+                yaw_active: false,
+                correction_enabled: false,
+                target: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+            },
             category_factors: [1.; 3],
         },
         helper_caches: [0.; 3],
+        aiming_state: wot_offline_server::hull_aiming::State::native_initial(),
         anchor_factor: 0.,
         contact_bits: [false; 2],
-        additional_settings: wot_offline_server::additional_rows::Settings {
-            collision_extend: phase.query_extension,
-            stiffness0: 1.,
-            stiffness1: 1.,
-            damping: 1.,
-            max_pitch: 0.1,
-            max_roll: 0.,
-            restitution: 0.8,
-        },
         additional_eligibility: wot_offline_server::selected_additional::Eligibility {
             flag_b8: false,
             flag_38: false,
@@ -330,12 +321,16 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         wheel_settings[9].spring.local_mount
     );
     let saved = result.bodies.clone();
-    let mut inconsistent = dynamics_input.clone();
-    inconsistent.additional_settings.collision_extend += 1.;
-    assert!(matches!(
-        result.dynamics(&mode, phase, inconsistent),
-        Err(Error::Dynamics(_))
-    ));
+    assert_eq!(
+        composed.wheels[0].query_extension.to_bits(),
+        composed
+            .dynamics
+            .parent
+            .additional
+            .settings
+            .collision_extend
+            .to_bits()
+    );
     let mut missing_normal = mode.clone();
     missing_normal["anchor"]
         .as_object_mut()
@@ -350,7 +345,7 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     for (wheel, settings) in wheel_settings.iter().enumerate() {
         assert_eq!(settings.drive_control, wheel % 2);
         assert_eq!(settings.joint_report_group, 20 + wheel);
-        assert_eq!(settings.joint_offset, wheel as f32 * 0.01);
+        assert_eq!(settings.joint_offset, 10.);
         assert_eq!(settings.body_mass, result.settings.wheel.mass);
         assert_eq!(settings.spring.local_mount, result.layout.mounts[wheel]);
         assert_eq!(settings.spring.radius, 0.2);
@@ -360,7 +355,7 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         );
     }
     let mut bad_phase = phase;
-    bad_phase.joint_offsets[9] = f32::NAN;
+    bad_phase.joint_limit_deadzone = f32::NAN;
     assert!(matches!(
         result.wheel_settings(bad_phase),
         Err(Error::WheelSettings(_))
@@ -381,7 +376,7 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     assert!(
         result
             .suspension
-            .spring_mounts(&geometry, &result.layout, f32::NAN, [0.; 10])
+            .spring_mounts(&geometry, &result.layout, [f32::NAN; 10])
             .is_err()
     );
     geometry["chassis"]
@@ -391,7 +386,7 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     assert!(
         result
             .suspension
-            .spring_mounts(&geometry, &result.layout, 0., [0.; 10])
+            .spring_mounts(&geometry, &result.layout, [0.; 10])
             .is_err()
     );
     let mut bad = input;

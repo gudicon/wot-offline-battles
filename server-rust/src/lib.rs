@@ -13,6 +13,7 @@ pub mod engine_settings;
 pub mod environment;
 pub mod geometry;
 pub mod helper_rows;
+pub mod hull_aiming;
 pub mod machine;
 pub mod material_kinds;
 pub mod material_settings;

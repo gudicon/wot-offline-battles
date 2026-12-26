@@ -90,6 +90,7 @@ pub struct SelectedMode<Q> {
 pub struct SelectedConstruction<Q> {
     /// Immutable source snapshot for deferred travel-geometry assembly.
     configured_mode: Value,
+    mode_construction: crate::selected_chassis::ModeConstruction,
     pub settings: SelectedMode<Q>,
     pub suspension: crate::selected_suspension::SelectedSuspension,
     pub layout: crate::wheel_layout::WheelLayout,
@@ -101,7 +102,6 @@ pub struct SelectedConstruction<Q> {
 pub struct ConstructionInput {
     pub dimensions: [f32; 2],
     pub vertical_offset: f32,
-    pub load_weights: [f32; 5],
     pub core_motion: BodyMotion,
     pub motor_motion: BodyMotion,
     pub motor: MotorState,
@@ -113,11 +113,7 @@ pub struct ConstructionInput {
 /// descriptor assembly. Report-group IDs are identities, not wheel indices.
 #[derive(Clone, Copy, Debug)]
 pub struct WheelPhaseSettings {
-    pub reference_axis: f32,
-    pub axis_factors: [f32; crate::machine::WHEEL_COUNT],
-    pub joint_offsets: [f32; crate::machine::WHEEL_COUNT],
     pub joint_report_groups: [usize; crate::machine::WHEEL_COUNT],
-    pub query_extension: f32,
     pub joint_limit_deadzone: f32,
 }
 
@@ -129,10 +125,10 @@ pub struct DynamicsInput {
     pub motor_caches: crate::motor_phase::Caches,
     pub drive: crate::selected_drive::Input,
     pub parent: crate::selected_parent::Input,
+    pub aiming_state: crate::hull_aiming::State,
     pub helper_caches: [f32; 3],
     pub anchor_factor: f32,
     pub contact_bits: [bool; 2],
-    pub additional_settings: crate::additional_rows::Settings,
     pub additional_eligibility: crate::selected_additional::Eligibility,
     pub additional_caches: [f32; 16],
 }
@@ -159,17 +155,17 @@ impl<Q> SelectedConstruction<Q> {
         phase: WheelPhaseSettings,
         input: DynamicsInput,
     ) -> Result<DynamicsConstruction, Error> {
-        // Both consumers read the SAME Vehicle mode +0xb8 field.
-        if phase.query_extension.to_bits() != input.additional_settings.collision_extend.to_bits() {
-            return Err(Error::Dynamics(crate::machine::Error::InvalidLayout));
-        }
+        input
+            .aiming_state
+            .validate()
+            .map_err(|e| Error::Dynamics(e.into()))?;
         let wheels = self.wheel_settings(phase)?;
         let helper_body =
             RigidBody::additional_from_core(&self.bodies.core, input.drive.disabled_torque)
                 .map_err(Error::CoreBody)?;
         let additional = crate::selected_additional::State::new(
             crate::machine::WHEEL_COUNT + 2,
-            input.additional_settings,
+            self.mode_construction.additional,
             wheels.map(|w| w.spring),
             input.additional_eligibility,
             input.drive.disabled_torque,
@@ -182,6 +178,7 @@ impl<Q> SelectedConstruction<Q> {
             crate::selected_helpers::State::new(input.helper_caches, input.anchor_factor),
             input.contact_bits,
             additional,
+            input.aiming_state,
         );
         let dynamics = crate::selected_dynamics::Concrete::selected(
             self.drive_settings()?,
@@ -231,11 +228,7 @@ impl<Q> SelectedConstruction<Q> {
         &self,
         phase: WheelPhaseSettings,
     ) -> Result<[crate::machine::WheelSettings; crate::machine::WHEEL_COUNT], Error> {
-        if ![phase.query_extension, phase.joint_limit_deadzone]
-            .into_iter()
-            .chain(phase.joint_offsets)
-            .all(f32::is_finite)
-        {
+        if ![phase.joint_limit_deadzone].into_iter().all(f32::is_finite) {
             return Err(Error::WheelSettings(solver::Error::NonFiniteInput));
         }
         let springs = self
@@ -243,14 +236,16 @@ impl<Q> SelectedConstruction<Q> {
             .spring_mounts(
                 &self.configured_mode,
                 &self.layout,
-                phase.reference_axis,
-                phase.axis_factors,
+                // Registration placeholder; concrete Dynamics derives each
+                // current primary axis before springs. Additional rows do
+                // not consume this field.
+                [0.; crate::machine::WHEEL_COUNT],
             )
             .map_err(Error::WheelSettings)?;
         Ok(std::array::from_fn(|wheel| crate::machine::WheelSettings {
             spring: springs[wheel],
-            query_extension: phase.query_extension,
-            joint_offset: phase.joint_offsets[wheel],
+            query_extension: self.mode_construction.additional.collision_extend,
+            joint_offset: self.mode_construction.joint_offsets[wheel / 2],
             joint_limit_deadzone: phase.joint_limit_deadzone,
             joint_report_group: phase.joint_report_groups[wheel],
             drive_control: wheel % 2,
@@ -268,13 +263,14 @@ impl<Q> SelectedConstruction<Q> {
         queries: Q,
         input: ConstructionInput,
     ) -> Result<Self, Error> {
+        let mode_construction = crate::selected_chassis::ModeConstruction::native_initial();
         let (settings, suspension) = SelectedMode::read_with_suspension(
             mode,
             runtime,
             ground,
             category_factors,
             queries,
-            input.load_weights,
+            mode_construction.load_weights,
         )?;
         let layout = crate::wheel_layout::WheelLayout::from_mode(
             mode,
@@ -295,6 +291,7 @@ impl<Q> SelectedConstruction<Q> {
         )?;
         Ok(Self {
             configured_mode: mode.clone(),
+            mode_construction,
             settings,
             suspension,
             layout,

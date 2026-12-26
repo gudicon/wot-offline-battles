@@ -287,6 +287,13 @@ temporary output and diff it before replacing tracked catalogs.
   or use retained classes/proximity planes as active support. Its standard
   double-acos/narrowing has a documented one-ULP difference from some installed
   SSE2 UCRT captures; exact sampled bounds are not exact transcendental parity.
+  `hull_aiming` owns current relative pitch/yaw and correction, including
+  f86e00 active correction and f89f01 relaxation. Concrete parent preparation
+  writes tan(correction) to all current spring axes; correctionCenterZ is a
+  selected pitch field, not a caller axis. Retain physical angular acceleration
+  between primary substeps and clear it for additional dispatch. Aim commands,
+  eligibility and resumed state stay explicit; native_initial is fresh creation
+  only. All this state must roll back with a late frame failure.
   Twenty-frame synthetic checks cover forward/reverse, opposite skid pivots
   and neutral, not stock handling.
   `slip.rs` now implements `0xf88e90`/`0xf967a0` velocity-dependent grip scales
@@ -320,8 +327,12 @@ temporary output and diff it before replacing tracked catalogs.
   native +0x19c is FIVE axles, not ten wheel bodies. Runtime/group/memory and
   creation inputs remain explicit, and WorldSettings forwards actual frame dt
   through the existing OwnerTimeSteps kernel.
-  Effective sway fields, zero vector and entity eligibility remain
-  explicit inputs; do not infer them from similarly named Python keys.
+  Fresh mode construction uses `selected_chassis::ModeConstruction` for
+  constructor-owned load weights, joint offsets and sway fields. The reviewed
+  readers leave these lanes untouched; the common +b8 supplies primary query
+  extension and additional geometry. Generic/resumed effective sway fields,
+  zero vector and eligibility remain explicit; never infer them from similarly
+  named Python keys or treat fresh constructor state as a live-game capture.
   Preserve raw provider planes for proximity-only hits and keep primary force
   reset away from the helper. Source ownership of materials/settings and
   selected machine construction remain. Do not

@@ -208,8 +208,11 @@ tolerance because RSQRTSS estimates may differ by CPU.
 Effective sway fields are native Vehicle mode `+0xb8..+0xd0`. Constructor
 `0xf9079c..0xf907de` supplies initial values; `0xf8fd60` reads base settings,
 shape (`+0x94..+0xb0`) and siegeModeAvailable (`+0xb4`). The implementation
-requires explicit effective fields rather than treating Python projection
-keys as consumed values or constructor state as proven runtime state.
+requires explicit effective fields for generic/resumed owners. Fresh selected
+construction now uses a separately labelled `ModeConstruction`: these fields
+retain their original constructor values after the reviewed dictionary reader.
+Python projection keys are not treated as consumed native values, and this
+does not establish the effective state of an already running game world.
 Acceptance `0xf8b7e0` publishes six base and ten wheel caches, clears absent
 pitch/roll identities, integrates only the helper and clears its forces/main.
 Primary force reset now excludes this body, including skipped final phases.
@@ -722,7 +725,7 @@ read-only image. Installed MS-1 configured settings also pass the new reader.
 concrete Dynamics products with selected materials, these forces and the
 callback. Body order is core, ten pair-major tracks, motor, additional helper.
 Track factor identities come from selected side controls. Report/group IDs,
-warm wheel memories, slope/frame identity, runtime scales, joint/axis inputs,
+warm wheel memories, slope/frame identity, runtime scales, joint/aim inputs,
 normal policy, helper eligibility and owner iteration counts stay explicit;
 there is no Default or substitute physical profile. Construction validates
 group bounds, supported static policy and runtime scales before returning any
@@ -763,26 +766,60 @@ transcendental parity and the stock process's loaded math profile remain
 unproved. Mixed-scene tests cover scale reset/reacquisition and publication to
 both initial tangent bounds and the registered callback.
 
+`hull_aiming` implements Tank `f91560 -> f89de0` before motor refresh and
+helper row preparation. If either Chassis `+110/+111` flag is active, it
+multiplies target `+d0` by inverse current core frame `body+180`, normalizes
+the relative forward twice and publishes yaw via FPATAN and pitch via negative
+`__libm_sse2_asinf`. With pitch active, `f86e00` additionally requires Chassis
+`+b0` and absolute pitch error above 0.0001. Its correction combines previous
+physical angular acceleration projected onto core right / correctionStiffness,
+pitch error, projected angular velocity * correctionDamping and correctionScale.
+Selected Vehicle `gimlet.wPushedRot` (`+8c`), selected ground rotationFactor and
+the Chassis category factor bound the correction speed through yaw error. Native
+0.01 gates, rate limiting, ordered sign and descending pitch limits are retained.
+With pitch inactive, `f89f01` relaxes correction to zero, with its 1e-6 gate.
+
+Chassis pitch reader `f88778..f8892e` supplies correctionCenterZ, correctionSpeed,
+pitchMin/Max, correctionStiffness/Damping/Scale; scalar stores narrow separately.
+`f872b5..f87375` calls imported `__libm_sse2_tanf` on correction `+130` and
+publishes the same result to all ten wheel `+3bc` lanes. Concrete Dynamics now
+replaces each phase's spring-axis lanes before implicit spring generation;
+selected construction no longer accepts unrelated reference-axis/factor arrays.
+Aim target/flags, Chassis +b0 eligibility and resumed state remain explicit.
+`native_initial()` reproduces only fresh constructor state, never a mode reset.
+
+Vehicle `f855e3..f85669` computes `+62c` from the physical angular velocity
+change / solver dt after primary integration; split pose-driving terms do not
+enter it. Parent acceptance retains that acceleration for the next substep,
+and additional dispatch clears it as `f8569d..f856b1` does. These fields, current
+aim errors and correction all participate in machine frame rollback.
+The fenced original-code oracle covers 512 complete aim/correction/axis and
+acceleration cases. It supplies material selection, excludes security-cookie
+checks and uses owned D3DX/UCRT helpers. Direct math samples have a one-ULP
+qualification and composed geometry a 2e-6 tolerance, not exact transcendental
+or stock loaded-module parity. Machine tests poison old axis lanes, exercise
+active aim and relaxation, and reject late additional errors without publishing
+new aim state. The client command/eligibility producer and Windows handling
+remain outside this local phase contract.
+
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
-Dimensions, vertical offset, load weights and body/history creation state
+Dimensions, vertical offset and body/history creation state
 remain explicit `ConstructionInput` fields. Any reader or body/placement error
 returns no construction product. This bundle is not `machine::State` and does
 not supply contact caches, joints, helper eligibility or selected Dynamics.
 `SelectedSuspension::spring_mounts` joins pair-major setup coordinates and
 per-pair static compression/stiffness with selected `wheelPenetration`,
-`clearance` and `wheelRadius` (reader stores `0xf825b5`, `0xf82368`,
-`0xf8243d`). It requires the current mode reference axis and each wheel's
-phase-owned axis factor explicitly. These are ten inputs for the existing
-implicit spring producer; sliding-joint settings and runtime query/limit
-parameters are still separate contracts.
+`clearance`, `wheelRadius` and `hullAiming.pitch.correctionCenterZ` (reader stores
+`0xf825b5`, `0xf82368`, `0xf8243d`, `0xf887a8`). Concrete Dynamics replaces each
+wheel's phase-owned axis factor from current hull correction. Sliding-joint
+settings and runtime query/limit parameters retain their separate owners.
 `SelectedConstruction::wheel_settings` bridges these spring products and the
 original selected wheel mass to `machine::WheelSettings`, preserving pair-major
-side control identities (`wheel % 2`). `WheelPhaseSettings` requires current
-reference/axis fields, all ten joint offsets and report identities, query
-extension and effective limit deadzone explicitly. Finite checks contain
-invalid late-wheel offsets before publishing the array. This provides settings
-for the existing sliding/axle producers, not native contact identity or Dynamics.
+side control identities (`wheel % 2`). `WheelPhaseSettings` requires report
+identities and effective limit deadzone. Joint offsets, carrying weights and
+the shared primary/additional collision extension now have constructor owners.
+Finite checks reject invalid deadzone before publishing the settings array.
 Deferred wheel settings read an immutable configured-mode snapshot owned by
 `SelectedConstruction`; the method cannot accept a second mode dictionary.
 This prevents travel geometry from silently changing independently of the
@@ -792,7 +829,7 @@ mutates the original mode after construction and verifies retained geometry.
 `selected_suspension::SelectedSuspension::from_mode` joins the reviewed
 carrying-load, weight-share and static-compression kernels with selected
 `fullMass`, `gravity`, `chassisMassFraction`, `stiffness0`, `stiffness1`,
-`damping` and all five `stiffnessFactors`. Load weights remain explicit
+`damping` and all five `stiffnessFactors`. Generic/resumed load weights remain explicit
 settings-owner inputs, independent of stiffness factors. Per-wheel shares and
 rest compressions repeat on both sides of each pair. Missing fields and
 non-finite or undefined setup results fail without supplying fallback values.
@@ -855,6 +892,18 @@ weight. These are per-wheel shares, duplicated on both sides, not five pair
 totals. Weights at settings `+0x40` are separate from stiffness factors at
 `+0x2c`; their native constructor initializes both arrays to ones. The helpers
 accept explicit weights rather than infer them from stiffness or geometry.
+For fresh `SelectedConstruction`, `selected_chassis::ModeConstruction` follows
+`f8150f..f81545`: five joint offsets of 10 and five load weights of 1, with
+stiffness factors independently replaced by the configured reader. The
+`f8805e..f880a1 -> f86734..f867b9 -> f7f2b2..f7f2f8` argument chain stores each
+pair's offset at wheel +0. The native audit executes the constructor lanes,
+wrapper dereferences and wheel scalar stores; it does not infer offsets from
+mount coordinates or choose them to tune travel. The same fresh-mode profile
+retains Vehicle constructor `+b8..+d0`: .2, 1, 1, 1, .1, 0, .8. The shared +b8
+feeds both wheel query extension and additional spring geometry, so callers
+cannot provide conflicting values. This profile is creation-specific, not a
+fallback for resumed runtime data or an interpretation of unused
+`swingCompensator*` projection keys.
 `0x00f8802e..0x00f8805e` divides separately composed chassisMass by ten
 (five pairs) for the individual native wheel mass.
 

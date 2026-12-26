@@ -13,6 +13,36 @@ use serde_json::Value;
 /// It counts five axles, not the ten individual track bodies.
 pub const LOAD_DIVISOR: u32 = 5;
 
+/// Constructor-owned fields of NEW #1513 chassis/Vehicle modes. The reviewed
+/// dictionary readers leave these lanes untouched. This is not a capture of
+/// an existing world's effective state or a mode-reconfiguration fallback.
+#[derive(Clone, Copy, Debug)]
+pub struct ModeConstruction {
+    pub joint_offsets: [f32; 5],
+    pub load_weights: [f32; 5],
+    pub additional: crate::additional_rows::Settings,
+}
+
+impl ModeConstruction {
+    /// Chassis f8150f..f81545; Tank-mode f9079c..f907de. Similar-looking
+    /// swingCompensator Python keys are not read into these native fields.
+    pub const fn native_initial() -> Self {
+        Self {
+            joint_offsets: [10.; 5],
+            load_weights: [1.; 5],
+            additional: crate::additional_rows::Settings {
+                collision_extend: f32::from_bits(0x3e4ccccd),
+                stiffness0: 1.,
+                stiffness1: 1.,
+                damping: 1.,
+                max_pitch: f32::from_bits(0x3dcccccd),
+                max_roll: 0.,
+                restitution: f32::from_bits(0x3f4ccccd),
+            },
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub gravity: f32,
