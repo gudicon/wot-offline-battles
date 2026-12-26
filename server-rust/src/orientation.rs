@@ -134,6 +134,38 @@ pub fn axis_quaternion(axis: [f32; 3], angle: f32) -> Result<[f32; 4], Error> {
     output([axis[0] * sine, axis[1] * sine, axis[2] * sine, cosine])
 }
 
+/// Native FPATAN with float32 operands and the reviewed nearest PC53 profile.
+pub fn atan2_profile(y: f32, x: f32) -> Result<f32, Error> {
+    finite([y, x])?;
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::asm;
+        let mut saved = 0_u16;
+        // SAFETY: live local output, and no x87 stack change.
+        unsafe {
+            asm!("fnstcw word ptr [{saved}]", saved=in(reg)&mut saved, options(nostack));
+        }
+        if saved & 0x0c3f != 0x003f {
+            return Err(Error::UnsupportedFpuState);
+        }
+        let profile = (saved & !0x0300) | 0x0200;
+        let mut result = 0_f32;
+        // SAFETY: operands refer to live locals. FPATAN consumes the two loads
+        // and FSTP removes its result; the caller's control word is restored.
+        unsafe {
+            asm!("fldcw word ptr [{profile}]", "fld dword ptr [{y}]", "fld dword ptr [{x}]",
+                "fpatan", "fstp dword ptr [{result}]", "fldcw word ptr [{saved}]",
+                profile=in(reg)&profile, y=in(reg)&y, x=in(reg)&x,
+                result=in(reg)&mut result, saved=in(reg)&saved, options(nostack));
+        }
+        output([result]).map(|v| v[0])
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        Err(Error::UnsupportedArchitecture)
+    }
+}
+
 /// D3DXMatrixRotationQuaternion PC53 profile. Products are narrowed to float32;
 /// the diagonal's two subtractions retain the reviewed wider intermediate.
 /// The input quaternion is not silently renormalized.

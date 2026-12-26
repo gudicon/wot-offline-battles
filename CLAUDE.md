@@ -298,8 +298,15 @@ temporary output and diff it before replacing tracked catalogs.
   and accepted-tail buffer clearing without a second integration. Machine
   acceptance has mutable staged bodies; its synthetic control path uses this
   owner and rolls it back after a late failure. Additional preparation skips
-  limits, but native additional-body/helper eligibility and parent preparation
-  remain explicit caller contracts. Source ownership of materials/settings and
+  limits. `selected_dynamics::Concrete` joins `selected_parent::State` and
+  `selected_additional::State` for primary helpers and the fresh final body
+  phase. `SelectedConstruction::dynamics` joins them with the constructed motor
+  and shared wheel mounts; `RigidBody::additional_from_core` follows f91170's
+  full core copy/reset, including retained dt/ring/split and reseeded poses.
+  Effective sway fields, zero vector and entity eligibility remain
+  explicit inputs; do not infer them from similarly named Python keys.
+  Preserve raw provider planes for proximity-only hits and keep primary force
+  reset away from the helper. Source ownership of materials/settings and
   selected machine construction remain. Do not
   substitute precomputed scale values or a guessed ground-material mapping.
   `slope_resistance` now owns `0xf874f9..0xf87649`'s contributions to one shared

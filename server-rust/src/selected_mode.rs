@@ -29,6 +29,7 @@ pub enum Error {
     Layout(solver::Error),
     WheelSettings(solver::Error),
     Helpers(solver::Error),
+    Dynamics(crate::machine::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -119,7 +120,86 @@ pub struct WheelPhaseSettings {
     pub joint_limit_deadzone: f32,
 }
 
+/// Effective runtime state for the concrete Dynamics owner. No configuration
+/// coefficient, eligibility answer or warm cache is synthesized here.
+#[derive(Clone, Debug)]
+pub struct DynamicsInput {
+    pub controller: drive_control::Controller,
+    pub motor_caches: crate::motor_phase::Caches,
+    pub drive: crate::selected_drive::Input,
+    pub parent: crate::selected_parent::Input,
+    pub helper_caches: [f32; 3],
+    pub anchor_factor: f32,
+    pub contact_bits: [bool; 2],
+    pub additional_settings: crate::additional_rows::Settings,
+    pub additional_eligibility: crate::selected_additional::Eligibility,
+    pub additional_caches: [f32; 16],
+}
+
+#[derive(Clone, Debug)]
+pub struct DynamicsConstruction {
+    pub dynamics: crate::selected_dynamics::Concrete,
+    /// Native f91170 copy/reset from the current selected core body.
+    pub helper_body: RigidBody,
+    /// Shared mounts/settings for the primary machine and final helper rows.
+    pub wheels: [crate::machine::WheelSettings; crate::machine::WHEEL_COUNT],
+}
+
 impl<Q> SelectedConstruction<Q> {
+    /// Complete both Dynamics phases from this immutable selected mode. This
+    /// joins body/settings products; world registration, wheel memories and
+    /// effective material resources retain their separate owners.
+    pub fn dynamics(
+        &self,
+        normal_mode: &Value,
+        phase: WheelPhaseSettings,
+        input: DynamicsInput,
+    ) -> Result<DynamicsConstruction, Error> {
+        // Both consumers read the SAME Vehicle mode +0xb8 field.
+        if phase.query_extension.to_bits() != input.additional_settings.collision_extend.to_bits() {
+            return Err(Error::Dynamics(crate::machine::Error::InvalidLayout));
+        }
+        let wheels = self.wheel_settings(phase)?;
+        let helper_body =
+            RigidBody::additional_from_core(&self.bodies.core, input.drive.disabled_torque)
+                .map_err(Error::CoreBody)?;
+        let additional = crate::selected_additional::State::new(
+            crate::machine::WHEEL_COUNT + 2,
+            input.additional_settings,
+            wheels.map(|w| w.spring),
+            input.additional_eligibility,
+            input.drive.disabled_torque,
+            input.additional_caches,
+        )
+        .map_err(Error::Dynamics)?;
+        let parent = crate::selected_parent::State::new(
+            self.parent_settings(normal_mode)?,
+            input.parent,
+            crate::selected_helpers::State::new(input.helper_caches, input.anchor_factor),
+            input.contact_bits,
+            additional,
+        );
+        let dynamics = crate::selected_dynamics::Concrete::selected(
+            self.drive_settings()?,
+            input.drive,
+            crate::selected_drive::State {
+                controller: input.controller,
+                motor: crate::motor_phase::State::new(
+                    self.bodies.motor.clone(),
+                    input.motor_caches,
+                ),
+            },
+            parent,
+            crate::machine::WHEEL_COUNT + 1,
+        )
+        .map_err(Error::Dynamics)?;
+        Ok(DynamicsConstruction {
+            dynamics,
+            helper_body,
+            wheels,
+        })
+    }
+
     pub fn helper_settings(
         &self,
         normal_mode: &Value,

@@ -830,8 +830,14 @@ limits from the construction's immutable configured mode. The
 `selected_dynamics::SelectedDynamics<P>` adapter implements `machine::Dynamics`
 for this motor owner and a mandatory parent/helper implementation.
 `selected_parent::State<A>` now supplies primary COM/helper preparation and cache
-ownership; `A` must still implement the separate final additional-body phase.
-There is no production additional-body implementation or empty default.
+ownership; `selected_additional::State` implements the separate final body phase.
+`selected_dynamics::Concrete::selected` joins both owners and rejects motor/helper
+aliasing. Effective settings, state and eligibility remain explicit inputs.
+`SelectedConstruction::dynamics` builds that concrete owner from its immutable
+selected mode, explicit normal-mode helper source and runtime state. Primary
+and additional rows share its selected wheel mounts. Its helper body follows
+native `f91170`: copy current core state, reseed saved poses, clear force/main
+and current/saved velocities while retaining core dt, ring and split buffers.
 The adapter accepts the motor only in primary phases; a freshly produced
 additional helper phase cannot integrate or accept that motor a second time.
 Synthetic regressions exercise successful multi-substep frames, fresh additional
@@ -887,8 +893,37 @@ Wheel reset clears published friction before acquisition and restores profile
 factor `+0x3b0` to one; initial parent helpers have already read the old values.
 Planner/helper material lookup selects current mode records under the retained
 ground identity, independently of the older cached Chassis ground record.
-Additional-body production, complete selected-machine assembly and Windows
-acceptance remain required; these checks do not establish gameplay readiness.
+Complete selected-resource/machine assembly and Windows acceptance remain
+required; these checks do not establish gameplay readiness.
+
+The concrete additional owner runs after the last primary substep. It aligns
+the helper pose, resets its saved motion lanes while preserving the history
+ring and normalization counter, then creates angular locks, ten spring rows
+and three translation locks. It publishes sixteen independent cache identities
+and integrates only the helper. Primary force reset skips that body. Both
+native entity skip flags suppress the phase without changing its buffers.
+Wheel query results retain their raw provider plane before physical normal
+policy, including proximity-only hits. A missing plane follows native `f803a0`
+using current wheel position and core up, rather than an invented ground.
+
+`additional_rows::Settings` requires effective native mode `+0xb8..+0xd0`
+values; it does not assume the similarly named Python fields were read.
+The reviewed Tank reader handles base fields, `shape` and `siegeModeAvailable`;
+its shape reader stops at `+0xb0`. Native constructed sway values and runtime
+overrides must retain their own evidence. The global zero vector is explicit.
+Fenced audits cover 192 core-copy/reset and pose/history compositions and 512
+angular/spring cases, including the no-plane branch and angle-threshold
+neighbors. Exact bits are same-host evidence; included
+geometry captures use the documented tolerance for CPU normalization estimates.
+
+```powershell
+python -B tools/audit_native_additional_pose_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/additional-pose-references.json
+python -B tools/audit_native_additional_rows_0922.py --client $env:WOT_0922_CLIENT --helper server-rust/target/d3dx_probe.exe --output server-rust/target/additional-rows-references.json
+$env:WOT_0922_ADDITIONAL_POSE_CORPUS = (Resolve-Path server-rust/target/additional-pose-references.json).Path
+$env:WOT_0922_ADDITIONAL_ROWS_CORPUS = (Resolve-Path server-rust/target/additional-rows-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test additional_pose_corpus --test additional_rows_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --locked --test additional_pose_corpus --test additional_rows_corpus -- --include-ignored
+```
 
 Synthetic machine regressions check current-ground delivery to planning,
 actual grip scales and lock resistance bounds, terrain/airborne/static

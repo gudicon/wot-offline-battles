@@ -254,6 +254,99 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         joint_limit_deadzone: 0.003,
     };
     let wheel_settings = result.wheel_settings(phase).unwrap();
+    let dynamics_input = wot_offline_server::selected_mode::DynamicsInput {
+        controller: wot_offline_server::drive_control::Controller {
+            requested: 0,
+            turn_time: 0.,
+            planner: wot_offline_server::drive_control::State {
+                gear: 0,
+                throttle: 0.,
+                sides: [wot_offline_server::drive_control::Side {
+                    ratio: 0.,
+                    torque_limit: 0.,
+                    brake: 0.,
+                    brake_flag: false,
+                }; 2],
+                brake_latched: [false; 2],
+                release_timers: [0.; 2],
+            },
+        },
+        motor_caches: wot_offline_server::motor_phase::Caches { soft: 0., hard: 0. },
+        drive: wot_offline_server::selected_drive::Input {
+            requested: 1,
+            core_mode: 0,
+            vehicle_state: 0,
+            idle_only: false,
+            bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
+            ground_factor: 1.,
+            require_both_contacts: true,
+            disabled_torque: [0.; 3],
+        },
+        parent: wot_offline_server::selected_parent::Input {
+            flag_610: false,
+            flag_730: false,
+            idle_predicate: false,
+            yaw_active: false,
+            yaw: 0.,
+            category_factors: [1.; 3],
+        },
+        helper_caches: [0.; 3],
+        anchor_factor: 0.,
+        contact_bits: [false; 2],
+        additional_settings: wot_offline_server::additional_rows::Settings {
+            collision_extend: phase.query_extension,
+            stiffness0: 1.,
+            stiffness1: 1.,
+            damping: 1.,
+            max_pitch: 0.1,
+            max_roll: 0.,
+            restitution: 0.8,
+        },
+        additional_eligibility: wot_offline_server::selected_additional::Eligibility {
+            flag_b8: false,
+            flag_38: false,
+        },
+        additional_caches: [0.; 16],
+    };
+    let composed = result
+        .dynamics(&mode, phase, dynamics_input.clone())
+        .unwrap();
+    assert_eq!(composed.dynamics.motor_index(), 11);
+    assert_eq!(composed.dynamics.parent.additional.helper_index(), 12);
+    assert_eq!(composed.dynamics.drive.motor.motor, result.bodies.motor);
+    assert_eq!(composed.helper_body.frame, result.bodies.core.frame);
+    assert_eq!(
+        composed.helper_body.inverse_mass,
+        result.bodies.core.inverse_mass
+    );
+    assert_eq!(composed.helper_body.linear_velocity, [0.; 3]);
+    assert_eq!(composed.helper_body.angular_velocity, [0.; 3]);
+    assert_eq!(
+        composed.wheels[9].spring.local_mount,
+        wheel_settings[9].spring.local_mount
+    );
+    assert_eq!(
+        composed.dynamics.parent.additional.mounts[9].local_mount,
+        wheel_settings[9].spring.local_mount
+    );
+    let saved = result.bodies.clone();
+    let mut inconsistent = dynamics_input.clone();
+    inconsistent.additional_settings.collision_extend += 1.;
+    assert!(matches!(
+        result.dynamics(&mode, phase, inconsistent),
+        Err(Error::Dynamics(_))
+    ));
+    let mut missing_normal = mode.clone();
+    missing_normal["anchor"]
+        .as_object_mut()
+        .unwrap()
+        .remove("anchorVelFactor");
+    assert!(
+        result
+            .dynamics(&missing_normal, phase, dynamics_input)
+            .is_err()
+    );
+    assert_eq!(result.bodies, saved);
     for (wheel, settings) in wheel_settings.iter().enumerate() {
         assert_eq!(settings.drive_control, wheel % 2);
         assert_eq!(settings.joint_report_group, 20 + wheel);

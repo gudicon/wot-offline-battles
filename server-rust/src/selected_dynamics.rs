@@ -57,6 +57,27 @@ pub struct SelectedDynamics<P> {
     motor_index: usize,
 }
 
+/// Production selected owner with both primary helpers and the final body.
+pub type Concrete =
+    SelectedDynamics<crate::selected_parent::State<crate::selected_additional::State>>;
+
+impl Concrete {
+    /// Join explicit effective settings/state. The final helper may never alias
+    /// the motor: their integration and cache acceptance have different owners.
+    pub fn selected(
+        settings: selected_drive::Settings,
+        input: selected_drive::Input,
+        drive: selected_drive::State,
+        parent: crate::selected_parent::State<crate::selected_additional::State>,
+        motor_index: usize,
+    ) -> Result<Self, machine::Error> {
+        if parent.additional.helper_index() == motor_index {
+            return Err(machine::Error::InvalidLayout);
+        }
+        Self::new(settings, input, drive, parent, motor_index)
+    }
+}
+
 impl<P> SelectedDynamics<P> {
     pub fn new(
         settings: selected_drive::Settings,

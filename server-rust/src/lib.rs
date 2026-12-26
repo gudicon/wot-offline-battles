@@ -1,4 +1,6 @@
 //! Standalone server foundations. No Python runtime or BigWorld dependency.
+pub mod additional_pose;
+pub mod additional_rows;
 pub mod assets;
 pub mod body;
 pub mod chassis;
@@ -23,6 +25,7 @@ pub mod physics;
 pub mod physics_runtime;
 pub mod projectile;
 pub mod room;
+pub mod selected_additional;
 pub mod selected_drive;
 pub mod selected_dynamics;
 pub mod selected_helpers;

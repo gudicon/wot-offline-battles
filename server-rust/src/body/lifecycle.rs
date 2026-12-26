@@ -78,6 +78,28 @@ pub struct RigidBody {
 }
 
 impl RigidBody {
+    /// f91170 -> f6fb90/f6fbf0: copy current core physical state, reseed all
+    /// history poses from its current frame, retain its ring/dt/counter and
+    /// split buffer, clear forces/main, then zero all current/saved velocities.
+    pub fn additional_from_core(core: &Self, zero_vector: [f32; 3]) -> Result<Self, Error> {
+        core.frame.body_input(
+            core.inverse_mass,
+            zero_vector,
+            zero_vector,
+            [0.; 3],
+            [0.; 3],
+        )?;
+        let mut helper = core.clone();
+        helper.buffers.clear_forces_and_main();
+        helper.linear_velocity = zero_vector;
+        helper.angular_velocity = zero_vector;
+        let snapshot = helper.snapshot();
+        if let Some(history) = &mut helper.history {
+            history.entries = std::array::from_fn(|_| snapshot.clone());
+        }
+        Ok(helper)
+    }
+
     /// Explicit caller-supplied body properties. Recording seeds all three
     /// slots with the initial motion state, as the reviewed constructor does.
     pub fn new(
@@ -140,6 +162,43 @@ impl RigidBody {
         if let Some(history) = &mut self.history {
             for snapshot in &mut history.entries {
                 snapshot.angular_velocity = value;
+            }
+        }
+        Ok(())
+    }
+
+    /// f80870 replaces the frame and all saved frame lanes, clearing +0x1c0
+    /// (last dt, NOT normalization count). The additional-body prefix also
+    /// replaces every saved linear/angular lane. Ring position/buffers survive.
+    pub fn reset_motion_with_history(
+        &mut self,
+        basis: Mat3,
+        center: [f32; 3],
+        linear: [f32; 3],
+        angular: [f32; 3],
+    ) -> Result<(), Error> {
+        if !linear
+            .into_iter()
+            .chain(angular)
+            .chain(center)
+            .all(f32::is_finite)
+        {
+            return Err(Error::NonFiniteInput);
+        }
+        let mut frame = self.frame.clone();
+        frame.basis = basis;
+        frame.center = center;
+        frame.world_inverse_inertia()?;
+        self.frame = frame;
+        self.linear_velocity = linear;
+        self.angular_velocity = angular;
+        self.last_dt = None;
+        if let Some(history) = &mut self.history {
+            for snapshot in &mut history.entries {
+                snapshot.basis = basis;
+                snapshot.center = center;
+                snapshot.linear_velocity = linear;
+                snapshot.angular_velocity = angular;
             }
         }
         Ok(())
@@ -218,6 +277,78 @@ mod tests {
             record,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn additional_copy_preserves_core_ring_dt_split_and_reseeds_motion() {
+        let mut core = body(true);
+        core.linear_velocity = [1., 2., 3.];
+        core.angular_velocity = [0.1, 0.2, 0.3];
+        core.advance(0.01).unwrap();
+        core.buffers.force = [1., 2., 3.];
+        core.buffers.main.angular = [2.; 3];
+        core.buffers.split.linear = [4.; 3];
+        let saved = core.clone();
+        let helper = RigidBody::additional_from_core(&core, [0.; 3]).unwrap();
+        assert_eq!(core, saved);
+        assert_eq!(helper.frame, core.frame);
+        assert_eq!(helper.inverse_mass, core.inverse_mass);
+        assert_eq!(helper.last_dt(), core.last_dt());
+        assert_eq!(helper.history().unwrap().next_slot(), 1);
+        assert_eq!(helper.buffers.split, core.buffers.split);
+        assert_eq!(helper.buffers.force, [0.; 3]);
+        assert_eq!(helper.buffers.main, ZERO);
+        assert_eq!(helper.linear_velocity, [0.; 3]);
+        assert_eq!(helper.angular_velocity, [0.; 3]);
+        assert!(
+            helper
+                .history()
+                .unwrap()
+                .entries()
+                .iter()
+                .all(|s| s.basis == core.frame.basis
+                    && s.center == core.frame.center
+                    && s.linear_velocity == [0.; 3]
+                    && s.angular_velocity == [0.; 3])
+        );
+    }
+
+    #[test]
+    fn reset_motion_preserves_ring_counter_tensor_and_buffers_transactionally() {
+        let mut body = body(true);
+        body.advance(0.01).unwrap();
+        body.buffers.force = [1., 2., 3.];
+        body.buffers.split.angular = [4., 5., 6.];
+        let before = body.clone();
+        let mut invalid = body.frame.basis;
+        invalid[0][0] = f32::NAN;
+        assert!(
+            body.reset_motion_with_history(invalid, [2.; 3], [3.; 3], [4.; 3])
+                .is_err()
+        );
+        assert_eq!(body, before);
+        body.reset_motion_with_history(body.frame.basis, [2.; 3], [3.; 3], [4.; 3])
+            .unwrap();
+        assert_eq!(body.last_dt(), None);
+        assert_eq!(body.history().unwrap().next_slot(), 1);
+        assert_eq!(
+            body.frame.normalization_count,
+            before.frame.normalization_count
+        );
+        assert_eq!(
+            body.frame.local_inverse_inertia,
+            before.frame.local_inverse_inertia
+        );
+        assert_eq!(body.buffers, before.buffers);
+        assert!(
+            body.history()
+                .unwrap()
+                .entries()
+                .iter()
+                .all(|s| s.center == [2.; 3]
+                    && s.linear_velocity == [3.; 3]
+                    && s.angular_velocity == [4.; 3])
+        );
     }
 
     #[test]

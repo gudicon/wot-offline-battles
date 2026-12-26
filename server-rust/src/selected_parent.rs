@@ -50,6 +50,11 @@ pub struct Input {
 /// The final owner phase has a separate body and fresh registration/constraints.
 /// Primary preparation may not replace missing additional work with None.
 pub trait Additional: Clone {
+    fn observe(
+        &mut self,
+        wheel: usize,
+        plane: Option<crate::additional_rows::Plane>,
+    ) -> Result<(), machine::Error>;
     fn prepare(
         &mut self,
         bodies: &mut [RigidBody],
@@ -182,6 +187,8 @@ impl<A: Additional> crate::selected_dynamics::Parent for State<A> {
         self.visited_wheels |= 1 << context.wheel;
         self.current_factors[context.wheel] = context.profile_factor;
         self.current_contacts = context.side_contacts;
+        self.additional
+            .observe(context.wheel, context.support_plane)?;
         // machine owns all reviewed wheel contacts, brakes/locks, resistance,
         // shared slope, sliding/axle/spring rows and later transmission links.
         Ok(WheelWork { rows: vec![] })

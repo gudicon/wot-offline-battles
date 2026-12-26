@@ -166,8 +166,58 @@ and callback oracles; all 192 initial limit/admission compositions match exact
 bits. It supplies explicit normal/selected settings and snapshots, without
 allocators, registration, integration or a game process. Synthetic machine
 tests exercise two successful primary frames and rollback after late failure.
-The mandatory `Additional` component still needs concrete native-body production;
-primary ownership alone is not full Dynamics or native Windows acceptance.
+`selected_additional::State` implements the mandatory final-body component;
+`selected_dynamics::Concrete::selected` joins it with the primary owner and
+rejects motor/helper aliasing. It requires effective sway settings, mounts,
+eligibility flags and the runtime zero vector. These inputs have no guessed
+defaults and do not assert complete stock-resource or Windows acceptance.
+`SelectedConstruction::dynamics` joins this concrete owner, the constructed
+motor state and one shared set of selected wheel mounts. Fixed storage places
+motor/helper after the ten wheels. Its initial helper follows `0xf91170`
+through `0xf6fb90/0xf6fbf0`: copy the current core physical state and reseed
+saved poses, preserve core last dt/ring/counter/split, clear forces/main and
+replace every current/saved velocity with the explicit global vector. It does
+not create an independent guessed mass/tensor or borrow a new helper pose.
+The original copy/reset composition matches all 192 same-host captures; a
+separate lifecycle regression covers a nonzero ring/dt and copied split state.
+
+The final owner follows `0xf58462..0xf584c0`: either entity `+0xb8` or `+0x38`
+skips work; eligible helpers prepare fresh rows after the last primary step.
+`additional_pose` matches `0xf8e085..0xf8e34e`, including negative zero in the
+near-zero angle branch, FPATAN, rotation about old helper up, current core
+center and angular projection using the NEW rotated up row. Setter `0xf80870`
+replaces all saved motion lanes and clears last dt `+0x1c0`, while preserving
+the ring position, buffers, local tensor and normalization count `+0x1d8`.
+The original pose/history oracle matches all 192 same-host captures.
+
+`additional_rows` follows `0xf8e5f0`, `0xf8ebd0` and the three translation
+locks in `0xf8e34e..0xf8e5c8`: yaw lock, optional pitch/roll bounds, ten spring
+rows, then translation. The angular descriptors use the one-body bounded
+bucket even with storage flag 2 (`0xf7240c..0xf7241e`); surface selection tests
+correction kind at descriptor `+0x44`, not storage `+0x5c`. Mount transform
+`0x11c3bdc` imports D3DXVec3Transform, matching the existing affine kernel.
+Spring planes retain raw provider point/normal before contact admission and
+normal policy; proximity-only hits are valid planes. No hit uses `0xf803a0`
+with current wheel center, core up and radius plus effective collision extend.
+The scalar audit executes original angular descriptors and spring tails,
+including normal adjustment, fallback plane, stiffness branches and correction
+terms, while excluding allocation, mode copies and registration. All 512
+cases, including strict angle-threshold neighbors, match exact bits on the capture host. Included captures use a geometry
+tolerance because RSQRTSS estimates may differ by CPU.
+
+Effective sway fields are native Vehicle mode `+0xb8..+0xd0`. Constructor
+`0xf9079c..0xf907de` supplies initial values; `0xf8fd60` reads base settings,
+shape (`+0x94..+0xb0`) and siegeModeAvailable (`+0xb4`). The implementation
+requires explicit effective fields rather than treating Python projection
+keys as consumed values or constructor state as proven runtime state.
+Acceptance `0xf8b7e0` publishes six base and ten wheel caches, clears absent
+pitch/roll identities, integrates only the helper and clears its forces/main.
+Primary force reset now excludes this body, including skipped final phases.
+Composed tests cover two frames, skipped first pass, both eligibility guards,
+cache clearing, duplicate lifecycle calls and whole-frame rollback after a
+last-wheel additional failure. This completes the concrete selected Dynamics
+phase owner with explicit inputs; resource export, full world/vehicle assembly,
+LAN integration and native Windows handling remain separate requirements.
 
 Publication-order corrections: `0xf89792` calls wheel reset `0xf80760` before
 acquisition. Reset clears `+0x38c/+0x390` and restores `+0x3b0=1`; the earlier

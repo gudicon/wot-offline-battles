@@ -190,6 +190,7 @@ pub struct WheelContext<'a> {
     pub wheel: usize,
     pub bodies: &'a mut [RigidBody],
     pub contact: Option<NativeContact>,
+    pub support_plane: Option<crate::additional_rows::Plane>,
     /// Index at which the returned native wheel joint/drive rows will begin.
     pub first_constraint: usize,
     pub settings: PassSettings,
@@ -261,7 +262,22 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
         let OwnerPhase::Primary { substep } = phase else {
             return self.dynamics.additional(bodies, settings);
         };
-        for (body, &force) in bodies.iter_mut().zip(&self.config.gravity_forces) {
+        for (index, (body, &force)) in bodies
+            .iter_mut()
+            .zip(&self.config.gravity_forces)
+            .enumerate()
+        {
+            // The final helper is not a primary Vehicle/Object. Its buffers
+            // survive until f8b7e0 acceptance, including when eligibility skips
+            // that phase. Do not apply primary gravity or force reset to it.
+            if index > WHEEL_COUNT
+                && matches!(
+                    self.config.auxiliary_roles.get(index - WHEEL_COUNT - 1),
+                    Some(BodyRole::AdditionalHelper | BodyRole::Unchanged)
+                )
+            {
+                continue;
+            }
             body.buffers.clear_forces_and_main();
             body.buffers.force = force;
         }
@@ -370,6 +386,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             let body_index = wheel + 1;
             let wheel_settings = self.config.wheels[wheel];
             let mut native_contact = None;
+            let support_plane = scene_contact.as_ref().map(|c| c.support_plane);
             let mut slope_parameters = None;
             let track = &mut chassis.tracks[wheel];
             // f89792 -> f807cf/f807d9 clears both published factors before
@@ -469,6 +486,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 wheel,
                 bodies,
                 contact: native_contact,
+                support_plane,
                 first_constraint: constraints.len(),
                 settings,
                 ground,
@@ -1911,6 +1929,13 @@ mod tests {
         reject: bool,
     }
     impl crate::selected_parent::Additional for PrimaryOnlyTail {
+        fn observe(
+            &mut self,
+            _: usize,
+            _: Option<crate::additional_rows::Plane>,
+        ) -> Result<(), Error> {
+            Ok(())
+        }
         fn prepare(
             &mut self,
             _: &mut [RigidBody],
@@ -2059,6 +2084,169 @@ mod tests {
                             },
                         )
                         .unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn concrete_dynamics_runs_fresh_additional_rows_and_rolls_back_late_failure() {
+        use crate::{
+            selected_additional, selected_drive, selected_dynamics::Concrete, selected_parent,
+        };
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let modes: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/vehicle-modes-golden.json"))
+                .unwrap();
+        for first in [0, 4] {
+            let mut accepted_primary = None;
+            for scenario in 0..4 {
+                let (mut state, mut config) = fixture();
+                for body in &mut state.bodies {
+                    body.frame.center[1] = 0.9;
+                }
+                for (i, wheel) in config.wheels.iter_mut().enumerate() {
+                    wheel.spring.local_mount[1] = -0.3;
+                    wheel.drive_control = i % 2;
+                }
+                config.gravity_forces[11] = [0.; 3];
+                let mut helper = state.bodies[0].clone();
+                helper.linear_velocity = [3., 4., 5.];
+                helper.buffers.force = [1., 2., 3.];
+                state.bodies.push(helper);
+                config.gravity_forces.push([0.; 3]);
+                config.auxiliary_roles.push(BodyRole::AdditionalHelper);
+                let drive_settings =
+                    selected_drive::Settings::read(&modes["modes"][0]["result"]).unwrap();
+                let keyboard = KeyboardProbe::new(1);
+                let mut motor = keyboard.motor;
+                motor
+                    .motor
+                    .apply_mode(&drive_settings.engine.motor_mode(), &mut state.bodies[11])
+                    .unwrap();
+                let mut helper_settings = crate::selected_helpers::tests::settings();
+                helper_settings.full_mass = 11.;
+                let mut additional = selected_additional::State::new(
+                    12,
+                    crate::additional_rows::Settings {
+                        collision_extend: 0.2,
+                        stiffness0: 1.,
+                        stiffness1: 1.,
+                        damping: 1.,
+                        max_pitch: 0.1,
+                        max_roll: 0.,
+                        restitution: 0.8,
+                    },
+                    config.wheels.map(|w| w.spring),
+                    selected_additional::Eligibility {
+                        flag_b8: scenario == 1,
+                        flag_38: scenario == 2,
+                    },
+                    [0.; 3],
+                    [0.5; 16],
+                )
+                .unwrap();
+                if scenario == 3 {
+                    additional.mounts[9].damping = f32::NAN;
+                }
+                let parent = selected_parent::State::new(
+                    selected_parent::Settings {
+                        helpers: helper_settings,
+                        core_mass: 1.,
+                        wheel_mass: 1.,
+                    },
+                    selected_parent::Input {
+                        flag_610: false,
+                        flag_730: false,
+                        idle_predicate: false,
+                        yaw_active: false,
+                        yaw: 0.,
+                        category_factors: [1.; 3],
+                    },
+                    crate::selected_helpers::State::new([0.; 3], 0.),
+                    [false; 2],
+                    additional,
+                );
+                let mut dynamics = Concrete::selected(
+                    drive_settings,
+                    selected_drive::Input {
+                        requested: 1,
+                        core_mode: 0,
+                        vehicle_state: 0,
+                        idle_only: false,
+                        bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
+                        ground_factor: 1.,
+                        require_both_contacts: true,
+                        disabled_torque: [0.; 3],
+                    },
+                    selected_drive::State {
+                        controller: keyboard.controller,
+                        motor,
+                    },
+                    parent,
+                    11,
+                )
+                .unwrap();
+                let saved = state.bodies.clone();
+                let saved_motor = dynamics.drive.motor.clone();
+                let saved_helpers = dynamics.parent.helpers.clone();
+                let saved_frames = state.accepted_frames;
+                let mut materials = TestMaterials {
+                    reject: None,
+                    fixed_profile: true,
+                };
+                let timing = OwnerTimeSteps::from_owner(0.01, 2, first, 20).unwrap();
+                let budgets = Budgets {
+                    phases: 3,
+                    channel_updates: 100000,
+                };
+                let result = state.advance(
+                    &scene,
+                    &config,
+                    &mut dynamics,
+                    &mut materials,
+                    timing,
+                    budgets,
+                );
+                if scenario == 3 {
+                    assert!(result.is_err());
+                    assert_eq!(state.bodies, saved);
+                    assert_eq!(dynamics.drive.motor, saved_motor);
+                    assert_eq!(dynamics.parent.helpers, saved_helpers);
+                    assert_eq!(dynamics.parent.additional.caches, [0.5; 16]);
+                    assert_eq!(state.accepted_frames, saved_frames);
+                    continue;
+                }
+                let report = result.unwrap();
+                assert_eq!(report.primary.len(), 2);
+                if scenario == 0 {
+                    let additional = report.additional.unwrap();
+                    assert!((14..=16).contains(&additional.rows.len()));
+                    assert_eq!(additional.solver.first_boundary, None);
+                    assert_eq!(
+                        state.bodies[12].last_dt(),
+                        Some(timing.additional_body_dt())
+                    );
+                    assert_eq!(state.bodies[12].buffers.force, [0.; 3]);
+                    assert_ne!(dynamics.parent.additional.caches, [0.5; 16]);
+                    accepted_primary = Some(state.bodies[..12].to_vec());
+                    state
+                        .advance(
+                            &scene,
+                            &config,
+                            &mut dynamics,
+                            &mut materials,
+                            timing,
+                            budgets,
+                        )
+                        .unwrap();
+                    assert_eq!(state.accepted_frames, saved_frames + 2);
+                } else {
+                    assert!(report.additional.is_none());
+                    assert_eq!(state.bodies[12], saved[12]);
+                    // Helper solving must never re-integrate primary bodies.
+                    assert_eq!(state.bodies[..12], accepted_primary.as_ref().unwrap()[..]);
+                    assert_eq!(dynamics.parent.additional.caches, [0.5; 16]);
                 }
             }
         }

@@ -302,6 +302,9 @@ pub struct NativeContact {
 pub struct SceneContact {
     pub hit: CollisionHit,
     pub contact: Option<NativeContact>,
+    /// Native +3f8/+408/+414: retained even for proximity-only hits, before
+    /// physical-normal policy and nominal-distance admission.
+    pub support_plane: crate::additional_rows::Plane,
 }
 
 /// Adapt the standalone scene's point ray to the native ray's scalar-distance
@@ -337,6 +340,10 @@ pub fn cast_scene(
             };
             Ok(Some(SceneContact {
                 hit,
+                support_plane: crate::additional_rows::Plane {
+                    point: std::array::from_fn(|i| ray.start[i] + ray.direction[i] * raw.distance),
+                    normal: raw.normal,
+                },
                 contact: ray
                     .resolve(raw, policy)
                     .map_err(|_| "invalid_contact_result")?,
@@ -389,6 +396,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(report.contact.is_none());
+        assert_eq!(report.support_plane.point, [10., 0., 10.]);
+        assert_eq!(report.support_plane.normal, [0., 1., 0.]);
         let contact = ray(0.5)
             .resolve_final(QueryHit {
                 distance: 1.,
