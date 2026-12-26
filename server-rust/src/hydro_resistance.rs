@@ -10,7 +10,7 @@ use crate::{
 
 /// Current native hydroResistanceFactor / hydroResistanceRotFactor properties.
 /// Angular admission uses angular, but its bound also consumes linear.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Parameters {
     pub linear: f32,
     pub angular: f32,

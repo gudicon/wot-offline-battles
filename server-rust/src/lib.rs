@@ -43,6 +43,7 @@ pub mod solver;
 pub mod spring;
 pub mod support;
 pub mod suspension;
+pub mod tank;
 pub mod track;
 pub mod transmission;
 pub mod transport;

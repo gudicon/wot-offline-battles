@@ -4,7 +4,7 @@ use serde_json::Value;
 use wot_offline_server::{
     core_mass::CoreMass, drive_control, engine_settings::EngineSettings, solver::Error,
 };
-#[path = "support/selected_scenario.rs"]
+#[path = "../examples/support/selected_scenario.rs"]
 mod selected_scenario;
 
 #[derive(Deserialize)]

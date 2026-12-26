@@ -738,6 +738,26 @@ existing audited `OwnerTimeSteps`; no new timestep or iteration policy is
 invented. Complete effective stock/creation inputs, dynamic vehicle contacts,
 room/client integration and Windows handling remain outside this composition.
 
+The separate protocol-6 `tank` owner now joins an explicit development profile
+to the room. `take_tank` admits only the host, input checks owner/generation/
+sequence, and release/disconnection removes the actor. Each profile supplies
+physical step and work budgets; the session retains elapsed-time debt and
+held keyboard state. Snapshots publish physical time and the last applied
+sequence; tank-local frame failure does not stop room time or other peers.
+TCP tests exercise movement, retries, stale input/generation, spectators and
+host transfer. A Python 2.7 process also drove the exact selected MS-1 profile
+against exported 38_mannerheim_line and received main-thread callbacks.
+
+The new client `AvatarInput` targets exact `PlayerAvatar.moveVehicle(self,
+flags,isKeyDown)` in `scripts/client/Avatar.pyc`. Original bytecode offsets
+314..329 call `filter.notifyInputKeysDown`; 378..390 then send
+`base.vehicle_moveWith(flags)`. The scoped Rust hook bypasses both for its
+controlled Avatar and forwards other Avatars to their original implementation.
+The low four WASD flags are 1/2/4/8. This code is not wired into bootstrap or
+the installed launcher. The binding adapter still requires explicit model
+origin and complete native creation/readiness/destruction/camera ownership;
+neither callback tests nor the TCP trial establish native rendering acceptance.
+
 Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
 creation/runtime setting. `roller_friction` now derives it each primary substep
 before initial tangent bounds and callback registration. `f83830` sums active

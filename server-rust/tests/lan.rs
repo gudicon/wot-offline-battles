@@ -16,6 +16,41 @@ struct Server {
 }
 
 impl Server {
+    fn start_tank() -> Self {
+        let mut definition = wot_offline_server::tank::Definition::read(
+            include_bytes!("fixtures/controlled-ms1-profile.json").as_slice(),
+        )
+        .unwrap();
+        definition.map_identity.map = "06_ensk".into();
+        for motion in [
+            &mut definition.initial.construction.core_motion,
+            &mut definition.initial.construction.motor_motion,
+        ] {
+            motion.center = [10., 0.65, 10.];
+        }
+        let template = definition.build().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = stop.clone();
+        let room = wot_offline_server::room::Room::new(
+            tagged_world(),
+            Some(environment("06_ensk")),
+            None,
+            None,
+            None,
+        )
+        .unwrap()
+        .with_tank(template)
+        .unwrap();
+        let thread =
+            thread::spawn(move || transport::serve_room(listener, room, stopping).unwrap());
+        Self {
+            address,
+            stop,
+            thread: Some(thread),
+        }
+    }
     fn start() -> Self {
         Self::start_with(None)
     }
@@ -68,6 +103,89 @@ impl Server {
             thread: Some(thread),
         }
     }
+}
+
+#[test]
+fn tank_inputs_drive_rust_snapshots_and_fence_owner_generation_and_retries() {
+    let server = Server::start_tank();
+    let (mut host, welcome) = Client::connect(&server, "Driver");
+    let (mut guest, _) = Client::connect(&server, "Spectator");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("tank_control_v1"))
+    );
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let taken = host.until(|v| v["type"] == "reply" && v["request_id"] == 1);
+    assert_eq!(taken["ok"], true);
+    let generation = taken["generation"].as_u64().unwrap();
+    guest.send(
+        json!({"type":"tank_input","request_id":1,"generation":generation,
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 1)["code"],
+        "tank_not_owned"
+    );
+    host.send(
+        json!({"type":"tank_input","request_id":2,"generation":generation,
+        "sequence":1,"signals":0,"engine_enabled":true}),
+    );
+    let settled = host.until(|v| {
+        v["type"] == "snapshot"
+            && v["vehicle"]["input_sequence"] == 1
+            && v["vehicle"]["physics_time_us"]
+                .as_u64()
+                .is_some_and(|t| t >= 1_000_000)
+    });
+    let position = settled["vehicle"]["center"][2].as_f64().unwrap();
+    let input = json!({"type":"tank_input","request_id":3,"generation":generation,
+        "sequence":2,"signals":1,"engine_enabled":true});
+    host.send(input.clone());
+    let ack = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    host.send(input);
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 3),
+        ack
+    );
+    let moved = guest.until(|v| {
+        v["type"] == "snapshot"
+            && v["vehicle"]["input_sequence"] == 2
+            && v["vehicle"]["center"][2]
+                .as_f64()
+                .is_some_and(|z| z > position + 0.1)
+    });
+    assert_eq!(moved["vehicle"]["owner_id"], welcome["player_id"]);
+    host.send(
+        json!({"type":"tank_input","request_id":4,"generation":generation,
+        "sequence":1,"signals":2,"engine_enabled":true}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 4)["code"],
+        "stale_tank_input"
+    );
+    host.send(json!({"type":"release_tank","request_id":5,"generation":generation}));
+    guest.until(|v| v["type"] == "tank_removed" && v["generation"] == generation);
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 5);
+    host.send(json!({"type":"take_tank","request_id":6}));
+    let new = host.until(|v| v["type"] == "reply" && v["request_id"] == 6);
+    assert!(new["generation"].as_u64().unwrap() > generation);
+    host.send(
+        json!({"type":"tank_input","request_id":7,"generation":generation,
+        "sequence":3,"signals":1,"engine_enabled":true}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 7)["code"],
+        "stale_tank_generation"
+    );
+    drop(host);
+    guest.until(|v| v["type"] == "tank_removed" && v["generation"] == new["generation"]);
+    guest.send(json!({"type":"take_tank","request_id":2}));
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 2)["ok"],
+        true
+    );
 }
 
 fn tagged_world() -> World {

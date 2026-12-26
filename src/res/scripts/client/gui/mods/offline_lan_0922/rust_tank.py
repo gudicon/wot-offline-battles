@@ -1,0 +1,250 @@
+"""Main-thread protocol-6 tank control and authoritative presentation.
+
+No BigWorld imports, local vehicle solver, prediction or worker process. The
+caller supplies the registered presentation entity and its reviewed origin.
+"""
+from __future__ import print_function
+import math
+
+try:
+    integer_types = (int, long)
+except NameError:
+    integer_types = (int,)
+
+
+def _integer(value, minimum=0):
+    return (not isinstance(value, bool) and isinstance(value, integer_types)
+            and minimum <= value <= 0xffffffffffffffff)
+
+
+def _vector(value):
+    return (isinstance(value, (tuple, list)) and len(value) == 3 and
+            all(not isinstance(v, bool) and isinstance(v, integer_types + (float,))
+                and not math.isnan(v) and not math.isinf(v) for v in value))
+
+
+def checked_vehicle(value, map_identity):
+    if (not isinstance(value, dict) or not _integer(value.get('id'), 1) or value.get('id') != 1 or
+            not _integer(value.get('generation'), 1) or
+            not _integer(value.get('owner_id'), 1) or
+            not _integer(value.get('physics_time_us')) or
+            not _integer(value.get('input_sequence')) or
+            value.get('map_identity') != map_identity or
+            not isinstance(value.get('engine_enabled'), bool) or
+            value.get('status') not in ('active', 'faulted') or
+            not isinstance(value.get('selection'), dict) or
+            not _vector(value.get('center')) or
+            not _vector(value.get('linear_velocity')) or
+            not _vector(value.get('angular_velocity'))):
+        raise ValueError('invalid authoritative tank snapshot')
+    basis = value.get('basis')
+    if not (isinstance(basis, list) and len(basis) == 3 and
+            all(_vector(row) for row in basis)):
+        raise ValueError('invalid authoritative tank basis')
+    return value
+
+
+class TankSession(object):
+    """Poll once per rendered frame; callbacks run only on that thread.
+
+    Keyboard changes supersede unsent keyboard state. Reliable take/release
+    commands retain the connection's ordering. Held input stays held on Rust.
+    """
+    def __init__(self, connection, map_identity, presentation):
+        self.connection = connection
+        self.map_identity = dict(map_identity)
+        self.presentation = presentation
+        self.vehicle = None
+        self._generation = 0
+        self._sequence = 0
+        self._desired = (0, None)
+        self._sent = None
+        self._time_us = -1
+        self._take_request = None
+        self._release_request = None
+        self.closed = False
+        self.errors = []
+
+    @property
+    def owned(self):
+        welcome = self.connection.welcome
+        return (self.vehicle is not None and welcome is not None and
+                self.vehicle['owner_id'] == welcome['player_id'])
+
+    def _ready(self):
+        welcome = self.connection.welcome
+        if (welcome is None or 'tank_control_v1' not in welcome.get('capabilities', ())
+                or welcome.get('map_identity') != self.map_identity):
+            raise ValueError('matching standalone tank capability is not ready')
+
+    def take(self):
+        self._ready()
+        if self._take_request is None and self.vehicle is None:
+            self._take_request = self.connection.request('take_tank')
+        return self._take_request
+
+    def set_controls(self, signals, engine_enabled=None):
+        if (not _integer(signals) or signals & ~0xf or
+                (engine_enabled is not None and not isinstance(engine_enabled, bool))):
+            raise ValueError('invalid standalone tank input')
+        self._desired = (signals, engine_enabled)
+
+    def focus_lost(self):
+        self.set_controls(0, self._desired[1])
+
+    def release(self):
+        if self.owned and self._release_request is None:
+            self._release_request = self.connection.request(
+                'release_tank', generation=self._generation)
+        return self._release_request
+
+    def poll(self, now):
+        if self.closed:
+            return []
+        try:
+            messages = self.connection.poll()
+            for message in messages:
+                kind = message['type']
+                if kind == 'tank_spawn':
+                    vehicle = checked_vehicle(message.get('vehicle'), self.map_identity)
+                    if vehicle['generation'] <= self._generation:
+                        continue
+                    self.presentation.remove()
+                    self._generation = vehicle['generation']
+                    self._sequence = 0
+                    self._time_us = vehicle['physics_time_us']
+                    self._sent = None
+                    self._take_request = None
+                    self.vehicle = vehicle
+                    self.presentation.spawn(vehicle)
+                    self.presentation.update(vehicle, 0.0, now)
+                elif kind == 'snapshot' and message.get('vehicle') is not None:
+                    vehicle = checked_vehicle(message['vehicle'], self.map_identity)
+                    if (self.vehicle is None or vehicle['generation'] != self._generation
+                            or vehicle['physics_time_us'] <= self._time_us):
+                        continue
+                    if (vehicle['owner_id'] != self.vehicle['owner_id'] or
+                            vehicle['selection'] != self.vehicle['selection']):
+                        raise ValueError('tank identity changed inside a generation')
+                    interval = (vehicle['physics_time_us'] - self._time_us) / 1000000.0
+                    self.presentation.update(vehicle, interval, now)
+                    self.vehicle = vehicle
+                    self._time_us = vehicle['physics_time_us']
+                elif kind == 'tank_removed' and message.get('generation') == self._generation:
+                    self.presentation.remove()
+                    self.vehicle = None
+                    self._release_request = None
+                    self._desired = (0, None)
+                elif kind == 'reply' and message.get('ok') is False:
+                    if message.get('request_id') == self._take_request:
+                        self._take_request = None
+                    if message.get('request_id') == self._release_request:
+                        self._release_request = None
+                    self.errors.append(message)
+                    self.errors = self.errors[-32:]
+                elif kind == 'tank_fault' and message.get('generation') == self._generation:
+                    self.errors.append(message)
+                    self.errors = self.errors[-32:]
+            if self.connection.closed:
+                self.close()
+            elif self.owned and self._release_request is None and self.vehicle['status'] == 'active':
+                signals, engine = self._desired
+                if engine is None:
+                    engine = self.vehicle['engine_enabled']
+                state = (signals, engine)
+                if state != self._sent:
+                    self._sequence += 1
+                    self.connection.request('tank_input', generation=self._generation,
+                                            sequence=self._sequence, signals=signals,
+                                            engine_enabled=engine)
+                    self._sent = state
+            return messages
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        if not self.closed:
+            self.closed = True
+            self.vehicle = None
+            try:
+                self.presentation.remove()
+            finally:
+                self.connection.close()
+
+
+class AvatarInput(object):
+    """Scoped #1513 PlayerAvatar.moveVehicle(flags, isKeyDown) replacement.
+
+    The controlled Avatar sends keyboard state directly to Rust. Its old native
+    filter and protocol-5 mailbox are never called. Other Avatars keep their
+    original method. Installation requires an already admitted presentation.
+    """
+    def __init__(self, avatar, session):
+        if not session.owned:
+            raise ValueError('Rust tank must be admitted before binding input')
+        self.avatar = avatar
+        self.session = session
+        self.avatar_type = type(avatar)
+        self.original = self.avatar_type.moveVehicle
+        original = self.original
+
+        def move(instance, flags, is_key_down):
+            if instance is not avatar:
+                return original(instance, flags, is_key_down)
+            if getattr(instance, '_PlayerAvatar__isOnArena', False) and session.owned:
+                # The v1 development controls are precisely WASD (bits 0..3).
+                session.set_controls(int(flags) & 0xf)
+            else:
+                session.focus_lost()
+            return None
+        self.wrapper = move
+        self.avatar_type.moveVehicle = move
+        self.closed = False
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.session.focus_lost()
+        current = self.avatar_type.__dict__.get('moveVehicle')
+        if current is self.wrapper:
+            self.avatar_type.moveVehicle = self.original
+
+
+class BindingPresentation(object):
+    """Use the existing authoritative remote-vehicle presentation boundary.
+
+    model_origin_from_core is explicit descriptor/native geometry in the core
+    frame. It is not guessed from hull height or fitted to the terrain.
+    """
+    def __init__(self, binding, entity_id, selection, model_origin_from_core):
+        if not _vector(model_origin_from_core):
+            raise ValueError('explicit model origin is required')
+        self.binding = binding
+        self.entity_id = entity_id
+        self.selection = dict(selection)
+        self.origin = tuple(model_origin_from_core)
+        self.active = False
+
+    def spawn(self, vehicle):
+        if vehicle['selection'] != self.selection:
+            raise ValueError('presentation selection differs from Rust tank')
+        self.active = True
+
+    def update(self, vehicle, interval, now):
+        if not self.active:
+            return
+        basis = vehicle['basis']
+        forward = basis[2]
+        rotation = (math.atan2(basis[0][1], basis[1][1]),
+                    math.atan2(-forward[1], math.hypot(forward[0], forward[2])),
+                    math.atan2(forward[0], forward[2]))
+        position = tuple(vehicle['center'][axis] + sum(
+            self.origin[row] * basis[row][axis] for row in range(3))
+                         for axis in range(3))
+        self.binding.set_vehicle_pose(self.entity_id, position, rotation,
+                                      relax_time=interval, now=now)
+
+    def remove(self):
+        self.active = False

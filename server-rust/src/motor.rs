@@ -74,7 +74,7 @@ pub struct SpeedLimit {
     pub cached_impulse: f32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct MotorState {
     pub enabled: bool,
     /// Motor +0x30c: planner output, not inferred from a keyboard bit here.

@@ -241,8 +241,13 @@ pub fn serve(
     vehicle_geometry: Option<crate::vehicle_geometry::GeometryCatalogue>,
     stop: Arc<AtomicBool>,
 ) -> io::Result<()> {
-    let mut room = Room::new(world, environment, vehicles, physics, vehicle_geometry)
+    let room = Room::new(world, environment, vehicles, physics, vehicle_geometry)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    serve_room(listener, room, stop)
+}
+
+/// Serve a fully assembled room, including an optional explicit tank profile.
+pub fn serve_room(listener: TcpListener, mut room: Room, stop: Arc<AtomicBool>) -> io::Result<()> {
     listener.set_nonblocking(true)?;
     let (sender, receiver) = mpsc::sync_channel(1024);
     let mut connections: Vec<Connection> = Vec::new();

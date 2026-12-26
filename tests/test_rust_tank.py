@@ -1,0 +1,166 @@
+"""Main-thread input ownership and server-only pose presentation contracts."""
+import importlib.util
+import math
+from pathlib import Path
+import unittest
+
+PATH = Path(__file__).resolve().parents[1] / 'src/res/scripts/client/gui/mods/offline_lan_0922/rust_tank.py'
+SPEC = importlib.util.spec_from_file_location('rust_tank_under_test', PATH)
+tank = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(tank)
+MAP = dict(client_build='wot-0.9.22.0.1-cn-1513', map='38_mannerheim_line')
+
+
+def vehicle(generation=1, time_us=0, owner=7, **changes):
+    result = dict(id=1, generation=generation, physics_time_us=time_us,
+                  input_sequence=0, owner_id=owner, map_identity=MAP,
+                  engine_enabled=True, status='active', selection={'vehicle': 'ussr:R11_MS-1'},
+                  center=[0., 2., 0.], basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                  linear_velocity=[0., 0., 0.], angular_velocity=[0., 0., 0.])
+    result.update(changes)
+    return result
+
+
+class Connection:
+    welcome = dict(player_id=7, capabilities=['tank_control_v1'], map_identity=MAP)
+    closed = False
+
+    def __init__(self):
+        self.messages = []
+        self.requests = []
+
+    def request(self, kind, **fields):
+        self.requests.append(dict(type=kind, **fields))
+        return len(self.requests)
+
+    def poll(self):
+        messages, self.messages = self.messages, []
+        return messages
+
+    def close(self):
+        self.closed = True
+
+
+class Presentation:
+    def __init__(self):
+        self.updates = []
+        self.removed = 0
+
+    def spawn(self, value):
+        self.spawned = value
+
+    def update(self, value, interval, now):
+        self.updates.append((value, interval, now))
+
+    def remove(self):
+        self.removed += 1
+
+
+class TankTests(unittest.TestCase):
+    def setUp(self):
+        self.connection = Connection()
+        self.presentation = Presentation()
+        self.session = tank.TankSession(self.connection, MAP, self.presentation)
+
+    def spawn(self, **changes):
+        self.connection.messages.append(dict(type='tank_spawn', vehicle=vehicle(**changes)))
+        self.session.poll(10.)
+
+    def test_latest_keyboard_state_is_sent_once_and_focus_loss_sends_neutral(self):
+        self.session.take()
+        self.session.set_controls(1)
+        self.session.set_controls(5)
+        self.spawn()
+        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        self.assertEqual(self.connection.requests[-1]['sequence'], 1)
+        count = len(self.connection.requests)
+        for _ in range(5):
+            self.session.poll(11.)
+        self.assertEqual(len(self.connection.requests), count)
+        self.session.focus_lost()
+        self.session.poll(12.)
+        self.assertEqual(self.connection.requests[-1]['signals'], 0)
+        self.assertEqual(self.connection.requests[-1]['sequence'], 2)
+
+    def test_late_snapshots_and_old_generations_never_rewind_or_recreate_a_vehicle(self):
+        self.spawn()
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(time_us=100000)),
+                                    dict(type='snapshot', vehicle=vehicle(time_us=50000))]
+        self.session.poll(10.1)
+        self.assertEqual(self.presentation.updates[-1][1], 0.1)
+        self.assertEqual(len(self.presentation.updates), 2)
+        self.connection.messages = [dict(type='tank_removed', generation=1),
+                                    dict(type='tank_spawn', vehicle=vehicle()),
+                                    dict(type='snapshot', vehicle=vehicle(time_us=200000))]
+        self.session.poll(10.2)
+        self.assertIsNone(self.session.vehicle)
+        self.spawn(generation=2)
+        self.assertEqual(self.session.vehicle['generation'], 2)
+        self.assertEqual(self.connection.requests[-1]['sequence'], 1)
+
+    def test_spectator_never_sends_input_and_closed_connection_releases_presentation(self):
+        self.spawn(owner=8)
+        self.session.set_controls(1)
+        self.session.poll(11.)
+        self.assertEqual(self.connection.requests, [])
+        self.connection.closed = True
+        self.session.poll(12.)
+        self.assertTrue(self.session.closed)
+        self.assertIsNone(self.session.vehicle)
+
+    def test_non_finite_or_changed_identity_snapshot_is_rejected_before_presentation(self):
+        for changes in [dict(center=[float('inf'), 0., 0.]), dict(basis=[]), dict(owner=9)]:
+            self.setUp()
+            self.spawn()
+            self.connection.messages = [dict(type='snapshot', vehicle=vehicle(time_us=1, **changes))]
+            with self.assertRaises(ValueError):
+                self.session.poll(11.)
+            self.assertTrue(self.connection.closed)
+            self.assertEqual(len(self.presentation.updates), 1)
+
+    def test_avatar_input_bypasses_native_filter_and_mailbox_only_for_its_owner(self):
+        calls = []
+
+        class Avatar:
+            _PlayerAvatar__isOnArena = True
+
+            def moveVehicle(self, flags, down):
+                calls.append((self, flags, down))
+
+        self.spawn()
+        avatar, other = Avatar(), Avatar()
+        original = Avatar.moveVehicle
+        hook = tank.AvatarInput(avatar, self.session)
+        avatar.moveVehicle(5, True)
+        other.moveVehicle(2, True)
+        self.session.poll(11.)
+        self.assertEqual(calls, [(other, 2, True)])
+        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        hook.close()
+        hook.close()
+        self.assertIs(Avatar.moveVehicle, original)
+        self.session.poll(12.)
+        self.assertEqual(self.connection.requests[-1]['signals'], 0)
+
+    def test_binding_presentation_uses_server_basis_and_explicit_model_origin(self):
+        calls = []
+
+        class Binding:
+            def set_vehicle_pose(self, *args, **kwargs):
+                calls.append((args, kwargs))
+
+        presenter = tank.BindingPresentation(Binding(), 42, {'vehicle': 'ussr:R11_MS-1'}, [0., -1., 0.])
+        snapshot = vehicle(basis=[[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
+        presenter.spawn(snapshot)
+        presenter.update(snapshot, 0.05, 3.)
+        args, kwargs = calls[-1]
+        self.assertEqual(args[:2], (42, (0., 1., 0.)))
+        self.assertAlmostEqual(args[2][2], math.pi / 2.)
+        self.assertEqual(kwargs, dict(relax_time=0.05, now=3.))
+        presenter.remove()
+        presenter.update(snapshot, 0.05, 4.)
+        self.assertEqual(len(calls), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

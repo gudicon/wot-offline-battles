@@ -1241,6 +1241,23 @@ launcher. A local CPython 2.7.18 process has exchanged a welcome and selected
 vehicle query with the Rust executable; that does not prove BigWorld
 presentation or gameplay.
 
+An optional `--tank-profile <JSON>` now connects one explicit selected machine
+to that room. The welcome advertises `tank_control_v1` only when the matching
+profile and map are loaded. `take_tank`, `tank_input` and `release_tank` enforce
+host/owner, generation and monotonic input identity; held input survives polls.
+Snapshots include the accepted basis/center, velocities, physical time and
+applied input sequence. Physical steps retain accumulated time, and a failed
+frame emits a tank-local fault. Profiles are labelled controlled development
+scenarios; `cargo run --example selected_ms1_profile -- <export directory>
+<observed globals JSON> <new profile JSON>` prepares the MS-1 resource bundle.
+
+`rust_tank.TankSession` polls and presents on the client thread. Its scoped
+Avatar input hook bypasses the old native filter/mailbox for that actor.
+Python 2.7 has driven the selected tank through the actual TCP server on the
+exported map and received presentation callbacks. Native model lifecycle,
+model-origin production, camera, bootstrap and launcher selection are still
+unfinished; no installed game files were changed for this checkpoint.
+
 The scene uses explicit synthetic loads and a supplied centered surface
 constraint. It proves composition across successive steps, including falling
 after contact removal; it does not prove terrain contact acquisition, tank

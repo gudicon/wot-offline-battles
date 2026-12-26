@@ -30,7 +30,7 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Input {
     pub requested: u32,
     pub core_mode: u32,

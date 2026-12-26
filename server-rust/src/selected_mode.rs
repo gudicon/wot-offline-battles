@@ -35,7 +35,7 @@ pub enum Error {
 
 /// Explicit creation state, independent of selected mass/inertia. These are
 /// caller inputs, not an inference about the native vehicle constructor.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 pub struct BodyMotion {
     pub basis: Mat3,
     pub center: [f32; 3],
@@ -98,7 +98,7 @@ pub struct SelectedConstruction<Q> {
     pub wheels: [RigidBody; crate::machine::WHEEL_COUNT],
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 pub struct ConstructionInput {
     pub core_motion: BodyMotion,
     pub motor_motion: BodyMotion,
@@ -117,7 +117,7 @@ pub struct WheelPhaseSettings {
 
 /// Effective runtime state for the concrete Dynamics owner. No configuration
 /// coefficient, eligibility answer or warm cache is synthesized here.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 pub struct DynamicsInput {
     pub controller: drive_control::Controller,
     pub motor_caches: crate::motor_phase::Caches,

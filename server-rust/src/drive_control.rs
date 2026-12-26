@@ -10,7 +10,7 @@ use crate::{
 };
 use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct Side {
     pub ratio: f32,
     pub torque_limit: f32,
@@ -19,7 +19,7 @@ pub struct Side {
     pub brake_flag: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct State {
     pub gear: u32,
     pub throttle: f32,
@@ -104,7 +104,7 @@ pub struct MotorAction {
     pub disable: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Controller {
     pub planner: State,
     pub requested: u32,

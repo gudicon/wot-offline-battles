@@ -1,0 +1,2135 @@
+{
+  "format": "wot-selected-tank-profile-v1",
+  "client_build": "wot-0.9.22.0.1-cn-1513",
+  "state_scope": "controlled_development_scenario",
+  "map_identity": {
+    "client_build": "wot-0.9.22.0.1-cn-1513",
+    "map": "38_mannerheim_line"
+  },
+  "selection": {
+    "vehicle": "ussr:R11_MS-1",
+    "chassis": "T-18Bis",
+    "engine": "GAZ-M1",
+    "fuel_tank": "Small",
+    "radio": "_71-TK-1",
+    "turrets": [
+      {
+        "turret": "T-18_mod",
+        "gun": "_37mm_Gochkins"
+      }
+    ]
+  },
+  "mode": {
+    "absoluteSpeedLimit": 25.0,
+    "allowedRPMExcess": 1.4,
+    "allowedRPMExcessUnbounded": 1.4,
+    "anchor": {
+      "anchorConstFraction": 0.0,
+      "anchorMaxReactionFactor": 0.5,
+      "anchorVelFactor": 0.0
+    },
+    "angVelocityFactor": 1.0,
+    "angVelocityFactor0": 1.0,
+    "bkLagRatio": 1.0,
+    "bodyHeight": 2.5,
+    "centerRotationFwdSpeed": 1.0,
+    "chassis": {
+      "angVelocityFactor": 1.0,
+      "angVelocityFactor0": 1.0,
+      "bkLagRatio": 1.0,
+      "bodyHeight": 2.5,
+      "brake": 1000.0,
+      "centerRotationFwdSpeed": 1.0,
+      "chassisMass": 1.4277,
+      "chassisMassFraction": 0.3,
+      "clearance": 0.25,
+      "comFrictionYOffs": 1.0,
+      "comSideFriction": 1.0,
+      "damping": 0.2,
+      "flatSideFriction": true,
+      "fwLagRatio": 1.0,
+      "gimletGoalWOnMove": 1.0,
+      "gimletGoalWOnSpot": 1.0,
+      "gimletPushOnMoveFinal": 1.0,
+      "gimletPushOnMoveInit": 1.0,
+      "gimletPushOnSpotFinal": 1.0,
+      "gimletPushOnSpotInit": 1.0,
+      "gimletVelScaleMax": 1.0,
+      "gimletVelScaleMin": 1.0,
+      "grounds": {
+        "0": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "1": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "2": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "3": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "4": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "5": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        }
+      },
+      "hullAiming": {
+        "pitch": {
+          "correctionCenterZ": 0.0,
+          "correctionDamping": 0.25,
+          "correctionScale": 0.5,
+          "correctionSpeed": 0.0,
+          "correctionStiffness": 30.0,
+          "pitchMax": -0.0,
+          "pitchMin": -0.0
+        },
+        "yaw": {
+          "damping": 400.0,
+          "dampingYawDist": 0.03,
+          "gimletForce": 4.0,
+          "preciseRestitution": 0.3,
+          "preciseYawDist": 0.03,
+          "stiffness": 8000.0
+        }
+      },
+      "hullCOMShiftY": -0.25,
+      "hullInertiaFactors": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "isRotationAroundCenter": false,
+      "movementRevertSpeed": 1.0,
+      "pushRotOnMoveFixedPeriod": 1.0,
+      "pushRotOnMoveGrowPeriod": 1.0,
+      "pushRotOnSpotFixedPeriod": 1.0,
+      "pushRotOnSpotGrowPeriod": 1.0,
+      "pushStop": 1.0,
+      "roadWheelPositions": [
+        -2.5,
+        -1.25,
+        0.0,
+        1.25,
+        2.5
+      ],
+      "rotFritionFactor": 1.0,
+      "rotationBrake": 1000.0,
+      "sideFrictionConstantRatio": 0.0,
+      "slopeGripLngDynamicObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripLngStaticObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripLngTerrain": [
+        0.8870108331782217,
+        1.0,
+        0.848048096156426,
+        0.1
+      ],
+      "slopeGripSdwDynamicObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripSdwStaticObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripSdwTerrain": [
+        0.9099612708765432,
+        1.0,
+        0.8746197071393957,
+        0.1
+      ],
+      "slopeResistDynamicObject": [
+        1.5,
+        0.9659258262890683,
+        0.3420201433256687
+      ],
+      "slopeResistStaticObject": [
+        1.5,
+        0.9659258262890683,
+        0.3420201433256687
+      ],
+      "slopeResistTerrain": [
+        1.5,
+        0.9659258262890683,
+        0.48480962024633706
+      ],
+      "stiffness0": 1.0,
+      "stiffness1": 1.0,
+      "stiffnessFactors": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "trackGaugeFactor": 0.96,
+      "trackToBeLockedDelay": 1.0,
+      "wheelDetachOnRoll": false,
+      "wheelDryFrictionFactor": 0.8,
+      "wheelFwdInertiaFactor": 3.0,
+      "wheelInertiaFactor": 1.5,
+      "wheelPenetration": 0.02,
+      "wheelRadius": 0.4,
+      "wheelRestitution": 0.9,
+      "wheelSinkageResistFactor": 0.2,
+      "wheelUsePseudoContacts": true
+    },
+    "clearance": 0.25,
+    "comFrictionYOffs": 1.0,
+    "comSideFriction": 1.0,
+    "enableSabilization": true,
+    "engine": {
+      "engVelBkMax": 499.9999999999999,
+      "engVelMax": 749.9999999999999,
+      "engVelRot": 88.5734975337982,
+      "engineInertia": 0.02,
+      "engineLoses": [
+        0.5,
+        0.8
+      ],
+      "engineTorque": [
+        [
+          500.0,
+          2.0
+        ],
+        [
+          1000.0,
+          3.0
+        ],
+        [
+          2000.0,
+          2.5
+        ],
+        [
+          2500.0,
+          2.0
+        ]
+      ],
+      "idleChoker": 0.2,
+      "idleRPM": 800.0,
+      "powerFactor": 1.0,
+      "rotationByLockChoker": 1.0,
+      "rotationChoker": 1.0,
+      "rotationFactor": 1.0,
+      "smplBkMaxSpeed": 10.0,
+      "smplEngJoinRatio": 0.05000000000000001,
+      "smplEngPower": 800.0,
+      "smplEnginePower": 58.15045928955078,
+      "smplFwMaxSpeed": 15.0,
+      "smplMinRPM": 150.0,
+      "startRPM": 1000.0
+    },
+    "engineLoses": [
+      0.5,
+      0.8
+    ],
+    "fakegearbox": {
+      "bkwdgears": {
+        "highRpm": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "lowRpm": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "switchHysteresis": [
+          1,
+          2,
+          3
+        ],
+        "switchSpeed": [
+          2,
+          5,
+          15
+        ]
+      },
+      "fwdgears": {
+        "highRpm": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "lowRpm": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "switchHysteresis": [
+          1,
+          2,
+          3
+        ],
+        "switchSpeed": [
+          2,
+          5,
+          15
+        ]
+      }
+    },
+    "fullMass": 4.759,
+    "fwLagRatio": 1.0,
+    "gimlet": {
+      "gimletPushOnMoveFinal": 1.0,
+      "gimletPushOnMoveInit": 1.0,
+      "gimletPushOnSpotFinal": 1.0,
+      "gimletPushOnSpotInit": 1.0,
+      "gimletVelScaleMax": 1.0,
+      "gimletVelScaleMin": 1.0,
+      "pushHB": 1.0,
+      "pushInContact": 2.5,
+      "pushRotOnMoveFixedPeriod": 1.0,
+      "pushRotOnMoveGrowPeriod": 1.0,
+      "pushRotOnSpotFixedPeriod": 1.0,
+      "pushRotOnSpotGrowPeriod": 1.0,
+      "pushStop": 1.0,
+      "wPushedDiag": 1.0,
+      "wPushedHB": 0.98,
+      "wPushedRot": 1.0
+    },
+    "gimletGoalWOnMove": 1.0,
+    "gimletGoalWOnSpot": 1.0,
+    "gimletPushOnMoveFinal": 1.0,
+    "gimletPushOnMoveInit": 1.0,
+    "gimletPushOnSpotFinal": 1.0,
+    "gimletPushOnSpotInit": 1.0,
+    "gimletVelScaleMax": 1.0,
+    "gimletVelScaleMin": 1.0,
+    "gravity": 9.81,
+    "hullAiming": {
+      "pitch": {
+        "correctionCenterZ": 0.0,
+        "correctionDamping": 0.25,
+        "correctionScale": 0.5,
+        "correctionSpeed": 0.0,
+        "correctionStiffness": 30.0,
+        "pitchMax": -0.0,
+        "pitchMin": -0.0
+      },
+      "yaw": {
+        "damping": 400.0,
+        "dampingYawDist": 0.03,
+        "gimletForce": 4.0,
+        "preciseRestitution": 0.3,
+        "preciseYawDist": 0.03,
+        "stiffness": 8000.0
+      }
+    },
+    "hullBoxOffsetZ": 0.16056394577026367,
+    "hullCOMShiftY": -0.25,
+    "hullInertiaFactors": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "hullSize": [
+      1.7714699506759644,
+      2.5,
+      3.46807599067688
+    ],
+    "isRotationAroundCenter": false,
+    "mode_index": 0,
+    "movementRevertSpeed": 1.0,
+    "overspeedResistBaseFactor": 0.5,
+    "overspeedResistFactor": 0.03333333333333333,
+    "powerFactor": 1.0,
+    "pushHB": 1.0,
+    "pushRotOnMoveFixedPeriod": 1.0,
+    "pushRotOnMoveGrowPeriod": 1.0,
+    "pushRotOnSpotFixedPeriod": 1.0,
+    "pushRotOnSpotGrowPeriod": 1.0,
+    "pushStop": 1.0,
+    "rail": {
+      "railFactorInContact": 0.5
+    },
+    "rotFritionFactor": 1.0,
+    "rotationFactor": 1.0,
+    "shape": {
+      "auxClearance": 0.8,
+      "isParametricShape": true,
+      "tankAftChamferFraction": 0.25,
+      "tankBoardAngle": 0.0,
+      "tankFrontChamferFraction": 0.25,
+      "terrAftChamferFraction": 0.5,
+      "terrBoardAngle": 0.0,
+      "terrFrontChamferFraction": 0.5,
+      "useComplexForm": false
+    },
+    "siegeModeAvailable": false,
+    "smplBkMaxSpeed": 10.0,
+    "smplFwMaxSpeed": 15.0,
+    "smplRotSpeed": 1.7714699506759644,
+    "swingCompensatorCollisionExtend": 0.2,
+    "swingCompensatorDampingFactor": 1.0,
+    "swingCompensatorMaxPitchDeviation": 0.1,
+    "swingCompensatorMaxRollDeviation": 0.1,
+    "swingCompensatorRestitution": 0.8,
+    "swingCompensatorStabilisationCenter": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "swingCompensatorStiffnesFactor0": 1.0,
+    "swingCompensatorStiffnesFactor1": 1.0,
+    "turretTopPos": [
+      0.0,
+      1.350000023841858,
+      0.05084399878978729
+    ],
+    "turretTopWidth": 0.7727481603622436,
+    "useComplexForm": false,
+    "vehicleType": 0,
+    "wPushedDiag": 1.0,
+    "wPushedHB": 0.98,
+    "wPushedRot": 1.0
+  },
+  "normal_mode": {
+    "absoluteSpeedLimit": 25.0,
+    "allowedRPMExcess": 1.4,
+    "allowedRPMExcessUnbounded": 1.4,
+    "anchor": {
+      "anchorConstFraction": 0.0,
+      "anchorMaxReactionFactor": 0.5,
+      "anchorVelFactor": 0.0
+    },
+    "angVelocityFactor": 1.0,
+    "angVelocityFactor0": 1.0,
+    "bkLagRatio": 1.0,
+    "bodyHeight": 2.5,
+    "centerRotationFwdSpeed": 1.0,
+    "chassis": {
+      "angVelocityFactor": 1.0,
+      "angVelocityFactor0": 1.0,
+      "bkLagRatio": 1.0,
+      "bodyHeight": 2.5,
+      "brake": 1000.0,
+      "centerRotationFwdSpeed": 1.0,
+      "chassisMass": 1.4277,
+      "chassisMassFraction": 0.3,
+      "clearance": 0.25,
+      "comFrictionYOffs": 1.0,
+      "comSideFriction": 1.0,
+      "damping": 0.2,
+      "flatSideFriction": true,
+      "fwLagRatio": 1.0,
+      "gimletGoalWOnMove": 1.0,
+      "gimletGoalWOnSpot": 1.0,
+      "gimletPushOnMoveFinal": 1.0,
+      "gimletPushOnMoveInit": 1.0,
+      "gimletPushOnSpotFinal": 1.0,
+      "gimletPushOnSpotInit": 1.0,
+      "gimletVelScaleMax": 1.0,
+      "gimletVelScaleMin": 1.0,
+      "grounds": {
+        "0": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "1": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "2": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "3": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "4": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        },
+        "5": {
+          "firm": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.8999999761581421,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.08049999922513962,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.800000011920929
+          },
+          "medium": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.800000011920929,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.0966000035405159,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.699999988079071
+          },
+          "soft": {
+            "dirtCumulationRate": 0.0,
+            "dirtReleaseRate": 0.0,
+            "dirtSideVelocity": 0.0,
+            "fwdFriction": 0.6000000238418579,
+            "hbComSideFriction": 0.0,
+            "hbSideFrictionAddition": 0.0,
+            "maxDirt": 0.0,
+            "rollingFriction": 0.16904999315738678,
+            "rotationFactor": 1.0,
+            "sideFriction": 0.5
+          }
+        }
+      },
+      "hullAiming": {
+        "pitch": {
+          "correctionCenterZ": 0.0,
+          "correctionDamping": 0.25,
+          "correctionScale": 0.5,
+          "correctionSpeed": 0.0,
+          "correctionStiffness": 30.0,
+          "pitchMax": -0.0,
+          "pitchMin": -0.0
+        },
+        "yaw": {
+          "damping": 400.0,
+          "dampingYawDist": 0.03,
+          "gimletForce": 4.0,
+          "preciseRestitution": 0.3,
+          "preciseYawDist": 0.03,
+          "stiffness": 8000.0
+        }
+      },
+      "hullCOMShiftY": -0.25,
+      "hullInertiaFactors": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "isRotationAroundCenter": false,
+      "movementRevertSpeed": 1.0,
+      "pushRotOnMoveFixedPeriod": 1.0,
+      "pushRotOnMoveGrowPeriod": 1.0,
+      "pushRotOnSpotFixedPeriod": 1.0,
+      "pushRotOnSpotGrowPeriod": 1.0,
+      "pushStop": 1.0,
+      "roadWheelPositions": [
+        -2.5,
+        -1.25,
+        0.0,
+        1.25,
+        2.5
+      ],
+      "rotFritionFactor": 1.0,
+      "rotationBrake": 1000.0,
+      "sideFrictionConstantRatio": 0.0,
+      "slopeGripLngDynamicObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripLngStaticObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripLngTerrain": [
+        0.8870108331782217,
+        1.0,
+        0.848048096156426,
+        0.1
+      ],
+      "slopeGripSdwDynamicObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripSdwStaticObject": [
+        0.9396926207859084,
+        1.0,
+        0.9063077870366499,
+        0.1
+      ],
+      "slopeGripSdwTerrain": [
+        0.9099612708765432,
+        1.0,
+        0.8746197071393957,
+        0.1
+      ],
+      "slopeResistDynamicObject": [
+        1.5,
+        0.9659258262890683,
+        0.3420201433256687
+      ],
+      "slopeResistStaticObject": [
+        1.5,
+        0.9659258262890683,
+        0.3420201433256687
+      ],
+      "slopeResistTerrain": [
+        1.5,
+        0.9659258262890683,
+        0.48480962024633706
+      ],
+      "stiffness0": 1.0,
+      "stiffness1": 1.0,
+      "stiffnessFactors": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "trackGaugeFactor": 0.96,
+      "trackToBeLockedDelay": 1.0,
+      "wheelDetachOnRoll": false,
+      "wheelDryFrictionFactor": 0.8,
+      "wheelFwdInertiaFactor": 3.0,
+      "wheelInertiaFactor": 1.5,
+      "wheelPenetration": 0.02,
+      "wheelRadius": 0.4,
+      "wheelRestitution": 0.9,
+      "wheelSinkageResistFactor": 0.2,
+      "wheelUsePseudoContacts": true
+    },
+    "clearance": 0.25,
+    "comFrictionYOffs": 1.0,
+    "comSideFriction": 1.0,
+    "enableSabilization": true,
+    "engine": {
+      "engVelBkMax": 499.9999999999999,
+      "engVelMax": 749.9999999999999,
+      "engVelRot": 88.5734975337982,
+      "engineInertia": 0.02,
+      "engineLoses": [
+        0.5,
+        0.8
+      ],
+      "engineTorque": [
+        [
+          500.0,
+          2.0
+        ],
+        [
+          1000.0,
+          3.0
+        ],
+        [
+          2000.0,
+          2.5
+        ],
+        [
+          2500.0,
+          2.0
+        ]
+      ],
+      "idleChoker": 0.2,
+      "idleRPM": 800.0,
+      "powerFactor": 1.0,
+      "rotationByLockChoker": 1.0,
+      "rotationChoker": 1.0,
+      "rotationFactor": 1.0,
+      "smplBkMaxSpeed": 10.0,
+      "smplEngJoinRatio": 0.05000000000000001,
+      "smplEngPower": 800.0,
+      "smplEnginePower": 58.15045928955078,
+      "smplFwMaxSpeed": 15.0,
+      "smplMinRPM": 150.0,
+      "startRPM": 1000.0
+    },
+    "engineLoses": [
+      0.5,
+      0.8
+    ],
+    "fakegearbox": {
+      "bkwdgears": {
+        "highRpm": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "lowRpm": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "switchHysteresis": [
+          1,
+          2,
+          3
+        ],
+        "switchSpeed": [
+          2,
+          5,
+          15
+        ]
+      },
+      "fwdgears": {
+        "highRpm": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "lowRpm": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "switchHysteresis": [
+          1,
+          2,
+          3
+        ],
+        "switchSpeed": [
+          2,
+          5,
+          15
+        ]
+      }
+    },
+    "fullMass": 4.759,
+    "fwLagRatio": 1.0,
+    "gimlet": {
+      "gimletPushOnMoveFinal": 1.0,
+      "gimletPushOnMoveInit": 1.0,
+      "gimletPushOnSpotFinal": 1.0,
+      "gimletPushOnSpotInit": 1.0,
+      "gimletVelScaleMax": 1.0,
+      "gimletVelScaleMin": 1.0,
+      "pushHB": 1.0,
+      "pushInContact": 2.5,
+      "pushRotOnMoveFixedPeriod": 1.0,
+      "pushRotOnMoveGrowPeriod": 1.0,
+      "pushRotOnSpotFixedPeriod": 1.0,
+      "pushRotOnSpotGrowPeriod": 1.0,
+      "pushStop": 1.0,
+      "wPushedDiag": 1.0,
+      "wPushedHB": 0.98,
+      "wPushedRot": 1.0
+    },
+    "gimletGoalWOnMove": 1.0,
+    "gimletGoalWOnSpot": 1.0,
+    "gimletPushOnMoveFinal": 1.0,
+    "gimletPushOnMoveInit": 1.0,
+    "gimletPushOnSpotFinal": 1.0,
+    "gimletPushOnSpotInit": 1.0,
+    "gimletVelScaleMax": 1.0,
+    "gimletVelScaleMin": 1.0,
+    "gravity": 9.81,
+    "hullAiming": {
+      "pitch": {
+        "correctionCenterZ": 0.0,
+        "correctionDamping": 0.25,
+        "correctionScale": 0.5,
+        "correctionSpeed": 0.0,
+        "correctionStiffness": 30.0,
+        "pitchMax": -0.0,
+        "pitchMin": -0.0
+      },
+      "yaw": {
+        "damping": 400.0,
+        "dampingYawDist": 0.03,
+        "gimletForce": 4.0,
+        "preciseRestitution": 0.3,
+        "preciseYawDist": 0.03,
+        "stiffness": 8000.0
+      }
+    },
+    "hullBoxOffsetZ": 0.16056394577026367,
+    "hullCOMShiftY": -0.25,
+    "hullInertiaFactors": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "hullSize": [
+      1.7714699506759644,
+      2.5,
+      3.46807599067688
+    ],
+    "isRotationAroundCenter": false,
+    "mode_index": 0,
+    "movementRevertSpeed": 1.0,
+    "overspeedResistBaseFactor": 0.5,
+    "overspeedResistFactor": 0.03333333333333333,
+    "powerFactor": 1.0,
+    "pushHB": 1.0,
+    "pushRotOnMoveFixedPeriod": 1.0,
+    "pushRotOnMoveGrowPeriod": 1.0,
+    "pushRotOnSpotFixedPeriod": 1.0,
+    "pushRotOnSpotGrowPeriod": 1.0,
+    "pushStop": 1.0,
+    "rail": {
+      "railFactorInContact": 0.5
+    },
+    "rotFritionFactor": 1.0,
+    "rotationFactor": 1.0,
+    "shape": {
+      "auxClearance": 0.8,
+      "isParametricShape": true,
+      "tankAftChamferFraction": 0.25,
+      "tankBoardAngle": 0.0,
+      "tankFrontChamferFraction": 0.25,
+      "terrAftChamferFraction": 0.5,
+      "terrBoardAngle": 0.0,
+      "terrFrontChamferFraction": 0.5,
+      "useComplexForm": false
+    },
+    "siegeModeAvailable": false,
+    "smplBkMaxSpeed": 10.0,
+    "smplFwMaxSpeed": 15.0,
+    "smplRotSpeed": 1.7714699506759644,
+    "swingCompensatorCollisionExtend": 0.2,
+    "swingCompensatorDampingFactor": 1.0,
+    "swingCompensatorMaxPitchDeviation": 0.1,
+    "swingCompensatorMaxRollDeviation": 0.1,
+    "swingCompensatorRestitution": 0.8,
+    "swingCompensatorStabilisationCenter": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "swingCompensatorStiffnesFactor0": 1.0,
+    "swingCompensatorStiffnesFactor1": 1.0,
+    "turretTopPos": [
+      0.0,
+      1.350000023841858,
+      0.05084399878978729
+    ],
+    "turretTopWidth": 0.7727481603622436,
+    "useComplexForm": false,
+    "vehicleType": 0,
+    "wPushedDiag": 1.0,
+    "wPushedHB": 0.98,
+    "wPushedRot": 1.0
+  },
+  "runtime": {
+    "captured_at": "2026-12-26T19:36:26.449968+00:00",
+    "client_build": "wot-0.9.22.0.1-cn-1513",
+    "consistency": "repeat_bytes_match",
+    "executable": "D:\\Games\\World of Tanks\\WorldOfTanks.exe",
+    "format": "wot-live-dynamics-globals-v1",
+    "ground_materials": {
+      "address": "0x21316f8",
+      "entries": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "group_count": {
+        "address": "0x1a5b968",
+        "value": 1
+      }
+    },
+    "image_base": "0x400000",
+    "pid": 32872,
+    "stage_label": "visible offline-player; current log shows round 1 on 38_mannerheim_line",
+    "stage_source": "caller_observation",
+    "state_scope": "observed_process_globals",
+    "values": [
+      {
+        "address": "0x2131b00",
+        "bits": 0,
+        "key": "SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK",
+        "value": 0.0
+      },
+      {
+        "address": "0x2131b04",
+        "bits": 0,
+        "key": "SLOPE_ROLL_RES_ARG_ONE",
+        "value": 0.0
+      },
+      {
+        "address": "0x2131b08",
+        "bits": 0,
+        "key": "SLOPE_ROLL_RES_ARG_MAX",
+        "value": 0.0
+      },
+      {
+        "address": "0x2131b0c",
+        "bits": 0,
+        "key": "SLOPE_ROLL_RES_VAL_MAX",
+        "value": 0.0
+      },
+      {
+        "address": "0x1a5b9f0",
+        "bits": 1028443341,
+        "key": "ROLLER_FRICTION_GAIN_MIN",
+        "value": 0.05000000074505806
+      },
+      {
+        "address": "0x1a5b9f4",
+        "bits": 1048576000,
+        "key": "ROLLER_FRICTION_GAIN_MAX",
+        "value": 0.25
+      },
+      {
+        "address": "0x1a5b9f8",
+        "bits": 1101004800,
+        "key": "ROLLER_FRICTION_ANGLE_MIN",
+        "value": 20.0
+      },
+      {
+        "address": "0x1a5b9fc",
+        "bits": 1110704128,
+        "key": "ROLLER_FRICTION_ANGLE_MAX",
+        "value": 45.0
+      },
+      {
+        "address": "0x1a5ba00",
+        "bits": 1065353216,
+        "key": "TRACKED_FRICTION_MODIFIER_BROKEN",
+        "value": 1.0
+      },
+      {
+        "address": "0x1a5ba04",
+        "bits": 1065353216,
+        "key": "TRACKED_FRICTION_MODIFIER_INTACT",
+        "value": 1.0
+      },
+      {
+        "address": "0x1a5ba30",
+        "bits": 1077936128,
+        "key": "NORMAL_FORCE_EXCESS_MAX",
+        "value": 3.0
+      },
+      {
+        "address": "0x1a5b9d4",
+        "bits": 1041865114,
+        "key": "CONTACT_PENETRATION",
+        "value": 0.15000000596046448
+      },
+      {
+        "address": "0x1a5ba38",
+        "bits": 1056964608,
+        "key": "RAIL_SLOPE_FACTOR_ARG_ONE",
+        "value": 0.5
+      },
+      {
+        "address": "0x2131b10",
+        "bits": 0,
+        "key": "RAIL_SLOPE_FACTOR_ARG_ZERO",
+        "value": 0.0
+      },
+      {
+        "address": "0x1a5ba40",
+        "bits": 841731191,
+        "key": "ROLLER_CORRECTION_EPSILON",
+        "value": 9.99999993922529e-9
+      },
+      {
+        "address": "0x2131b14",
+        "bits": 0,
+        "key": "APPLY_ROLLING_FRICTION_BY_CONSTRAINT",
+        "value": false
+      }
+    ]
+  },
+  "reduce_uniform_grounds": true,
+  "initial": {
+    "construction": {
+      "core_motion": {
+        "basis": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "center": [
+          -400.0,
+          10.13,
+          -280.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normalization_count": 0,
+        "record_history": true
+      },
+      "motor_motion": {
+        "basis": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "center": [
+          -400.0,
+          10.13,
+          -280.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "normalization_count": 0,
+        "record_history": true
+      },
+      "motor": {
+        "enabled": true,
+        "throttle": 0.0,
+        "power_factor": 1.0,
+        "total_torque": 0.0,
+        "losses": 0.0,
+        "compensation": 0.0,
+        "previous_speed": 0.0,
+        "earlier_speed": 0.0,
+        "previous_dt": 0.01
+      },
+      "wheel_normalization_count": 0,
+      "wheel_record_history": true
+    },
+    "dynamics": {
+      "controller": {
+        "planner": {
+          "gear": 0,
+          "throttle": 0.0,
+          "sides": [
+            {
+              "ratio": 0.0,
+              "torque_limit": 0.0,
+              "brake": 0.0,
+              "brake_flag": false
+            },
+            {
+              "ratio": 0.0,
+              "torque_limit": 0.0,
+              "brake": 0.0,
+              "brake_flag": false
+            }
+          ],
+          "brake_latched": [
+            false,
+            false
+          ],
+          "release_timers": [
+            0.0,
+            0.0
+          ]
+        },
+        "requested": 0,
+        "turn_time": 0.0
+      },
+      "motor_caches": {
+        "soft": 0.0,
+        "hard": 0.0
+      },
+      "drive": {
+        "requested": 1,
+        "core_mode": 0,
+        "vehicle_state": 0,
+        "idle_only": false,
+        "bounds": [
+          [
+            -0.885735,
+            0.028048,
+            -1.573474
+          ],
+          [
+            0.885735,
+            1.038309,
+            1.894602
+          ]
+        ],
+        "ground_factor": 1.0,
+        "require_both_contacts": true,
+        "disabled_torque": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "parent": {
+        "flag_610": false,
+        "flag_730": false,
+        "idle_predicate": false,
+        "aiming": {
+          "pitch_active": false,
+          "yaw_active": false,
+          "correction_enabled": false,
+          "target": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        "hydro": {
+          "linear": 0.0,
+          "angular": 0.0
+        },
+        "category_factors": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "aiming_state": {
+        "pitch_error": 0.0,
+        "yaw_error": 0.0,
+        "correction": 0.0,
+        "angular_acceleration": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "helper_caches": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_factor": 0.0,
+      "contact_bits": [
+        false,
+        false
+      ],
+      "additional_eligibility": {
+        "flag_b8": false,
+        "flag_38": false
+      },
+      "additional_caches": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "category_factors": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "contact_report_groups": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "joint_report_groups": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "report_group_count": 20,
+    "wheel_memory": [
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      },
+      {
+        "contact": null,
+        "last_contact_kind": null,
+        "contact_caches": {
+          "normal": 0.0,
+          "tangent_374": 0.0,
+          "tangent_380": 0.0
+        },
+        "spring_cache": 0.0,
+        "joint_caches": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axle_caches": [
+          0.0,
+          0.0
+        ],
+        "drive_cache": 0.0,
+        "brake_cache": 0.0,
+        "lock_cache": 0.0,
+        "friction": [
+          0.0,
+          0.0
+        ],
+        "report_load": 0.0,
+        "profile_factor": 1.0
+      }
+    ],
+    "slope_cache": 0.0,
+    "accepted_frames": 0,
+    "static_normal_policy": "CoreUp",
+    "substeps": 1,
+    "first_iterations": 4,
+    "total_iterations": 10,
+    "engine_enabled": true
+  },
+  "step_us": 10000,
+  "max_steps_per_tick": 8,
+  "budgets": {
+    "phases": 2,
+    "channel_updates": 100000
+  }
+}

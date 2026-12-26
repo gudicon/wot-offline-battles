@@ -76,6 +76,20 @@ pub enum Command {
         acceleration: Vec3,
         lifetime_us: u64,
     },
+    TakeTank {
+        request_id: u64,
+    },
+    TankInput {
+        request_id: u64,
+        generation: u64,
+        sequence: u64,
+        signals: u32,
+        engine_enabled: bool,
+    },
+    ReleaseTank {
+        request_id: u64,
+        generation: u64,
+    },
     Leave {
         request_id: u64,
     },
@@ -96,6 +110,9 @@ impl Command {
             | Self::VehicleChassisQuery { request_id, .. }
             | Self::ChassisProbeQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
+            | Self::TakeTank { request_id }
+            | Self::TankInput { request_id, .. }
+            | Self::ReleaseTank { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
     }
@@ -120,6 +137,9 @@ pub struct Room {
     projectiles: Projectiles,
     tick: u64,
     time_us: u64,
+    tank_template: Option<crate::tank::Template>,
+    tank: Option<crate::tank::Session>,
+    tank_generation: u64,
 }
 
 impl Room {
@@ -141,7 +161,20 @@ impl Room {
             projectiles: Projectiles::default(),
             tick: 0,
             time_us: 0,
+            tank_template: None,
+            tank: None,
+            tank_generation: 0,
         })
+    }
+
+    pub fn with_tank(mut self, template: crate::tank::Template) -> Result<Self, &'static str> {
+        if self.scene.environment().is_none()
+            || self.scene.world().identity() != Some(&template.map_identity)
+        {
+            return Err("tank profile requires the matching collision/environment map");
+        }
+        self.tank_template = Some(template);
+        Ok(self)
     }
 
     pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
@@ -194,6 +227,9 @@ impl Room {
             }
             let mut capabilities =
                 vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
+            if self.tank_template.is_some() {
+                capabilities.push("tank_control_v1");
+            }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
                 capabilities.push("world_collision_query_v1");
@@ -219,6 +255,9 @@ impl Room {
                 "collision_scope":self.scene.scope(),
                 "collision_triangles":self.scene.world().triangle_count()}),
             );
+            if let Some(tank) = &self.tank {
+                peer.send(json!({"type":"tank_spawn","vehicle":tank.snapshot()}));
+            }
             self.broadcast(self.lobby());
             return;
         }
@@ -249,6 +288,54 @@ impl Room {
         let mut publish_lobby = false;
         let mut leave = false;
         let response = match &command {
+            Command::TakeTank { .. } => {
+                if self.host_id != Some(id) {
+                    error(request_id, "host_required")
+                } else if self.tank.is_some() {
+                    error(request_id, "tank_already_owned")
+                } else if let Some(template) = &self.tank_template {
+                    if let Some(generation) = self.tank_generation.checked_add(1) {
+                        let tank = template.start(id, generation);
+                        let snapshot = tank.snapshot();
+                        self.tank_generation = generation;
+                        self.tank = Some(tank);
+                        self.broadcast(json!({"type":"tank_spawn","vehicle":snapshot}));
+                        json!({"type":"reply","request_id":request_id,"ok":true,"generation":generation})
+                    } else {
+                        error(request_id, "tank_generation_exhausted")
+                    }
+                } else {
+                    error(request_id, "tank_profile_not_loaded")
+                }
+            }
+            Command::TankInput {
+                generation,
+                sequence,
+                signals,
+                engine_enabled,
+                ..
+            } => match self.tank.as_mut() {
+                None => error(request_id, "tank_not_spawned"),
+                Some(tank) => {
+                    match tank.input(id, *generation, *sequence, *signals, *engine_enabled) {
+                        Ok(()) => {
+                            json!({"type":"reply","request_id":request_id,"ok":true,"input_sequence":sequence})
+                        }
+                        Err(code) => error(request_id, code),
+                    }
+                }
+            },
+            Command::ReleaseTank { generation, .. } => match &self.tank {
+                None => error(request_id, "tank_not_spawned"),
+                Some(tank) if tank.owner != id => error(request_id, "tank_not_owned"),
+                Some(tank) if tank.generation != *generation => {
+                    error(request_id, "stale_tank_generation")
+                }
+                Some(_) => {
+                    self.remove_tank();
+                    json!({"type":"reply","request_id":request_id,"ok":true})
+                }
+            },
             Command::Ping { .. } => {
                 json!({"type":"reply", "request_id":request_id, "ok":true, "time_us":self.time_us})
             }
@@ -451,6 +538,9 @@ impl Room {
         if self.host_id == Some(id) {
             self.host_id = self.players.keys().next().copied();
         }
+        if self.tank.as_ref().is_some_and(|tank| tank.owner == id) {
+            self.remove_tank();
+        }
         // Admitted projectiles continue after the owner disconnects.
         self.broadcast(self.lobby());
     }
@@ -464,6 +554,13 @@ impl Room {
         for player in self.players.values_mut() {
             player.commands_this_tick = 0;
         }
+        let fault = self.tank.as_mut().and_then(|tank| {
+            tank.advance(&self.scene, dt_us)
+                .map(|reason| (tank.generation, reason))
+        });
+        if let Some((generation, reason)) = fault {
+            self.broadcast(json!({"type":"tank_fault","generation":generation,"reason":reason}));
+        }
         for terminal in self.projectiles.advance(dt_us, &self.scene) {
             self.broadcast(
                 json!({"type":"projectile_terminal", "server_tick":self.tick, "terminal":terminal}),
@@ -471,7 +568,7 @@ impl Room {
         }
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
-                "projectiles":self.projectiles.snapshot()});
+                "projectiles":self.projectiles.snapshot(),"vehicle":self.tank.as_ref().map(|tank| tank.snapshot())});
             for player in self.players.values() {
                 player.peer.snapshot(snapshot.clone());
             }
@@ -483,6 +580,12 @@ impl Room {
             .collect();
         for id in closed {
             self.disconnect(id);
+        }
+    }
+
+    fn remove_tank(&mut self) {
+        if let Some(tank) = self.tank.take() {
+            self.broadcast(json!({"type":"tank_removed","generation":tank.generation}));
         }
     }
 

@@ -74,7 +74,7 @@ pub struct Settings {
     pub force_wheel_lock: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum ContactIdentity {
     Static {
         instance: u32,
@@ -104,7 +104,7 @@ impl ContactIdentity {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct WheelMemory {
     pub contact: Option<ContactIdentity>,
     /// Native +0x3f0 persists when contact is lost; +0x3c8 is separate.
@@ -826,7 +826,7 @@ impl State {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Budgets {
     pub phases: u32,
     pub channel_updates: u64,

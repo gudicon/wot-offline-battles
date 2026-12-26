@@ -1,0 +1,181 @@
+//! Prepare an explicit controlled MS-1 profile from exact locally exported data.
+//! This is a development scenario, not a retail creation-state capture.
+mod support {
+    pub mod selected_scenario;
+}
+use serde_json::{Value, json};
+use std::{fs::File, path::Path};
+use wot_offline_server::{
+    development_grounds::{DevelopmentGrounds, selected_grounds},
+    environment::Environment,
+    material_kinds::EFFECT_MATERIALS,
+    motor::MotorState,
+    physics_runtime::RuntimeParameters,
+    selected_mode::{BodyMotion, ConstructionInput},
+    tank::{Definition, Initial},
+    vehicle::{Catalogue, Selection, TurretSelection},
+    vehicle_modes::{self, DescriptorGeometry, ModeDescriptor, SelectedModules},
+};
+
+fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error::Error>> {
+    let catalogue = Catalogue::read(File::open(root.join("vehicles.json"))?)?;
+    let selection = Selection {
+        vehicle: "ussr:R11_MS-1".into(),
+        chassis: "T-18Bis".into(),
+        engine: "GAZ-M1".into(),
+        fuel_tank: "Small".into(),
+        radio: "_71-TK-1".into(),
+        turrets: vec![TurretSelection {
+            turret: "T-18_mod".into(),
+            gun: "_37mm_Gochkins".into(),
+        }],
+    };
+    let model = DevelopmentGrounds::read(include_bytes!("../development-ground-model.json"))
+        .map_err(|e| format!("ground model: {e:?}"))?;
+    let client = catalogue.resolve_client_physics(&selection)?;
+    let drive = catalogue.resolve(&selection)?;
+    let base = json!({"engines":{"GAZ-M1":{"smplEnginePower":client.smpl_engine_power}},
+        "chassis":{"T-18Bis":{"grounds":selected_grounds(&catalogue,&selection,&model)?}}});
+    let material_map: Value = EFFECT_MATERIALS
+        .iter()
+        .enumerate()
+        .map(|(i, name)| (name.to_string(), Value::from(i)))
+        .collect::<serde_json::Map<String, Value>>()
+        .into();
+    let physics: Value = serde_json::from_reader(File::open(root.join("physics.json"))?)?;
+    let assembled = vehicle_modes::assemble_configuration(
+        &physics["default_tank"],
+        &base,
+        &SelectedModules {
+            base: &base,
+            detailed: &base,
+            engine: "GAZ-M1",
+            chassis: "T-18Bis",
+        },
+        None,
+        false,
+        &material_map,
+    )
+    .map_err(|e| format!("selected resources: {e:?}"))?;
+    let geometry: DescriptorGeometry =
+        serde_json::from_reader(File::open(root.join("ms1-descriptor-geometry.json"))?)?;
+    let descriptor = ModeDescriptor::from_hull_aiming_resource(
+        &selection.vehicle,
+        drive.mass_kg,
+        false,
+        File::open(root.join("ms1-hull-aiming.json"))?,
+    )
+    .map_err(|e| format!("hull aiming: {e:?}"))?;
+    let configured = vehicle_modes::configure_modes_from_bounds(
+        &assembled.configuration,
+        &descriptor,
+        &geometry,
+        1.,
+    )
+    .map_err(|e| format!("configured mode: {e:?}"))?;
+    let mode = &configured["modes"]["normal"];
+    let runtime: Value = serde_json::from_reader(File::open(capture)?)?;
+    let (_, globals) =
+        RuntimeParameters::read_live_dynamics(serde_json::to_vec(&runtime)?.as_slice())?;
+    let environment = Environment::read(File::open(
+        root.join("environment/38_mannerheim_line.json"),
+    )?)?;
+    let mut spawn = None;
+    for x in (-400..=400).step_by(20) {
+        for z in (-400..=400).step_by(20) {
+            let sample = environment.query(f64::from(x), f64::from(z))?;
+            if sample.water_depth.is_some_and(|v| v > 0.) {
+                continue;
+            }
+            if let Some(point) = sample.terrain {
+                if point.normal.0[1] > 0.999 {
+                    spawn = Some([x as f32, point.height as f32, z as f32]);
+                    break;
+                }
+            }
+        }
+        if spawn.is_some() {
+            break;
+        }
+    }
+    let mut center = spawn.ok_or("no dry nearly horizontal scenario spawn")?;
+    center[1] += mode["hullSize"][1].as_f64().ok_or("missing hull size")? as f32 * 0.5
+        + mode["hullCOMShiftY"].as_f64().ok_or("missing COM shift")? as f32
+        + mode["chassis"]["wheelRadius"]
+            .as_f64()
+            .ok_or("missing wheel radius")? as f32;
+    let motion = BodyMotion {
+        basis: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+        center,
+        linear_velocity: [0.; 3],
+        angular_velocity: [0.; 3],
+        normalization_count: 0,
+        record_history: true,
+    };
+    let input = support::selected_scenario::scripted_input(globals, geometry.chassis_bounds);
+    let [substeps, first_iterations, total_iterations] = input.world.counts();
+    Ok(Definition {
+        format: "wot-selected-tank-profile-v1".into(),
+        client_build: wot_offline_server::CLIENT_BUILD.into(),
+        state_scope: "controlled_development_scenario".into(),
+        map_identity: environment.identity().clone(),
+        selection,
+        mode: mode.clone(),
+        normal_mode: mode.clone(),
+        runtime,
+        reduce_uniform_grounds: true,
+        step_us: 10_000,
+        max_steps_per_tick: 8,
+        budgets: wot_offline_server::machine::Budgets {
+            phases: 2,
+            channel_updates: 100_000,
+        },
+        initial: Initial {
+            construction: ConstructionInput {
+                core_motion: motion.clone(),
+                motor_motion: motion,
+                motor: MotorState {
+                    enabled: true,
+                    throttle: 0.,
+                    power_factor: 1.,
+                    total_torque: 0.,
+                    losses: 0.,
+                    compensation: 0.,
+                    previous_speed: 0.,
+                    earlier_speed: 0.,
+                    previous_dt: 0.01,
+                },
+                wheel_normalization_count: 0,
+                wheel_record_history: true,
+            },
+            category_factors: input.dynamics.parent.category_factors,
+            dynamics: input.dynamics,
+            contact_report_groups: input.contact_report_groups,
+            joint_report_groups: input.wheel_phase.joint_report_groups,
+            report_group_count: input.report_group_count,
+            wheel_memory: input.wheel_memory,
+            slope_cache: input.slope_cache,
+            accepted_frames: input.accepted_frames,
+            static_normal_policy: input.static_normal_policy,
+            substeps,
+            first_iterations,
+            total_iterations,
+            engine_enabled: true,
+        },
+    })
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.len() != 3 {
+        return Err("usage: selected_ms1_profile <export directory> <observed globals JSON> <new output JSON>".into());
+    }
+    let definition = prepare(Path::new(&args[0]), Path::new(&args[1]))?;
+    definition.build().map_err(std::io::Error::other)?;
+    let output = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&args[2])?;
+    serde_json::to_writer_pretty(output, &definition)?;
+    println!("Prepared controlled development MS-1 profile: {}", args[2]);
+    Ok(())
+}

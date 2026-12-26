@@ -280,7 +280,7 @@ pub struct QueryHit {
     pub other_body: Option<usize>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub enum NormalPolicy {
     /// Provider's true flag: native D3DX normalization, contact class 1.
     NormalizeSurface,
@@ -502,7 +502,7 @@ pub struct ContactMaterial {
     pub lateral_uses_track_axis: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct ContactCaches {
     pub normal: f32,
     pub tangent_374: f32,

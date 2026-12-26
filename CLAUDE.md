@@ -226,6 +226,43 @@ temporary output and diff it before replacing tracked catalogs.
 
 ### Standalone Rust continuation
 
+- Latest checkpoint: the user explicitly paused work to continue tomorrow.
+  The next task is the native client presentation/startup join, not another
+  Dynamics kernel. `tank::{Definition,Template,Session}` now loads an explicit
+  controlled-development profile and owns one selected machine in protocol 6.
+  `--tank-profile` enables `tank_control_v1`; `take_tank`, `tank_input` and
+  `release_tank` enforce host/owner/generation/sequence identity. Snapshots
+  carry core basis/center, velocities, physics time and applied input sequence.
+  Fixed physical steps retain elapsed-time debt and held input; disconnect
+  removes the actor, and a failed frame publishes one local terminal fault.
+  `transport::serve_room` reuses the existing room/queue owner.
+  `examples/selected_ms1_profile.rs` prepares a labelled profile from the local
+  exact exports and approved ground model. Shared controlled scenario inputs
+  moved from tests/support to examples/support. `rust_tank.py` provides the
+  engine-free main-thread TankSession, scoped AvatarInput and a binding
+  presentation adapter. Neither bootstrap nor the installed launcher invokes
+  it yet. AvatarInput follows the audited PlayerAvatar.moveVehicle(flags,
+  isKeyDown) boundary and bypasses both the old native filter notification and
+  protocol-5 mailbox for its one controlled Avatar.
+  A real Python 2.7 -> TCP -> Rust -> snapshot -> callback trial already ran
+  against exported 38_mannerheim_line and moved the actor; the owned test
+  server was stopped. This is not native rendering acceptance.
+  Tomorrow: finish asynchronous presentation creation/readiness/destruction
+  and camera ownership using the existing RemoteVehicleFactory/authoritative
+  set_pose boundary. BindingPresentation currently only gates updates; it is
+  not a complete native actor lifecycle. Its model-origin-from-core input is
+  intentionally explicit and still needs a reviewed producer. Do not invent
+  that offset from body height. Trace the lobby/map/Avatar lifecycle before
+  wiring a separate development entry through bootstrap and launcher helpers.
+  Reuse the stock OfflineMapCreator and established Account retirement/restore
+  boundaries; do not enter the legacy local solver or start a hidden worker.
+  No rust_viewer/native startup implementation, deployment or client restart
+  was performed at this checkpoint. Obtain permission before launching or
+  terminating WorldOfTanks.exe. Keep gameplay_ready false. Useful ignored
+  local artifacts are target/selected-ms1-lan-profile.json,
+  target/probe-rust-tank-client.py and target/rust-input-boundary.txt under
+  server-rust. Recheck Git and current test results before resuming.
+
 - Resume entry point: shared material ownership is already connected to the
   machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,
   `material_settings::SelectedMaterials` and `vehicle_modes::configure_modes`

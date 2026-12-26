@@ -209,7 +209,7 @@ impl GroundTable {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum ContactKind {
     Terrain = 1,
     StaticObject = 2,

@@ -23,6 +23,9 @@ pub struct WorldSettings {
 }
 
 impl WorldSettings {
+    pub fn counts(self) -> [u32; 3] {
+        [self.substeps, self.first, self.total]
+    }
     /// Fresh WGPhysics owner construction (f56fad/f56fb7/f57056).
     /// Never use this to infer an existing world's configured header.
     pub fn native_creation() -> Self {

@@ -9,7 +9,7 @@ use crate::{
     solver::{Error, passes::PassSettings},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Caches {
     /// Engine +0x314 and +0x320 are distinct handle/cache owners.
     pub soft: f32,

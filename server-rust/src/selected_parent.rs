@@ -41,7 +41,7 @@ impl Settings {
 
 /// Live fields with independent native owners. In particular +0x1c/+0x20/
 /// +0x24 are NOT cached ground +0x14 or selection factors +0x34..+0x3c.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Input {
     pub flag_610: bool,
     pub flag_730: bool,

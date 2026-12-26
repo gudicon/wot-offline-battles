@@ -14,7 +14,7 @@ use crate::{
     suspension::SpringMount,
 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Eligibility {
     /// Native entity +b8 and +38 respectively; either suppresses this phase.
     pub flag_b8: bool,

@@ -36,7 +36,7 @@ impl Settings {
 }
 
 /// Explicit current aim command/eligibility; target is Chassis +0xd0.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Input {
     pub pitch_active: bool,
     pub yaw_active: bool,
@@ -52,7 +52,7 @@ pub struct Motion {
     pub category_factor: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct State {
     pub pitch_error: f32,
     pub yaw_error: f32,

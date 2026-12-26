@@ -14,8 +14,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut vehicles = None;
     let mut physics = None;
     let mut vehicle_geometry = None;
+    let mut tank_profile = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--tank-profile" => {
+                tank_profile = Some(args.next().ok_or("--tank-profile requires a path")?)
+            }
             "--vehicle-geometry" => {
                 vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
             }
@@ -34,7 +38,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 println!(
                     "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
-                    Development protocol 6: rooms, map, vehicle and chassis scalar queries.\n\
+                    Optional --tank-profile <explicit selected tank JSON> enables one controlled development tank.\n\
+                    Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
                 return Ok(());
@@ -48,6 +53,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             || vehicles.is_some()
             || physics.is_some()
             || vehicle_geometry.is_some()
+            || tank_profile.is_some()
         {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
@@ -91,20 +97,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let count = world.triangle_count();
-    let listener = TcpListener::bind(bind)?;
-    eprintln!(
-        "Rust development server listening on {}; triangles={count}; protocol=6; gameplay_ready=false",
-        listener.local_addr()?
-    );
-    transport::serve(
-        listener,
+    let mut room = wot_offline_server::room::Room::new(
         world,
         environment,
         vehicles,
         physics,
         vehicle_geometry,
-        Arc::new(AtomicBool::new(false)),
     )?;
+    if let Some(path) = tank_profile {
+        let template = wot_offline_server::tank::Definition::read(File::open(path)?)?
+            .build()
+            .map_err(std::io::Error::other)?;
+        room = room.with_tank(template)?;
+    }
+    let listener = TcpListener::bind(bind)?;
+    eprintln!(
+        "Rust development server listening on {}; triangles={count}; protocol=6; gameplay_ready=false",
+        listener.local_addr()?
+    );
+    transport::serve_room(listener, room, Arc::new(AtomicBool::new(false)))?;
     Ok(())
 }
 
