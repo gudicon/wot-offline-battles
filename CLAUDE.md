@@ -449,8 +449,12 @@ temporary output and diff it before replacing tracked catalogs.
      `updatePhysicsCfg` overlays client data on the shared default dictionary.
      Installed MS-1 now assembles complete engine, drive, core and
      chassis-material settings (`tests/selected_mode_settings.rs`, ignored,
-     needs the baked `physics.json`). Its hull-aiming descriptor is still
-     borrowed; the four wheel-resistance runtime globals remain unresolved.
+     needs the baked `physics.json`). Its hull-aiming descriptor now comes from
+     the MS-1 resource via `ModeDescriptor::from_hull_aiming_resource`; never
+     borrow another vehicle's aiming data. The four wheel-resistance globals
+     have explicit observed-session captures and an atomic importer; they are
+     not universal defaults. Remaining machine/runtime fields still need their
+     own producers.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing

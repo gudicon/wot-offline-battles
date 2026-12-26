@@ -22,6 +22,86 @@ pub struct ModeDescriptor {
     pub hull_aiming: Value,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct HullPitch {
+    is_available: bool,
+    is_enabled: bool,
+    wheel_correction_center_z: f64,
+    wheels_correction_speed: f64,
+    wheels_correction_angles: HullAngles,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct HullAngles {
+    pitch_min: f64,
+    pitch_max: f64,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct HullYaw {
+    is_available: bool,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct HullAiming {
+    pitch: HullPitch,
+    yaw: HullYaw,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HullResource {
+    format: String,
+    client_build: String,
+    vehicle: String,
+    source: Value,
+    hull_aiming: HullAiming,
+}
+
+impl ModeDescriptor {
+    /// Join independently resolved selected mass/mode availability to the
+    /// vehicle's own reviewed resource projection. Angles are already radians;
+    /// no shared descriptor or default aiming configuration is substituted.
+    pub fn from_hull_aiming_resource(
+        vehicle_name: &str,
+        weight_kg: f64,
+        has_siege_mode: bool,
+        source: impl std::io::Read,
+    ) -> Result<Self, Error> {
+        let resource: HullResource =
+            serde_json::from_reader(source.take(32769)).map_err(|_| Error::InvalidConfiguration)?;
+        if resource.format != "wot-vehicle-hull-aiming-v1"
+            || resource.client_build != crate::CLIENT_BUILD
+            || resource.vehicle != vehicle_name
+            || !resource.source.is_object()
+        {
+            return Err(Error::InvalidConfiguration);
+        }
+        let pitch = &resource.hull_aiming.pitch;
+        if ![
+            weight_kg,
+            pitch.wheel_correction_center_z,
+            pitch.wheels_correction_speed,
+            pitch.wheels_correction_angles.pitch_min,
+            pitch.wheels_correction_angles.pitch_max,
+        ]
+        .into_iter()
+        .all(f64::is_finite)
+            || weight_kg <= 0.
+            || pitch.wheels_correction_speed < 0.
+        {
+            return Err(Error::InvalidNumber);
+        }
+        Ok(Self {
+            vehicle_name: vehicle_name.to_owned(),
+            weight_kg,
+            has_siege_mode,
+            hull_aiming: serde_json::to_value(resource.hull_aiming)
+                .map_err(|_| Error::InvalidConfiguration)?,
+        })
+    }
+}
+
 /// Outputs of the two native Math.Vector3-dependent bytecode blocks. The caller
 /// must supply genuine descriptor/native geometry, not authored BSP AABBs.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]

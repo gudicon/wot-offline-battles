@@ -1,0 +1,156 @@
+{
+  "cases": [
+    {
+      "format": "wot-vehicle-hull-aiming-v1",
+      "client_build": "wot-0.9.22.0.1-cn-1513",
+      "vehicle": "ussr:R11_MS-1",
+      "source": {
+        "sections": [],
+        "fields": {}
+      },
+      "hull_aiming": {
+        "pitch": {
+          "isAvailable": false,
+          "isEnabled": false,
+          "wheelCorrectionCenterZ": 0.0,
+          "wheelsCorrectionSpeed": 0.0,
+          "wheelsCorrectionAngles": {
+            "pitchMin": 0.0,
+            "pitchMax": 0.0
+          }
+        },
+        "yaw": {
+          "isAvailable": false
+        }
+      }
+    },
+    {
+      "format": "wot-vehicle-hull-aiming-v1",
+      "client_build": "wot-0.9.22.0.1-cn-1513",
+      "vehicle": "sweden:S21_UDES_03",
+      "source": {
+        "sections": [
+          "hull_aiming",
+          "hull_aiming/pitch"
+        ],
+        "fields": {
+          "hull_aiming/pitch/wheelCorrectionCenterZ": 1.1649999618530273,
+          "hull_aiming/pitch/wheelsCorrectionSpeed": 6.5,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMin": 0.0,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMax": 14.0
+        }
+      },
+      "hull_aiming": {
+        "pitch": {
+          "isAvailable": true,
+          "isEnabled": false,
+          "wheelCorrectionCenterZ": 1.1649999618530273,
+          "wheelsCorrectionSpeed": 0.11344640137963143,
+          "wheelsCorrectionAngles": {
+            "pitchMin": 0.0,
+            "pitchMax": 0.24434609527920614
+          }
+        },
+        "yaw": {
+          "isAvailable": true
+        }
+      }
+    },
+    {
+      "format": "wot-vehicle-hull-aiming-v1",
+      "client_build": "wot-0.9.22.0.1-cn-1513",
+      "vehicle": "sweden:S10_Strv_103_0_Series",
+      "source": {
+        "sections": [
+          "hull_aiming",
+          "hull_aiming/pitch"
+        ],
+        "fields": {
+          "hull_aiming/pitch/wheelCorrectionCenterZ": 0.0,
+          "hull_aiming/pitch/wheelsCorrectionSpeed": 7.5,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMin": -11.0,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMax": 11.0
+        }
+      },
+      "hull_aiming": {
+        "pitch": {
+          "isAvailable": true,
+          "isEnabled": false,
+          "wheelCorrectionCenterZ": 0.0,
+          "wheelsCorrectionSpeed": 0.1308996938995747,
+          "wheelsCorrectionAngles": {
+            "pitchMin": -0.19198621771937624,
+            "pitchMax": 0.19198621771937624
+          }
+        },
+        "yaw": {
+          "isAvailable": true
+        }
+      }
+    },
+    {
+      "format": "wot-vehicle-hull-aiming-v1",
+      "client_build": "wot-0.9.22.0.1-cn-1513",
+      "vehicle": "sweden:S11_Strv_103B",
+      "source": {
+        "sections": [
+          "hull_aiming",
+          "hull_aiming/pitch"
+        ],
+        "fields": {
+          "hull_aiming/pitch/wheelCorrectionCenterZ": 0.0,
+          "hull_aiming/pitch/wheelsCorrectionSpeed": 7.5,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMin": -11.0,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMax": 11.0
+        }
+      },
+      "hull_aiming": {
+        "pitch": {
+          "isAvailable": true,
+          "isEnabled": false,
+          "wheelCorrectionCenterZ": 0.0,
+          "wheelsCorrectionSpeed": 0.1308996938995747,
+          "wheelsCorrectionAngles": {
+            "pitchMin": -0.19198621771937624,
+            "pitchMax": 0.19198621771937624
+          }
+        },
+        "yaw": {
+          "isAvailable": true
+        }
+      }
+    },
+    {
+      "format": "wot-vehicle-hull-aiming-v1",
+      "client_build": "wot-0.9.22.0.1-cn-1513",
+      "vehicle": "sweden:S22_Strv_S1",
+      "source": {
+        "sections": [
+          "hull_aiming",
+          "hull_aiming/pitch"
+        ],
+        "fields": {
+          "hull_aiming/pitch/wheelCorrectionCenterZ": 0.0,
+          "hull_aiming/pitch/wheelsCorrectionSpeed": 7.5,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMin": -11.0,
+          "hull_aiming/pitch/wheelsCorrectionAngles/pitchMax": 11.0
+        }
+      },
+      "hull_aiming": {
+        "pitch": {
+          "isAvailable": true,
+          "isEnabled": false,
+          "wheelCorrectionCenterZ": 0.0,
+          "wheelsCorrectionSpeed": 0.1308996938995747,
+          "wheelsCorrectionAngles": {
+            "pitchMin": -0.19198621771937624,
+            "pitchMax": 0.19198621771937624
+          }
+        },
+        "yaw": {
+          "isAvailable": true
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "format": "wot-vehicle-hull-aiming-v1",
+  "client_build": "wot-0.9.22.0.1-cn-1513",
+  "vehicle": "ussr:R11_MS-1",
+  "source": {
+    "sections": [],
+    "fields": {}
+  },
+  "hull_aiming": {
+    "pitch": {
+      "isAvailable": false,
+      "isEnabled": false,
+      "wheelCorrectionCenterZ": 0.0,
+      "wheelsCorrectionSpeed": 0.0,
+      "wheelsCorrectionAngles": {
+        "pitchMin": 0.0,
+        "pitchMax": 0.0
+      }
+    },
+    "yaw": {
+      "isAvailable": false
+    }
+  }
+}

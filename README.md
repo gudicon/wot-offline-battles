@@ -838,6 +838,21 @@ selected mode, explicit normal-mode helper source and runtime state. Primary
 and additional rows share its selected wheel mounts. Its helper body follows
 native `f91170`: copy current core state, reseed saved poses, clear force/main
 and current/saved velocities while retaining core dt, ring and split buffers.
+
+`ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
+to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
+absent pitch/yaw sections rather than another vehicle's fixture. The exporter
+preserves the original reader's missing-field defaults and float32-before-radians
+conversion; importing another vehicle's descriptor is an error. This supplies
+descriptor data, not active hull-aiming behavior or a playable machine.
+
+```powershell
+python -B tools/bake_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT --vehicle ussr:R11_MS-1 --output server-rust/target/ms1-hull-aiming.json
+python -B tools/bake_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT --all --output server-rust/target/hull-aiming-stock-references.json
+& $env:WOT_0922_PYTHON27 -B tools/audit_vehicle_hull_aiming_0922.py --client $env:WOT_0922_CLIENT --input server-rust/target/hull-aiming-stock-references.json
+$env:WOT_0922_HULL_AIMING_CORPUS = (Resolve-Path server-rust/target/hull-aiming-stock-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test hull_aiming_corpus -- --include-ignored
+```
 The adapter accepts the motor only in primary phases; a freshly produced
 additional helper phase cannot integrate or accept that motor a second time.
 Synthetic regressions exercise successful multi-substep frames, fresh additional

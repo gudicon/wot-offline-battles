@@ -1668,9 +1668,35 @@ resources and development grounds enter `assemble_configuration`, the
 reviewed loader bounds enter `configure_modes_from_bounds`, and the normal
 mode then satisfies `EngineSettings::read`, `drive_control::Mode::read`,
 `CoreMass::from_mode` and `ChassisMaterials::read` with six ground groups.
-The same client data without the model is rejected. Its hull-aiming
-descriptor is borrowed from another fixture, and the test proves settings
-assembly only: no body is constructed and nothing is simulated.
+The same client data without the model is rejected. Its hull-aiming descriptor
+now comes from the MS-1 resource itself. The test proves settings assembly
+only: no body is constructed and nothing is simulated.
+
+`tools/bake_vehicle_hull_aiming_0922.py` projects the exact VehicleType reader
+`_readHullAimingParams` (lines 6959..6978). Pitch availability tests existence
+of `hull_aiming/pitch`; yaw availability independently tests `hull_aiming`.
+Enabled uses DataSection.readBool's absent false result. Correction center
+defaults to zero. Speed and angles narrow resource values to float32 BEFORE
+the Python radians conversion; absent speed defaults to zero, but a PRESENT
+nonpositive speed is rejected by `_xml.readPositiveFloat`. Angle signs are
+preserved here and inverted only by the existing configuration projector.
+Empty leaf sections still count as available and have no child fields.
+MS-1 has neither section, so both availability flags are false and normal-mode
+`enableSabilization` is true. These are original-reader results, not a physical
+development model or evidence that the hull can actively aim.
+
+`audit_vehicle_hull_aiming_0922.py` executes the original reader and its two
+original `_xml` scalar validators over explicit narrowed DataSection inputs.
+It imports no game module and excludes source parsing/native DataSection
+conversion from its evidence. All 680 advertised vehicle definitions match,
+including the four Swedish types with hull aiming. Ordinary Rust tests retain
+MS-1 and all four aiming types; Python tests cover absent/empty sections,
+float32-before-radians, malformed inputs and present-zero speed rejection.
+`ModeDescriptor::from_hull_aiming_resource` validates build, vehicle identity,
+complete typed shape, finite radians and positive selected mass before joining
+independently resolved weight and siege availability. Cross-vehicle resources
+are explicit errors. This removes the borrowed descriptor from the installed
+MS-1 settings integration test; full machine construction remains separate.
 `selected_mode::SelectedMode` now joins the engine, drive, core-mass and
 material readers at one reusable boundary. Runtime overrides, retained ground,
 category factors and the query provider remain explicit inputs. Reconfiguration

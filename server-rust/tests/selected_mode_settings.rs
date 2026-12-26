@@ -125,8 +125,8 @@ fn configured_modes_supply_engine_drive_and_core_settings() {
 
 /// Installed MS-1 client resources, joined to the explicit development ground
 /// model, pass the original configuration assembly and every settings reader.
-/// The hull-aiming descriptor comes from another fixture and is not MS-1 data;
-/// none of the settings checked here depend on it. The complete shared
+/// The hull-aiming descriptor is exported from the same installed MS-1 type.
+/// The complete shared
 /// configuration is the locally baked `physics.json`, not a repository fixture.
 #[test]
 #[ignore = "requires WOT_0922_PHYSICS_CORPUS with the baked physics.json"]
@@ -201,14 +201,13 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
         "fixtures/ms1-loader-geometry-reference.json"
     ))
     .unwrap();
-    let modes: Value =
-        serde_json::from_slice(include_bytes!("fixtures/vehicle-modes-golden.json")).unwrap();
-    let descriptor = ModeDescriptor {
-        vehicle_name: selection.vehicle.clone(),
-        weight_kg: drive.mass_kg,
-        has_siege_mode: false,
-        hull_aiming: modes["modes"][0]["input"]["descriptor"]["hull_aiming"].clone(),
-    };
+    let descriptor = ModeDescriptor::from_hull_aiming_resource(
+        &selection.vehicle,
+        drive.mass_kg,
+        false,
+        include_bytes!("fixtures/ms1-hull-aiming.json").as_slice(),
+    )
+    .unwrap();
     let configured = vehicle_modes::configure_modes_from_bounds(
         &assembled.configuration,
         &descriptor,
@@ -217,6 +216,7 @@ fn stock_ms1_client_resources_assemble_complete_machine_settings() {
     )
     .unwrap();
     let mode = &configured["modes"]["normal"];
+    assert_eq!(mode["enableSabilization"], true);
 
     let engine = EngineSettings::read(&mode["engine"]).unwrap();
     assert_eq!(engine.losses.points.len(), 3);
