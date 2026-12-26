@@ -828,9 +828,10 @@ parent preparation, so helpers see current input and reset motor state.
 `SelectedConstruction::drive_settings` reads its deferred
 limits from the construction's immutable configured mode. The
 `selected_dynamics::SelectedDynamics<P>` adapter implements `machine::Dynamics`
-for this motor owner and a mandatory parent/helper implementation. It does not
-provide a stock `Parent`: parent forces, extra wheel work, helper production,
-additional eligibility and cache publication remain explicit required methods.
+for this motor owner and a mandatory parent/helper implementation.
+`selected_parent::State<A>` now supplies primary COM/helper preparation and cache
+ownership; `A` must still implement the separate final additional-body phase.
+There is no production additional-body implementation or empty default.
 The adapter accepts the motor only in primary phases; a freshly produced
 additional helper phase cannot integrate or accept that motor a second time.
 Synthetic regressions exercise successful multi-substep frames, fresh additional
@@ -863,6 +864,31 @@ cargo test --manifest-path server-rust/Cargo.toml --locked --test gimlet_row_cor
 
 These audits prove descriptor arithmetic and admission, not helper initialization,
 initial bound publication, selected helper lifecycle or Windows handling.
+
+`selected_helpers::State` joins these producers to their initial callbacks in
+Anchor/Gimlet/Rail order and publishes independent caches after acceptance.
+Initial callbacks use previous report loads, contacts and track values; current
+profile factors and contacts are rebound for the intermediate callback. Settings
+read helper constants from the explicit `normal` mode, as native Vehicle does,
+while geometry/mass/yaw settings use the selected mode. `helper_settings` and
+`parent_settings` therefore require the normal-mode dictionary explicitly.
+The composed oracle verifies admission and initial limits against original
+instructions, including inactive helpers and both yaw branches:
+
+```powershell
+python tools/audit_native_selected_helpers_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/selected-helper-references.json
+$env:WOT_0922_SELECTED_HELPERS_CORPUS = (Resolve-Path server-rust/target/selected-helper-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test selected_helpers_corpus -- --include-ignored
+```
+
+Machine regressions cover the concrete primary parent, fresh/previous helper
+inputs, independent cache clearing, skipped first-boundary loads and late rollback.
+Wheel reset clears published friction before acquisition and restores profile
+factor `+0x3b0` to one; initial parent helpers have already read the old values.
+Planner/helper material lookup selects current mode records under the retained
+ground identity, independently of the older cached Chassis ground record.
+Additional-body production, complete selected-machine assembly and Windows
+acceptance remain required; these checks do not establish gameplay readiness.
 
 Synthetic machine regressions check current-ground delivery to planning,
 actual grip scales and lock resistance bounds, terrain/airborne/static

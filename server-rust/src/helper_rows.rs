@@ -217,6 +217,21 @@ pub struct AnchorControl {
     pub idle_predicate: bool,
 }
 
+pub fn anchor_active(control: AnchorControl) -> Result<bool, Error> {
+    let effective = if control.core_mode > 0 {
+        control.requested & 0xc
+    } else {
+        control.requested
+    };
+    if control.motor_enabled && !control.motor_power_factor.is_finite() {
+        return Err(Error::NonFiniteInput);
+    }
+    Ok(!control.motor_enabled
+        || control.motor_power_factor < 0.001_f32
+        || effective == 0
+        || control.idle_predicate)
+}
+
 /// Anchor 0xf96f46..0xf97085. The callback factor receives current absolute
 /// forward speed only when a row is admitted; an inactive helper keeps it.
 pub fn anchor(
@@ -227,20 +242,7 @@ pub fn anchor(
     cache: f32,
     settings: PassSettings,
 ) -> Result<Option<(SurfaceConstraint, f32)>, Error> {
-    let effective = if control.core_mode > 0 {
-        control.requested & 0xc
-    } else {
-        control.requested
-    };
-    // The threshold word is 0x14b24fc; ordered finite inputs are mandatory.
-    if control.motor_enabled && !control.motor_power_factor.is_finite() {
-        return Err(Error::NonFiniteInput);
-    }
-    let active = !control.motor_enabled
-        || control.motor_power_factor < 0.001_f32
-        || effective == 0
-        || control.idle_predicate;
-    if !active {
+    if !anchor_active(control)? {
         return Ok(None);
     }
     let v = core.linear_velocity;

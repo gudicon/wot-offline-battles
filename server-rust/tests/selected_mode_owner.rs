@@ -122,7 +122,7 @@ fn selected_drive_composes_signals_planning_limits_solver_and_acceptance() {
                     core: &bodies.core,
                     motor_body: &mut bodies.motor_body,
                     motor_index: 0,
-                    ground: GroundOwner::native_initial(),
+                    ground_rotation_factor: GroundOwner::native_initial().record.fields[9],
                     settings,
                     rows: &mut rows,
                 },
@@ -147,7 +147,7 @@ fn selected_drive_composes_signals_planning_limits_solver_and_acceptance() {
                         core: &bodies.core,
                         motor_body: &mut bodies.motor_body,
                         motor_index: 0,
-                        ground: GroundOwner::native_initial(),
+                        ground_rotation_factor: GroundOwner::native_initial().record.fields[9],
                         settings,
                         rows: &mut rows
                     }
@@ -209,6 +209,13 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     };
     let result = build(input.clone()).unwrap();
     let selected_drive = result.drive_settings().unwrap();
+    let parent = result.parent_settings(&mode).unwrap();
+    assert_eq!(parent.core_mass, result.settings.core.mass);
+    assert_eq!(parent.wheel_mass, result.settings.wheel.mass);
+    assert_eq!(
+        parent.helpers.full_mass,
+        mode["fullMass"].as_f64().unwrap() as f32
+    );
     assert_eq!(selected_drive.engine, result.settings.engine);
     assert_eq!(selected_drive.drive, result.settings.drive);
     assert_eq!(

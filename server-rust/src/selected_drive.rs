@@ -4,7 +4,6 @@ use crate::{
     body::lifecycle::RigidBody,
     drive_control, drive_frame,
     engine_settings::EngineSettings,
-    material_settings::GroundOwner,
     motor_limits, motor_phase,
     simulation::{Constraint, StepReport},
     solver::{Error, passes::PassSettings},
@@ -54,7 +53,9 @@ pub struct Primary<'a> {
     pub core: &'a RigidBody,
     pub motor_body: &'a mut RigidBody,
     pub motor_index: usize,
-    pub ground: GroundOwner,
+    /// Current selected f96860 record +0x24; cached ground may belong to an
+    /// older mode after an unsuccessful point query.
+    pub ground_rotation_factor: f32,
     pub settings: PassSettings,
     pub rows: &'a mut Vec<Constraint>,
 }
@@ -114,7 +115,7 @@ impl State {
                 core: context.core,
                 motor_body: &mut body,
                 motor_index: context.motor_index,
-                ground: context.ground,
+                ground_rotation_factor: context.ground_rotation_factor,
                 settings: context.settings,
                 rows: &mut rows,
             },
@@ -136,7 +137,7 @@ impl State {
             core,
             motor_body,
             motor_index,
-            ground,
+            ground_rotation_factor,
             settings,
             rows,
         } = context;
@@ -176,7 +177,7 @@ impl State {
                 motor_speed,
                 bounds: input.bounds,
                 ground_factor: input.ground_factor,
-                ground_value: ground.record.fields[9],
+                ground_value: ground_rotation_factor,
             },
         )?;
         // Prefix row indices must include any rows already owned by the caller.

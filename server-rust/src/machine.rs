@@ -118,6 +118,8 @@ pub struct WheelMemory {
     /// Native +0x3a0: first-boundary report sum, not the final row cache.
     /// Parent helpers read the retained value before this phase's callback.
     pub report_load: f32,
+    /// Native +0x3b0, the current longitudinal profile value before slip.
+    pub profile_factor: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -151,9 +153,17 @@ pub trait Materials: Clone {
     ) -> Result<GroundOwner, Error>;
     fn resolve(&self, wheel: usize, kind: ContactKind) -> Result<Material, Error>;
     fn resistance(&self) -> Result<crate::wheel_resistance::Settings, Error>;
+    fn helper_material(&self) -> Result<HelperMaterial, Error>;
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
+pub struct HelperMaterial {
+    pub record: crate::material_settings::GroundRecord,
+    pub rail_blend: [f32; 2],
+    pub category: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Helpers {
     pub anchors: Vec<Anchor>,
     pub gimlet: Option<Gimlet>,
@@ -171,6 +181,9 @@ pub struct PrimaryContext<'a> {
     /// selected Chassis +0x18 factor; ground-record +0x24 is rotationFactor.
     pub ground: GroundOwner,
     pub previous_report_loads: [f32; WHEEL_COUNT],
+    pub previous_profile_factors: [f32; WHEEL_COUNT],
+    pub helper_material: HelperMaterial,
+    pub previous_helper_material: HelperMaterial,
 }
 
 pub struct WheelContext<'a> {
@@ -181,6 +194,8 @@ pub struct WheelContext<'a> {
     pub first_constraint: usize,
     pub settings: PassSettings,
     pub ground: GroundOwner,
+    pub profile_factor: f32,
+    pub side_contacts: [bool; 2],
 }
 
 pub struct WheelWork {
@@ -290,6 +305,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             }
             acquired.push((mount, scene_contact));
         }
+        let previous_helper_material = self.materials.helper_material()?;
         let ground = self.materials.prepare_ground(
             bodies[CORE_BODY].frame.center,
             self.wheels.map(|wheel| wheel.last_contact_kind),
@@ -303,6 +319,9 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             constraints: &mut constraints,
             ground,
             previous_report_loads: self.wheels.map(|wheel| wheel.report_load),
+            previous_profile_factors: self.wheels.map(|wheel| wheel.profile_factor),
+            helper_material: self.materials.helper_material()?,
+            previous_helper_material,
         })?;
         if drive.controls.len() != 2
             || drive.motor_body <= WHEEL_COUNT
@@ -353,6 +372,10 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             let mut native_contact = None;
             let mut slope_parameters = None;
             let track = &mut chassis.tracks[wheel];
+            // f89792 -> f807cf/f807d9 clears both published factors before
+            // acquisition. Helpers above have already read the prior values.
+            track.friction = [0.; 2];
+            self.wheels[wheel].profile_factor = 1.;
             track.active = false;
             track.impulse = ImpulseSource::Constant(0.);
             if let Some(scene_contact) = scene_contact {
@@ -363,6 +386,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                         .ok_or(Error::MissingMaterial { wheel })?;
                     let mut material = self.materials.resolve(wheel, kind)?;
                     material.slip.material_scales = material.grip.scales(contact.normal[1])?;
+                    self.wheels[wheel].profile_factor = material.slip.material_scales[0];
                     slope_parameters = Some(material.slope);
                     material.slip.fixed = drive.frame.fixed_slip();
                     material.slip.owner_boost_flags = drive.frame.boost_flags();
@@ -448,6 +472,8 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                 first_constraint: constraints.len(),
                 settings,
                 ground,
+                profile_factor: self.wheels[wheel].profile_factor,
+                side_contacts,
             })?;
             let lock_row = match self.locks[wheel] {
                 Some(index) => Some(constraints.get_mut(index).ok_or(Error::InvalidLayout)?),
@@ -612,7 +638,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             groups,
             chassis: vec![chassis],
             report_sums: vec![],
-            track_loads: vec![],
+            track_loads: vec![self.wheels.iter().map(|wheel| wheel.report_load).collect()],
             anchors: vec![helpers.anchors],
             gimlets: vec![helpers.gimlet],
             rails: vec![helpers.rail],
@@ -938,6 +964,7 @@ mod tests {
             lock_cache: 0.,
             friction: [0.; 2],
             report_load: 0.,
+            profile_factor: 1.,
         };
         let track = Track {
             friction: [0.; 2],
@@ -1010,6 +1037,13 @@ mod tests {
         fixed_profile: bool,
     }
     impl Materials for TestMaterials {
+        fn helper_material(&self) -> Result<HelperMaterial, Error> {
+            Ok(HelperMaterial {
+                record: GroundOwner::native_initial().record,
+                rail_blend: [0.5, 0.],
+                category: 1,
+            })
+        }
         fn prepare_ground(
             &mut self,
             _: [f32; 3],
@@ -1676,6 +1710,7 @@ mod tests {
             &mut self,
             context: &mut PrimaryContext<'_>,
             drive: &crate::selected_drive::State,
+            _: &crate::selected_drive::Input,
         ) -> Result<(), Error> {
             assert_eq!(drive.controller.requested, 1);
             self.prepared += 1;
@@ -1869,6 +1904,201 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[derive(Clone, Debug)]
+    struct PrimaryOnlyTail {
+        reject: bool,
+    }
+    impl crate::selected_parent::Additional for PrimaryOnlyTail {
+        fn prepare(
+            &mut self,
+            _: &mut [RigidBody],
+            _: PassSettings,
+        ) -> Result<Option<PhaseInput>, Error> {
+            // This fixture isolates the primary Vehicle owner. It deliberately
+            // supplies no eligible additional body, or injects a late failure.
+            if self.reject {
+                Err(Error::MissingDynamics("selected helper tail failure"))
+            } else {
+                Ok(None)
+            }
+        }
+        fn accept(
+            &mut self,
+            _: &mut [RigidBody],
+            _: &PhaseInput,
+            _: &StepReport,
+        ) -> Result<(), Error> {
+            panic!("primary-only fixture has no additional phase")
+        }
+    }
+
+    #[test]
+    fn selected_parent_helpers_advance_and_preserve_skipped_boundary_loads() {
+        use crate::{selected_drive, selected_dynamics::SelectedDynamics, selected_parent};
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let modes: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/vehicle-modes-golden.json"))
+                .unwrap();
+        for first in [0, 4] {
+            for reject in [false, true] {
+                let (mut state, mut config) = fixture();
+                for body in &mut state.bodies {
+                    body.frame.center[1] = 0.9;
+                }
+                for (i, wheel) in config.wheels.iter_mut().enumerate() {
+                    wheel.spring.local_mount[1] = -0.3;
+                    wheel.drive_control = i % 2;
+                    state.wheels[i].report_load = 2.;
+                    state.wheels[i].profile_factor = 0.5;
+                }
+                config.gravity_forces[11] = [0.; 3];
+                let settings =
+                    selected_drive::Settings::read(&modes["modes"][0]["result"]).unwrap();
+                let keyboard = KeyboardProbe::new(1);
+                let mut motor = keyboard.motor;
+                motor
+                    .motor
+                    .apply_mode(&settings.engine.motor_mode(), &mut state.bodies[11])
+                    .unwrap();
+                let mut helper_settings = crate::selected_helpers::tests::settings();
+                helper_settings.full_mass = 11.;
+                let parent = selected_parent::State::new(
+                    selected_parent::Settings {
+                        helpers: helper_settings,
+                        core_mass: 1.,
+                        wheel_mass: 1.,
+                    },
+                    selected_parent::Input {
+                        flag_610: false,
+                        flag_730: false,
+                        idle_predicate: false,
+                        yaw_active: false,
+                        yaw: 0.,
+                        category_factors: [1.; 3],
+                    },
+                    crate::selected_helpers::State::new([0.; 3], 0.),
+                    [false; 2],
+                    PrimaryOnlyTail { reject },
+                );
+                let mut dynamics = SelectedDynamics::new(
+                    settings,
+                    selected_drive::Input {
+                        requested: 1,
+                        core_mode: 0,
+                        vehicle_state: 0,
+                        idle_only: false,
+                        bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
+                        ground_factor: 1.,
+                        require_both_contacts: true,
+                        disabled_torque: [0.; 3],
+                    },
+                    selected_drive::State {
+                        controller: keyboard.controller,
+                        motor,
+                    },
+                    parent,
+                    11,
+                )
+                .unwrap();
+                let saved_bodies = state.bodies.clone();
+                let saved_helpers = dynamics.parent.helpers.clone();
+                let mut materials = TestMaterials {
+                    reject: None,
+                    fixed_profile: true,
+                };
+                let result = state.advance(
+                    &scene,
+                    &config,
+                    &mut dynamics,
+                    &mut materials,
+                    OwnerTimeSteps::from_owner(0.01, 2, first, 20).unwrap(),
+                    Budgets {
+                        phases: 3,
+                        channel_updates: 100000,
+                    },
+                );
+                if reject {
+                    assert!(matches!(
+                        result,
+                        Err(Error::MissingDynamics("selected helper tail failure"))
+                    ));
+                    assert_eq!(state.bodies, saved_bodies);
+                    assert_eq!(dynamics.parent.helpers, saved_helpers);
+                    assert_eq!(dynamics.parent.contact_bits, [false; 2]);
+                    assert!(
+                        state
+                            .wheels
+                            .iter()
+                            .all(|w| w.report_load == 2. && w.profile_factor == 0.5)
+                    );
+                } else {
+                    let report = result.unwrap();
+                    assert_eq!(report.primary.len(), 2);
+                    assert_eq!(
+                        report.primary[0].solver.first_boundary.is_some(),
+                        first != 0
+                    );
+                    assert_eq!(dynamics.parent.contact_bits, [true; 2]);
+                    assert!(dynamics.parent.helpers.caches.iter().all(|v| v.is_finite()));
+                    assert!(state.wheels.iter().all(|w| w.profile_factor == 1.));
+                    if first == 0 {
+                        assert!(state.wheels.iter().all(|w| w.report_load == 2.));
+                    }
+                    state
+                        .advance(
+                            &scene,
+                            &config,
+                            &mut dynamics,
+                            &mut materials,
+                            OwnerTimeSteps::from_owner(0.01, 2, first, 20).unwrap(),
+                            Budgets {
+                                phases: 3,
+                                channel_updates: 100000,
+                            },
+                        )
+                        .unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn airborne_reset_clears_friction_and_restores_profile_without_erasing_report_load() {
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let (mut state, config) = fixture();
+        for body in &mut state.bodies {
+            body.frame.center[1] = 3.;
+        }
+        for wheel in &mut state.wheels {
+            wheel.friction = [3., 4.];
+            wheel.profile_factor = 0.2;
+            wheel.report_load = 7.;
+        }
+        let mut producer = ground_producer(&scene, &config, &state, selected_materials());
+        let input = producer
+            .produce(
+                OwnerPhase::Primary { substep: 0 },
+                &mut state.bodies,
+                PassSettings::from_owner(0.01, 0, 4).unwrap(),
+            )
+            .unwrap()
+            .unwrap();
+        let callback = input.callbacks.as_ref().unwrap();
+        assert!(
+            callback.chassis[0]
+                .tracks
+                .iter()
+                .all(|track| !track.active && track.friction == [0.; 2])
+        );
+        assert_eq!(callback.track_loads[0], [7.; 10]);
+        assert!(
+            producer
+                .wheels
+                .iter()
+                .all(|wheel| wheel.profile_factor == 1. && wheel.report_load == 7.)
+        );
     }
 
     #[test]

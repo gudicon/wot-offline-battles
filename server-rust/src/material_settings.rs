@@ -295,6 +295,17 @@ impl<Q> SelectedMaterials<Q> {
 }
 
 impl<Q: GroundQueries + Clone> crate::machine::Materials for SelectedMaterials<Q> {
+    fn helper_material(&self) -> Result<crate::machine::HelperMaterial, crate::machine::Error> {
+        Ok(crate::machine::HelperMaterial {
+            record: self.settings.grounds.select(
+                &self.runtime,
+                self.ground.material_id,
+                self.ground.category,
+            )?,
+            rail_blend: self.runtime.rail_blend_range(),
+            category: self.ground.category,
+        })
+    }
     fn prepare_ground(
         &mut self,
         core_position: [f32; 3],
@@ -1052,12 +1063,31 @@ mod tests {
         assert_eq!(owner.ground, ground);
         let mut changed = mode.clone();
         changed["chassis"]["wheelRadius"] = json!(0.75);
+        changed["chassis"]["grounds"]["0"]["firm"]["rotationFactor"] = json!(11.);
         owner
             .reconfigure_mode(&changed, runtime.clone(), [3.; 3])
             .unwrap();
         assert_eq!(owner.settings.wheel_radius, 0.75);
         assert_eq!(owner.category_factors, [3.; 3]);
         assert_eq!(owner.ground, ground);
+        // f96860 reads current mode data for helpers/planning even when the
+        // point-query failure leaves Chassis +0x68's cached record untouched.
+        assert_eq!(
+            crate::machine::Materials::prepare_ground(
+                &mut owner,
+                [0.; 3],
+                [Some(ContactKind::Terrain); 10]
+            )
+            .unwrap(),
+            ground
+        );
+        assert_eq!(
+            crate::machine::Materials::helper_material(&owner)
+                .unwrap()
+                .record
+                .fields[9],
+            11.
+        );
         runtime
             .apply_overrides(&[Override::GroundMaterialGroups(vec![vec![0], vec![1]])])
             .unwrap();

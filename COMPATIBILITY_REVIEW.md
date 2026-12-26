@@ -148,6 +148,39 @@ only to the supplied parent. Synthetic composed tests cover two primary
 substeps, explicit additional helper integration and rollback after late failure.
 This is a selected motor adapter, not complete stock Dynamics construction.
 
+`selected_parent::State<A>` now implements its primary parent contract, using
+the existing native full-vehicle COM kernel and original selected core/wheel
+masses. `selected_helpers::State` registers Anchor/Gimlet/Rail rows and applies
+their initial callback limits before any sweep. It owns independent caches,
+clears inactive handles, prevents duplicate preparation/acceptance and stages
+all publications. Current contact bits and raw longitudinal profile values
+(`wheel +0x3b0`, from `0xf80065`) are rebound for the later callback. They are
+distinct from report load `+0x3a0`, velocity-scaled grip and `+0x38c/+0x390`.
+The normal-mode source is explicit: `0xf85c9f..0xf85cc9` selects `modes.normal`
+before reading Anchor/Gimlet/Rail constants, even for another selected mode.
+Selected mass, geometry, mode scalars and yaw fields retain their own readers.
+The yaw assignment block `0xf88972..0xf88ae7` maps force, stiffness, damping,
+precise restitution, dampingYawDist and preciseYawDist to `+0x1bc..+0x1d0`.
+`audit_native_selected_helpers_0922.py` joins the original admission/descriptor
+and callback oracles; all 192 initial limit/admission compositions match exact
+bits. It supplies explicit normal/selected settings and snapshots, without
+allocators, registration, integration or a game process. Synthetic machine
+tests exercise two successful primary frames and rollback after late failure.
+The mandatory `Additional` component still needs concrete native-body production;
+primary ownership alone is not full Dynamics or native Windows acceptance.
+
+Publication-order corrections: `0xf89792` calls wheel reset `0xf80760` before
+acquisition. Reset clears `+0x38c/+0x390` and restores `+0x3b0=1`; the earlier
+parent helpers have already consumed previous values. TrackChassis callbacks
+still preserve their supplied inactive values, but those values are zero after
+reset. Skipping the first solver pass preserves the old `+0x3a0` report loads;
+the machine now initializes callback loads from memory instead of an empty list.
+Finally, helper/planner `0xf96860` lookups use current mode records under the
+retained material/category identity, even if failed point queries preserve the
+older record copied at Chassis `+0x68`. Regression changes the mode record,
+retains the cached ground after an unsuccessful query, and checks fresh helper
+selection. Cached ground remains authoritative for its existing wheel consumers.
+
 The machine now retains wheel `+0x3a0` first-boundary report loads separately
 from final row caches. Parent preparation receives the previous accepted
 callback's loads; current callbacks replace them only with the accepted frame.

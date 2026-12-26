@@ -22,6 +22,7 @@ pub trait Parent: Clone {
         &mut self,
         context: &mut PrimaryContext<'_>,
         drive: &selected_drive::State,
+        input: &selected_drive::Input,
     ) -> Result<(), machine::Error>;
     fn wheel_rows(&mut self, context: WheelContext<'_>) -> Result<WheelWork, machine::Error>;
     fn helpers(
@@ -95,7 +96,8 @@ impl<P: Parent> Dynamics for SelectedDynamics<P> {
             &mut context.bodies[self.motor_index],
             context.settings.dt(),
         )?;
-        self.parent.prepare(&mut context, &self.drive)?;
+        self.parent
+            .prepare(&mut context, &self.drive, &self.input)?;
         let (before, motor_and_after) = context.bodies.split_at_mut(self.motor_index);
         Ok(self.drive.begin_prepared(
             &self.settings,
@@ -104,7 +106,7 @@ impl<P: Parent> Dynamics for SelectedDynamics<P> {
                 core: &before[machine::CORE_BODY],
                 motor_body: &mut motor_and_after[0],
                 motor_index: self.motor_index,
-                ground: context.ground,
+                ground_rotation_factor: context.helper_material.record.fields[9],
                 settings: context.settings,
                 rows: context.constraints,
             },

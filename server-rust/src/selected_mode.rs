@@ -28,6 +28,7 @@ pub enum Error {
     WheelPlacement(solver::Error),
     Layout(solver::Error),
     WheelSettings(solver::Error),
+    Helpers(solver::Error),
 }
 
 /// Explicit creation state, independent of selected mass/inertia. These are
@@ -119,6 +120,21 @@ pub struct WheelPhaseSettings {
 }
 
 impl<Q> SelectedConstruction<Q> {
+    pub fn helper_settings(
+        &self,
+        normal_mode: &Value,
+    ) -> Result<crate::selected_helpers::Settings, Error> {
+        crate::selected_helpers::Settings::read(&self.configured_mode, normal_mode)
+            .map_err(Error::Helpers)
+    }
+
+    pub fn parent_settings(
+        &self,
+        normal_mode: &Value,
+    ) -> Result<crate::selected_parent::Settings, Error> {
+        crate::selected_parent::Settings::read(&self.configured_mode, normal_mode)
+            .map_err(Error::Helpers)
+    }
     /// Read deferred motor limits from the same immutable mode as body/spring
     /// construction. A later caller's unrelated mode cannot rebind this owner.
     pub fn drive_settings(&self) -> Result<crate::selected_drive::Settings, Error> {
