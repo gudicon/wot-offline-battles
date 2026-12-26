@@ -828,6 +828,27 @@ without producing physical rows; engine display state is a separate boundary.
 Physical solver tests check drag, and composed machine tests check active
 coefficients with current COM and full rollback after a late failure.
 
+`capture_live_physics_runtime_0922.py --dynamics` joins the reviewed effective
+global boundary into one read-only snapshot: four SLOPE_ROLL_RES words, four
+ROLLER_FRICTION words, TRACKED_FRICTION_MODIFIER_BROKEN/INTACT,
+NORMAL_FORCE_EXCESS_MAX, CONTACT_PENETRATION, both RAIL_SLOPE_FACTOR arguments,
+ROLLER_CORRECTION_EPSILON, the byte consumed at `2131b14`, and the entire `21316f8` map / `1a5b968` count.
+The capture verifies the exact added string/setter destinations and live code
+anchors, rebases addresses to the loaded main image and rejects disagreement
+between consecutive snapshots. It uses QUERY_INFORMATION/VM_READ only.
+No process is launched, paused, injected into or modified by the collector.
+
+The complete importer validates all sixteen entries and the map together,
+including exact float32 bit/value consistency, native nonzero-byte truth,
+relocated addresses, group count and signed mapped-index bounds. Only then
+does it replace rail/resistance/map state and return `DynamicsGlobals` for the
+remaining selected chassis, joint and lock inputs. It retains the old
+four-word capture/import path. Tests cover complete and rebased imports,
+duplicates, missing/invalid words and late map failure without partial state.
+The test fixture is synthetic; no new effective game values are asserted until
+a labelled real capture is provided. This resource supplies process globals,
+not World header, selected creation state, eligibility or native handling.
+
 `SelectedConstruction::read` now stages selected settings, static suspension,
 layout, core/motor and all ten wheel bodies from one configured dictionary.
 Dimensions, vertical offset and body/history creation state

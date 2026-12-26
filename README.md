@@ -951,6 +951,26 @@ trace places the minimum motor row before Anchor/Gimlet/Rail production.
 motor state. Solver tests verify reduced physical translation/spin; machine
 tests exercise active resistance and rollback after a late additional error.
 
+For effective selected-machine globals, the read-only process capture now
+supports `--dynamics`. It reads fifteen float32 parameters, the wheel-lock
+consumer byte and the complete 256-entry ground-group map/count. It verifies
+the added setter routes, live code anchors and relocated addresses, then
+requires two consecutive byte snapshots to agree. This reads an explicitly
+selected existing process; it does not launch, modify or debug the game.
+
+```powershell
+python -B tools/capture_live_physics_runtime_0922.py --pid $physicsClientPid --stage "replace-with-observed-stage" --dynamics --output server-rust/target/live-dynamics.json
+cargo +1.85.0 test --manifest-path server-rust/Cargo.toml --locked --test live_dynamics_globals
+```
+
+`RuntimeParameters::apply_live_dynamics` validates every required key, address,
+word/value pair and material-map index before publishing rail/resistance/map
+state. It returns the typed chassis runtime, joint deadzone, alignment threshold and wheel-lock
+flag for selected-machine assembly. Missing entries have no image/package
+fallback, and any late import error preserves the complete previous runtime.
+Stage labels remain caller observations, not proof of battle/vehicle identity.
+The included import fixture is explicitly synthetic, not a retail capture.
+
 `ModeDescriptor::from_hull_aiming_resource` joins selected mass/mode availability
 to the chosen vehicle's own hull-aiming descriptor. MS-1 now uses its actual
 absent pitch/yaw sections rather than another vehicle's fixture. The exporter

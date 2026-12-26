@@ -489,6 +489,11 @@ temporary output and diff it before replacing tracked catalogs.
      have explicit observed-session captures and an atomic importer; they are
      not universal defaults. Remaining machine/runtime fields still need their
      own producers.
+     The read-only collector's `--dynamics` mode and
+     `RuntimeParameters::apply_live_dynamics` now cover all reviewed chassis/
+     wheel/rail globals plus the full ground map atomically. Require a labelled
+     actual snapshot for effective data; the ordinary import fixture is
+     explicitly synthetic. The collector never launches the game itself.
   2. Join `vehicle_modes::configure_modes`, explicit per-mode geometry and
      `material_settings::ChassisMaterials::read` into selected-machine settings.
      Keep the four wheel-resistance runtime globals explicit. Use the existing

@@ -66,6 +66,33 @@ pub struct RuntimeParameters {
     wheel_resistance: [Option<f32>; 4],
 }
 
+/// Remaining selected-machine globals returned by one complete observed capture.
+#[derive(Clone, Copy, Debug)]
+pub struct DynamicsGlobals {
+    pub chassis: crate::selected_chassis::Runtime,
+    pub joint_limit_deadzone: f32,
+    pub force_wheel_lock: bool,
+    pub squared_alignment_threshold: f32,
+}
+
+const DYNAMICS_FIELDS: [(&str, u32); 15] = [
+    ("SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK", 0x2131b00),
+    ("SLOPE_ROLL_RES_ARG_ONE", 0x2131b04),
+    ("SLOPE_ROLL_RES_ARG_MAX", 0x2131b08),
+    ("SLOPE_ROLL_RES_VAL_MAX", 0x2131b0c),
+    ("ROLLER_FRICTION_GAIN_MIN", 0x1a5b9f0),
+    ("ROLLER_FRICTION_GAIN_MAX", 0x1a5b9f4),
+    ("ROLLER_FRICTION_ANGLE_MIN", 0x1a5b9f8),
+    ("ROLLER_FRICTION_ANGLE_MAX", 0x1a5b9fc),
+    ("TRACKED_FRICTION_MODIFIER_BROKEN", 0x1a5ba00),
+    ("TRACKED_FRICTION_MODIFIER_INTACT", 0x1a5ba04),
+    ("NORMAL_FORCE_EXCESS_MAX", 0x1a5ba30),
+    ("CONTACT_PENETRATION", 0x1a5b9d4),
+    ("RAIL_SLOPE_FACTOR_ARG_ONE", 0x1a5ba38),
+    ("RAIL_SLOPE_FACTOR_ARG_ZERO", 0x2131b10),
+    ("ROLLER_CORRECTION_EPSILON", 0x1a5ba40),
+];
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ImageWord {
@@ -110,6 +137,115 @@ fn word_origin(word: &ImageWord, address: u32, storage: &str) -> bool {
 }
 
 impl RuntimeParameters {
+    /// Apply complete observed rail, resistance and ground-map state atomically,
+    /// returning the remaining raw chassis/wheel globals. No initial-image or
+    /// package value fills a missing capture field. Stage labels are observations.
+    pub fn apply_live_dynamics(&mut self, source: impl Read) -> io::Result<DynamicsGlobals> {
+        let r: serde_json::Value =
+            serde_json::from_reader(source.take(32769)).map_err(io::Error::other)?;
+        if r["format"] != "wot-live-dynamics-globals-v1"
+            || r["client_build"] != crate::CLIENT_BUILD
+            || r["state_scope"] != "observed_process_globals"
+            || r["consistency"] != "repeat_bytes_match"
+            || r["stage_source"] != "caller_observation"
+            || r["stage_label"].as_str().is_none_or(str::is_empty)
+            || r["captured_at"].as_str().is_none_or(str::is_empty)
+        {
+            return Err(invalid("unsupported observed Dynamics globals"));
+        }
+        let hex = |v: &serde_json::Value| {
+            v.as_str()
+                .and_then(|s| s.strip_prefix("0x"))
+                .and_then(|s| u32::from_str_radix(s, 16).ok())
+        };
+        let base = hex(&r["image_base"])
+            .filter(|v| *v != 0)
+            .ok_or_else(|| invalid("missing live image base"))?;
+        let address = |v: &serde_json::Value, preferred: u32| {
+            hex(v).map(i64::from) == Some(i64::from(base) + i64::from(preferred) - 0x400000)
+        };
+        let entries = r["values"]
+            .as_array()
+            .filter(|a| a.len() == 16)
+            .ok_or_else(|| invalid("Dynamics capture requires sixteen globals"))?;
+        let entry = |key: &str| -> io::Result<&serde_json::Value> {
+            let mut found = entries.iter().filter(|e| e["key"] == key);
+            let e = found
+                .next()
+                .ok_or_else(|| invalid("missing Dynamics global"))?;
+            if found.next().is_some() {
+                return Err(invalid("duplicate Dynamics global"));
+            }
+            Ok(e)
+        };
+        let mut values = [0.; 15];
+        for (i, (key, preferred)) in DYNAMICS_FIELDS.into_iter().enumerate() {
+            let e = entry(key)?;
+            let bits = e["bits"]
+                .as_u64()
+                .and_then(|v| u32::try_from(v).ok())
+                .ok_or_else(|| invalid("invalid Dynamics word"))?;
+            let value = f32::from_bits(bits);
+            if !address(&e["address"], preferred)
+                || !value.is_finite()
+                || e["value"].as_f64().map(|v| (v as f32).to_bits()) != Some(bits)
+            {
+                return Err(invalid("Dynamics address/value/word mismatch"));
+            }
+            values[i] = value;
+        }
+        let e = entry("APPLY_ROLLING_FRICTION_BY_CONSTRAINT")?;
+        let byte = e["bits"]
+            .as_u64()
+            .and_then(|v| u8::try_from(v).ok())
+            .ok_or_else(|| invalid("invalid Dynamics bool byte"))?;
+        if !address(&e["address"], 0x2131b14) || e["value"].as_bool() != Some(byte != 0) {
+            return Err(invalid("Dynamics bool mismatch"));
+        }
+        let map = &r["ground_materials"];
+        let count = map["group_count"]["value"]
+            .as_u64()
+            .filter(|v| *v <= i32::MAX as u64)
+            .ok_or_else(|| invalid("invalid live ground group count"))? as u32;
+        let material_map: [i32; 256] = serde_json::from_value::<Vec<i32>>(map["entries"].clone())
+            .map_err(io::Error::other)?
+            .try_into()
+            .map_err(|_| invalid("live ground map requires 256 entries"))?;
+        if !address(&map["address"], 0x21316f8)
+            || !address(&map["group_count"]["address"], 0x1a5b968)
+            || material_map
+                .iter()
+                .any(|v| *v < -1 || (*v >= 0 && *v as u32 >= count))
+        {
+            return Err(invalid("invalid live ground map"));
+        }
+        let output = DynamicsGlobals {
+            chassis: crate::selected_chassis::Runtime {
+                impulse_cap_scale: values[10],
+                brake_factors: crate::solver::callbacks::BrakeFactors {
+                    braked: values[8],
+                    released: values[9],
+                },
+                roller_friction: crate::roller_friction::Settings {
+                    gain_min: values[4],
+                    gain_max: values[5],
+                    angle_min_degrees: values[6],
+                    angle_max_degrees: values[7],
+                },
+            },
+            joint_limit_deadzone: values[11],
+            force_wheel_lock: byte != 0,
+            squared_alignment_threshold: values[14],
+        };
+        let mut candidate = self.clone();
+        candidate.arg_one = values[12];
+        candidate.arg_zero = values[13];
+        candidate.wheel_resistance = std::array::from_fn(|i| Some(values[i]));
+        candidate.material_map = material_map;
+        candidate.group_count = count;
+        *self = candidate;
+        Ok(output)
+    }
     /// Explicit observed runtime state, never a replacement for missing input.
     /// Only the four wheel-resistance words are applied; other globals retain
     /// their own configured owners. All validation precedes publication.
