@@ -127,11 +127,66 @@ bounds without changing its cache or inventing a lock constraint.
 including constant and descriptor-backed normal-cache reads, both output
 branches and threshold equality. The audit seeds explicit runtime globals
 only in private emulated memory; it does not establish stock global values.
-The machine requires each `Dynamics::wheel_rows` result to supply selected
-resistance fields and owns the lock-row reference itself. It applies the
+The machine obtains selected resistance fields from its shared `Materials`
+owner and owns the lock-row reference itself. It applies the
 effect before wheel joints; new contact identities cannot reuse old loads.
 Effective resource/global assembly and complete parent/helper ownership remain
 required; this is not stock handling evidence.
+
+Selected motor composition now lives in `selected_drive::State`: input
+publication and the `0xf85975..0xf85981` turning timer precede parent helper
+preparation and the pre-planner flag snapshot, release timers consume
+solver dt, motor refresh precedes side planning, and selected limits/torque
+follow it. `motor_limits::Settings::read` joins the reviewed Vehicle, Engine
+and Chassis fields from the same configured mode. Deferred construction uses
+its immutable configured-mode snapshot through `drive_settings`.
+`selected_dynamics::SelectedDynamics<P>` implements the machine boundary while
+requiring a separate `Parent` for uncompleted force/helper production and
+additional eligibility; it has no empty default implementation. Primary
+acceptance consumes the motor tail once, while additional acceptance belongs
+only to the supplied parent. Synthetic composed tests cover two primary
+substeps, explicit additional helper integration and rollback after late failure.
+This is a selected motor adapter, not complete stock Dynamics construction.
+
+The machine now retains wheel `+0x3a0` first-boundary report loads separately
+from final row caches. Parent preparation receives the previous accepted
+callback's loads; current callbacks replace them only with the accepted frame.
+The regression checks delivery between substeps, final publication and late
+rollback. Native Anchor/Gimlet side sums read these stored loads, so rebuilding
+them from the later final solver impulses would cross the publication boundary.
+
+`helper_rows` implements Anchor admission and its forward surface descriptor
+at `0xf96f46..0xf97085`, plus Rail's lateral descriptor at
+`0xf977d3..0xf97911`. Anchor requires the native idle/motor/control predicate
+and absolute float32 Y+X+Z forward speed strictly above `0.0001`. Its power
+threshold is `0.001`; disabled motors bypass the power field. Rail starts from
+the current full-vehicle COM and, unless Vehicle `+0x610` is set, subtracts
+`up * (wheelPenetration + clearance) * comFrictionYOffs` in native grouping.
+`audit_native_helper_rows_0922.py` runs these original instruction ranges in
+bounded read-only-image emulation, supplies the explicit virtual idle result,
+and stops before registration/allocators/callbacks. All 384 descriptor cases
+match exact bits. The included captures cover ordinary and non-axis-aligned
+frames. Initial callback bounds and complete selected helper construction are
+outside this audit.
+
+Gimlet row construction (`0xf974c4..0xf97774`) is separately implemented by
+`helper_rows::gimlet`. Disabled motor, any brake, the virtual idle predicate or
+Vehicle mode 2 suppress the row. The ordinary branch loads ground-record
+`+0x24` through `0x9e7430`, multiplies the selected Chassis category factor,
+then helper push, input-dependent sign and solver dt in native order. It reads
+the helper push fields only while turning. Hull-aiming admission uses
+Chassis `+0x111/+0x118`, mode `+0x1cc`, and Vehicle `+0x730`. Its direct branch
+uses mode `+0x1d0/+0x1c8`; its softened branch uses separately narrowed
+stiffness/damping/fullMass, the dt-scaled spring term and reciprocal sum.
+Both aiming branches bypass ordinary material lookup. The resulting angular
+row uses the current core up axis, position correction with zero deadzone,
+the independent helper cache and initially zero bounds. The original code
+registers the row and immediately invokes the helper callback; that initial
+bound publication remains required before any solver sweep.
+`audit_native_gimlet_row_0922.py` compares 384 exact descriptor cases, including
+inactive admission, ordinary movement/pivot signs and both aiming branches.
+Only the virtual idle result and selected material pointer are supplied;
+the native yaw predicate, material field load and arithmetic execute unchanged.
 
 Static wheel-lock construction at `0xf87452..0xf874e0` is now implemented by
 `transmission::lock_row` and owned by the machine. Positive numeric side brake

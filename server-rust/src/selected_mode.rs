@@ -119,6 +119,12 @@ pub struct WheelPhaseSettings {
 }
 
 impl<Q> SelectedConstruction<Q> {
+    /// Read deferred motor limits from the same immutable mode as body/spring
+    /// construction. A later caller's unrelated mode cannot rebind this owner.
+    pub fn drive_settings(&self) -> Result<crate::selected_drive::Settings, Error> {
+        crate::selected_drive::Settings::read(&self.configured_mode).map_err(Error::Drive)
+    }
+
     /// Bridge selected spring/mass products to the existing machine row owner.
     /// Phase state and effective runtime globals stay mandatory caller inputs.
     pub fn wheel_settings(

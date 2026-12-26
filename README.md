@@ -821,6 +821,49 @@ record; `Dynamics::wheel_rows` no longer supplies independent resistance data.
 bodies and dynamics after the entire frame succeeds. Early preparation failure
 or a late additional-phase failure rolls all of them back.
 
+`selected_drive::State` now joins held-input publication, pre-planner flags,
+release timers, motor refresh, side planning, selected motor limits and the
+accepted motor tail. Input publication and the turning timer advance precede
+parent preparation, so helpers see current input and reset motor state.
+`SelectedConstruction::drive_settings` reads its deferred
+limits from the construction's immutable configured mode. The
+`selected_dynamics::SelectedDynamics<P>` adapter implements `machine::Dynamics`
+for this motor owner and a mandatory parent/helper implementation. It does not
+provide a stock `Parent`: parent forces, extra wheel work, helper production,
+additional eligibility and cache publication remain explicit required methods.
+The adapter accepts the motor only in primary phases; a freshly produced
+additional helper phase cannot integrate or accept that motor a second time.
+Synthetic regressions exercise successful multi-substep frames, fresh additional
+body integration, and rollback after a late parent failure.
+
+Wheel memory separately retains the native first-boundary report load
+(`+0x3a0`) for the next parent preparation. These loads come from the accepted
+TrackChassis callback, not final row impulses. They commit and roll back with
+the frame. `helper_rows` supplies the reviewed Anchor admission/forward row and
+Rail lateral row geometry, including current full-vehicle COM and the Rail
+offset bypass. The fenced native audit compares descriptors before registration:
+
+```powershell
+python tools/audit_native_helper_rows_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/helper-row-references.json
+$env:WOT_0922_HELPER_ROWS_CORPUS = (Resolve-Path server-rust/target/helper-row-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test helper_rows_corpus -- --include-ignored
+```
+
+`helper_rows::gimlet` additionally implements native admission, the ordinary
+material-scaled turn target, and both direct and softened hull-aiming yaw
+branches. Its audit stops before registration and supplies only the virtual idle
+answer and selected material pointer; the native field load and descriptor math
+execute unchanged:
+
+```powershell
+python tools/audit_native_gimlet_row_0922.py --client $env:WOT_0922_CLIENT --output server-rust/target/gimlet-row-references.json
+$env:WOT_0922_GIMLET_ROW_CORPUS = (Resolve-Path server-rust/target/gimlet-row-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test gimlet_row_corpus -- --include-ignored
+```
+
+These audits prove descriptor arithmetic and admission, not helper initialization,
+initial bound publication, selected helper lifecycle or Windows handling.
+
 Synthetic machine regressions check current-ground delivery to planning,
 actual grip scales and lock resistance bounds, terrain/airborne/static
 transitions, unavailable airborne resistance globals, multi-substep rollback,

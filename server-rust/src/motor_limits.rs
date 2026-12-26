@@ -39,6 +39,33 @@ pub struct Request {
 }
 
 impl Settings {
+    /// Join the reviewed Vehicle, Engine and Chassis readers without
+    /// reconstructing separately narrowed fields.
+    pub fn read(
+        mode: &serde_json::Value,
+        engine: &crate::engine_settings::EngineScalars,
+    ) -> Result<Self, Error> {
+        use crate::engine_settings::scalar;
+        let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
+        Ok(Self {
+            engine_targets: engine.targets,
+            speed_limits: [
+                scalar(mode, "smplFwMaxSpeed")?,
+                scalar(mode, "smplBkMaxSpeed")?,
+                scalar(mode, "smplRotSpeed")?,
+            ],
+            hard_multiplier: scalar(mode, "allowedRPMExcess")?,
+            overspeed_gain: scalar(mode, "overspeedResistFactor")?,
+            vehicle_factors: [scalar(mode, "gravity")?, scalar(mode, "fullMass")?],
+            chassis_factors: [
+                scalar(chassis, "wheelRadius")?,
+                scalar(chassis, "chassisMassFraction")?,
+                scalar(chassis, "wheelInertiaFactor")?,
+            ],
+            engine_field_28: engine.join_ratio,
+        })
+    }
+
     /// Returns native call order: soft then hard, or hard only in gear 3.
     /// The caller appends the separately audited minimum-speed row afterward.
     pub fn requests(self, input: Input) -> Result<Vec<Request>, Error> {

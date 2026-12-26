@@ -115,6 +115,9 @@ pub struct WheelMemory {
     /// Native wheel +0x49c; independent of the +0x4a8 brake cache.
     pub lock_cache: f32,
     pub friction: [f32; 2],
+    /// Native +0x3a0: first-boundary report sum, not the final row cache.
+    /// Parent helpers read the retained value before this phase's callback.
+    pub report_load: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -167,6 +170,7 @@ pub struct PrimaryContext<'a> {
     /// Prepared shared ground. +0x14 factor is distinct from the planner's
     /// selected Chassis +0x18 factor; ground-record +0x24 is rotationFactor.
     pub ground: GroundOwner,
+    pub previous_report_loads: [f32; WHEEL_COUNT],
 }
 
 pub struct WheelContext<'a> {
@@ -298,6 +302,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             chassis: &mut chassis,
             constraints: &mut constraints,
             ground,
+            previous_report_loads: self.wheels.map(|wheel| wheel.report_load),
         })?;
         if drive.controls.len() != 2
             || drive.motor_body <= WHEEL_COUNT
@@ -636,7 +641,12 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
             self.slope_cache = solver::cache::publish(&report.rows, self.slope_row)?;
             let callbacks = input.callbacks.as_ref().ok_or(Error::InvalidLayout)?;
             let chassis = callbacks.chassis.first().ok_or(Error::InvalidLayout)?;
+            let loads = callbacks.track_loads.first().ok_or(Error::InvalidLayout)?;
+            if loads.len() != WHEEL_COUNT || !loads.iter().all(|load| load.is_finite()) {
+                return Err(Error::InvalidLayout);
+            }
             for wheel in 0..WHEEL_COUNT {
+                self.wheels[wheel].report_load = loads[wheel];
                 let impulse = |index: usize| {
                     report
                         .rows
@@ -927,6 +937,7 @@ mod tests {
             brake_cache: 0.,
             lock_cache: 0.,
             friction: [0.; 2],
+            report_load: 0.,
         };
         let track = Track {
             friction: [0.; 2],
@@ -1576,6 +1587,7 @@ mod tests {
                 assert_eq!(actual.brake_cache, saved.brake_cache);
                 assert_eq!(actual.lock_cache, saved.lock_cache);
                 assert_eq!(actual.friction, saved.friction);
+                assert_eq!(actual.report_load, saved.report_load);
                 assert_eq!(actual.contact_caches.normal, saved.contact_caches.normal);
                 assert_eq!(
                     actual.contact_caches.tangent_374,
@@ -1646,6 +1658,217 @@ mod tests {
                 .iter()
                 .any(|wheel| wheel.contact_caches.normal != 0.)
         );
+    }
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct SelectedParentProbe {
+        prepared: usize,
+        wheels: usize,
+        accepted: usize,
+        reject_additional: bool,
+        prepared_loads: Vec<[f32; WHEEL_COUNT]>,
+        accepted_loads: Vec<[f32; WHEEL_COUNT]>,
+        additional_body: Option<usize>,
+    }
+
+    impl crate::selected_dynamics::Parent for SelectedParentProbe {
+        fn prepare(
+            &mut self,
+            context: &mut PrimaryContext<'_>,
+            drive: &crate::selected_drive::State,
+        ) -> Result<(), Error> {
+            assert_eq!(drive.controller.requested, 1);
+            self.prepared += 1;
+            self.prepared_loads.push(context.previous_report_loads);
+            Ok(())
+        }
+        fn wheel_rows(&mut self, _: WheelContext<'_>) -> Result<WheelWork, Error> {
+            self.wheels += 1;
+            // This synthetic scene deliberately has no extra wheel producers.
+            Ok(WheelWork { rows: vec![] })
+        }
+        fn helpers(
+            &mut self,
+            _: &mut [RigidBody],
+            _: PassSettings,
+            _: &mut Vec<Constraint>,
+            _: &mut TrackChassis,
+            drive: &crate::selected_drive::State,
+        ) -> Result<Helpers, Error> {
+            assert_eq!(drive.controller.requested, 1);
+            // Explicitly helper-free fixture, not native helper eligibility.
+            Ok(Helpers {
+                anchors: vec![],
+                gimlet: None,
+                rail: None,
+            })
+        }
+        fn additional(
+            &mut self,
+            bodies: &mut [RigidBody],
+            _: PassSettings,
+        ) -> Result<Option<PhaseInput>, Error> {
+            if self.reject_additional {
+                return Err(Error::MissingDynamics("selected parent test failure"));
+            }
+            if let Some(index) = self.additional_body {
+                bodies[index].buffers.clear_forces_and_main();
+                bodies[index].buffers.force = [2., 0., 0.];
+                let mut roles = vec![BodyRole::Unchanged; bodies.len()];
+                roles[index] = BodyRole::AdditionalHelper;
+                return Ok(Some(PhaseInput {
+                    constraints: vec![],
+                    roles,
+                    callbacks: None,
+                }));
+            }
+            Ok(None)
+        }
+        fn accept(
+            &mut self,
+            phase: OwnerPhase,
+            _: &mut [RigidBody],
+            input: &PhaseInput,
+            _: &StepReport,
+        ) -> Result<(), Error> {
+            self.accepted += 1;
+            if matches!(phase, OwnerPhase::Primary { .. }) {
+                self.accepted_loads.push(
+                    input.callbacks.as_ref().unwrap().track_loads[0]
+                        .clone()
+                        .try_into()
+                        .unwrap(),
+                );
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn selected_dynamics_runs_motor_and_rolls_back_late_parent_failure() {
+        use crate::{selected_drive, selected_dynamics::SelectedDynamics};
+        let scene = crate::collision::tests::flat_scene(0.5);
+        let modes: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/vehicle-modes-golden.json"))
+                .unwrap();
+        let mode = &modes["modes"][0]["result"];
+        for (reject, additional_body) in [(true, None), (false, None), (false, Some(12))] {
+            let (mut state, mut settings) = fixture();
+            for body in &mut state.bodies {
+                body.frame.center[1] = 0.9;
+            }
+            for (i, wheel) in settings.wheels.iter_mut().enumerate() {
+                wheel.spring.local_mount[1] = -0.3;
+                wheel.drive_control = i % 2;
+            }
+            settings.gravity_forces[11] = [0.; 3];
+            if additional_body.is_some() {
+                let mut helper = state.bodies[0].clone();
+                helper.linear_velocity = [1., 0., 0.];
+                state.bodies.push(helper);
+                settings.gravity_forces.push([0.; 3]);
+                settings.auxiliary_roles.push(BodyRole::AdditionalHelper);
+            }
+            let keyboard = KeyboardProbe::new(1);
+            let config = selected_drive::Settings::read(mode).unwrap();
+            let mut motor = keyboard.motor;
+            motor
+                .motor
+                .apply_mode(&config.engine.motor_mode(), &mut state.bodies[11])
+                .unwrap();
+            let mut dynamics = SelectedDynamics::new(
+                config,
+                selected_drive::Input {
+                    requested: 1,
+                    core_mode: 0,
+                    vehicle_state: 0,
+                    idle_only: false,
+                    bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
+                    ground_factor: 1.,
+                    require_both_contacts: true,
+                    disabled_torque: [0.; 3],
+                },
+                selected_drive::State {
+                    controller: keyboard.controller,
+                    motor,
+                },
+                SelectedParentProbe {
+                    prepared: 0,
+                    wheels: 0,
+                    accepted: 0,
+                    reject_additional: reject,
+                    prepared_loads: vec![],
+                    accepted_loads: vec![],
+                    additional_body,
+                },
+                11,
+            )
+            .unwrap();
+            let original = state.bodies.clone();
+            let original_motor = dynamics.drive.motor.clone();
+            let original_controller = dynamics.drive.controller.clone();
+            let mut materials = TestMaterials {
+                reject: None,
+                fixed_profile: true,
+            };
+            let result = state.advance(
+                &scene,
+                &settings,
+                &mut dynamics,
+                &mut materials,
+                OwnerTimeSteps::from_owner(0.01, 2, 4, 20).unwrap(),
+                Budgets {
+                    phases: 3,
+                    channel_updates: 100000,
+                },
+            );
+            if reject {
+                assert!(matches!(
+                    result,
+                    Err(Error::MissingDynamics("selected parent test failure"))
+                ));
+                assert_eq!(state.bodies, original);
+                assert_eq!(state.accepted_frames, 7);
+                assert_eq!(dynamics.parent.prepared, 0);
+                assert_eq!(dynamics.parent.accepted, 0);
+                assert!(dynamics.parent.prepared_loads.is_empty());
+                assert!(dynamics.parent.accepted_loads.is_empty());
+                assert_eq!(dynamics.drive.motor, original_motor);
+                assert_eq!(dynamics.drive.controller, original_controller);
+            } else {
+                let report = result.unwrap();
+                assert_eq!(report.primary.len(), 2);
+                assert_eq!(report.additional.is_some(), additional_body.is_some());
+                assert_eq!(state.accepted_frames, 8);
+                assert_eq!(dynamics.parent.prepared, 2);
+                assert_eq!(dynamics.parent.wheels, 20);
+                assert_eq!(
+                    dynamics.parent.accepted,
+                    2 + usize::from(additional_body.is_some())
+                );
+                assert_eq!(dynamics.parent.prepared_loads[0], [0.; WHEEL_COUNT]);
+                assert_eq!(
+                    dynamics.parent.prepared_loads[1],
+                    dynamics.parent.accepted_loads[0]
+                );
+                assert_eq!(
+                    state.wheels.map(|wheel| wheel.report_load),
+                    dynamics.parent.accepted_loads[1]
+                );
+                assert!(
+                    dynamics.parent.accepted_loads[0]
+                        .iter()
+                        .any(|load| *load > 0.)
+                );
+                assert!(state.bodies[11].angular_velocity[0].is_finite());
+                assert_eq!(state.bodies[11].buffers.torque, [0.; 3]);
+                assert_eq!(dynamics.drive.controller.requested, 1);
+                if let Some(index) = additional_body {
+                    assert!(state.bodies[index].frame.center[0] > original[index].frame.center[0]);
+                    assert_eq!(dynamics.drive.motor.motor.previous_dt, 0.005);
+                }
+            }
+        }
     }
 
     #[test]

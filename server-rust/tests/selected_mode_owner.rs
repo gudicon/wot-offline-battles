@@ -62,6 +62,118 @@ fn motor(enabled: bool) -> MotorState {
 }
 
 #[test]
+fn selected_drive_composes_signals_planning_limits_solver_and_acceptance() {
+    use wot_offline_server::{
+        drive_control, motor_phase, selected_drive, simulation, solver::passes::PassSettings,
+    };
+    let (mode, runtime) = inputs();
+    let selected = SelectedMode::read(
+        &mode,
+        runtime,
+        GroundOwner::native_initial(),
+        [1.; 3],
+        SceneGroundQueries,
+    )
+    .unwrap();
+    let config = selected_drive::Settings::read(&mode).unwrap();
+    let settings = PassSettings::from_owner(0.01, 1, 2).unwrap();
+    for requested in [0, 1, 2, 4, 8] {
+        let mut bodies = selected
+            .construct_core_and_motor(motion(true), motion(true), motor(true))
+            .unwrap();
+        let mut drive = selected_drive::State {
+            controller: drive_control::Controller {
+                requested: 0,
+                turn_time: 0.,
+                planner: drive_control::State {
+                    gear: 0,
+                    throttle: 0.,
+                    sides: [drive_control::Side {
+                        ratio: 0.,
+                        torque_limit: 0.,
+                        brake: 0.,
+                        brake_flag: false,
+                    }; 2],
+                    brake_latched: [false; 2],
+                    release_timers: [0.015, 0.005],
+                },
+            },
+            motor: motor_phase::State::new(
+                bodies.motor.clone(),
+                motor_phase::Caches { soft: 0., hard: 0. },
+            ),
+        };
+        let input = selected_drive::Input {
+            requested,
+            core_mode: 0,
+            vehicle_state: 0,
+            idle_only: false,
+            bounds: [[-1., -0.5, -2.], [1., 0.5, 2.]],
+            ground_factor: 1.,
+            require_both_contacts: true,
+            disabled_torque: [0.; 3],
+        };
+        let mut rows = Vec::new();
+        let plan = drive
+            .begin_primary(
+                &config,
+                input,
+                selected_drive::Primary {
+                    core: &bodies.core,
+                    motor_body: &mut bodies.motor_body,
+                    motor_index: 0,
+                    ground: GroundOwner::native_initial(),
+                    settings,
+                    rows: &mut rows,
+                },
+            )
+            .unwrap();
+        assert_eq!(plan.controls.len(), 2);
+        assert!(plan.require_both_contacts);
+        let turn_time = if requested & 0xc != 0 {
+            settings.dt()
+        } else {
+            0.
+        };
+        assert_eq!(drive.controller.turn_time, turn_time);
+        assert!(!rows.is_empty());
+        let before = bodies.motor_body.clone();
+        assert!(
+            drive
+                .begin_primary(
+                    &config,
+                    input,
+                    selected_drive::Primary {
+                        core: &bodies.core,
+                        motor_body: &mut bodies.motor_body,
+                        motor_index: 0,
+                        ground: GroundOwner::native_initial(),
+                        settings,
+                        rows: &mut rows
+                    }
+                )
+                .is_err()
+        );
+        assert_eq!(bodies.motor_body, before);
+        assert_eq!(drive.controller.turn_time, turn_time);
+        let mut motor_bodies = vec![bodies.motor_body];
+        let report = simulation::advance(
+            &mut motor_bodies,
+            &[settings.dt()],
+            &rows,
+            settings,
+            None,
+            100_000,
+        )
+        .unwrap();
+        let center = motor_bodies[0].frame.center;
+        drive.accept_primary(&mut motor_bodies[0], &report).unwrap();
+        assert_eq!(motor_bodies[0].frame.center, center);
+        assert!(drive.accept_primary(&mut motor_bodies[0], &report).is_err());
+    }
+}
+
+#[test]
 fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
     use wot_offline_server::selected_mode::{ConstructionInput, SelectedConstruction};
     let (mut mode, runtime) = inputs();
@@ -96,6 +208,13 @@ fn selected_construction_joins_one_mode_and_contains_late_placement_failure() {
         )
     };
     let result = build(input.clone()).unwrap();
+    let selected_drive = result.drive_settings().unwrap();
+    assert_eq!(selected_drive.engine, result.settings.engine);
+    assert_eq!(selected_drive.drive, result.settings.drive);
+    assert_eq!(
+        selected_drive.limits.vehicle_factors[1],
+        mode["fullMass"].as_f64().unwrap() as f32
+    );
     let centers = result
         .layout
         .world_centers(&result.bodies.core.frame)
