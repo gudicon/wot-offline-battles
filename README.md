@@ -1270,9 +1270,10 @@ its longitudinal component is the native selected chassis's five-axle mean.
 The client requires this field and fences changes inside a generation. An
 explicit presentation expectation can additionally check it. No offset is
 inferred from a bounding box or terrain fit.
-Stock Avatar/camera startup, bootstrap and launcher selection remain unfinished.
-These are adapter tests, not native rendering
-acceptance; no installed game files were changed for this checkpoint.
+The explicit `rust_development` process mode now connects native map/Avatar
+startup, bootstrap and the own-Vehicle adapter. The normal launcher still selects
+the existing player/worker path. No installed game files were changed for this
+checkpoint; native rendering acceptance remains outstanding.
 The normal battle GUI needs a native own Vehicle. `rust_own_vehicle.OwnVehiclePresentation`
 now joins `AvatarServerBridge` creation/readiness to the compatibility pose overlay
 and external-motion claim. It installs scoped Rust input before creation, claims
@@ -1283,8 +1284,36 @@ after model or control-mode changes. Teardown restores providers before native
 destruction and retains failed cleanup ownership for retry; partial native entry
 requires complete map retirement. Avatar bridge startup rollback also retains
 unfinished arena/entity/selection cleanup. These are fake-engine lifecycle tests;
-bootstrap/map startup and launcher selection remain unconnected. The installed
-launcher does not enable this path, and native rendering remains unproved.
+`RustViewer` now owns the separate native map startup and main-thread frame loop.
+The installed launcher does not select this path, and native rendering remains
+unproved.
+
+The development entry requires a matching package installed through the launcher,
+an explicit selected-tank profile and the matching exported collision/environment
+resources. `NativeBattleLifecycle` shares the existing GUI, Account retirement,
+stock map creation, visibility, identity and retained-space cleanup boundaries
+with the playable runtime; it owns no simulation. The profile's complete named
+module selection is installed into a detached client descriptor and checked
+before retiring the lobby. The Rust room must identify this client as host.
+Leaving retires the native map before deferred Account restoration. Failed
+cleanup retains ownership for retry and cannot retire a replacement player.
+Keyboard updates preserve a pending explicit engine command across synchronous
+PERIOD input.
+
+`tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
+protocol acknowledgement, and launches the visible starter with
+`--rust-development`, without a hidden worker. It leaves shared config and the
+saved garage unchanged. `--check` validates the exact installed client, package,
+starter and explicit inputs and prints the commands without starting processes:
+
+```powershell
+python -B tools/run_rust_development_0922.py --check --game-root $env:WOT_0922_CLIENT --server server-rust/target/debug/wot-offline-server.exe --profile server-rust/target/selected-ms1-lan-profile.json --collision server-rust/target/38_mannerheim_line.wotcoll --environment server-rust/target/environment/38_mannerheim_line.json
+```
+
+After installing the matching development package, omit `--check` to run the
+controlled movement slice. The helper stops only its owned Rust server after
+the visible session ends; the existing starter retains ownership of its client
+job. This is still `gameplay_ready: false`, with unsupported firing locked.
 
 The origin audit executes original #1513 `configurePhysics` bytecode for the
 constructor arguments, then bounded native conversion, axle-mean and sign

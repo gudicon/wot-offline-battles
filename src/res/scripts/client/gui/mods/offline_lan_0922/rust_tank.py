@@ -93,6 +93,11 @@ class TankSession(object):
     def focus_lost(self):
         self.set_controls(0, self._desired[1])
 
+    def set_movement(self, signals):
+        # PERIOD can synchronously publish keyboard state before the first
+        # explicit engine-enable request has left the main-thread queue.
+        self.set_controls(signals, self._desired[1])
+
     def release(self):
         if self.owned and self._release_request is None:
             self._release_request = self.connection.request(
@@ -197,7 +202,7 @@ class AvatarInput(object):
                 return original(instance, flags, is_key_down)
             if getattr(instance, '_PlayerAvatar__isOnArena', False) and session.owned:
                 # The v1 development controls are precisely WASD (bits 0..3).
-                session.set_controls(int(flags) & 0xf)
+                session.set_movement(int(flags) & 0xf)
             else:
                 session.focus_lost()
             return None

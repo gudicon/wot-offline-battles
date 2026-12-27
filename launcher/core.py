@@ -68,6 +68,8 @@ CLIENT_SERVER_HOST_ENV_0922 = "OFFLINE_LAN_0922_SERVER_HOST"
 CLIENT_SERVER_PORT_ENV_0922 = "OFFLINE_LAN_0922_SERVER_PORT"
 CLIENT_MODE_ENV_0922 = "OFFLINE_LAN_0922_CLIENT_MODE"
 PLAYER_MODE_0922 = "player"
+RUST_DEVELOPMENT_MODE_0922 = "rust_development"
+RUST_SCENARIO_ENV_0922 = "OFFLINE_LAN_0922_RUST_SCENARIO"
 CLIENT_PREFERRED_TEAM_ENV_0922 = "OFFLINE_LAN_0922_PREFERRED_TEAM"
 ALLOW_MULTIPLE_CLIENTS_ENV_0922 = "OFFLINE_LAN_0922_ALLOW_MULTIPLE_CLIENTS"
 HIDDEN_DESKTOP_ENV_0922 = "OFFLINE_LAN_0922_HIDDEN_DESKTOP"
@@ -221,7 +223,8 @@ def visible_client_environment(port_version, host=LOCAL_HOST,
     _apply_payload_identity_environment(
         environment, bundled_payload_identity(port_version))
     for name in (HIDDEN_DESKTOP_ENV_0922, WORKER_READY_MARKER_ENV_0922,
-                 "BW_RES_PATH", "WOT_OFFLINE_WORKER_RES_PATH"):
+                 "BW_RES_PATH", "WOT_OFFLINE_WORKER_RES_PATH",
+                 RUST_SCENARIO_ENV_0922):
         environment.pop(name, None)
     environment["WOT_OFFLINE_UI_LANGUAGE"] = ("zh" if language == "zh" else "en")
     environment[CLIENT_MODE_ENV_0922] = PLAYER_MODE_0922
@@ -234,6 +237,26 @@ def visible_client_environment(port_version, host=LOCAL_HOST,
     else:
         environment.pop(ALLOW_MULTIPLE_CLIENTS_ENV_0922, None)
     return environment
+
+
+def rust_development_command(game_root):
+    """Explicit development entry, with the visible player's job ownership."""
+    return [worker_starter_executable(game_root), "--rust-development"]
+
+
+def rust_development_environment(scenario, host=LOCAL_HOST, port=28783,
+                                 environment=None):
+    """The installed launcher never selects this opt-in development helper."""
+    if not isinstance(scenario, dict) or set(scenario) != {"map_identity", "selection"}:
+        raise LauncherError("An explicit Rust development scenario is required.")
+    raw = json.dumps(scenario, allow_nan=False, separators=(",", ":"))
+    if len(raw) > 16384:
+        raise LauncherError("The Rust development scenario is too large.")
+    result = visible_client_environment(
+        PORT_0_9_22, host=host, port=port, environment=environment)
+    result[CLIENT_MODE_ENV_0922] = RUST_DEVELOPMENT_MODE_0922
+    result[RUST_SCENARIO_ENV_0922] = raw
+    return result
 
 
 def worker_child_command(game_root):

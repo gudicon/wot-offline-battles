@@ -50,6 +50,7 @@ SERVER_PORT_ENV = 'OFFLINE_LAN_0922_SERVER_PORT'
 PREFERRED_TEAM_ENV = 'OFFLINE_LAN_0922_PREFERRED_TEAM'
 PLAYER_MODE = 'player'
 SIMULATION_WORKER_MODE = 'simulation_worker'
+RUST_DEVELOPMENT_MODE = 'rust_development'
 CLIENT_MODES = frozenset((PLAYER_MODE, SIMULATION_WORKER_MODE))
 
 # One save slot owns every file that records what this player has earned.
@@ -424,9 +425,10 @@ def client_mode(config, environ=None):
     configured = (config or {}).get('client_mode', PLAYER_MODE)
     override = environ.get(CLIENT_MODE_ENV)
     mode = override.strip() if isinstance(override, string_types) else configured
-    if mode not in CLIENT_MODES:
+    if mode not in CLIENT_MODES and not (
+            mode == RUST_DEVELOPMENT_MODE and override == RUST_DEVELOPMENT_MODE):
         raise ValueError(
-            '%s must be player or simulation_worker' % CLIENT_MODE_ENV)
+            '%s must be player, simulation_worker or explicit rust_development' % CLIENT_MODE_ENV)
     return mode
 
 

@@ -838,8 +838,34 @@ Bridge rollback independently tracks arena removal, entity destruction and
 selection reset so a failed reset cannot destroy an already-retired actor twice.
 Focused tests exercise deferred entry, partial binding, synchronous PERIOD
 input/failure, model refresh, identity drift and cleanup retries using engine
-fakes. Stock map/Avatar startup, bootstrap and launcher wiring remain absent;
-these tests do not prove native rendering or physics-free appearance safety.
+fakes. These tests do not prove native rendering or physics-free appearance safety.
+
+The explicit development startup now uses `rust_viewer.RustViewer` and the shared
+`NativeBattleLifecycle`. The latter contains the existing playable runtime's
+unchanged Account retirement, normal GUI ordering, stock map-creation window,
+standard mapping/typed visibility, player/marker identity and retained-space
+cleanup methods. Both runtimes inherit those reviewed methods; Rust startup
+does not import or construct BattleRuntime, local physics or a worker.
+The process-local scenario comes from a labelled selected-tank profile. Before
+retiring the Account, the client fits every named component through the existing
+VehicleDescr installComponent/installTurret boundary and checks the complete
+postcondition. The exact map/capability and room host are checked first.
+Native promotion precedes bridge attachment, the Rust take request and deferred
+own-Vehicle entry. Full map and own-Vehicle readiness precede explicit PERIOD.
+Keyboard state now preserves queued engine-enable/disable intent, including
+synchronous PERIOD re-entry before the first engine request reaches Rust.
+
+The native starter's separate `--rust-development` argument uses the visible
+player job/engine configuration and selects the new mode only for that process.
+The ordinary player and paired-worker modes retain their selection. Launcher
+helpers clear inherited Rust scenario data on normal visible launches. The
+development command-line helper verifies the exact installed client and presence
+of the new package/starter entry, runs an owned Rust server and waits for a
+protocol-6 map/capability acknowledgement before starting the visible client.
+It performs no installation. Fake-engine startup/teardown tests and a real owned
+Rust TCP readiness/engine trial establish these boundaries; no game process was
+launched, stopped or deployed. Exact Windows rendering/startup acceptance remains
+required before any gameplay-ready claim.
 
 The lifecycle audit now checks exact `Vehicle.startVisual` appearance activation
 and `isStarted` before `__startWGPhysics`; that producer constructs/configures

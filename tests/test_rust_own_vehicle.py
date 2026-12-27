@@ -282,6 +282,16 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(self.compat.overlay.speed, 2.)
         self.assertEqual(self.compat.overlay.acceleration, (0., 0., 20.))
 
+    def test_synchronous_period_movement_preserves_pending_engine_start(self):
+        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(engine_enabled=False))]
+        self.session.poll(10.)
+        self.enter(self.world.pending[91])
+        self.session.poll(11.)
+        self.presenter.start_controls(True)
+        self.session.poll(12.)
+        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        self.assertTrue(self.connection.requests[-1]['engine_enabled'])
+
     def test_core_speed_projections_are_separate_from_model_point_velocity(self):
         self.ready()
         self.connection.messages = [dict(type='snapshot', vehicle=vehicle(

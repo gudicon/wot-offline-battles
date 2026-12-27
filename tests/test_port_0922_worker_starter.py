@@ -13,6 +13,15 @@ WORKER_BATCH = PORT_ROOT / 'START_SIMULATION_WORKER_0922.bat'
 
 
 class WorkerStarterTests(unittest.TestCase):
+    def test_rust_mode_dispatches_visible_job_without_worker_startup(self):
+        source = SOURCE.read_text(encoding='utf-8')
+        rust_branch = source.split('if (lstrcmpiW(command_line, RUST_MODE)', 1)[1].split(
+            'worker_only =', 1)[0]
+        self.assertIn('launch_player(game_path, FALSE, stop_event, TRUE)', rust_branch)
+        self.assertNotIn('CreateProcessW', rust_branch)
+        self.assertIn('L"rust_development"', source)
+        self.assertIn('--rust-development'.encode('utf-16le'), BINARY.read_bytes())
+
     def test_worker_uses_an_unswitched_private_desktop_and_original_client(self):
         source = SOURCE.read_text(encoding='utf-8')
 
@@ -57,9 +66,9 @@ class WorkerStarterTests(unittest.TestCase):
         self.assertIn(
             'lstrcmpiW(command_line, PAIRED_PLAYER_MODE)', source)
         self.assertIn(
-            'result = launch_player(game_path, TRUE, stop_event);', source)
+            'result = launch_player(game_path, TRUE, stop_event, FALSE);', source)
         self.assertIn(
-            'result = launch_player(game_path, FALSE, stop_event);', source)
+            'result = launch_player(game_path, FALSE, stop_event, FALSE);', source)
         self.assertIn('TerminateJobObject(job, ERROR_PROCESS_ABORTED)', source)
         main = source.split('int WINAPI wWinMain', 1)[1]
         self.assertIn('wait_for_worker_ready(process.hProcess, stop_event)',
@@ -267,9 +276,9 @@ class WorkerStarterTests(unittest.TestCase):
         self.assertNotIn('collect_game_processes(', source)
         self.assertNotIn('baseline_game_processes', source)
         self.assertIn(
-            'result = launch_player(game_path, FALSE, stop_event);', source)
+            'result = launch_player(game_path, FALSE, stop_event, FALSE);', source)
         self.assertIn(
-            'result = launch_player(game_path, TRUE, stop_event);', source)
+            'result = launch_player(game_path, TRUE, stop_event, FALSE);', source)
 
     def test_terminal_player_exit_controls_result_and_only_complete_dump_moves(self):
         source = SOURCE.read_text(encoding='utf-8')

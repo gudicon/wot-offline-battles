@@ -275,15 +275,24 @@ temporary output and diff it before replacing tracked catalogs.
   PERIOD, gun locking, model/control-mode rebinding and retryable teardown.
   Fake-engine tests cover this join; native startup/rendering remain unproved.
   Bridge startup rollback retains unfinished arena/entity/selection cleanup.
-  Next: wire a separate development entry through bootstrap and launcher helpers
-  using this presenter. Do not adopt the same own entity
+  `rust_viewer.RustViewer` now wires the separate development entry through
+  bootstrap, launcher helpers and the starter's --rust-development argument.
+  It shares the unchanged native map/GUI/visibility/identity/retirement methods
+  with BattleRuntime through NativeBattleLifecycle, without constructing the
+  old simulation. It requires an explicit process-local scenario from a labelled
+  profile and fits/checks the complete client module selection before retirement.
+  Keyboard input preserves pending engine commands across synchronous PERIOD.
+  Next: install the matching development package through the launcher and obtain
+  permission for exact-client native startup/rendering acceptance. The helper
+  tools/run_rust_development_0922.py has a read-only --check mode and rejects
+  older installed packages/starters. Do not adopt the same own entity
   through NativeRemoteVehicleFactory or replace its own gun-rotator providers.
   Install Rust AvatarInput before PERIOD can synchronously send movement;
   keep unimplemented firing locked after native readiness unlocks the gun.
   Reuse the stock OfflineMapCreator and established Account retirement/restore
   boundaries; do not enter the legacy local solver or start a hidden worker.
-  No rust_viewer/native startup implementation, deployment or client restart
-  was performed at this checkpoint. Obtain permission before launching or
+  Native startup is implemented but has no game acceptance yet. No deployment
+  or client restart was performed at this checkpoint. Obtain permission before launching or
   terminating WorldOfTanks.exe. Keep gameplay_ready false. Useful ignored
   local artifacts are target/selected-ms1-lan-profile.json,
   target/probe-rust-tank-client.py and target/rust-input-boundary.txt under

@@ -18,6 +18,7 @@
 #define WORKER_MODE_ENV L"OFFLINE_LAN_0922_CLIENT_MODE"
 #define WORKER_MODE_VALUE L"simulation_worker"
 #define PLAYER_MODE_VALUE L"player"
+#define RUST_MODE_VALUE L"rust_development"
 #define MULTI_CLIENT_ENV L"OFFLINE_LAN_0922_ALLOW_MULTIPLE_CLIENTS"
 #define MULTI_CLIENT_VALUE L"1"
 #define HIDDEN_DESKTOP_ENV L"OFFLINE_LAN_0922_HIDDEN_DESKTOP"
@@ -32,6 +33,7 @@
 #define SERVER_HOST_ENV L"OFFLINE_LAN_0922_SERVER_HOST"
 #define SERVER_PORT_ENV L"OFFLINE_LAN_0922_SERVER_PORT"
 #define PLAYER_MODE L"--player"
+#define RUST_MODE L"--rust-development"
 #define PAIRED_PLAYER_MODE L"--paired-player"
 #define WORKER_ONLY_MODE L"--worker-only"
 /* Kept at 60 s deliberately.  launcher/core.py waits
@@ -1100,7 +1102,7 @@ static DWORD finish_player_tracker(PlayerProcessTracker *tracker,
 
 
 static int launch_player(const WCHAR *game_path, BOOL paired_worker,
-		HANDLE stop_event)
+		HANDLE stop_event, BOOL rust_development)
 {
 	WCHAR child_command[2 * MAX_PATH];
 	WCHAR player_ready_marker[MAX_PATH];
@@ -1130,6 +1132,11 @@ static int launch_player(const WCHAR *game_path, BOOL paired_worker,
 	}
 	if (!SetEnvironmentVariableW(WORKER_MODE_ENV, PLAYER_MODE_VALUE)) {
 		log_failure("SetEnvironmentVariableW(player_mode)", GetLastError());
+		return 21;
+	}
+	if (rust_development &&
+			!SetEnvironmentVariableW(WORKER_MODE_ENV, RUST_MODE_VALUE)) {
+		log_failure("SetEnvironmentVariableW(rust_mode)", GetLastError());
 		return 21;
 	}
 	SetEnvironmentVariableW(HIDDEN_DESKTOP_ENV, 0);
@@ -1360,12 +1367,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous_instance,
 		return 29;
 	}
 	if (lstrcmpiW(command_line, PLAYER_MODE) == 0) {
-		result = launch_player(game_path, FALSE, stop_event);
+		result = launch_player(game_path, FALSE, stop_event, FALSE);
 		CloseHandle(stop_event);
 		return result;
 	}
 	if (lstrcmpiW(command_line, PAIRED_PLAYER_MODE) == 0) {
-		result = launch_player(game_path, TRUE, stop_event);
+		result = launch_player(game_path, TRUE, stop_event, FALSE);
+		CloseHandle(stop_event);
+		return result;
+	}
+	if (lstrcmpiW(command_line, RUST_MODE) == 0) {
+		result = launch_player(game_path, FALSE, stop_event, TRUE);
 		CloseHandle(stop_event);
 		return result;
 	}

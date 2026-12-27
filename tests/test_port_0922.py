@@ -6723,6 +6723,7 @@ class BootstrapContractTests(unittest.TestCase):
         config = types.ModuleType('gui.mods.offline_lan_0922.config')
         config.PLAYER_MODE = 'player'
         config.SIMULATION_WORKER_MODE = 'simulation_worker'
+        config.RUST_DEVELOPMENT_MODE = 'rust_development'
         config.CLIENT_MODE_ENV = 'OFFLINE_LAN_0922_CLIENT_MODE'
         config.client_mode = mock.Mock(return_value=config.PLAYER_MODE)
         config.load = mock.Mock(return_value={
@@ -7029,6 +7030,26 @@ class BootstrapContractTests(unittest.TestCase):
             module._signal_worker_ready.assert_not_called()
             self.assertEqual(('quit',), bigworld.operations[-1])
             self.assertEqual([], bigworld._callbacks)
+            # The explicit Rust process installs its own entry and starts it
+            # only at native lobby readiness, without a LAN picker or worker.
+            rust_entry = mock.Mock()
+            rust_module = types.ModuleType('gui.mods.offline_lan_0922.rust_viewer')
+            rust_module.RustViewer = mock.Mock(return_value=rust_entry)
+            scenario_module = types.ModuleType('gui.mods.offline_lan_0922.rust_development')
+            scenario_module.load_scenario = mock.Mock(return_value={'scenario': 'explicit'})
+            with mock.patch.dict(sys.modules, {
+                    rust_module.__name__: rust_module,
+                    scenario_module.__name__: scenario_module}):
+                module._session = None
+                module._client_mode = config.RUST_DEVELOPMENT_MODE
+                module._config = config.load.return_value
+                module._install_rust_session()
+                with mock.patch.object(module, '_lobby_is_ready', return_value=True):
+                    module._wait_for_lobby()
+                rust_module.RustViewer.assert_called_once_with(
+                    module._config, {'scenario': 'explicit'})
+                rust_entry.start.assert_called_once_with()
+                module._session = None
         expected_session = mock.call(
             config.load.return_value,
             lobby_ready=module._native_lobby_is_ready,
