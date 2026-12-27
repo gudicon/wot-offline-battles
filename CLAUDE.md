@@ -247,12 +247,17 @@ temporary output and diff it before replacing tracked catalogs.
   A real Python 2.7 -> TCP -> Rust -> snapshot -> callback trial already ran
   against exported 38_mannerheim_line and moved the actor; the owned test
   server was stopped. This is not native rendering acceptance.
-  Tomorrow: finish asynchronous presentation creation/readiness/destruction
-  and camera ownership using the existing RemoteVehicleFactory/authoritative
-  set_pose boundary. BindingPresentation currently only gates updates; it is
-  not a complete native actor lifecycle. Its model-origin-from-core input is
-  intentionally explicit and still needs a reviewed producer. Do not invent
-  that offset from body height. Trace the lobby/map/Avatar lifecycle before
+  `FactoryPresentation` now owns asynchronous presentation creation/readiness/
+  destruction through the existing RemoteVehicleFactory/authoritative set_pose
+  boundary. Poll it each frame even without snapshots. It updates pending
+  poses during resource loading, checks errors/timeouts/readiness loss and
+  retains a failed teardown's entity ID for close() retry. Optional camera
+  ownership accepts an already initialized arcade camera; its ready compound
+  provider is restored before destruction unless another owner replaced it.
+  This is not stock Avatar/camera startup or native rendering acceptance.
+  Its model-origin-from-core input remains intentionally explicit and needs
+  a reviewed producer. Do not invent that offset from body height.
+  Next: trace the lobby/map/Avatar lifecycle before
   wiring a separate development entry through bootstrap and launcher helpers.
   Reuse the stock OfflineMapCreator and established Account retirement/restore
   boundaries; do not enter the legacy local solver or start a hidden worker.

@@ -1254,9 +1254,18 @@ scenarios; `cargo run --example selected_ms1_profile -- <export directory>
 `rust_tank.TankSession` polls and presents on the client thread. Its scoped
 Avatar input hook bypasses the old native filter/mailbox for that actor.
 Python 2.7 has driven the selected tank through the actual TCP server on the
-exported map and received presentation callbacks. Native model lifecycle,
-model-origin production, camera, bootstrap and launcher selection are still
-unfinished; no installed game files were changed for this checkpoint.
+exported map and received presentation callbacks. `FactoryPresentation` now
+owns one existing `RemoteVehicleFactory` actor: frame polling detects resource
+completion, load errors, timeout and model loss even without new snapshots.
+Snapshots received during loading update the pending actor's pose. An explicit
+initialized arcade camera can follow the ready compound's matrix; teardown
+restores its previous provider before destroying the actor, preserving a later
+camera owner's assignment. Failed native destruction retains the entity ID
+for a subsequent `TankSession.close()` retry. The map owner still releases
+shared factory resources with `destroy_all()` afterward.
+Model-origin production, stock Avatar/camera startup, bootstrap and launcher
+selection remain unfinished. These are adapter tests, not native rendering
+acceptance; no installed game files were changed for this checkpoint.
 
 The scene uses explicit synthetic loads and a supplied centered surface
 constraint. It proves composition across successive steps, including falling

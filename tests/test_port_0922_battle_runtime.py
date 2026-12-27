@@ -3631,6 +3631,55 @@ class NativeRemoteVehicleFactoryTests(unittest.TestCase):
 
 
 class RemoteVehicleFactoryTests(unittest.TestCase):
+    def test_rust_presentation_uses_latest_loading_pose_and_releases_camera_first(self):
+        from gui.mods.offline_lan_0922.rust_tank import FactoryPresentation
+
+        runtime = _runtime()
+        callbacks = []
+        runtime.bigworld.loadResourceListBG = (
+            lambda assemblers, callback: callbacks.append(callback))
+        factory = RemoteVehicleFactory(
+            runtime.bigworld, runtime.math, runtime.model_assembler, 7)
+        self.addCleanup(factory.destroy_all)
+        binding = BigWorldVehicleBinding(
+            runtime.bigworld, runtime.bigworld.avatar, runtime.constants,
+            _VehicleDescr, runtime.encode_gun_angles,
+            authority_entity_resolver=factory.get)
+        descriptor = _Descriptor()
+        selection = {'vehicle': 'ussr:R11_MS-1'}
+        properties = {
+            'publicInfo': {'team': 1}, 'health': 500,
+            'isCrewActive': True, 'gunAnglesPacked': 0}
+        previous = object()
+        camera = types.SimpleNamespace(vehicleMProv=previous)
+        presenter = FactoryPresentation(
+            binding, factory, descriptor, properties, selection,
+            [0., -1., 0.], load_timeout=5., camera=camera)
+        snapshot = dict(selection=selection, center=[0., 2., 0.],
+                        basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
+        presenter.spawn(snapshot)
+        entity_id = presenter.entity_id
+        presenter.poll(10.)
+        self.assertFalse(presenter.ready)
+        snapshot['center'] = [3., 2., 4.]
+        presenter.update(snapshot, 0.1, 10.1)
+        callbacks.pop(0)({descriptor.name: _Model()})
+        presenter.poll(10.2)
+        actor = factory.get(entity_id)
+        self.assertTrue(presenter.ready)
+        self.assertEqual(tuple(actor.position), (3., 1., 4.))
+        self.assertIs(camera.vehicleMProv, actor.model.matrix)
+        destroy = factory.destroy
+
+        def destroy_after_camera_restore(value):
+            self.assertIs(camera.vehicleMProv, previous)
+            return destroy(value)
+
+        factory.destroy = destroy_after_camera_restore
+        presenter.remove()
+        presenter.remove()
+        self.assertIsNone(factory.get(entity_id))
+
     def _ready_native_factory(self):
         runtime = _runtime()
         holder = {}

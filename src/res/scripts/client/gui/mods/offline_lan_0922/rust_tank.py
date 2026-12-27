@@ -145,6 +145,7 @@ class TankSession(object):
                 elif kind == 'tank_fault' and message.get('generation') == self._generation:
                     self.errors.append(message)
                     self.errors = self.errors[-32:]
+            self.presentation.poll(now)
             if self.connection.closed:
                 self.close()
             elif self.owned and self._release_request is None and self.vehicle['status'] == 'active':
@@ -164,13 +165,12 @@ class TankSession(object):
             raise
 
     def close(self):
-        if not self.closed:
-            self.closed = True
-            self.vehicle = None
-            try:
-                self.presentation.remove()
-            finally:
-                self.connection.close()
+        self.closed = True
+        self.vehicle = None
+        try:
+            self.presentation.remove()
+        finally:
+            self.connection.close()
 
 
 class AvatarInput(object):
@@ -235,6 +235,11 @@ class BindingPresentation(object):
     def update(self, vehicle, interval, now):
         if not self.active:
             return
+        position, rotation = self.pose(vehicle)
+        self.binding.set_vehicle_pose(self.entity_id, position, rotation,
+                                      relax_time=interval, now=now)
+
+    def pose(self, vehicle):
         basis = vehicle['basis']
         forward = basis[2]
         rotation = (math.atan2(basis[0][1], basis[1][1]),
@@ -243,8 +248,114 @@ class BindingPresentation(object):
         position = tuple(vehicle['center'][axis] + sum(
             self.origin[row] * basis[row][axis] for row in range(3))
                          for axis in range(3))
-        self.binding.set_vehicle_pose(self.entity_id, position, rotation,
-                                      relax_time=interval, now=now)
+        return position, rotation
 
     def remove(self):
         self.active = False
+
+    def poll(self, now):
+        pass
+
+
+class CameraAttachment(object):
+    """Own one reviewed ArcadeCamera.vehicleMProv assignment reversibly.
+
+    The caller supplies an initialized arcade camera, after its stock setup.
+    This does not initialize an Avatar or select a stock control mode.
+    """
+    def __init__(self, camera, provider):
+        self.camera = camera
+        self.provider = provider
+        self.previous = camera.vehicleMProv
+        self.closed = False
+
+    def attach(self):
+        self.camera.vehicleMProv = self.provider
+        if self.camera.vehicleMProv is not self.provider:
+            raise RuntimeError('arcade camera rejected Rust presentation')
+
+    def close(self):
+        if self.closed:
+            return
+        if self.camera.vehicleMProv is self.provider:
+            self.camera.vehicleMProv = self.previous
+        self.closed = True
+
+
+class FactoryPresentation(BindingPresentation):
+    """Own a RemoteVehicleFactory actor through asynchronous model loading.
+
+    The factory must already be installed in the current map. Descriptor,
+    properties and model origin belong to the explicitly selected tank. Poll
+    every rendered frame, including frames without new network snapshots.
+    Shared factory resources stay with the map owner, which calls destroy_all
+    only after this actor and its camera have been released.
+    """
+    def __init__(self, binding, factory, descriptor, properties, selection,
+                 model_origin_from_core, load_timeout, camera=None):
+        BindingPresentation.__init__(
+            self, binding, None, selection, model_origin_from_core)
+        if (isinstance(load_timeout, bool) or
+                not isinstance(load_timeout, integer_types + (float,)) or
+                math.isnan(load_timeout) or math.isinf(load_timeout) or
+                load_timeout <= 0):
+            raise ValueError('positive finite presentation load timeout required')
+        self.factory = factory
+        self.descriptor = descriptor
+        self.properties = properties
+        self.load_timeout = load_timeout
+        self.camera = camera
+        self.attachment = None
+        self.ready = False
+        self._deadline = None
+
+    def spawn(self, vehicle):
+        self.remove()
+        BindingPresentation.spawn(self, vehicle)
+        # Reserve all owner state before create: resource completion may run
+        # synchronously. The factory owns callback fencing by entity identity.
+        self.ready = False
+        self._deadline = None
+        try:
+            position, rotation = self.pose(vehicle)
+            self.entity_id = self.factory.create(
+                self.descriptor, self.properties, position, rotation)
+        except Exception:
+            self.active = False
+            raise
+
+    def poll(self, now):
+        if not self.active:
+            return
+        error = self.factory.error(self.entity_id)
+        if error is not None:
+            raise RuntimeError('Rust tank presentation load failed: %s' % error)
+        if self.ready:
+            if not self.factory.is_ready(self.entity_id):
+                raise RuntimeError('Rust tank presentation lost its native model')
+            return
+        if self._deadline is None:
+            self._deadline = now + self.load_timeout
+        if self.factory.is_ready(self.entity_id):
+            entity = self.factory.get(self.entity_id)
+            if self.camera is not None:
+                # Keep ownership before the native setter, including when it
+                # raises after assignment or restoration itself needs retry.
+                self.attachment = CameraAttachment(self.camera, entity.model.matrix)
+                self.attachment.attach()
+            self.ready = True
+        elif now >= self._deadline:
+            raise RuntimeError('Rust tank presentation load timed out')
+
+    def remove(self):
+        self.active = False
+        self.ready = False
+        if self.attachment is not None:
+            self.attachment.close()
+            self.attachment = None
+        if self.entity_id is not None:
+            # Preserve the exact id after a failed native teardown so close()
+            # can retry without orphaning the factory's remaining resources.
+            self.factory.destroy(self.entity_id)
+            self.entity_id = None
+        self._deadline = None

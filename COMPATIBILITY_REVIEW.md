@@ -754,9 +754,23 @@ flags,isKeyDown)` in `scripts/client/Avatar.pyc`. Original bytecode offsets
 `base.vehicle_moveWith(flags)`. The scoped Rust hook bypasses both for its
 controlled Avatar and forwards other Avatars to their original implementation.
 The low four WASD flags are 1/2/4/8. This code is not wired into bootstrap or
-the installed launcher. The binding adapter still requires explicit model
-origin and complete native creation/readiness/destruction/camera ownership;
-neither callback tests nor the TCP trial establish native rendering acceptance.
+the installed launcher. `FactoryPresentation` now composes the existing
+`RemoteVehicleFactory.create/error/is_ready/get/destroy` lifecycle with the
+authoritative binding. It polls readiness every client frame independently of
+snapshot arrivals, forwards poses while resources load, and contains load
+failure/timeout or lost readiness by closing the standalone session. Native
+destroy failure retains actor identity for retry, including after session
+closure. The existing factory fences late resource callbacks after removal.
+The optional initialized arcade camera uses the reviewed writable
+`vehicleMProv` property, following the ready compound's matrix provider. Its
+previous provider is restored before actor destruction, unless another owner
+has already replaced the assignment. This does not initialize the stock Avatar
+or select an input-handler mode. Tests cover synchronous/delayed completion,
+generation replacement, camera rejection, model loss and teardown retry; a
+composed test exercises the actual factory/binding with deferred resource
+completion. Explicit model-origin production and native startup still require
+their reviewed join; these tests and the TCP trial do not establish native
+rendering acceptance.
 
 Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
 creation/runtime setting. `roller_friction` now derives it each primary substep

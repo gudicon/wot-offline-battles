@@ -55,6 +55,9 @@ class Presentation:
     def remove(self):
         self.removed += 1
 
+    def poll(self, now):
+        pass
+
 
 class TankTests(unittest.TestCase):
     def setUp(self):
@@ -160,6 +163,214 @@ class TankTests(unittest.TestCase):
         presenter.remove()
         presenter.update(snapshot, 0.05, 4.)
         self.assertEqual(len(calls), 1)
+
+
+class Factory:
+    """A model remains unavailable until explicit resource completion."""
+    def __init__(self):
+        self.actors = {}
+        self.next_id = 1000
+        self.destroy_failure = False
+        self.synchronous = False
+
+    def create(self, descriptor, properties, position, rotation):
+        entity_id = self.next_id
+        self.next_id += 1
+        self.actors[entity_id] = dict(ready=False, error=None,
+                                      position=position, rotation=rotation)
+        if self.synchronous:
+            self.complete(entity_id)
+        return entity_id
+
+    def complete(self, entity_id):
+        if entity_id in self.actors:
+            class Entity:
+                class model:
+                    matrix = object()
+            self.actors[entity_id].update(ready=True, entity=Entity())
+
+    def is_ready(self, entity_id):
+        return self.actors.get(entity_id, {}).get('ready', False)
+
+    def error(self, entity_id):
+        return self.actors.get(entity_id, {}).get('error')
+
+    def get(self, entity_id):
+        return self.actors[entity_id]['entity']
+
+    def destroy(self, entity_id):
+        if self.destroy_failure:
+            raise RuntimeError('native teardown failed')
+        self.actors.pop(entity_id, None)
+
+
+class FactoryPresentationTests(unittest.TestCase):
+    def setUp(self):
+        self.factory = Factory()
+        self.camera = type('Camera', (), {})()
+        self.previous = self.camera.vehicleMProv = object()
+        self.poses = []
+
+        class Binding:
+            def set_vehicle_pose(unused_self, *args, **kwargs):
+                self.poses.append((args, kwargs))
+
+        self.presentation = tank.FactoryPresentation(
+            Binding(), self.factory, object(), {}, vehicle()['selection'],
+            [0., -1., 0.], load_timeout=5., camera=self.camera)
+        self.connection = Connection()
+        self.session = tank.TankSession(self.connection, MAP, self.presentation)
+
+    def spawn(self, generation=1):
+        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(generation))]
+        self.session.poll(10.)
+        return self.presentation.entity_id
+
+    def test_async_completion_without_new_snapshot_attaches_camera_then_restores(self):
+        entity_id = self.spawn()
+        self.assertFalse(self.presentation.ready)
+        self.assertIs(self.camera.vehicleMProv, self.previous)
+        self.assertEqual(self.factory.actors[entity_id]['position'], (0., 1., 0.))
+        self.factory.complete(entity_id)
+        self.session.poll(11.)
+        self.assertTrue(self.presentation.ready)
+        provider = self.factory.get(entity_id).model.matrix
+        self.assertIs(self.camera.vehicleMProv, provider)
+        self.session.close()
+        self.session.close()
+        self.assertEqual(self.factory.actors, {})
+        self.assertIs(self.camera.vehicleMProv, self.previous)
+
+    def test_synchronous_completion_and_generation_replacement_release_old_actor(self):
+        self.factory.synchronous = True
+        old_id = self.spawn()
+        self.assertTrue(self.presentation.ready)
+        new_id = self.spawn(2)
+        self.assertNotEqual(new_id, old_id)
+        self.assertNotIn(old_id, self.factory.actors)
+        self.assertIs(self.camera.vehicleMProv, self.factory.get(new_id).model.matrix)
+
+    def test_late_completion_after_remove_cannot_attach_old_generation(self):
+        old_id = self.spawn()
+        self.connection.messages = [dict(type='tank_removed', generation=1)]
+        self.session.poll(11.)
+        self.factory.complete(old_id)
+        self.session.poll(12.)
+        self.assertEqual(self.factory.actors, {})
+        self.assertIs(self.camera.vehicleMProv, self.previous)
+        self.assertFalse(self.presentation.ready)
+
+    def test_load_failure_and_timeout_close_connection_and_remove_actor(self):
+        for fail in (True, False):
+            self.setUp()
+            entity_id = self.spawn()
+            if fail:
+                self.factory.actors[entity_id]['error'] = 'missing compound'
+            with self.assertRaisesRegex(RuntimeError, 'load failed|timed out'):
+                self.session.poll(15.)
+            self.assertTrue(self.session.closed)
+            self.assertTrue(self.connection.closed)
+            self.assertEqual(self.factory.actors, {})
+
+    def test_failed_teardown_retains_identity_for_retry_after_session_closed(self):
+        entity_id = self.spawn()
+        self.factory.complete(entity_id)
+        self.session.poll(11.)
+        self.factory.destroy_failure = True
+        with self.assertRaisesRegex(RuntimeError, 'native teardown failed'):
+            self.session.close()
+        self.assertTrue(self.connection.closed)
+        self.assertEqual(self.presentation.entity_id, entity_id)
+        self.assertIs(self.camera.vehicleMProv, self.previous)
+        self.factory.destroy_failure = False
+        self.session.close()
+        self.assertEqual(self.factory.actors, {})
+
+    def test_camera_taken_by_another_owner_is_preserved_on_close(self):
+        self.factory.synchronous = True
+        self.spawn()
+        other = self.camera.vehicleMProv = object()
+        self.session.close()
+        self.assertIs(self.camera.vehicleMProv, other)
+
+    def test_camera_rejection_restores_previous_provider_and_releases_actor(self):
+        previous = self.previous
+
+        class RejectingCamera:
+            def get(self):
+                return previous
+
+            def set(self, value):
+                pass
+
+            vehicleMProv = property(get, set)
+
+        self.presentation.camera = RejectingCamera()
+        self.factory.synchronous = True
+        with self.assertRaisesRegex(RuntimeError, 'camera rejected'):
+            self.spawn()
+        self.assertEqual(self.factory.actors, {})
+        self.assertTrue(self.connection.closed)
+
+    def test_ready_actor_losing_model_closes_session(self):
+        self.factory.synchronous = True
+        entity_id = self.spawn()
+        self.factory.actors[entity_id]['ready'] = False
+        with self.assertRaisesRegex(RuntimeError, 'lost its native model'):
+            self.session.poll(11.)
+        self.assertEqual(self.factory.actors, {})
+
+    def test_failed_camera_restore_retains_model_until_retry(self):
+        class Camera:
+            fail_restore = False
+
+            def __init__(self, previous):
+                self.previous = self.value = previous
+
+            def get(self):
+                return self.value
+
+            def set(self, value):
+                if value is self.previous and self.fail_restore:
+                    raise RuntimeError('camera restore failed')
+                self.value = value
+
+            vehicleMProv = property(get, set)
+
+        camera = self.presentation.camera = Camera(self.previous)
+        self.factory.synchronous = True
+        entity_id = self.spawn()
+        camera.fail_restore = True
+        with self.assertRaisesRegex(RuntimeError, 'camera restore failed'):
+            self.session.close()
+        self.assertEqual(self.presentation.entity_id, entity_id)
+        self.assertIn(entity_id, self.factory.actors)
+        camera.fail_restore = False
+        self.session.close()
+        self.assertIs(camera.vehicleMProv, self.previous)
+        self.assertEqual(self.factory.actors, {})
+
+    def test_camera_setter_raising_after_assignment_still_restores_before_destroy(self):
+        class Camera:
+            def __init__(self, previous):
+                self.previous = self.value = previous
+
+            def get(self):
+                return self.value
+
+            def set(self, value):
+                self.value = value
+                if value is not self.previous:
+                    raise RuntimeError('setter failed after assignment')
+
+            vehicleMProv = property(get, set)
+
+        camera = self.presentation.camera = Camera(self.previous)
+        self.factory.synchronous = True
+        with self.assertRaisesRegex(RuntimeError, 'setter failed after assignment'):
+            self.spawn()
+        self.assertIs(camera.vehicleMProv, self.previous)
+        self.assertEqual(self.factory.actors, {})
 
 
 if __name__ == '__main__':
