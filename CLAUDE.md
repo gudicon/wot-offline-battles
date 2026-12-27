@@ -226,8 +226,8 @@ temporary output and diff it before replacing tracked catalogs.
 
 ### Standalone Rust continuation
 
-- Latest checkpoint: the user explicitly paused work to continue tomorrow.
-  The next task is the native client presentation/startup join, not another
+- Current continuation: the next task is the native client presentation/startup
+  join, not another
   Dynamics kernel. `tank::{Definition,Template,Session}` now loads an explicit
   controlled-development profile and owns one selected machine in protocol 6.
   `--tank-profile` enables `tank_control_v1`; `take_tank`, `tank_input` and
@@ -255,10 +255,28 @@ temporary output and diff it before replacing tracked catalogs.
   ownership accepts an already initialized arcade camera; its ready compound
   provider is restored before destruction unless another owner replaced it.
   This is not stock Avatar/camera startup or native rendering acceptance.
-  Its model-origin-from-core input remains intentionally explicit and needs
-  a reviewed producer. Do not invent that offset from body height.
-  Next: trace the lobby/map/Avatar lifecycle before
-  wiring a separate development entry through bootstrap and launcher helpers.
+  Snapshot model_origin_from_core now comes from model_origin's reviewed
+  configurePhysics COM producer: normal-mode clearance/bodyHeight/COM shift
+  use double arithmetic before one narrowing; selected chassis hullCOMZ uses
+  the same five-axle float32 mean as wheel layout. Native output negates the
+  stored COM before rotation/translation. The client requires the field and
+  fences geometry changes within a generation. Do not replace this producer
+  with hull-size/bbox guesses or silently substitute a caller expectation.
+  The focused audit excludes native orientation quantization/D3DX transforms.
+  Exact lifecycle tracing shows that normal battle UI/input requires a native
+  own Vehicle. RemoteVehicleFactory alone cannot satisfy Avatar readiness.
+  compat.claim_external_vehicle_motion(avatar, vehicle) now reserves that exact
+  actor before startVisual and blocks its stock __startWGPhysics producer,
+  including model refresh. Install its active pose overlay first. Keep the
+  opaque claim through engine destruction; release rejects live/pending actors
+  and stale tokens cannot clear a new claim. Map deactivation/fini fence it.
+  This API is dormant: no own-Vehicle presenter/startup consumer exists yet.
+  Next: join a Rust native own-Vehicle presenter to AvatarServerBridge and the
+  existing compatibility pose overlays, then wire a separate development entry
+  through bootstrap and launcher helpers. Do not adopt the same own entity
+  through NativeRemoteVehicleFactory or replace its own gun-rotator providers.
+  Install Rust AvatarInput before PERIOD can synchronously send movement;
+  keep unimplemented firing locked after native readiness unlocks the gun.
   Reuse the stock OfflineMapCreator and established Account retirement/restore
   boundaries; do not enter the legacy local solver or start a hidden worker.
   No rust_viewer/native startup implementation, deployment or client restart

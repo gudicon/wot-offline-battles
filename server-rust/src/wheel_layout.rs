@@ -39,6 +39,36 @@ impl SelectedGeometry {
 }
 
 impl WheelLayout {
+    /// Chassis f82b30: five narrowed axle positions, summed in stored order.
+    /// WGVehiclePhysics.hullCOMZ forwards this selected-mode result.
+    pub fn hull_com_z(mode: &Value) -> Result<f32, Error> {
+        let positions = Self::positions(mode)?;
+        let mean = Self::mean_position(positions);
+        if !mean.is_finite() {
+            return Err(Error::UndefinedResult);
+        }
+        Ok(mean)
+    }
+
+    fn positions(mode: &Value) -> Result<[f32; 5], Error> {
+        let positions = mode["chassis"]["roadWheelPositions"]
+            .as_array()
+            .filter(|values| values.len() == 5)
+            .ok_or(Error::MissingMaterial)?;
+        let mut z = [0_f32; 5];
+        for (output, value) in z.iter_mut().zip(positions) {
+            *output = value.as_f64().ok_or(Error::MissingMaterial)? as f32;
+        }
+        if !z.into_iter().all(f32::is_finite) {
+            return Err(Error::NonFiniteInput);
+        }
+        Ok(z)
+    }
+
+    fn mean_position(positions: [f32; 5]) -> f32 {
+        positions.into_iter().fold(0_f32, |sum, value| sum + value) / 5.
+    }
+
     pub fn from_selected_mode(mode: &Value) -> Result<Self, Error> {
         let geometry = SelectedGeometry::read(mode)?;
         Self::from_mode(mode, geometry.dimensions, geometry.vertical_offset)
@@ -64,15 +94,7 @@ impl WheelLayout {
         vertical_offset: f32,
     ) -> Result<Self, Error> {
         let chassis = mode.get("chassis").ok_or(Error::MissingMaterial)?;
-        let positions = chassis
-            .get("roadWheelPositions")
-            .and_then(Value::as_array)
-            .filter(|values| values.len() == 5)
-            .ok_or(Error::MissingMaterial)?;
-        let mut z = [0_f32; 5];
-        for (index, value) in positions.iter().enumerate() {
-            z[index] = value.as_f64().ok_or(Error::MissingMaterial)? as f32;
-        }
+        let z = Self::positions(mode)?;
         let gauge = scalar(chassis, "trackGaugeFactor")?;
         if !dimensions
             .into_iter()
@@ -83,7 +105,7 @@ impl WheelLayout {
             return Err(Error::NonFiniteInput);
         }
         // f82b30 sums in array order and divides by the fixed pair count.
-        let mean = z.into_iter().fold(0_f32, |sum, value| sum + value) / 5.;
+        let mean = Self::mean_position(z);
         let x = (dimensions[0] * gauge) * 0.5;
         let y = dimensions[1] * -0.5 - vertical_offset;
         let mounts = std::array::from_fn(|index| {

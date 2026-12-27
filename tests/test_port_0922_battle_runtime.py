@@ -3654,8 +3654,9 @@ class RemoteVehicleFactoryTests(unittest.TestCase):
         camera = types.SimpleNamespace(vehicleMProv=previous)
         presenter = FactoryPresentation(
             binding, factory, descriptor, properties, selection,
-            [0., -1., 0.], load_timeout=5., camera=camera)
+            load_timeout=5., camera=camera)
         snapshot = dict(selection=selection, center=[0., 2., 0.],
+                        model_origin_from_core=[0., -1., 0.],
                         basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
         presenter.spawn(snapshot)
         entity_id = presenter.entity_id

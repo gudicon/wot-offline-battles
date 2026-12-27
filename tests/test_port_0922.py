@@ -4405,6 +4405,167 @@ class OfflineCompatibilityTests(unittest.TestCase):
         self.assertIs(native_filter, vehicle.filter)
         compatibility.fini()
 
+    def _external_motion_runtime(self, overlay=True):
+        compatibility_module = _load_port_source('compat')
+        runtime, operations = self._runtime()
+        compatibility = compatibility_module.OfflineCompatibility(runtime)
+        compatibility.configure_battle()
+        self.addCleanup(compatibility.fini)
+        avatar = runtime.avatar_module.PlayerAvatar()
+        avatar.playerVehicleID = 91
+        avatar.spaceID = 7
+        vehicle = runtime.vehicle_module.Vehicle()
+        vehicle.id = 91
+        vehicle.spaceID = 7
+        vehicle.isStarted = False
+
+        class VehicleFilter:
+            speedInfo = 'native-speed-info'
+
+            def setVehiclePhysics(self, physics):
+                operations.append(('vehicle_filter_physics', physics))
+
+            def syncGunAngles(self, yaw, pitch):
+                operations.append(('unsafe_initial_gun_sync', yaw, pitch))
+
+        vehicle.filter = VehicleFilter()
+        vehicle.physics = object()
+        runtime.bigworld._player = avatar
+        runtime.bigworld.entities[91] = vehicle
+        runtime.bigworld.entity = runtime.bigworld.entities.get
+        if overlay:
+            compatibility.set_vehicle_pose_overlay(
+                vehicle, 'rust-position', 0.0, 'rust-matrix')
+        operations[:] = []
+        return compatibility, runtime, operations, avatar, vehicle
+
+    def test_external_motion_claim_skips_repeated_native_body_creation_only_for_owner(self):
+        compatibility, runtime, operations, avatar, vehicle = \
+            self._external_motion_runtime()
+        token = compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        vehicle.isStarted = True
+        self.assertIs(token, compatibility.claim_external_vehicle_motion(
+            avatar, vehicle))
+        for unused in range(2):
+            vehicle._Vehicle__startWGPhysics()
+        self.assertEqual([], operations)
+        self.assertIs(vehicle.filter, vehicle.__dict__['filter'])
+        other = runtime.vehicle_module.Vehicle()
+        other.id, other.spaceID = 92, 7
+        other.filter, other.physics = vehicle.filter, object()
+        other._Vehicle__startWGPhysics()
+        self.assertIn(('vehicle_filter_physics', other.physics), operations)
+        self.assertIsNone(compatibility._vehicle_starting_wg_physics)
+
+    def test_external_motion_claim_requires_overlay_and_precedes_startup(self):
+        compatibility, unused_runtime, unused_operations, avatar, vehicle = \
+            self._external_motion_runtime(overlay=False)
+        with self.assertRaisesRegex(RuntimeError, 'active pose overlay'):
+            compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        compatibility.set_vehicle_pose_overlay(vehicle, 'position', 0.0, 'matrix')
+        vehicle.isStarted = True
+        with self.assertRaisesRegex(RuntimeError, 'precede Vehicle startup'):
+            compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        compatibility.deactivate_map()
+        with self.assertRaisesRegex(RuntimeError, 'active native battle'):
+            compatibility.claim_external_vehicle_motion(avatar, vehicle)
+
+    def test_external_motion_drift_never_falls_back_to_native_body_creation(self):
+        mutations = (
+            lambda c, r, a, v: setattr(r.bigworld, '_player', object()),
+            lambda c, r, a, v: setattr(a, 'playerVehicleID', 92),
+            lambda c, r, a, v: setattr(a, 'spaceID', 8),
+            lambda c, r, a, v: setattr(v, 'spaceID', 8),
+            lambda c, r, a, v: setattr(v, 'id', 92),
+            lambda c, r, a, v: c.clear_vehicle_pose_overlay(v),
+            lambda c, r, a, v: setattr(c, '_external_motion_map', object()),
+            lambda c, r, a, v: r.bigworld.entities.__setitem__(91, object()),
+        )
+        for mutate in mutations:
+            with self.subTest(mutation=mutations.index(mutate)):
+                compatibility, runtime, operations, avatar, vehicle = \
+                    self._external_motion_runtime()
+                compatibility.claim_external_vehicle_motion(avatar, vehicle)
+                mutate(compatibility, runtime, avatar, vehicle)
+                with self.assertRaisesRegex(RuntimeError, 'external motion'):
+                    vehicle._Vehicle__startWGPhysics()
+                self.assertEqual([], operations)
+
+    def test_external_motion_rejects_another_wrapper_for_the_same_vehicle_id(self):
+        compatibility, runtime, operations, avatar, vehicle = \
+            self._external_motion_runtime()
+        compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        replacement = runtime.vehicle_module.Vehicle()
+        replacement.id = 91
+        with self.assertRaisesRegex(RuntimeError, 'Vehicle identity changed'):
+            replacement._Vehicle__startWGPhysics()
+        self.assertEqual([], operations)
+
+    def test_external_motion_drift_does_not_block_unrelated_remote_vehicles(self):
+        mutations = (
+            lambda c, r, a, v: setattr(r.bigworld, '_player', object()),
+            lambda c, r, a, v: setattr(a, 'playerVehicleID', 92),
+            lambda c, r, a, v: setattr(a, 'spaceID', 8),
+            lambda c, r, a, v: setattr(v, 'id', 92),
+            lambda c, r, a, v: c.clear_vehicle_pose_overlay(v),
+            lambda c, r, a, v: setattr(c, '_external_motion_map', object()),
+        )
+        for mutate in mutations:
+            with self.subTest(mutation=mutations.index(mutate)):
+                compatibility, runtime, operations, avatar, vehicle = \
+                    self._external_motion_runtime()
+                compatibility.claim_external_vehicle_motion(avatar, vehicle)
+                other = runtime.vehicle_module.Vehicle()
+                other.id = 93
+                other.filter, other.physics = vehicle.filter, object()
+                mutate(compatibility, runtime, avatar, vehicle)
+                other._Vehicle__startWGPhysics()
+                self.assertIn(('vehicle_filter_physics', other.physics), operations)
+
+    def test_external_motion_drift_still_blocks_a_new_current_own_vehicle(self):
+        compatibility, runtime, operations, avatar, vehicle = \
+            self._external_motion_runtime()
+        compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        avatar.playerVehicleID = 92
+        replacement = runtime.vehicle_module.Vehicle()
+        replacement.id = 92
+        with self.assertRaisesRegex(RuntimeError, 'own Vehicle identity changed'):
+            replacement._Vehicle__startWGPhysics()
+        self.assertEqual([], operations)
+
+    def test_external_motion_release_waits_for_entry_and_entity_destruction(self):
+        compatibility, runtime, unused_operations, avatar, vehicle = \
+            self._external_motion_runtime()
+        token = compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        self.assertFalse(compatibility.release_external_vehicle_motion(object()))
+        with self.assertRaisesRegex(RuntimeError, 'entry is still pending'):
+            compatibility.release_external_vehicle_motion(token)
+        vehicle._Vehicle__startWGPhysics()
+        with self.assertRaisesRegex(RuntimeError, 'still engine-owned'):
+            compatibility.release_external_vehicle_motion(token)
+        runtime.bigworld.entities.pop(91)
+        self.assertTrue(compatibility.release_external_vehicle_motion(token))
+        self.assertFalse(compatibility.release_external_vehicle_motion(token))
+
+    def test_external_motion_map_teardown_fences_old_token_and_preserves_new_claim(self):
+        compatibility, runtime, unused_operations, avatar, vehicle = \
+            self._external_motion_runtime()
+        old = compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        with self.assertRaisesRegex(RuntimeError, 'before reconfiguring map'):
+            compatibility.configure_battle()
+        compatibility.deactivate_map()
+        self.assertIsNone(compatibility._external_vehicle_motion)
+        self.assertIsNone(compatibility._external_motion_map)
+        compatibility.configure_battle()
+        compatibility.set_vehicle_pose_overlay(vehicle, 'position', 0.0, 'matrix')
+        current = compatibility.claim_external_vehicle_motion(avatar, vehicle)
+        self.assertIsNot(old, current)
+        self.assertFalse(compatibility.release_external_vehicle_motion(old))
+        self.assertIs(current, compatibility._external_vehicle_motion['token'])
+        compatibility.fini()
+        self.assertIsNone(compatibility._external_vehicle_motion)
+        self.assertIsNone(compatibility._external_motion_map)
+
     def test_offline_vehicle_physics_skips_only_initial_native_gun_sync(self):
         compatibility_module = _load_port_source('compat')
         runtime, operations = self._runtime()

@@ -57,6 +57,7 @@ pub struct Definition {
 pub struct Template {
     pub map_identity: MapIdentity,
     pub selection: Selection,
+    model_origin_from_core: [f32; 3],
     machine: SelectedMachine<SceneGroundQueries>,
     step_us: u64,
     max_steps_per_tick: u32,
@@ -153,6 +154,8 @@ impl Definition {
         Ok(Template {
             map_identity: self.map_identity.clone(),
             selection: self.selection.clone(),
+            model_origin_from_core: crate::model_origin::from_configured_modes(&normal, &mode)
+                .map_err(|e| format!("model origin: {e:?}"))?,
             machine,
             step_us: self.step_us,
             max_steps_per_tick: self.max_steps_per_tick,
@@ -259,6 +262,7 @@ impl Session {
             "physics_time_us":self.time_us,"pending_time_us":self.debt_us,
             "input_sequence":self.applied_sequence,"engine_enabled":machine.dynamics.drive.motor.motor.enabled,
             "center":body.frame.center,"basis":body.frame.basis,
+            "model_origin_from_core":self.template.model_origin_from_core,
             "linear_velocity":body.linear_velocity,"angular_velocity":body.angular_velocity,
             "status":if self.fault.is_some() {"faulted"} else {"active"}})
     }

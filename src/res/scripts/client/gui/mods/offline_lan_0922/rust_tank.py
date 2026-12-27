@@ -1,7 +1,7 @@
 """Main-thread protocol-6 tank control and authoritative presentation.
 
 No BigWorld imports, local vehicle solver, prediction or worker process. The
-caller supplies the registered presentation entity and its reviewed origin.
+server supplies the reviewed model origin; the caller owns native readiness.
 """
 from __future__ import print_function
 import math
@@ -33,6 +33,7 @@ def checked_vehicle(value, map_identity):
             not isinstance(value.get('engine_enabled'), bool) or
             value.get('status') not in ('active', 'faulted') or
             not isinstance(value.get('selection'), dict) or
+            not _vector(value.get('model_origin_from_core')) or
             not _vector(value.get('center')) or
             not _vector(value.get('linear_velocity')) or
             not _vector(value.get('angular_velocity'))):
@@ -124,7 +125,9 @@ class TankSession(object):
                             or vehicle['physics_time_us'] <= self._time_us):
                         continue
                     if (vehicle['owner_id'] != self.vehicle['owner_id'] or
-                            vehicle['selection'] != self.vehicle['selection']):
+                            vehicle['selection'] != self.vehicle['selection'] or
+                            vehicle['model_origin_from_core'] !=
+                            self.vehicle['model_origin_from_core']):
                         raise ValueError('tank identity changed inside a generation')
                     interval = (vehicle['physics_time_us'] - self._time_us) / 1000000.0
                     self.presentation.update(vehicle, interval, now)
@@ -215,21 +218,30 @@ class AvatarInput(object):
 class BindingPresentation(object):
     """Use the existing authoritative remote-vehicle presentation boundary.
 
-    model_origin_from_core is explicit descriptor/native geometry in the core
-    frame. It is not guessed from hull height or fitted to the terrain.
+    model_origin_from_core comes from the server's configured COM producer.
+    An optional explicit expectation checks the selected native presentation;
+    it never substitutes for a missing server field.
     """
-    def __init__(self, binding, entity_id, selection, model_origin_from_core):
-        if not _vector(model_origin_from_core):
+    def __init__(self, binding, entity_id, selection, model_origin_from_core=None):
+        if model_origin_from_core is not None and not _vector(model_origin_from_core):
             raise ValueError('explicit model origin is required')
         self.binding = binding
         self.entity_id = entity_id
         self.selection = dict(selection)
-        self.origin = tuple(model_origin_from_core)
+        self._expected_origin = (None if model_origin_from_core is None else
+                                 tuple(model_origin_from_core))
+        self.origin = self._expected_origin
         self.active = False
 
     def spawn(self, vehicle):
         if vehicle['selection'] != self.selection:
             raise ValueError('presentation selection differs from Rust tank')
+        origin = vehicle.get('model_origin_from_core')
+        if not _vector(origin):
+            raise ValueError('server model origin is required')
+        if self._expected_origin is not None and tuple(origin) != self._expected_origin:
+            raise ValueError('presentation model origin differs from Rust tank')
+        self.origin = tuple(origin)
         self.active = True
 
     def update(self, vehicle, interval, now):
@@ -288,13 +300,14 @@ class FactoryPresentation(BindingPresentation):
     """Own a RemoteVehicleFactory actor through asynchronous model loading.
 
     The factory must already be installed in the current map. Descriptor,
-    properties and model origin belong to the explicitly selected tank. Poll
-    every rendered frame, including frames without new network snapshots.
+    properties belong to the explicitly selected tank. The origin comes from
+    its server snapshot. Poll every rendered frame, including frames without
+    new network snapshots.
     Shared factory resources stay with the map owner, which calls destroy_all
     only after this actor and its camera have been released.
     """
     def __init__(self, binding, factory, descriptor, properties, selection,
-                 model_origin_from_core, load_timeout, camera=None):
+                 model_origin_from_core=None, load_timeout=None, camera=None):
         BindingPresentation.__init__(
             self, binding, None, selection, model_origin_from_core)
         if (isinstance(load_timeout, bool) or

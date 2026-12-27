@@ -18,6 +18,7 @@ pub mod hydro_resistance;
 pub mod machine;
 pub mod material_kinds;
 pub mod material_settings;
+pub mod model_origin;
 pub mod modes;
 pub mod motor;
 pub mod motor_limits;

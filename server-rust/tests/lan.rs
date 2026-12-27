@@ -140,6 +140,16 @@ fn tank_inputs_drive_rust_snapshots_and_fence_owner_generation_and_retries() {
                 .is_some_and(|t| t >= 1_000_000)
     });
     let position = settled["vehicle"]["center"][2].as_f64().unwrap();
+    let definition = wot_offline_server::tank::Definition::read(
+        include_bytes!("fixtures/controlled-ms1-profile.json").as_slice(),
+    )
+    .unwrap();
+    let origin = wot_offline_server::model_origin::from_configured_modes(
+        &definition.normal_mode,
+        &definition.mode,
+    )
+    .unwrap();
+    assert_eq!(settled["vehicle"]["model_origin_from_core"], json!(origin));
     let input = json!({"type":"tank_input","request_id":3,"generation":generation,
         "sequence":2,"signals":1,"engine_enabled":true});
     host.send(input.clone());

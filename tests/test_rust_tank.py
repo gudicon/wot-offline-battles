@@ -16,6 +16,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
                   input_sequence=0, owner_id=owner, map_identity=MAP,
                   engine_enabled=True, status='active', selection={'vehicle': 'ussr:R11_MS-1'},
                   center=[0., 2., 0.], basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                  model_origin_from_core=[0., -1., 0.],
                   linear_velocity=[0., 0., 0.], angular_velocity=[0., 0., 0.])
     result.update(changes)
     return result
@@ -112,7 +113,9 @@ class TankTests(unittest.TestCase):
         self.assertIsNone(self.session.vehicle)
 
     def test_non_finite_or_changed_identity_snapshot_is_rejected_before_presentation(self):
-        for changes in [dict(center=[float('inf'), 0., 0.]), dict(basis=[]), dict(owner=9)]:
+        for changes in [dict(center=[float('inf'), 0., 0.]), dict(basis=[]), dict(owner=9),
+                        dict(model_origin_from_core=[0., float('nan'), 0.]),
+                        dict(model_origin_from_core=[0., -2., 0.])]:
             self.setUp()
             self.spawn()
             self.connection.messages = [dict(type='snapshot', vehicle=vehicle(time_us=1, **changes))]
@@ -163,6 +166,18 @@ class TankTests(unittest.TestCase):
         presenter.remove()
         presenter.update(snapshot, 0.05, 4.)
         self.assertEqual(len(calls), 1)
+
+    def test_presentation_uses_required_server_origin_and_checks_explicit_expectation(self):
+        presenter = tank.BindingPresentation(None, 42, vehicle()['selection'])
+        snapshot = vehicle(model_origin_from_core=[0., -2., 0.25])
+        presenter.spawn(snapshot)
+        self.assertEqual(presenter.pose(snapshot)[0], (0., 0., 0.25))
+        del snapshot['model_origin_from_core']
+        with self.assertRaisesRegex(ValueError, 'server model origin'):
+            presenter.spawn(snapshot)
+        presenter = tank.BindingPresentation(None, 42, vehicle()['selection'], [0., -1., 0.])
+        with self.assertRaisesRegex(ValueError, 'differs from Rust tank'):
+            presenter.spawn(vehicle(model_origin_from_core=[0., -2., 0.]))
 
 
 class Factory:

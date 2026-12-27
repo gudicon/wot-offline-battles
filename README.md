@@ -1263,9 +1263,32 @@ restores its previous provider before destroying the actor, preserving a later
 camera owner's assignment. Failed native destruction retains the entity ID
 for a subsequent `TankSession.close()` retry. The map owner still releases
 shared factory resources with `destroy_all()` afterward.
-Model-origin production, stock Avatar/camera startup, bootstrap and launcher
-selection remain unfinished. These are adapter tests, not native rendering
+The snapshot now supplies `model_origin_from_core` from the reviewed configured
+COM producer. Its height uses normal-mode `clearance`, `bodyHeight` and
+`hullCOMShiftY` with Python double arithmetic before one float32 conversion;
+its longitudinal component is the native selected chassis's five-axle mean.
+The client requires this field and fences changes inside a generation. An
+explicit presentation expectation can additionally check it. No offset is
+inferred from a bounding box or terrain fit.
+Stock Avatar/camera startup, bootstrap and launcher selection remain unfinished.
+These are adapter tests, not native rendering
 acceptance; no installed game files were changed for this checkpoint.
+The normal battle GUI needs a native own Vehicle. A dormant compatibility claim
+can now prevent that exact actor's stock native physics creation while retaining
+its appearance lifecycle; the Rust own-Vehicle presenter and startup caller
+still need to be joined. This claim is not enabled by the installed launcher.
+
+The origin audit executes original #1513 `configurePhysics` bytecode for the
+constructor arguments, then bounded native conversion, axle-mean and sign
+instructions. It excludes native orientation quantization and the D3DX transform.
+To reproduce the corpus and Rust comparison:
+
+```powershell
+python -B tools/audit_native_model_origin_0922.py --client $env:WOT_0922_CLIENT --python27 $env:PY27 --output server-rust/target/model-origin-references.json
+$env:WOT_0922_MODEL_ORIGIN_CORPUS = (Resolve-Path server-rust/target/model-origin-references.json).Path
+cargo test --manifest-path server-rust/Cargo.toml --locked --test model_origin_corpus -- --include-ignored
+cargo test --manifest-path server-rust/Cargo.toml --release --locked --test model_origin_corpus -- --include-ignored
+```
 
 The scene uses explicit synthetic loads and a supplied centered surface
 constraint. It proves composition across successive steps, including falling

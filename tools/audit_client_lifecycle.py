@@ -16,6 +16,32 @@ from audit_lobby_consumers import _instructions
 ORDERED_USES = (
     (
         'scripts/client/Vehicle.pyc',
+        'Vehicle.startVisual',
+        ('appearance', 'activate', 'isStarted', '_Vehicle__startWGPhysics'),
+        'appearance activation precedes the optional native physics producer',
+    ),
+    (
+        'scripts/client/Vehicle.pyc',
+        'Vehicle.__startWGPhysics',
+        ('WGVehiclePhysics', 'initVehiclePhysicsClient', 'setArenaBounds',
+         'owner', 'staticMode', 'movementSignals', 'setVehiclePhysics',
+         'visibilityMask', 'syncGunAngles', '_Vehicle__speedInfo', 'speedInfo'),
+        'one stock native body is constructed before filter and speed attachment',
+    ),
+    (
+        'scripts/client/Vehicle.pyc',
+        'Vehicle.__stopWGPhysics',
+        ('_Vehicle__speedInfo', 'reset'),
+        'native physics stop only resets the optional speed source',
+    ),
+    (
+        'scripts/client/vehicle_systems/components/suspension_controller.pyc',
+        'SuspensionController.onSiegeStateChanged',
+        ('getVehiclePhysics', None, 'setDamperSpringsLength'),
+        'suspension checks absent native physics before spring updates',
+    ),
+    (
+        'scripts/client/Vehicle.pyc',
         'Vehicle.prerequisites',
         ('typeDescriptor', 'getDescr', 'appearance_cache',
          'createAppearance'),
@@ -581,6 +607,12 @@ REQUIRED_USES = (
 
 FORBIDDEN_USES = (
     (
+        'scripts/client/Vehicle.pyc',
+        'Vehicle.__stopWGPhysics',
+        ('WGVehiclePhysics', 'getVehiclePhysics', 'setVehiclePhysics'),
+        'native physics stop must not dereference or replace an optional body',
+    ),
+    (
         'scripts/client/OfflineMapCreator.pyc',
         'OfflineMapCreator.cancel',
         ('clearEntitiesAndSpaces', 'clearAllSpaces', 'clearSpace',
@@ -647,6 +679,28 @@ def _ordered_offsets(code, names):
     return offsets
 
 
+def _physics_absence_returns(code):
+    """Pin the suspension's physics-is-None branch to its early return."""
+    instructions = _instructions(code)
+    by_offset = dict((item['offset'], index)
+                     for index, item in enumerate(instructions))
+    for index in range(len(instructions) - 3):
+        load, null, compare, jump = instructions[index:index + 4]
+        if not (load['opname'] == 'LOAD_FAST' and load['value'] == 'physics' and
+                null['opname'] == 'LOAD_CONST' and null['value'] is None and
+                compare['opname'] == 'COMPARE_OP' and compare['arg'] == 8 and
+                jump['opname'] == 'POP_JUMP_IF_TRUE'):
+            continue
+        target = by_offset.get(jump['arg'])
+        if target is None or target + 1 >= len(instructions):
+            continue
+        value, result = instructions[target:target + 2]
+        if (value['opname'] == 'LOAD_CONST' and value['value'] is None and
+                result['opname'] == 'RETURN_VALUE'):
+            return True
+    return False
+
+
 def audit(client_root):
     package_path = os.path.join(
         os.path.abspath(client_root), 'res', 'packages', 'scripts.pkg')
@@ -662,6 +716,20 @@ def audit(client_root):
         missing = sorted(member for member in members if member not in names)
         errors.extend('missing bytecode member: %s' % member
                       for member in missing)
+        suspension_member = (
+            'scripts/client/vehicle_systems/components/suspension_controller.pyc')
+        if suspension_member not in missing:
+            suspension = _code(
+                archive, cache, suspension_member,
+                'SuspensionController.onSiegeStateChanged')
+            if not _physics_absence_returns(suspension):
+                errors.append('suspension no longer returns without native physics')
+            else:
+                checked.append({
+                    'member': suspension_member,
+                    'function': 'SuspensionController.onSiegeStateChanged',
+                    'contract': 'absent native physics branches to an early return',
+                })
         actual_binders = []
         for member in sorted(names):
             if (not member.startswith('scripts/client/account_helpers/') or

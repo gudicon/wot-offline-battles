@@ -768,9 +768,66 @@ has already replaced the assignment. This does not initialize the stock Avatar
 or select an input-handler mode. Tests cover synchronous/delayed completion,
 generation replacement, camera rejection, model loss and teardown retry; a
 composed test exercises the actual factory/binding with deferred resource
-completion. Explicit model-origin production and native startup still require
-their reviewed join; these tests and the TCP trial do not establish native
-rendering acceptance.
+completion. Native startup still requires its reviewed join; these tests and
+the TCP trial do not establish native rendering acceptance.
+
+The origin now has an explicit server-side producer in `model_origin`.
+`scripts/common/physics_shared.pyc` `configurePhysics` offsets 335..410 assigns
+`physics.centerOfMass = Math.Vector3((0., normal.clearance +
+normal.bodyHeight * .5 + normal.hullCOMShiftY, physics.hullCOMZ))` after
+native configure. The first arithmetic is Python double precision, with one
+native float32 conversion per component. `WGVehiclePhysics.hullCOMZ` getter
+`0xf5065a..0xf5067a` selects the current chassis mode and calls `0xf82b30`:
+five narrowed road-wheel positions are summed in order and divided by its
+fixed five-axle count. The same reviewed mean now feeds wheel layout and origin.
+Normal-mode height and selected-mode axle center are separate owners; the
+creation-time COM assignment is not rerun by a subsequent mode change.
+
+The native `centerOfMass` property routes to wrapper `+0x7a8` (getter
+`0xf502c0`, setter `0xf542e0`). Output `0xf56df1..0xf56e84` copies the current
+physical center from Vehicle `+0x338`, negates those stored three COM words,
+rotates the offset and adds it to the output translation. The standalone
+snapshot carries that configured local `model_origin_from_core`; the client
+requires it and rejects geometry changes within a tank generation. It retains
+the server's basis for presentation, without claiming the native wrapper's
+separate orientation selection/quantization path.
+
+`audit_native_model_origin_0922.py` executes only original CPython 2.7 bytecode
+335..413 with an argument-capturing constructor, then the reviewed native
+Vector3 narrowing, selected axle mean and sign-XOR slices. Executable pages
+remain read-only; the game, allocators, native object construction, D3DX
+transform and orientation quantization do not run. Full corpus debug/release
+checks and included ordinary captures cover exact bits, including signed zero.
+
+Normal battle startup remains a distinct join. Exact lifecycle tracing shows
+`configure_battle` selects stock Avatar input/GUI, whereas the map viewer uses
+`_OfflineInputHandler`. Normal own-Vehicle entry requires a real native Vehicle
+created and published by `AvatarServerBridge` before asynchronous world entry;
+the copied `FactoryPresentation` cannot replace that readiness owner. The Rust
+path must reuse the existing pose-overlay/own-matrix/steady-camera bindings
+without entering `BattleRuntime.start` or its legacy simulation and Bot loops.
+`NativeRemoteVehicleFactory` independently creates/registers remote actors and
+replaces gun targets; it cannot adopt this own actor without duplicating owners.
+
+The dormant compatibility API `claim_external_vehicle_motion(avatar, vehicle)`
+now fences stock native body construction for exactly one current native own
+Vehicle. It requires native battle/map/Avatar/id/space identity and an active
+pose overlay before Vehicle startup, then blocks `__startWGPhysics` on initial
+and repeated visual activation. Drift fails the claimed operation without
+silently introducing a second physics owner. Unrelated remote actors retain
+their original physics setup. The token remains owned through engine teardown;
+`release_external_vehicle_motion(token)` rejects pending entry or an engine-owned
+actor, and stale releases cannot clear a new map's claim. Map deactivation and
+compatibility shutdown clear the final fence. This does not install Rust input,
+create an actor, attach pose providers, or activate the new startup path.
+
+The lifecycle audit now checks exact `Vehicle.startVisual` appearance activation
+and `isStarted` before `__startWGPhysics`; that producer constructs/configures
+`WGVehiclePhysics` before attaching it to the filter and speed provider.
+`__stopWGPhysics` only resets the optional speed source, and the Python suspension
+consumer checks an absent body before spring updates. These are Python/static
+contracts. A native appearance/filter without an attached physics body, and the
+new own-Vehicle/Rust provider combination, still require Windows acceptance.
 
 Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
 creation/runtime setting. `roller_friction` now derives it each primary substep
