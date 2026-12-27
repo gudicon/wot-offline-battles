@@ -5,6 +5,7 @@ pub mod assets;
 pub mod body;
 pub mod chassis;
 pub mod collision;
+pub mod copied_suspension;
 pub mod core_mass;
 pub mod development_grounds;
 pub mod drive_control;

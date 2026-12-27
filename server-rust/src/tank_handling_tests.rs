@@ -43,10 +43,23 @@ fn flat_scene(profile: &Definition) -> CollisionScene {
 }
 
 #[test]
-#[ignore = "known unstable development handling; requires WOT_0922_TANK_PROFILE"]
+#[ignore = "requires WOT_0922_TANK_PROFILE for a separately exported profile"]
 fn selected_ms1_stays_supported_during_flat_ground_pivots() {
     let path = PathBuf::from(std::env::var("WOT_0922_TANK_PROFILE").unwrap());
-    let mut profile = Definition::read(File::open(path).unwrap()).unwrap();
+    flat_turns(Definition::read(File::open(path).unwrap()).unwrap());
+}
+
+#[test]
+fn working_server_suspension_keeps_flat_turns_supported() {
+    flat_turns(
+        Definition::read(
+            include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice(),
+        )
+        .unwrap(),
+    );
+}
+
+fn flat_turns(mut profile: Definition) {
     let height = profile.mode["hullSize"][1].as_f64().unwrap() as f32 * 0.5
         + profile.mode["hullCOMShiftY"].as_f64().unwrap() as f32
         + profile.mode["chassis"]["wheelRadius"].as_f64().unwrap() as f32;
@@ -55,6 +68,7 @@ fn selected_ms1_stays_supported_during_flat_ground_pivots() {
     let scene = flat_scene(&profile);
     let template = profile.build().unwrap();
     let mut lowest_up = Vec::new();
+    let mut roll_peaks = Vec::new();
     let mut faults = Vec::new();
     for signals in [0, 1, 4, 8, 5, 9] {
         let mut session = template.start(1, 1);
@@ -100,10 +114,15 @@ fn selected_ms1_stays_supported_during_flat_ground_pivots() {
         }
         eprintln!("signals={signals} minimum_up={minimum_up} maximum_roll={maximum_roll}");
         lowest_up.push(minimum_up);
+        roll_peaks.push(maximum_roll);
     }
     assert!(faults.is_empty(), "flat trial faulted: {faults:?}");
     assert!(
         lowest_up.iter().all(|up| *up >= 0.5),
         "flat trial tipped: {lowest_up:?}"
+    );
+    assert!(
+        roll_peaks.iter().all(|roll| *roll < 10.),
+        "excessive flat turn roll: {roll_peaks:?}"
     );
 }

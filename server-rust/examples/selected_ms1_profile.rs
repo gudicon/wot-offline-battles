@@ -6,6 +6,7 @@ mod support {
 use serde_json::{Value, json};
 use std::{fs::File, path::Path};
 use wot_offline_server::{
+    copied_suspension,
     development_grounds::{DevelopmentGrounds, selected_grounds},
     environment::Environment,
     material_kinds::EFFECT_MATERIALS,
@@ -59,6 +60,14 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
     .map_err(|e| format!("selected resources: {e:?}"))?;
     let geometry: DescriptorGeometry =
         serde_json::from_reader(File::open(root.join("ms1-descriptor-geometry.json"))?)?;
+    let parameters =
+        wot_offline_server::physics::Parameters::read(File::open(root.join("physics.json"))?)?;
+    let suspension =
+        copied_suspension::Projection::from_geometry(&parameters, drive.mass_kg, &geometry)
+            .map_err(std::io::Error::other)?;
+    let configuration = suspension
+        .configuration(&assembled.configuration)
+        .map_err(std::io::Error::other)?;
     let descriptor = ModeDescriptor::from_hull_aiming_resource(
         &selection.vehicle,
         drive.mass_kg,
@@ -67,10 +76,10 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
     )
     .map_err(|e| format!("hull aiming: {e:?}"))?;
     let configured = vehicle_modes::configure_modes_from_bounds(
-        &assembled.configuration,
+        &configuration,
         &descriptor,
         &geometry,
-        1.,
+        copied_suspension::GRAVITY_FACTOR,
     )
     .map_err(|e| format!("configured mode: {e:?}"))?;
     let mode = &configured["modes"]["normal"];

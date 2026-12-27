@@ -1250,6 +1250,16 @@ applied input sequence. Physical steps retain accumulated time, and a failed
 frame emits a tank-local fault. Profiles are labelled controlled development
 scenarios; `cargo run --example selected_ms1_profile -- <export directory>
 <observed globals JSON> <new profile JSON>` prepares the MS-1 resource bundle.
+The generator now reuses the working server's ordinary suspension setup from
+`vehicle_physics.derive_suspension_params` through `copied_suspension`, rather
+than retaining common placeholder springs and geometry. Regenerate older
+development profiles to receive this correction. This reuses existing
+mass/geometry laws and coefficients; it does not claim retail tuning parity or
+port the entire Python contact integrator. Ordinary Rust tests cover ten-second
+flat-ground pivots/diagonals with the corrected checked-in profile. A separately
+exported profile can be checked with `WOT_0922_TANK_PROFILE` and
+`cargo test --manifest-path server-rust/Cargo.toml --locked --lib
+tank::handling_tests::selected_ms1 -- --include-ignored --nocapture`.
 
 `rust_tank.TankSession` polls and presents on the client thread. Its scoped
 Avatar input hook bypasses the old native filter/mailbox for that actor.

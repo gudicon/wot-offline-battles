@@ -320,16 +320,24 @@ temporary output and diff it before replacing tracked catalogs.
   Neither change proves native rendered acceptance or resolves physical roll.
   A separate resistance bug rejected zero-span intermediate NaN before native
   MAXSS selected zero; original x86 edge captures now cover this correction.
-  The resource-backed ignored tank::handling_tests regression reproduces gross
-  physical roll on a horizontal heightfield with the existing development
-  profile. It remains a known failure, not a passing handling gate. The exact
-  client exports only partial detailed chassis data; this scenario retains
-  common bodyHeight=2.5, stiffness0/1=1 and five default axle positions spanning
-  5 metres. Do not describe them as captured retail MS-1 suspension settings.
-  No suspension coefficients or approved ground-model values have been changed.
-  A user choice about a separately labelled experimental suspension model is
-  pending; the prior grounds-only approval does not authorize other invented
-  coefficients. Keep gameplay_ready false and retain this unresolved boundary.
+  Initial flat-ground diagnostics reproduced gross physical roll because the
+  Rust scenario retained common bodyHeight=2.5, stiffness0/1=1 and five default
+  axle positions spanning 5 metres. The user correctly pointed out the existing
+  working server. Reuse its source before proposing another physics model.
+  copied_suspension now ports vehicle_physics.derive_suspension_params' ordinary
+  client setup: descriptor-sized height/clearance/axles, mass-derived linear
+  spring stiffness/damping, existing inertia factors and 1.25-g gravity. The
+  scenario generator applies this before native mode configuration and converts
+  spring units from kilograms to tonnes once. No new tuning or ground-model
+  changes are introduced; no further approval is needed to reuse this existing
+  working implementation. Eight source-derived fixtures match. The checked-in
+  profile and newly exported resource-backed profile pass ten-second flat
+  neutral/forward/pivot/diagonal trials (maximum measured core roll about 3.3
+  degrees). The checked-in handling test is now enabled in ordinary CI; an
+  explicit-profile variant still requires WOT_0922_TANK_PROFILE. This ports
+  parameter derivation, not the whole Python force/contact integrator or retail
+  suspension parity. Native driving acceptance remains pending; keep
+  gameplay_ready false.
 
 - Resume entry point: shared material ownership is already connected to the
   machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,

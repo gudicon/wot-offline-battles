@@ -31,21 +31,21 @@
     "angVelocityFactor": 1.0,
     "angVelocityFactor0": 1.0,
     "bkLagRatio": 1.0,
-    "bodyHeight": 2.5,
+    "bodyHeight": 1.0102609787136316,
     "centerRotationFwdSpeed": 1.0,
     "chassis": {
       "angVelocityFactor": 1.0,
       "angVelocityFactor0": 1.0,
       "bkLagRatio": 1.0,
-      "bodyHeight": 2.5,
+      "bodyHeight": 1.0102609787136316,
       "brake": 1000.0,
       "centerRotationFwdSpeed": 1.0,
       "chassisMass": 1.4277,
       "chassisMassFraction": 0.3,
-      "clearance": 0.25,
+      "clearance": 0.606156587228179,
       "comFrictionYOffs": 1.0,
       "comSideFriction": 1.0,
-      "damping": 0.2,
+      "damping": 8.694703418609995,
       "flatSideFriction": true,
       "fwLagRatio": 1.0,
       "gimletGoalWOnMove": 1.0,
@@ -309,7 +309,7 @@
       "hullInertiaFactors": [
         1.0,
         1.0,
-        1.0
+        1.8
       ],
       "isRotationAroundCenter": false,
       "movementRevertSpeed": 1.0,
@@ -319,11 +319,11 @@
       "pushRotOnSpotGrowPeriod": 1.0,
       "pushStop": 1.0,
       "roadWheelPositions": [
-        -2.5,
-        -1.25,
+        -1.040422797203064,
+        -0.520211398601532,
         0.0,
-        1.25,
-        2.5
+        0.520211398601532,
+        1.040422797203064
       ],
       "rotFritionFactor": 1.0,
       "rotationBrake": 1000.0,
@@ -379,8 +379,8 @@
         0.9659258262890683,
         0.48480962024633706
       ],
-      "stiffness0": 1.0,
-      "stiffness1": 1.0,
+      "stiffness0": 70.6010763583277,
+      "stiffness1": 0.0,
       "stiffnessFactors": [
         1.0,
         1.0,
@@ -388,7 +388,7 @@
         1.0,
         1.0
       ],
-      "trackGaugeFactor": 0.96,
+      "trackGaugeFactor": 0.9,
       "trackToBeLockedDelay": 1.0,
       "wheelDetachOnRoll": false,
       "wheelDryFrictionFactor": 0.8,
@@ -400,7 +400,7 @@
       "wheelSinkageResistFactor": 0.2,
       "wheelUsePseudoContacts": true
     },
-    "clearance": 0.25,
+    "clearance": 0.606156587228179,
     "comFrictionYOffs": 1.0,
     "comSideFriction": 1.0,
     "enableSabilization": true,
@@ -416,19 +416,19 @@
       "engineTorque": [
         [
           500.0,
-          2.0
-        ],
-        [
-          1000.0,
-          3.0
-        ],
-        [
-          2000.0,
           2.5
         ],
         [
+          1000.0,
+          3.75
+        ],
+        [
+          2000.0,
+          3.125
+        ],
+        [
           2500.0,
-          2.0
+          2.5
         ]
       ],
       "idleChoker": 0.2,
@@ -523,7 +523,7 @@
     "gimletPushOnSpotInit": 1.0,
     "gimletVelScaleMax": 1.0,
     "gimletVelScaleMin": 1.0,
-    "gravity": 9.81,
+    "gravity": 12.262500000000001,
     "hullAiming": {
       "pitch": {
         "correctionCenterZ": 0.0,
@@ -548,11 +548,11 @@
     "hullInertiaFactors": [
       1.0,
       1.0,
-      1.0
+      1.8
     ],
     "hullSize": [
       1.7714699506759644,
-      2.5,
+      1.0102609395980835,
       3.46807599067688
     ],
     "isRotationAroundCenter": false,
@@ -601,7 +601,7 @@
     "swingCompensatorStiffnesFactor1": 1.0,
     "turretTopPos": [
       0.0,
-      1.350000023841858,
+      0.9256004691123962,
       0.05084399878978729
     ],
     "turretTopWidth": 0.7727481603622436,
@@ -623,21 +623,21 @@
     "angVelocityFactor": 1.0,
     "angVelocityFactor0": 1.0,
     "bkLagRatio": 1.0,
-    "bodyHeight": 2.5,
+    "bodyHeight": 1.0102609787136316,
     "centerRotationFwdSpeed": 1.0,
     "chassis": {
       "angVelocityFactor": 1.0,
       "angVelocityFactor0": 1.0,
       "bkLagRatio": 1.0,
-      "bodyHeight": 2.5,
+      "bodyHeight": 1.0102609787136316,
       "brake": 1000.0,
       "centerRotationFwdSpeed": 1.0,
       "chassisMass": 1.4277,
       "chassisMassFraction": 0.3,
-      "clearance": 0.25,
+      "clearance": 0.606156587228179,
       "comFrictionYOffs": 1.0,
       "comSideFriction": 1.0,
-      "damping": 0.2,
+      "damping": 8.694703418609995,
       "flatSideFriction": true,
       "fwLagRatio": 1.0,
       "gimletGoalWOnMove": 1.0,
@@ -901,7 +901,7 @@
       "hullInertiaFactors": [
         1.0,
         1.0,
-        1.0
+        1.8
       ],
       "isRotationAroundCenter": false,
       "movementRevertSpeed": 1.0,
@@ -911,11 +911,11 @@
       "pushRotOnSpotGrowPeriod": 1.0,
       "pushStop": 1.0,
       "roadWheelPositions": [
-        -2.5,
-        -1.25,
+        -1.040422797203064,
+        -0.520211398601532,
         0.0,
-        1.25,
-        2.5
+        0.520211398601532,
+        1.040422797203064
       ],
       "rotFritionFactor": 1.0,
       "rotationBrake": 1000.0,
@@ -971,8 +971,8 @@
         0.9659258262890683,
         0.48480962024633706
       ],
-      "stiffness0": 1.0,
-      "stiffness1": 1.0,
+      "stiffness0": 70.6010763583277,
+      "stiffness1": 0.0,
       "stiffnessFactors": [
         1.0,
         1.0,
@@ -980,7 +980,7 @@
         1.0,
         1.0
       ],
-      "trackGaugeFactor": 0.96,
+      "trackGaugeFactor": 0.9,
       "trackToBeLockedDelay": 1.0,
       "wheelDetachOnRoll": false,
       "wheelDryFrictionFactor": 0.8,
@@ -992,7 +992,7 @@
       "wheelSinkageResistFactor": 0.2,
       "wheelUsePseudoContacts": true
     },
-    "clearance": 0.25,
+    "clearance": 0.606156587228179,
     "comFrictionYOffs": 1.0,
     "comSideFriction": 1.0,
     "enableSabilization": true,
@@ -1008,19 +1008,19 @@
       "engineTorque": [
         [
           500.0,
-          2.0
-        ],
-        [
-          1000.0,
-          3.0
-        ],
-        [
-          2000.0,
           2.5
         ],
         [
+          1000.0,
+          3.75
+        ],
+        [
+          2000.0,
+          3.125
+        ],
+        [
           2500.0,
-          2.0
+          2.5
         ]
       ],
       "idleChoker": 0.2,
@@ -1115,7 +1115,7 @@
     "gimletPushOnSpotInit": 1.0,
     "gimletVelScaleMax": 1.0,
     "gimletVelScaleMin": 1.0,
-    "gravity": 9.81,
+    "gravity": 12.262500000000001,
     "hullAiming": {
       "pitch": {
         "correctionCenterZ": 0.0,
@@ -1140,11 +1140,11 @@
     "hullInertiaFactors": [
       1.0,
       1.0,
-      1.0
+      1.8
     ],
     "hullSize": [
       1.7714699506759644,
-      2.5,
+      1.0102609395980835,
       3.46807599067688
     ],
     "isRotationAroundCenter": false,
@@ -1193,7 +1193,7 @@
     "swingCompensatorStiffnesFactor1": 1.0,
     "turretTopPos": [
       0.0,
-      1.350000023841858,
+      0.9256004691123962,
       0.05084399878978729
     ],
     "turretTopWidth": 0.7727481603622436,
@@ -1568,7 +1568,7 @@
         "address": "0x1a5ba40",
         "bits": 841731191,
         "key": "ROLLER_CORRECTION_EPSILON",
-        "value": 9.99999993922529e-9
+        "value": 9.99999993922529e-09
       },
       {
         "address": "0x2131b14",

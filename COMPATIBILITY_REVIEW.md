@@ -141,16 +141,33 @@ Rust now preserves this selection while still rejecting nonfinite final torque
 or bounds. Both lock-row and torque outputs match the original instruction
 captures. This numerical correction does not stabilize the tank.
 
-The ignored `tank::handling_tests` resource-backed regression uses a strictly
-horizontal synthetic heightfield, existing profile coefficients and held
-neutral/forward/left/right/diagonal commands. With the current controlled MS-1
-profile it still fails gross-roll stability: one pivot reaches about 33 degrees
-at two seconds and 56 degrees at four seconds. Helper/output roll is also large
-(about 26 and 44 degrees); selecting the proper output does not cure physical
-tipping. This is a known failing diagnostic, excluded from ordinary tests and
-explicitly requiring `WOT_0922_TANK_PROFILE`. The profile's common default
-suspension is not a retail MS-1 capture. No newly inferred suspension parameters
-or changes to the approved development ground model are included.
+The original controlled MS-1 profile retained common suspension placeholders:
+bodyHeight 2.5, stiffness0/1 1 and a five-metre axle span. A strictly flat test
+reproduced core roll about 33 degrees at two seconds and 56 at four seconds;
+helper roll was also large. The working Python server already derives a
+descriptor-sized suspension in `vehicle_physics.derive_suspension_params`.
+`copied_suspension` now ports its ordinary shipped-client setup and applies it
+in `selected_ms1_profile` before native mode configuration. Height and clearance
+come from loader geometry, the five axles from the existing track-length law,
+spring stiffness/damping from mass and static compression, inertia factors from
+the existing [1,1,1.8] setting, and gravity from the existing 1.25 factor. Native
+linear spring fields receive one kg-to-tonne conversion; the quadratic field
+is zero because the reused spring law is linear. The source's progressive
+bump-stop, force cap, reduced contact integrator and optional server-only
+refinements are not ported by this setup. The independent Rust constraint
+solver remains responsible for forces and contacts. This is not retail tuning
+parity or a replacement of that solver.
+
+`audit_copied_suspension.py` executes the existing repository function and its
+helpers with explicit descriptor geometry and an already resolved mass boundary.
+Eight retained fixtures match in Rust to the documented double-precision
+tolerance. The checked-in profile is fenced to those same derived settings.
+`tank::handling_tests` now runs ordinary CI coverage for held neutral, forward,
+both pivots and both diagonals for ten seconds each on a horizontal heightfield.
+The updated resource-backed profile passes too, with maximum core roll about
+3.3 degrees. The optional explicit-profile test still requires
+`WOT_0922_TANK_PROFILE`. No new fitted coefficients or changes to the approved
+ground model were needed. Exact-client driving feel remains unverified.
 
 Selected motor composition now lives in `selected_drive::State`: input
 publication and the `0xf85975..0xf85981` turning timer precede parent helper
