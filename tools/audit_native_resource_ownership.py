@@ -321,7 +321,16 @@ ORDERED_CONTRACTS = (
         'AvatarServerBridge.destroy',
         'local Vehicle id remains owned through arena and engine teardown',
         (('call', 'arena_vehicle_removed'),
-         ('call', 'destroy_entity'), ('assign', 'self._vehicle_id')),
+         ('call', 'destroy_entity'), ('call', 'avatar_select_vehicle'),
+         ('call', '_clear_vehicle_owner')),
+    ),
+    (
+        'entities/avatar_server.py',
+        'AvatarServerBridge._clear_vehicle_owner',
+        'completed teardown clears actor and pending cleanup ownership together',
+        (('assign', 'self._vehicle_id'), ('assign', 'self._bound_vehicle_id'),
+         ('assign', 'self._vehicle_destroyed'),
+         ('assign', 'self._selection_reset_pending')),
     ),
     (
         'entities/native_remote_vehicle.py',

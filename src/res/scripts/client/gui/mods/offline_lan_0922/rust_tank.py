@@ -275,10 +275,11 @@ class CameraAttachment(object):
     The caller supplies an initialized arcade camera, after its stock setup.
     This does not initialize an Avatar or select a stock control mode.
     """
-    def __init__(self, camera, provider):
+    def __init__(self, camera, provider, restore_provider=None):
         self.camera = camera
         self.provider = provider
-        self.previous = camera.vehicleMProv
+        self.previous = (camera.vehicleMProv if restore_provider is None
+                         else restore_provider)
         self.closed = False
 
     def attach(self):

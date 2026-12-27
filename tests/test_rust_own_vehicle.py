@@ -1,0 +1,538 @@
+"""Deferred native own-Vehicle entry, Rust pose ownership and teardown."""
+from pathlib import Path
+import sys
+from types import SimpleNamespace as Object
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
+from gui.mods.offline_lan_0922 import rust_tank as tank
+from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
+from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
+from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
+from test_rust_tank import Connection, MAP, vehicle
+
+
+class Matrix:
+    def setRotateYPR(self, angles):
+        self.angles = tuple(angles)
+
+
+class Event:
+    def __init__(self):
+        self.handlers = []
+
+    def __iadd__(self, handler):
+        self.handlers.append(handler)
+        return self
+
+    def __isub__(self, handler):
+        self.handlers.remove(handler)
+        return self
+
+    def __call__(self):
+        for handler in self.handlers[:]:
+            handler()
+
+
+class Avatar:
+    def __init__(self, log):
+        self.spaceID, self.playerVehicleID = 7, 0
+        self._PlayerAvatar__isOnArena = False
+        self.isGunLocked = False
+        self.native_moves = []
+        self.gunRotator = Object(lock=lambda flag: log.append(('gun_lock', flag)),
+                                 reset=lambda: log.append(('gun_reset',)))
+        camera = Object(vehicleMProv=object(),
+                        setToVehicleDirection=lambda: log.append(('camera_align',)))
+        self.inputHandler = Object(
+            _AvatarInputHandler__ctrlModeName='arcade',
+            _AvatarInputHandler__curCtrl=Object(camera=camera))
+
+    def moveVehicle(self, flags, down):
+        self.native_moves.append((flags, down))
+
+
+class World:
+    def __init__(self, avatar):
+        self.current = avatar
+        self.registry, self.pending = {}, {}
+
+    def player(self):
+        return self.current
+
+    def entity(self, entity_id):
+        return self.registry.get(entity_id)
+
+
+class Compatibility:
+    """Native guards relevant to the pose/claim/init ordering under test."""
+    def __init__(self, world, log):
+        self.world, self.log = world, log
+        self.overlay = None
+        self._external_vehicle_motion = None
+        self.fail_restore = False
+
+    def attach_avatar_server(self, avatar, bridge):
+        avatar.bridge = bridge
+
+    def native_vehicle_attribute(self, entity, name):
+        return getattr(entity, name)
+
+    def set_vehicle_pose_overlay(self, entity, position, yaw, matrix, speed, turn,
+                                 velocity, acceleration):
+        self.overlay = Object(entity=entity, matrix=matrix, position=position, yaw=yaw,
+                              speed=speed, turn=turn, velocity=velocity, acceleration=acceleration)
+        self.log.append(('overlay',))
+
+    def claim_external_vehicle_motion(self, avatar, entity):
+        if self.world.player() is not avatar or avatar.playerVehicleID != entity.id:
+            raise RuntimeError('claim identity changed')
+        if self.overlay is None or self.overlay.entity is not entity:
+            raise RuntimeError('claim requires pose before body creation')
+        claim = self._external_vehicle_motion
+        if claim is not None:
+            if claim['entity'] is not entity:
+                raise RuntimeError('claim owner changed')
+            return claim['token']
+        if entity.isStarted:
+            raise RuntimeError('claim is too late')
+        self._external_vehicle_motion = dict(token=object(), entity=entity, entered=False)
+        self.log.append(('claim',))
+        return self._external_vehicle_motion['token']
+
+    def native_start(self, entity):
+        claim = self._external_vehicle_motion
+        if claim is None or claim['entity'] is not entity or self.overlay is None:
+            raise AssertionError('native body would be created')
+        claim['entered'] = True
+        self.log.append(('native_body_skipped',))
+
+    def release_external_vehicle_motion(self, token):
+        claim = self._external_vehicle_motion
+        if claim is None or claim['token'] is not token:
+            return False
+        if not claim['entered']:
+            raise RuntimeError('claim entry is still pending')
+        if self.world.entity(claim['entity'].id) is not None:
+            raise RuntimeError('claim entity still exists')
+        self.log.append(('release_claim',))
+        self._external_vehicle_motion = None
+        return True
+
+    def bind_vehicle_pose_sources(self, avatar, entity):
+        if not entity.isStarted or self.overlay is None or entity.model.matrix is not self.overlay.matrix:
+            raise AssertionError('native providers bound before readiness/model')
+        self.sources = (self.overlay.matrix,) * 4
+        self.log.append(('bind_sources',))
+
+    def clear_target_focus(self):
+        self.log.append(('clear_focus',))
+
+    def clear_vehicle_pose_overlay(self, entity):
+        self.overlay = None
+        self.log.append(('clear_overlay',))
+
+    def restore_vehicle_pose_sources(self, avatar, entity, matrix, stabilised):
+        if self.overlay is not None:
+            raise AssertionError('restore before overlay clear')
+        if self.fail_restore:
+            raise RuntimeError('source restore failed')
+        self.log.append(('restore_sources', matrix, stabilised))
+
+
+class Binding:
+    def __init__(self, world, avatar, log):
+        self.world, self.avatar, self.log = world, avatar, log
+        self.fail_destroy = self.reentrant = False
+
+    def create_vehicle(self, properties, position, rotation):
+        entity = Object(id=91, spaceID=7, isStarted=False, inWorld=False,
+                        typeDescriptor=Object(makeCompactDescr=lambda: b'complete-mounted-ms1'),
+                        matrix=Matrix(), filter=Object(stabilisedMatrix=object()),
+                        model=None, appearance=Object(onModelChanged=Event()))
+        self.world.pending[91] = entity
+        self.log.append(('create', position, rotation))
+        if self.reentrant:
+            self.avatar.bridge.acceptVehicleEnter(91)
+            self.avatar.bridge.prepareVehicleEnter(entity)
+        return 91
+
+    def arena_vehicle_added(self, entity_id, snapshot):
+        self.log.append(('arena_add', entity_id))
+
+    def arena_vehicle_removed(self, entity_id):
+        self.log.append(('arena_remove', entity_id))
+
+    def avatar_select_vehicle(self, entity_id):
+        self.avatar.playerVehicleID = entity_id
+        self.log.append(('select', entity_id))
+
+    def is_vehicle_ready(self, entity_id):
+        entity = self.world.entity(entity_id)
+        return bool(entity and entity.isStarted and entity.inWorld and entity.typeDescriptor)
+
+    def avatar_vehicle_entered(self):
+        self.log.append(('avatar_entered',))
+
+    def avatar_client_ready(self):
+        self.avatar.isGunLocked = False
+        self.log.append(('native_unlock',))
+
+    def avatar_ready(self):
+        self.log.append(('avatar_ready',))
+
+    def arena_period(self, period, duration):
+        if not self.avatar.isGunLocked:
+            raise AssertionError('PERIOD before unsupported shooting locked')
+        self.log.append(('period', period))
+        self.avatar._PlayerAvatar__isOnArena = True
+        self.avatar.moveVehicle(5, False)
+
+    def destroy_entity(self, entity_id):
+        self.log.append(('destroy', entity_id))
+        if self.fail_destroy:
+            raise RuntimeError('native destroy failed')
+        self.world.registry.pop(entity_id, None)
+        self.world.pending.pop(entity_id, None)
+
+
+class OwnVehicleTests(unittest.TestCase):
+    def setUp(self):
+        self.log = []
+        self.avatar = Avatar(self.log)
+        self.world = World(self.avatar)
+        self.compat = Compatibility(self.world, self.log)
+        self.binding = Binding(self.world, self.avatar, self.log)
+        self.presenter = OwnVehiclePresentation(
+            self.world, Object(Matrix=Matrix, Vector3=tuple), self.compat,
+            self.avatar, self.binding, vehicle()['selection'], 5., 'arcade')
+        self.connection = Connection()
+        self.session = tank.TankSession(self.connection, MAP, self.presenter)
+        self.bridge = AvatarServerBridge(
+            self.avatar, self.binding, EntityPropertyBuilder(('publicInfo',)),
+            self.presenter, on_vehicle_enter=self.presenter.prepare, initial_period=None)
+        self.presenter.attach(self.bridge, self.session, dict(properties={
+            'publicInfo': {'compDescr': b'complete-mounted-ms1'}}))
+
+    def tearDown(self):
+        # Model the enclosing map owner's forced cleanup, including partial
+        # entry that never reached the native physics seam.
+        self.presenter.active = False
+        self.world.current = None
+        self.world.registry.clear()
+        self.world.pending.clear()
+        self.compat._external_vehicle_motion = None
+        self.presenter.finish_retired_map()
+
+    def spawn(self):
+        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle())]
+        self.session.poll(10.)
+        return self.world.pending[91]
+
+    def enter(self, entity):
+        self.bridge.acceptVehicleEnter(entity.id)
+        self.bridge.prepareVehicleEnter(entity)
+        # Stock own entry observes the overlay before startVisual installs a
+        # new presentation filter and reaches the native-physics seam.
+        self.assertIs(self.compat.overlay.matrix, self.presenter.matrix)
+        entity.model = Object(matrix=entity.matrix)
+        entity.filter = Object(stabilisedMatrix=object())
+        entity.isStarted = entity.inWorld = True
+        self.compat.native_start(entity)
+        self.bridge.setClientReady()
+        self.bridge.completeVehicleEnter(entity.id)
+        self.world.registry[entity.id] = self.world.pending.pop(entity.id)
+
+    def ready(self):
+        entity = self.spawn()
+        self.enter(entity)
+        self.session.poll(11.)
+        self.assertTrue(self.presenter.ready)
+        return entity
+
+    def test_deferred_entry_owns_pose_before_native_start_and_period_after_readiness(self):
+        entity = self.spawn()
+        self.assertFalse(self.presenter.ready)
+        self.assertEqual(self.log[0], ('create', (0., 1., 0.), (0., -0., 0.)))
+        with self.assertRaisesRegex(RuntimeError, 'not ready'):
+            self.presenter.start_controls(True)
+        self.enter(entity)
+        self.assertNotIn(('avatar_ready',), self.log)
+        self.session.poll(11.)
+        self.assertTrue(self.presenter.ready)
+        self.assertTrue(self.avatar.isGunLocked)
+        self.assertIs(entity.model.matrix, self.presenter.matrix)
+        self.assertIs(self.avatar.inputHandler._AvatarInputHandler__curCtrl.camera.vehicleMProv,
+                      self.presenter.matrix)
+        self.assertEqual(self.compat.sources, (self.presenter.matrix,) * 4)
+        self.presenter.start_controls(True)
+        self.session.poll(12.)
+        self.assertEqual(self.avatar.native_moves, [])
+        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        self.assertLess(self.log.index(('native_unlock',)), self.log.index(('gun_lock', True)))
+        self.assertLess(self.log.index(('gun_lock', True)), self.log.index(('period', 'battle')))
+
+    def test_snapshots_received_during_loading_prepare_latest_pose(self):
+        entity = self.spawn()
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, center=[3., 4., 5.], linear_velocity=[0., 0., 2.]))]
+        self.session.poll(10.1)
+        self.enter(entity)
+        self.assertEqual(self.compat.overlay.position, (3., 3., 5.))
+        self.assertEqual(self.compat.overlay.speed, 2.)
+        self.assertEqual(self.compat.overlay.acceleration, (0., 0., 20.))
+
+    def test_core_speed_projections_are_separate_from_model_point_velocity(self):
+        self.ready()
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, linear_velocity=[3., 0., 5.], angular_velocity=[2., 4., 6.]))]
+        self.session.poll(11.1)
+        self.assertEqual(self.compat.overlay.speed, 5.)
+        self.assertEqual(self.compat.overlay.turn, 4.)
+        self.assertEqual(self.compat.overlay.velocity, (9., 0., 3.))
+        self.assertEqual(self.compat.overlay.acceleration, (90., 0., 30.))
+
+    def test_idle_frames_do_not_rebind_sources_or_reset_camera(self):
+        self.ready()
+        count = len(self.log)
+        self.session.poll(12.)
+        self.session.poll(13.)
+        self.assertEqual(len(self.log), count)
+
+    def test_frame_interpolation_uses_existing_snapshots_without_prediction(self):
+        self.ready()
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, center=[10., 2., 0.]))]
+        self.session.poll(11.)
+        self.assertEqual(self.compat.overlay.position, (0., 1., 0.))
+        self.session.poll(11.05)
+        self.assertAlmostEqual(self.compat.overlay.position[0], 5., places=4)
+        self.assertIs(self.compat.overlay.matrix, self.presenter.matrix)
+        self.session.poll(11.2)
+        self.assertEqual(self.compat.overlay.position, (10., 1., 0.))
+        self.session.poll(12.)
+        self.assertEqual(self.compat.overlay.position, (10., 1., 0.))
+
+    def test_mode_changes_rebind_once_and_keep_initial_camera_alignment_single(self):
+        self.ready()
+        handler = self.avatar.inputHandler
+        first = handler._AvatarInputHandler__curCtrl.camera
+        handler._AvatarInputHandler__ctrlModeName = 'sniper'
+        self.session.poll(12.)
+        self.assertIs(first.vehicleMProv, self.presenter.native_matrix)
+        count = self.log.count(('bind_sources',))
+        self.session.poll(12.1)
+        self.assertEqual(self.log.count(('bind_sources',)), count)
+        next_camera = Object(vehicleMProv=object(), setToVehicleDirection=lambda: None)
+        handler._AvatarInputHandler__ctrlModeName = 'arcade'
+        handler._AvatarInputHandler__curCtrl.camera = next_camera
+        self.session.poll(13.)
+        self.assertIs(next_camera.vehicleMProv, self.presenter.matrix)
+        self.assertEqual(self.log.count(('camera_align',)), 1)
+
+    def test_registry_identity_change_closes_session_without_updating_replacement(self):
+        self.ready()
+        replacement = Object(id=91, spaceID=7, model=Object(matrix=object()))
+        previous = replacement.model.matrix
+        self.world.registry[91] = replacement
+        with self.assertRaisesRegex(RuntimeError, 'replacement registry identity'):
+            self.session.poll(12.)
+        self.assertIs(replacement.model.matrix, previous)
+        self.assertIs(self.world.entity(91), replacement)
+        self.assertNotIn(('destroy', 91), self.log)
+
+    def test_avatar_drift_never_restores_sources_on_another_native_player(self):
+        self.ready()
+        count = len(self.log)
+        self.world.current = Avatar(self.log)
+        with self.assertRaisesRegex(RuntimeError, 'map retirement after identity drift'):
+            self.session.poll(12.)
+        self.assertEqual(len(self.log), count)
+        self.assertTrue(self.connection.closed)
+
+    def test_retired_map_cleanup_cannot_clear_a_new_maps_motion_claim(self):
+        self.ready()
+        self.session.close()
+        self.world.current = Avatar(self.log)
+        new_claim = self.compat._external_vehicle_motion = dict(token=object())
+        self.presenter.finish_retired_map()
+        self.assertIs(self.compat._external_vehicle_motion, new_claim)
+
+    def test_generation_replacement_requires_new_native_avatar(self):
+        self.ready()
+        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(generation=2))]
+        with self.assertRaisesRegex(RuntimeError, 'fresh native Avatar'):
+            self.session.poll(12.)
+        self.assertTrue(self.session.closed)
+        self.assertEqual(self.world.registry, {})
+
+    def test_reentrant_native_entry_cannot_claim_or_create_a_second_body(self):
+        self.binding.reentrant = True
+        with self.assertRaisesRegex(RuntimeError, 'before creation returned'):
+            self.spawn()
+        self.assertEqual(self.world.pending, {})
+        self.assertIsNone(self.compat._external_vehicle_motion)
+        self.assertTrue(self.connection.closed)
+
+    def test_native_descriptor_mismatch_fails_before_claim(self):
+        entity = self.spawn()
+        entity.typeDescriptor.makeCompactDescr = lambda: b'different-modules'
+        self.bridge.acceptVehicleEnter(91)
+        with self.assertRaisesRegex(ValueError, 'mounted descriptor differs'):
+            self.bridge.prepareVehicleEnter(entity)
+        self.session.close()
+        self.assertIsNone(self.compat._external_vehicle_motion)
+
+    def test_spectator_cannot_create_the_native_own_vehicle(self):
+        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(owner=8))]
+        with self.assertRaisesRegex(RuntimeError, 'admitted Rust owner'):
+            self.session.poll(10.)
+        self.assertEqual(self.world.pending, {})
+
+    def test_camera_restore_rejection_preserves_the_native_actor_for_retry(self):
+        class Camera:
+            reject_restore = False
+
+            def __init__(self):
+                self.value = object()
+
+            def get(self):
+                return self.value
+
+            def set(self, value):
+                if not self.reject_restore:
+                    self.value = value
+
+            vehicleMProv = property(get, set)
+
+            def setToVehicleDirection(self):
+                pass
+
+        camera = self.avatar.inputHandler._AvatarInputHandler__curCtrl.camera = Camera()
+        entity = self.ready()
+        self.assertIs(self.presenter.native_stabilised, entity.filter.stabilisedMatrix)
+        camera.reject_restore = True
+        with self.assertRaisesRegex(RuntimeError, 'rejected provider restoration'):
+            self.session.close()
+        self.assertIs(self.world.entity(91), entity)
+        camera.reject_restore = False
+        self.session.close()
+        self.assertIsNone(self.world.entity(91))
+
+    def test_model_refresh_rebinds_before_activation_finishes_and_stale_callback_is_fenced(self):
+        entity = self.ready()
+        callback = entity.appearance.onModelChanged.handlers[0]
+        entity.model = Object(matrix=entity.matrix)
+        entity.appearance.onModelChanged()
+        self.assertIs(entity.model.matrix, self.presenter.matrix)
+        self.session.poll(12.)
+        self.assertEqual(self.log.count(('camera_align',)), 1)
+        self.session.close()
+        count = len(self.log)
+        callback()
+        self.assertEqual(len(self.log), count)
+        self.assertEqual(entity.appearance.onModelChanged.handlers, [])
+
+    def test_own_gun_rotator_contract_is_retained_and_legacy_commands_rejected(self):
+        entity = self.ready()
+        self.assertFalse(hasattr(entity.appearance, 'setupGunMatrixTargets'))
+        for kind in ('move', 'shoot', 'cruise', 'track_world'):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported native command'):
+                self.presenter.send_avatar_input(91, kind, {})
+        with self.assertRaisesRegex(RuntimeError, 'settings cannot change'):
+            self.bridge.vehicle_changeSetting(1, 2)
+        self.assertEqual(self.avatar.native_moves, [])
+
+    def test_native_destroy_failure_preserves_claim_and_retry_identity(self):
+        entity = self.ready()
+        token = self.presenter.claim
+        self.binding.fail_destroy = True
+        with self.assertRaisesRegex(RuntimeError, 'native destroy failed'):
+            self.session.close()
+        self.assertEqual(self.presenter.entity_id, 91)
+        self.assertIs(self.compat._external_vehicle_motion['token'], token)
+        self.assertIs(self.world.entity(91), entity)
+        self.assertTrue(self.connection.closed)
+        self.binding.fail_destroy = False
+        self.session.close()
+        self.assertIsNone(self.presenter.claim)
+        self.assertIsNone(self.world.entity(91))
+        self.assertLess(self.log.index(('restore_sources', self.presenter.native_matrix,
+                                        self.presenter.native_stabilised)),
+                        self.log.index(('destroy', 91)))
+
+    def test_source_restore_failure_keeps_actor_and_can_retry(self):
+        entity = self.ready()
+        self.compat.fail_restore = True
+        with self.assertRaisesRegex(RuntimeError, 'source restore failed'):
+            self.session.close()
+        self.assertIs(self.world.entity(91), entity)
+        self.assertNotIn(('destroy', 91), self.log)
+        self.compat.fail_restore = False
+        self.session.close()
+        self.assertIsNone(self.world.entity(91))
+
+    def test_partial_source_binding_failure_restores_before_native_destruction(self):
+        entity = self.spawn()
+        self.enter(entity)
+        bind = self.compat.bind_vehicle_pose_sources
+
+        def fail_after_binding(avatar, vehicle):
+            bind(avatar, vehicle)
+            raise RuntimeError('partial source binding failed')
+
+        self.compat.bind_vehicle_pose_sources = fail_after_binding
+        with self.assertRaisesRegex(RuntimeError, 'partial source binding failed'):
+            self.session.poll(11.)
+        self.assertTrue(self.connection.closed)
+        self.assertIsNone(self.world.entity(91))
+        self.assertIsNone(self.compat._external_vehicle_motion)
+        restore = ('restore_sources', self.presenter.native_matrix,
+                   self.presenter.native_stabilised)
+        self.assertLess(self.log.index(restore), self.log.index(('destroy', 91)))
+        self.assertEqual(entity.appearance.onModelChanged.handlers, [])
+
+    def test_period_failure_closes_rust_owner_and_native_presentation(self):
+        self.ready()
+
+        def fail_period(period, duration):
+            self.avatar.moveVehicle(5, False)
+            raise RuntimeError('native period failed')
+
+        self.binding.arena_period = fail_period
+        with self.assertRaisesRegex(RuntimeError, 'native period failed'):
+            self.presenter.start_controls(True)
+        self.assertTrue(self.connection.closed)
+        self.assertIsNone(self.world.entity(91))
+        self.assertIsNone(self.compat._external_vehicle_motion)
+        self.assertEqual(self.avatar.native_moves, [])
+        self.assertFalse(self.presenter.live)
+
+    def test_loading_timeout_destroys_pending_entity_and_restores_input(self):
+        self.spawn()
+        with self.assertRaisesRegex(RuntimeError, 'loading timed out'):
+            self.session.poll(15.)
+        self.assertEqual(self.world.pending, {})
+        self.assertTrue(self.session.closed)
+        self.avatar.moveVehicle(1, True)
+        self.assertEqual(self.avatar.native_moves, [(1, True)])
+
+    def test_partial_native_entry_requires_complete_map_retirement_for_pending_claim(self):
+        entity = self.spawn()
+        self.bridge.acceptVehicleEnter(91)
+        self.bridge.prepareVehicleEnter(entity)
+        with self.assertRaisesRegex(RuntimeError, 'entry is still pending'):
+            self.session.close()
+        self.assertIsNotNone(self.presenter.claim)
+        with self.assertRaisesRegex(RuntimeError, 'Avatar has not retired'):
+            self.presenter.finish_retired_map()
+        self.world.current = None
+        with self.assertRaisesRegex(RuntimeError, 'claim has not retired'):
+            self.presenter.finish_retired_map()
+        self.compat._external_vehicle_motion = None
+        self.presenter.finish_retired_map()
+        self.assertIsNone(self.presenter.matrix)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1273,10 +1273,18 @@ inferred from a bounding box or terrain fit.
 Stock Avatar/camera startup, bootstrap and launcher selection remain unfinished.
 These are adapter tests, not native rendering
 acceptance; no installed game files were changed for this checkpoint.
-The normal battle GUI needs a native own Vehicle. A dormant compatibility claim
-can now prevent that exact actor's stock native physics creation while retaining
-its appearance lifecycle; the Rust own-Vehicle presenter and startup caller
-still need to be joined. This claim is not enabled by the installed launcher.
+The normal battle GUI needs a native own Vehicle. `rust_own_vehicle.OwnVehiclePresentation`
+now joins `AvatarServerBridge` creation/readiness to the compatibility pose overlay
+and external-motion claim. It installs scoped Rust input before creation, claims
+the actor before stock visual startup, binds the ready model and stock pose
+providers, and keeps unsupported firing locked before publishing PERIOD.
+Frame polling interpolates received poses without prediction and rebinds providers
+after model or control-mode changes. Teardown restores providers before native
+destruction and retains failed cleanup ownership for retry; partial native entry
+requires complete map retirement. Avatar bridge startup rollback also retains
+unfinished arena/entity/selection cleanup. These are fake-engine lifecycle tests;
+bootstrap/map startup and launcher selection remain unconnected. The installed
+launcher does not enable this path, and native rendering remains unproved.
 
 The origin audit executes original #1513 `configurePhysics` bytecode for the
 constructor arguments, then bounded native conversion, axle-mean and sign

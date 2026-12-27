@@ -134,6 +134,8 @@ class AvatarServerBridge(object):
             0.0, float(initial_period_seconds))
         self._vehicle_id = None
         self._bound_vehicle_id = None
+        self._vehicle_destroyed = False
+        self._selection_reset_pending = False
         self._arena_vehicle_added = False
         self._vehicle_enter_started = False
         self._vehicle_enter_completed = False
@@ -210,27 +212,29 @@ class AvatarServerBridge(object):
             # the own-vehicle matrices and records VEHICLE_ENTERED.
             selection_attempted = True
             self._bind_avatar_once(self._vehicle_id)
-        except Exception:
-            was_bound = self._bound_vehicle_id is not None
+        except Exception as startup_error:
+            self._selection_reset_pending = bool(
+                self._bound_vehicle_id is not None or selection_attempted)
             try:
+                if self._arena_vehicle_added:
+                    self._binding.arena_vehicle_removed(self._vehicle_id)
+                    self._arena_vehicle_added = False
                 self._binding.destroy_entity(self._vehicle_id)
-            finally:
-                self._vehicle_id = None
-                self._bound_vehicle_id = None
-                self._arena_vehicle_added = False
-                self._vehicle_enter_started = False
-                self._vehicle_enter_completed = False
-                self._vehicle_enter_error = None
-                self._vehicle_enter_states = {}
-                self._ready_requested = False
+                self._vehicle_destroyed = True
+                if self._selection_reset_pending:
+                    self._binding.avatar_select_vehicle(0)
+                    self._selection_reset_pending = False
+            except Exception as cleanup_error:
+                # Retain the exact actor and every unfinished cleanup lane.
+                # destroy() can retry without admitting late enter/ready calls
+                # or destroying an already-retired entity a second time.
+                self._destroyed = True
                 self._client_ready = False
-                self._ready_publish_started = False
-                self._ready_publish_error = None
-                if was_bound or selection_attempted:
-                    try:
-                        self._binding.avatar_select_vehicle(0)
-                    except Exception:
-                        pass
+                self._ready_requested = False
+                raise AvatarBridgeError(
+                    'Vehicle startup failed: %s; rollback failed: %s' %
+                    (startup_error, cleanup_error))
+            self._clear_vehicle_owner()
             raise
         return self._vehicle_id
 
@@ -654,9 +658,22 @@ class AvatarServerBridge(object):
         if self._arena_vehicle_added:
             self._binding.arena_vehicle_removed(vehicle_id)
             self._arena_vehicle_added = False
-        self._binding.destroy_entity(vehicle_id)
+        if not self._vehicle_destroyed:
+            self._binding.destroy_entity(vehicle_id)
+            self._vehicle_destroyed = True
+        if self._selection_reset_pending:
+            self._binding.avatar_select_vehicle(0)
+            self._selection_reset_pending = False
+        self._clear_vehicle_owner()
+        return True
+
+    def _clear_vehicle_owner(self):
+        """Forget identity only after native teardown and selection rollback."""
         self._vehicle_id = None
         self._bound_vehicle_id = None
+        self._vehicle_destroyed = False
+        self._selection_reset_pending = False
+        self._arena_vehicle_added = False
         self._vehicle_enter_started = False
         self._vehicle_enter_completed = False
         self._vehicle_enter_error = None
@@ -665,7 +682,6 @@ class AvatarServerBridge(object):
         self._client_ready = False
         self._ready_publish_started = False
         self._ready_publish_error = None
-        return True
 
     def _ack_command(self, request_id, command, result_id=0, error=''):
         if command not in self._account_commands:

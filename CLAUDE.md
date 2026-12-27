@@ -270,10 +270,13 @@ temporary output and diff it before replacing tracked catalogs.
   including model refresh. Install its active pose overlay first. Keep the
   opaque claim through engine destruction; release rejects live/pending actors
   and stale tokens cannot clear a new claim. Map deactivation/fini fence it.
-  This API is dormant: no own-Vehicle presenter/startup consumer exists yet.
-  Next: join a Rust native own-Vehicle presenter to AvatarServerBridge and the
-  existing compatibility pose overlays, then wire a separate development entry
-  through bootstrap and launcher helpers. Do not adopt the same own entity
+  `rust_own_vehicle.OwnVehiclePresentation` now joins AvatarServerBridge and
+  the compatibility overlays/claim, with scoped input, explicit post-readiness
+  PERIOD, gun locking, model/control-mode rebinding and retryable teardown.
+  Fake-engine tests cover this join; native startup/rendering remain unproved.
+  Bridge startup rollback retains unfinished arena/entity/selection cleanup.
+  Next: wire a separate development entry through bootstrap and launcher helpers
+  using this presenter. Do not adopt the same own entity
   through NativeRemoteVehicleFactory or replace its own gun-rotator providers.
   Install Rust AvatarInput before PERIOD can synchronously send movement;
   keep unimplemented firing locked after native readiness unlocks the gun.

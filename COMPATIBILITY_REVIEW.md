@@ -821,6 +821,26 @@ actor, and stale releases cannot clear a new map's claim. Map deactivation and
 compatibility shutdown clear the final fence. This does not install Rust input,
 create an actor, attach pose providers, or activate the new startup path.
 
+`rust_own_vehicle.OwnVehiclePresentation` now consumes that claim through
+`AvatarServerBridge`, without adopting the own actor into a remote factory.
+It requires exact mounted compact descriptors, installs `AvatarInput` before
+creation, and prepares the overlay/claim before stock own-Vehicle entry.
+After native readiness and client-ready publication, it binds the compound,
+consistent/stabilised/steady providers and initialized arcade camera. PERIOD
+is explicit and follows gun locking, since Rust v1 has no firing contract.
+Core speed and turn use independent float32 forward/up projections; camera
+velocity includes the model-origin angular offset. Received poses interpolate
+on the main thread without extrapolation. Model refresh and control-mode changes
+rebind sources without repeating initial camera alignment or replacing own gun
+targets. Identity drift fails locally; restoration/destruction failures retain
+cleanup ownership for retry. A pending motion claim requires full map retirement.
+Bridge rollback independently tracks arena removal, entity destruction and
+selection reset so a failed reset cannot destroy an already-retired actor twice.
+Focused tests exercise deferred entry, partial binding, synchronous PERIOD
+input/failure, model refresh, identity drift and cleanup retries using engine
+fakes. Stock map/Avatar startup, bootstrap and launcher wiring remain absent;
+these tests do not prove native rendering or physics-free appearance safety.
+
 The lifecycle audit now checks exact `Vehicle.startVisual` appearance activation
 and `isStarted` before `__startWGPhysics`; that producer constructs/configures
 `WGVehiclePhysics` before attaching it to the filter and speed provider.

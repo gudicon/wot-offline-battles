@@ -1,0 +1,394 @@
+"""One native own Vehicle driven only by protocol-6 Rust snapshots.
+
+The map owner supplies a live Avatar and exact mounted Vehicle properties.
+AvatarServerBridge owns creation/destruction; this adapter owns pose providers,
+the external-motion claim and scoped input. It never enters BattleRuntime.
+"""
+from __future__ import print_function
+import copy
+import math
+import struct
+
+from gui.mods.offline_lan_0922.rust_tank import (
+    AvatarInput, BindingPresentation, CameraAttachment, integer_types)
+
+
+def _native_vector(values):
+    values = struct.unpack('<3f', struct.pack('<3f', *values))
+    if any(math.isnan(v) or math.isinf(v) for v in values):
+        raise ValueError('Rust presentation vector is not finite float32')
+    return values
+
+
+def _stock_projection(velocity, axis):
+    """Native speed/rspeed f50f80/f50ec0: float32 (y + x) + z."""
+    def f32(value):
+        return struct.unpack('<f', struct.pack('<f', value))[0]
+    products = [f32(f32(velocity[i]) * f32(axis[i])) for i in range(3)]
+    return f32(f32(products[1] + products[0]) + products[2])
+
+
+class OwnVehiclePresentation(BindingPresentation):
+    """A single generation per native Avatar; map retirement owns respawn.
+
+    Build AvatarServerBridge with this object as lan_sender, prepare as
+    on_vehicle_enter and initial_period=None. Then attach(bridge, session,
+    spawn_snapshot), where session.presentation is this object. Poll through
+    TankSession on each frame. start_controls explicitly publishes PERIOD
+    only after native readiness, source binding and the firing lock succeed.
+    """
+    def __init__(self, bigworld, math_module, compatibility, avatar, binding,
+                 selection, load_timeout, arcade_mode):
+        BindingPresentation.__init__(self, binding, None, selection)
+        if (isinstance(load_timeout, bool) or
+                not isinstance(load_timeout, integer_types + (float,)) or
+                math.isnan(load_timeout) or math.isinf(load_timeout) or load_timeout <= 0):
+            raise ValueError('positive finite own-Vehicle load timeout required')
+        self.bigworld, self.math = bigworld, math_module
+        self.compatibility, self.avatar = compatibility, avatar
+        self.space_id = int(avatar.spaceID)
+        if self.space_id <= 0 or arcade_mode is None:
+            raise ValueError('live native space and arcade-mode identity required')
+        self.load_timeout, self.arcade_mode = load_timeout, arcade_mode
+        self.bridge = self.session = self.spawn_snapshot = None
+        self.matrix = self.entity = self.claim = self.input = None
+        self.native_matrix = self.native_stabilised = None
+        self.camera = self._camera_attachment = None
+        self._model_event = self._model_callback = None
+        self._appearance = None
+        self._snapshot = self._token = self._deadline = None
+        self._overlay = self._sources_bound = self._model_dirty = False
+        self._ready_published = self.ready = self.live = self.retired = False
+        self._error = None
+        self._previous_velocity = self._previous_time_us = None
+        self._camera_acceleration = None
+        self._control_mode = None
+        self._render_from = self._render_to = None
+        self._render_start = self._render_duration = 0.
+
+    def attach(self, bridge, session, spawn_snapshot):
+        if self.bridge is not None or self.retired:
+            raise RuntimeError('own-Vehicle bridge is already attached')
+        if (session.presentation is not self or bridge._avatar is not self.avatar or
+                bridge._binding is not self.binding or bridge._lan_sender is not self or
+                bridge._on_vehicle_enter != self.prepare or bridge._initial_period is not None):
+            raise ValueError('own-Vehicle bridge/input/readiness ownership differs')
+        properties = spawn_snapshot['properties']['publicInfo']
+        if not properties.get('compDescr'):
+            raise ValueError('exact mounted compact descriptor is required')
+        self.spawn_snapshot = copy.deepcopy(spawn_snapshot)
+        self.bridge, self.session = bridge, session
+        self.compatibility.attach_avatar_server(self.avatar, bridge)
+
+    def send_avatar_input(self, vehicle_id, kind, payload):
+        # WASD must bypass this legacy mailbox via AvatarInput. Shooting,
+        # cruise, gun tracking and other commands have no Rust v1 contract.
+        raise RuntimeError('unsupported native command in Rust movement slice: %s' % kind)
+
+    def change_vehicle_setting(self, vehicle_id, code, value):
+        raise RuntimeError('vehicle settings cannot change inside a Rust generation')
+
+    def spawn(self, snapshot):
+        if self.retired or self.active:
+            raise RuntimeError('a new Rust generation requires a fresh native Avatar')
+        if self.bridge is None or not self.session.owned:
+            raise RuntimeError('own Vehicle requires an admitted Rust owner')
+        self._check_avatar()
+        BindingPresentation.spawn(self, snapshot)
+        self._snapshot, self._token = snapshot, object()
+        self.matrix = self.math.Matrix()
+        self._write_pose(snapshot)
+        self.input = AvatarInput(self.avatar, self.session)
+        actor = copy.deepcopy(self.spawn_snapshot)
+        actor['position'], actor['rotation'] = self.pose(snapshot)
+        try:
+            self.entity_id = self.bridge.addVehicleToArena(actor)
+        except Exception:
+            # Creation rollback can retain its id when native deletion fails.
+            self.entity_id = self.bridge.vehicle_id
+            self.remove()
+            raise
+
+    def _check_avatar(self):
+        if (self.bigworld.player() is not self.avatar or
+                int(self.avatar.spaceID) != self.space_id):
+            raise RuntimeError('Rust own Avatar or space identity changed')
+
+    def _check_entity(self):
+        self._check_avatar()
+        if (self.entity is None or int(self.entity.id) != self.entity_id or
+                int(self.entity.spaceID) != self.space_id or
+                int(self.avatar.playerVehicleID) != self.entity_id or
+                self.bridge.vehicle_id != self.entity_id):
+            raise RuntimeError('Rust own Vehicle identity changed')
+        registered = self.bigworld.entity(self.entity_id)
+        if registered is not None and registered is not self.entity:
+            raise RuntimeError('Rust own Vehicle registry identity changed')
+
+    def prepare(self, entity):
+        """Called before stock PlayerAvatar.vehicle_onEnterWorld/startVisual."""
+        if not self.active or self._token is None or self.entity_id is None:
+            raise RuntimeError('Rust own Vehicle entered before creation returned')
+        if self.entity is not None:
+            raise RuntimeError('Rust own Vehicle was prepared more than once')
+        self.entity = entity  # Retain the callback-visible owner before calls.
+        self._check_entity()
+        self._write_pose(self._snapshot)
+        expected = self.spawn_snapshot['properties']['publicInfo']['compDescr']
+        if entity.typeDescriptor.makeCompactDescr() != expected:
+            raise ValueError('native mounted descriptor differs from Rust presentation')
+        self.native_matrix = self.compatibility.native_vehicle_attribute(entity, 'matrix')
+        native_filter = self.compatibility.native_vehicle_attribute(entity, 'filter')
+        self.native_stabilised = getattr(native_filter, 'stabilisedMatrix', self.native_matrix)
+        self._overlay = True
+        self._publish_pose()
+        self.claim = self.compatibility.claim_external_vehicle_motion(self.avatar, entity)
+
+    def _write_pose(self, snapshot):
+        self._render_from = self._render_to = self.pose(snapshot)
+        self._render_duration = 0.
+        self._set_matrix_pose(*self._render_to)
+
+    def _set_matrix_pose(self, position, rotation):
+        position = _native_vector(position)
+        self._current_pose = (position, rotation)
+        self.matrix.setRotateYPR((rotation[2], rotation[1], rotation[0]))
+        self.matrix.translation = self.math.Vector3(position)
+
+    def _advance_pose(self, now):
+        target = self._render_to
+        if self._render_duration <= 0.:
+            return target
+        ratio = max(0., min(1., (now - self._render_start) / self._render_duration))
+        source = self._render_from
+        position = tuple(source[0][i] + (target[0][i] - source[0][i]) * ratio
+                         for i in range(3))
+        rotation = tuple(source[1][i] + ((target[1][i] - source[1][i] + math.pi)
+                                       % (2. * math.pi) - math.pi) * ratio
+                         for i in range(3))
+        self._set_matrix_pose(position, rotation)
+        return position, rotation
+
+    def update(self, snapshot, interval, now):
+        if not self.active:
+            return
+        self._snapshot = snapshot
+        current = self._advance_pose(now)
+        self._render_from, self._render_to = current, self.pose(snapshot)
+        self._render_start, self._render_duration = now, interval
+        if interval <= 0.:
+            self._set_matrix_pose(*self._render_to)
+        # Camera-only point velocity estimate. Stock speed/rspeed below use
+        # the independent native core forward/up projections.
+        offset = [sum(self.origin[row] * snapshot['basis'][row][axis]
+                      for row in range(3)) for axis in range(3)]
+        w, v = snapshot['angular_velocity'], snapshot['linear_velocity']
+        cross = (w[1] * offset[2] - w[2] * offset[1],
+                 w[2] * offset[0] - w[0] * offset[2],
+                 w[0] * offset[1] - w[1] * offset[0])
+        velocity = tuple(v[i] + cross[i] for i in range(3))
+        timestamp = snapshot['physics_time_us']
+        acceleration = (0., 0., 0.)  # Initial camera estimate, not body force.
+        if self._previous_time_us is not None and timestamp > self._previous_time_us:
+            dt = (timestamp - self._previous_time_us) / 1000000.0
+            acceleration = tuple((velocity[i] - self._previous_velocity[i]) / dt
+                                 for i in range(3))
+        self._previous_time_us, self._previous_velocity = timestamp, velocity
+        self._camera_acceleration = acceleration
+        if self.entity is not None:
+            self._check_entity()
+            self._publish_pose()
+
+    def _publish_pose(self):
+        snapshot = self._snapshot
+        forward, up = snapshot['basis'][2], snapshot['basis'][1]
+        speed = _stock_projection(snapshot['linear_velocity'], forward)
+        turn = _stock_projection(snapshot['angular_velocity'], up)
+        # Keep Euler values alongside the provider; no native Matrix readback
+        # or temporary per-frame native matrix is required.
+        unused_position, rotation = self._current_pose
+        velocity = self._previous_velocity or tuple(snapshot['linear_velocity'])
+        acceleration = self._camera_acceleration or (0., 0., 0.)
+        velocity, acceleration = _native_vector(velocity), _native_vector(acceleration)
+        self.compatibility.set_vehicle_pose_overlay(
+            self.entity, self.matrix.translation, rotation[2], self.matrix,
+            speed, turn, self.math.Vector3(velocity), self.math.Vector3(acceleration))
+
+    def _lock_gun(self):
+        self.avatar.isGunLocked = True
+        self.avatar.gunRotator.lock(True)
+
+    def _bind_model(self):
+        model = self.entity.model
+        if model is None:
+            raise RuntimeError('Rust own Vehicle compound is unavailable')
+        model.matrix = self.matrix
+
+    def _subscribe_model(self):
+        appearance = self.entity.appearance
+        event = appearance.onModelChanged
+        token = self._token
+
+        def changed():
+            if (not self.active or self._token is not token or
+                    self.entity.appearance is not appearance):
+                return
+            try:
+                self._check_entity()
+                self._bind_model()
+                self._model_dirty = True
+            except Exception as error:
+                self._error = error
+        self._appearance = appearance
+        self._model_event, self._model_callback = event, changed
+        event += changed
+
+    def _bind_sources(self, initial=False):
+        self._publish_pose()
+        self._bind_model()
+        self._sources_bound = True  # Restoration also covers partial failure.
+        self.compatibility.bind_vehicle_pose_sources(self.avatar, self.entity)
+        handler = self.avatar.inputHandler
+        mode = handler._AvatarInputHandler__ctrlModeName
+        if initial and mode != self.arcade_mode:
+            raise RuntimeError('initial Rust own control mode is not arcade')
+        if mode == self.arcade_mode:
+            camera = handler._AvatarInputHandler__curCtrl.camera
+            if camera is not self.camera:
+                if self._camera_attachment is not None:
+                    self._camera_attachment.close()
+                self.camera = camera
+                # Stock startup may already have captured our canonical
+                # matrix. Restore the explicitly retained native source.
+                self._camera_attachment = CameraAttachment(
+                    camera, self.matrix, restore_provider=self.native_matrix)
+                self._camera_attachment.attach()
+            if initial:
+                camera.setToVehicleDirection()
+                self.avatar.gunRotator.reset()
+        elif self._camera_attachment is not None:
+            self._camera_attachment.close()
+            self._camera_attachment = self.camera = None
+        self._lock_gun()
+        self._control_mode = mode
+        self._model_dirty = False
+
+    def poll(self, now):
+        if not self.active:
+            return
+        self._check_avatar()
+        previous_pose = self._current_pose
+        current_pose = self._advance_pose(now)
+        if self.entity is not None and current_pose != previous_pose:
+            self._publish_pose()
+        if self._error is not None:
+            raise self._error
+        if self._deadline is None:
+            self._deadline = now + self.load_timeout
+        status, error = self.bridge.vehicleEnterStatus(self.entity_id)
+        if status == 'failed':
+            raise RuntimeError('Rust own Vehicle entry failed: %s' % error)
+        if self.ready:
+            self._check_entity()
+            self.compatibility.claim_external_vehicle_motion(self.avatar, self.entity)
+            if not self.binding.is_vehicle_ready(self.entity_id):
+                raise RuntimeError('Rust own Vehicle lost native readiness')
+            if self.entity.appearance is not self._appearance:
+                raise RuntimeError('Rust own appearance identity changed')
+            handler = self.avatar.inputHandler
+            mode = handler._AvatarInputHandler__ctrlModeName
+            current_camera = (handler._AvatarInputHandler__curCtrl.camera
+                              if mode == self.arcade_mode else None)
+            if (self._model_dirty or mode != self._control_mode or
+                    current_camera is not self.camera):
+                self._bind_sources()
+            elif not self.avatar.isGunLocked:
+                self._lock_gun()
+            return
+        if self.entity is not None and self.binding.is_vehicle_ready(self.entity_id):
+            self._check_entity()
+            if self.bridge.flushClientReady():
+                self._ready_published = True
+            if self._ready_published:
+                native_filter = self.compatibility.native_vehicle_attribute(self.entity, 'filter')
+                self.native_stabilised = getattr(native_filter, 'stabilisedMatrix', self.native_matrix)
+                self._subscribe_model()
+                self._bind_sources(initial=True)
+                self.ready = True
+                return
+        if now >= self._deadline:
+            raise RuntimeError('Rust own Vehicle loading timed out')
+
+    def start_controls(self, engine_enabled):
+        if not isinstance(engine_enabled, bool):
+            raise ValueError('explicit engine state required')
+        if not self.active or not self.ready or self.live:
+            raise RuntimeError('Rust own Vehicle is not ready for PERIOD')
+        self._check_entity()
+        self._lock_gun()
+        self.session.set_controls(0, engine_enabled)
+        self.live = True  # PERIOD can synchronously re-enter moveVehicle.
+        try:
+            self.binding.arena_period('battle', 0.)
+        except Exception:
+            self.session.close()
+            raise
+
+    def remove(self):
+        if not self.active and self.entity_id is None and self.claim is None:
+            return
+        self.active = self.ready = self.live = False
+        self.retired, self._token = True, None
+        if self.input is not None:
+            self.input.close()
+            self.input = None
+        if (self.bigworld.player() is not self.avatar or
+                int(self.avatar.spaceID) != self.space_id or
+                int(self.avatar.playerVehicleID) not in (0, self.entity_id)):
+            raise RuntimeError('Rust own teardown needs map retirement after identity drift')
+        registered = self.bigworld.entity(self.entity_id) if self.entity_id is not None else None
+        if self.entity is not None and registered is not None and registered is not self.entity:
+            raise RuntimeError('Rust own teardown cannot destroy a replacement registry identity')
+        self.compatibility.clear_target_focus()
+        if self._model_event is not None and self._model_callback is not None:
+            self._model_event -= self._model_callback
+            self._model_callback = self._model_event = None
+        if self._camera_attachment is not None:
+            self._camera_attachment.close()
+            self._camera_attachment = self.camera = None
+        if self._overlay:
+            self.compatibility.clear_vehicle_pose_overlay(self.entity)
+            self._overlay = False
+        if self._sources_bound:
+            self.compatibility.restore_vehicle_pose_sources(
+                self.avatar, self.entity, self.native_matrix, self.native_stabilised)
+            self._sources_bound = False
+        self.bridge.destroy()
+        self.entity_id = self.bridge.vehicle_id
+        if self.claim is not None:
+            self.compatibility.release_external_vehicle_motion(self.claim)
+            self.claim = None
+        self.entity = None
+
+    def finish_retired_map(self):
+        """Release Python owners after enforced engine/map teardown only.
+
+        Failed entry may not have reached the native physics seam. Its pending
+        claim can be fenced only by the map owner's complete deactivation.
+        """
+        if self.active or self.bigworld.player() is self.avatar:
+            raise RuntimeError('Rust own Avatar has not retired')
+        if self.entity_id is not None:
+            registered = self.bigworld.entity(self.entity_id)
+            if registered is not None and (self.entity is None or registered is self.entity):
+                raise RuntimeError('Rust own Vehicle is still engine-owned')
+        claim = self.compatibility._external_vehicle_motion
+        if claim is not None and claim['token'] is self.claim:
+            raise RuntimeError('Rust own motion claim has not retired')
+        if self.input is not None:
+            self.input.close()
+            self.input = None
+        self.entity_id = self.entity = self.claim = None
+        self.matrix = self.native_matrix = self.native_stabilised = None
+        self._model_callback = self._model_event = self._camera_attachment = self.camera = None
+        self._appearance = None
