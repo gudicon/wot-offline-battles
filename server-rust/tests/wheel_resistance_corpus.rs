@@ -110,7 +110,9 @@ fn unavailable_contact_does_not_read_resources_and_bad_ramp_is_contained() {
     settings.rolling_friction = 1.;
     wheel.core_up_y = 0.;
     settings.slope_threshold = 1.;
-    settings.slope_end = settings.slope_start;
+    settings.slope_factor = 2.;
+    settings.slope_start = -1.;
+    settings.slope_end = -1.;
     assert_eq!(
         settings.evaluate(wheel),
         Err(wot_offline_server::solver::Error::UndefinedResult)

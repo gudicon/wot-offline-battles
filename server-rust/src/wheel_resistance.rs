@@ -140,10 +140,10 @@ impl Settings {
             let signed = if input.ratio < 0. { -slope } else { slope };
             let ramp = ((signed - self.slope_start) * (self.slope_factor - 1.))
                 / (self.slope_end - self.slope_start);
-            if !ramp.is_finite() {
-                return Err(Error::UndefinedResult);
-            }
-            // Native MAXSS selects +0 on equality; there is no upper clamp.
+            // MAXSS selects its second operand on unordered/equal inputs.
+            // In particular the observed zero-span flat-ground 0/0 becomes
+            // +0 here; rejecting the intermediate NaN faults a rolled tank.
+            // Positive infinity still fails the finite output checks below.
             scale = if ramp > 0. { ramp } else { 0. } + 1.;
         }
         let amount = (input.normal_cache.abs() * self.rolling_friction) * (input.dt * scale);

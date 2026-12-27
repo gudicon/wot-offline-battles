@@ -59,11 +59,13 @@ class OwnVehiclePresentation(BindingPresentation):
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
         self._appearance = None
+        self._engine_mode = None
         self._snapshot = self._token = self._deadline = None
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
         self._error = None
         self._previous_velocity = self._previous_time_us = None
+        self._previous_origin_offset = None
         self._camera_acceleration = None
         self._control_mode = None
         self._render_from = self._render_to = None
@@ -194,26 +196,47 @@ class OwnVehiclePresentation(BindingPresentation):
         self._render_start, self._render_duration = now, interval
         if interval <= 0.:
             self._set_matrix_pose(*self._render_to)
-        # Camera-only point velocity estimate. Stock speed/rspeed below use
-        # the independent native core forward/up projections.
-        offset = [sum(self.origin[row] * snapshot['basis'][row][axis]
+        # Camera-only point velocity estimate from accepted output transforms.
+        # Helper angular velocity omits the yaw imposed by its preparation, so
+        # use successive rotated offsets instead of either body's angular rate.
+        # Stock speed/rspeed below retain independent physical-core projections.
+        offset = [sum(self.origin[row] * snapshot['presentation_basis'][row][axis]
                       for row in range(3)) for axis in range(3)]
-        w, v = snapshot['angular_velocity'], snapshot['linear_velocity']
-        cross = (w[1] * offset[2] - w[2] * offset[1],
-                 w[2] * offset[0] - w[0] * offset[2],
-                 w[0] * offset[1] - w[1] * offset[0])
-        velocity = tuple(v[i] + cross[i] for i in range(3))
+        velocity = tuple(snapshot['linear_velocity'])
         timestamp = snapshot['physics_time_us']
         acceleration = (0., 0., 0.)  # Initial camera estimate, not body force.
         if self._previous_time_us is not None and timestamp > self._previous_time_us:
             dt = (timestamp - self._previous_time_us) / 1000000.0
+            velocity = tuple(velocity[i] + (offset[i] - self._previous_origin_offset[i]) / dt
+                             for i in range(3))
             acceleration = tuple((velocity[i] - self._previous_velocity[i]) / dt
                                  for i in range(3))
         self._previous_time_us, self._previous_velocity = timestamp, velocity
+        self._previous_origin_offset = tuple(offset)
         self._camera_acceleration = acceleration
         if self.entity is not None:
             self._check_entity()
             self._publish_pose()
+            if self.ready:
+                self._publish_tracks()
+
+    def _publish_tracks(self, force=False):
+        # Stock own aux-data consumption calls this appearance boundary after
+        # isStarted. Its native animator also needs the engine-mode gate: idle
+        # mode pins scroll to zero. These are presentation states, not physical
+        # engine commands or a reconstruction of retail sound/RPM behavior.
+        self._check_entity()
+        if not self.entity.isStarted or self.entity.appearance is not self._appearance:
+            raise RuntimeError('Rust track appearance is not started or changed')
+        left, right = self._snapshot['track_scroll']
+        state = (0 if not self._snapshot['engine_enabled'] else
+                 (2 if left != 0. or right != 0. else 1))
+        mode = (state, 0)
+        if force or mode != self._engine_mode:
+            self.entity.engineMode = mode
+            self._appearance.changeEngineMode(mode, True)
+            self._engine_mode = mode
+        self._appearance.updateTracksScroll(left, right)
 
     def _publish_pose(self):
         snapshot = self._snapshot
@@ -262,6 +285,7 @@ class OwnVehiclePresentation(BindingPresentation):
     def _bind_sources(self, initial=False):
         self._publish_pose()
         self._bind_model()
+        self._publish_tracks(force=True)
         self._sources_bound = True  # Restoration also covers partial failure.
         self.compatibility.bind_vehicle_pose_sources(self.avatar, self.entity)
         handler = self.avatar.inputHandler
@@ -354,6 +378,8 @@ class OwnVehiclePresentation(BindingPresentation):
         if not self.active and self.entity_id is None and self.claim is None:
             return
         self.active = self.ready = self.live = False
+        self._previous_velocity = self._previous_time_us = None
+        self._previous_origin_offset = self._camera_acceleration = None
         self.retired, self._token = True, None
         if self.input is not None:
             self.input.close()

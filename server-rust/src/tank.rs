@@ -58,6 +58,7 @@ pub struct Template {
     pub map_identity: MapIdentity,
     pub selection: Selection,
     model_origin_from_core: [f32; 3],
+    presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
     step_us: u64,
     max_steps_per_tick: u32,
@@ -156,6 +157,9 @@ impl Definition {
             selection: self.selection.clone(),
             model_origin_from_core: crate::model_origin::from_configured_modes(&normal, &mode)
                 .map_err(|e| format!("model origin: {e:?}"))?,
+            presentation_stabilized: mode["enableSabilization"]
+                .as_bool()
+                .ok_or("missing configured enableSabilization")?,
             machine,
             step_us: self.step_us,
             max_steps_per_tick: self.max_steps_per_tick,
@@ -257,13 +261,36 @@ impl Session {
     pub fn snapshot(&self) -> Value {
         let machine = &self.template.machine;
         let body = &machine.state.bodies[0];
+        // #1513 f56c42..f56c70 selects helper +0x880 or core +0x308
+        // under the current mode's enableSabilization flag. Translation and
+        // speed getters retain the physical core; this is output orientation.
+        let presentation_body = if self.template.presentation_stabilized {
+            &machine.state.bodies[machine.dynamics.parent.additional.helper_index()]
+        } else {
+            body
+        };
+        let track_scroll = crate::track_scroll::speeds(
+            body.frame.basis[0],
+            std::array::from_fn(|wheel| machine.state.bodies[wheel + 1].angular_velocity),
+            machine.settings.wheels[0].spring.radius,
+        );
         json!({"id":1,"generation":self.generation,"owner_id":self.owner,
             "selection":self.template.selection,"map_identity":self.template.map_identity,
             "physics_time_us":self.time_us,"pending_time_us":self.debt_us,
             "input_sequence":self.applied_sequence,"engine_enabled":machine.dynamics.drive.motor.motor.enabled,
             "center":body.frame.center,"basis":body.frame.basis,
+            "presentation_basis":presentation_body.frame.basis,
             "model_origin_from_core":self.template.model_origin_from_core,
             "linear_velocity":body.linear_velocity,"angular_velocity":body.angular_velocity,
+            "track_scroll":track_scroll,
             "status":if self.fault.is_some() {"faulted"} else {"active"}})
     }
 }
+
+#[cfg(test)]
+#[path = "tank_handling_tests.rs"]
+mod handling_tests;
+
+#[cfg(test)]
+#[path = "tank_presentation_tests.rs"]
+mod presentation_tests;

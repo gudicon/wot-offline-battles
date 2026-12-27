@@ -111,6 +111,18 @@ def main():
                      angular_velocity=[[0., 0., 0.], [2., 0., 0.], [-2., 0., 0.]][i % 3],
                      normal_cache=3., rolling_friction=.7)
         cases.append(dict(input=c, indirect=bool(i & 2), **native.evaluate(c, bool(i & 2))))
+    # A flat contact with the observed zero-span globals reaches 0/0 once
+    # core up-Y becomes negative. Native MAXSS then selects +0, not NaN.
+    for locked in (False, True):
+        for factor in (0., 1., 2.):
+            c = dict(contact=True, ratio=1., brake=0., axis=[1., 0., 0.],
+                     contact_normal=[0., 1., 0.], angular_velocity=[2., 0., 0.],
+                     normal_cache=3., initial_torque=[0., 0., 0.], dt=.01,
+                     has_lock_row=locked, core_up_y=-.01,
+                     rolling_friction=.7, mode_factor=.4,
+                     slope_threshold=0., slope_start=0., slope_end=0.,
+                     slope_factor=factor)
+            cases.append(dict(input=c, indirect=False, **native.evaluate(c, False)))
     args.output.write_text(json.dumps(dict(format='wot-wheel-resistance-v1', cases=cases), indent=2))
     print('Captured %d native wheel resistance cases' % len(cases))
 

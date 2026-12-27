@@ -17,8 +17,8 @@ def _integer(value, minimum=0):
             and minimum <= value <= 0xffffffffffffffff)
 
 
-def _vector(value):
-    return (isinstance(value, (tuple, list)) and len(value) == 3 and
+def _vector(value, width=3):
+    return (isinstance(value, (tuple, list)) and len(value) == width and
             all(not isinstance(v, bool) and isinstance(v, integer_types + (float,))
                 and not math.isnan(v) and not math.isinf(v) for v in value))
 
@@ -36,12 +36,14 @@ def checked_vehicle(value, map_identity):
             not _vector(value.get('model_origin_from_core')) or
             not _vector(value.get('center')) or
             not _vector(value.get('linear_velocity')) or
+            not _vector(value.get('track_scroll'), 2) or
             not _vector(value.get('angular_velocity'))):
         raise ValueError('invalid authoritative tank snapshot')
-    basis = value.get('basis')
-    if not (isinstance(basis, list) and len(basis) == 3 and
-            all(_vector(row) for row in basis)):
-        raise ValueError('invalid authoritative tank basis')
+    for name in ('basis', 'presentation_basis'):
+        basis = value.get(name)
+        if not (isinstance(basis, list) and len(basis) == 3 and
+                all(_vector(row) for row in basis)):
+            raise ValueError('invalid authoritative tank %s' % name)
     return value
 
 
@@ -257,7 +259,7 @@ class BindingPresentation(object):
                                       relax_time=interval, now=now)
 
     def pose(self, vehicle):
-        basis = vehicle['basis']
+        basis = vehicle['presentation_basis']
         forward = basis[2]
         rotation = (math.atan2(basis[0][1], basis[1][1]),
                     math.atan2(-forward[1], math.hypot(forward[0], forward[2])),

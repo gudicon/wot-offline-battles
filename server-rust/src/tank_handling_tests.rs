@@ -1,0 +1,109 @@
+//! Resource-backed handling regression on a deliberately flat test heightfield.
+use crate::{
+    collision::CollisionScene,
+    environment::{Environment, EnvironmentAsset, HeightChunk},
+    geometry::World,
+    tank::Definition,
+};
+use std::{fs::File, path::PathBuf};
+
+fn flat_scene(profile: &Definition) -> CollisionScene {
+    let identity = serde_json::to_vec(&profile.map_identity).unwrap();
+    let mut bytes = b"WOTCOLL2".to_vec();
+    bytes.extend(1_u64.to_le_bytes());
+    bytes.extend((identity.len() as u32).to_le_bytes());
+    bytes.extend(identity);
+    // A remote dummy authored triangle preserves the interchange identity;
+    // all support in this test comes from the horizontal terrain heightfield.
+    for value in [500_f32, -10., 500., 501., -10., 500., 500., -10., 501.] {
+        bytes.extend(value.to_le_bytes());
+    }
+    bytes.extend(1_u32.to_le_bytes());
+    bytes.extend(0_u32.to_le_bytes());
+    let environment = Environment::new(EnvironmentAsset {
+        format: "wot-environment-prototype-v1".into(),
+        identity: profile.map_identity.clone(),
+        chunk_size: 100.,
+        bounds: [-1, 1, -1, 1],
+        chunks: (-1..=1)
+            .flat_map(|x| {
+                (-1..=1).map(move |z| HeightChunk {
+                    coordinate: [x, z],
+                    width: 7,
+                    height: 7,
+                    heights_mm: vec![0; 49],
+                    holes: None,
+                })
+            })
+            .collect(),
+        water_cells: vec![],
+    })
+    .unwrap();
+    CollisionScene::new(World::read(bytes.as_slice()).unwrap(), Some(environment)).unwrap()
+}
+
+#[test]
+#[ignore = "known unstable development handling; requires WOT_0922_TANK_PROFILE"]
+fn selected_ms1_stays_supported_during_flat_ground_pivots() {
+    let path = PathBuf::from(std::env::var("WOT_0922_TANK_PROFILE").unwrap());
+    let mut profile = Definition::read(File::open(path).unwrap()).unwrap();
+    let height = profile.mode["hullSize"][1].as_f64().unwrap() as f32 * 0.5
+        + profile.mode["hullCOMShiftY"].as_f64().unwrap() as f32
+        + profile.mode["chassis"]["wheelRadius"].as_f64().unwrap() as f32;
+    profile.initial.construction.core_motion.center = [25., height, 25.];
+    profile.initial.construction.motor_motion.center = [25., height, 25.];
+    let scene = flat_scene(&profile);
+    let template = profile.build().unwrap();
+    let mut lowest_up = Vec::new();
+    let mut faults = Vec::new();
+    for signals in [0, 1, 4, 8, 5, 9] {
+        let mut session = template.start(1, 1);
+        session.input(1, 1, 1, 0, true).unwrap();
+        for _ in 0..100 {
+            assert!(session.advance(&scene, 10_000).is_none());
+        }
+        session.input(1, 1, 2, signals, true).unwrap();
+        let mut minimum_up = 1_f64;
+        let mut maximum_roll = 0_f64;
+        for frame in 0..1000 {
+            let fault = session.advance(&scene, 10_000);
+            if let Some(reason) = fault {
+                faults.push((signals, frame, reason));
+                break;
+            }
+            let value = session.snapshot();
+            let right_y = value["basis"][0][1].as_f64().unwrap();
+            let up_y = value["basis"][1][1].as_f64().unwrap();
+            minimum_up = minimum_up.min(up_y);
+            maximum_roll = maximum_roll.max(right_y.atan2(up_y).abs().to_degrees());
+            if frame % 200 == 199 {
+                eprintln!(
+                    "signals={signals} frame={frame} up={up_y} roll={} center={}",
+                    right_y.atan2(up_y).to_degrees(),
+                    value["center"]
+                );
+                let output = &value["presentation_basis"];
+                eprintln!(
+                    "output roll={}",
+                    output[0][1]
+                        .as_f64()
+                        .unwrap()
+                        .atan2(output[1][1].as_f64().unwrap())
+                        .to_degrees()
+                );
+            }
+            // Stop after gross tipping: this test does not exercise recovery
+            // or below-terrain collision from an overturned development tank.
+            if up_y < 0.5 {
+                break;
+            }
+        }
+        eprintln!("signals={signals} minimum_up={minimum_up} maximum_roll={maximum_roll}");
+        lowest_up.push(minimum_up);
+    }
+    assert!(faults.is_empty(), "flat trial faulted: {faults:?}");
+    assert!(
+        lowest_up.iter().all(|up| *up >= 0.5),
+        "flat trial tipped: {lowest_up:?}"
+    );
+}

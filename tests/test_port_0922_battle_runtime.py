@@ -3657,7 +3657,8 @@ class RemoteVehicleFactoryTests(unittest.TestCase):
             load_timeout=5., camera=camera)
         snapshot = dict(selection=selection, center=[0., 2., 0.],
                         model_origin_from_core=[0., -1., 0.],
-                        basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
+                        basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                        presentation_basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
         presenter.spawn(snapshot)
         entity_id = presenter.entity_id
         presenter.poll(10.)

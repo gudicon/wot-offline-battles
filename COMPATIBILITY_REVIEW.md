@@ -123,7 +123,7 @@ absolute cached load and native float32 grouping. Without wheel `+0x4a0`,
 it accumulates physical axle torque opposing current spin (including the
 negative-zero stationary sign); otherwise it replaces that existing row's
 bounds without changing its cache or inventing a lock constraint.
-`tools/audit_native_wheel_resistance_0922.py` compares 384 native cases,
+`tools/audit_native_wheel_resistance_0922.py` compares 390 native cases,
 including constant and descriptor-backed normal-cache reads, both output
 branches and threshold equality. The audit seeds explicit runtime globals
 only in private emulated memory; it does not establish stock global values.
@@ -132,6 +132,25 @@ owner and owns the lock-row reference itself. It applies the
 effect before wheel joints; new contact identities cannot reuse old loads.
 Effective resource/global assembly and complete parent/helper ownership remain
 required; this is not stock handling evidence.
+
+Six added native cases cover flat contacts, negative core up-Y and observed
+zero-span slope globals. The division produces NaN, then original MAXSS picks
+its second operand +0; the final scale is one. Rejecting that intermediate
+NaN previously terminated prolonged development turns as UndefinedResult.
+Rust now preserves this selection while still rejecting nonfinite final torque
+or bounds. Both lock-row and torque outputs match the original instruction
+captures. This numerical correction does not stabilize the tank.
+
+The ignored `tank::handling_tests` resource-backed regression uses a strictly
+horizontal synthetic heightfield, existing profile coefficients and held
+neutral/forward/left/right/diagonal commands. With the current controlled MS-1
+profile it still fails gross-roll stability: one pivot reaches about 33 degrees
+at two seconds and 56 degrees at four seconds. Helper/output roll is also large
+(about 26 and 44 degrees); selecting the proper output does not cure physical
+tipping. This is a known failing diagnostic, excluded from ordinary tests and
+explicitly requiring `WOT_0922_TANK_PROFILE`. The profile's common default
+suspension is not a retail MS-1 capture. No newly inferred suspension parameters
+or changes to the approved development ground model are included.
 
 Selected motor composition now lives in `selected_drive::State`: input
 publication and the `0xf85975..0xf85981` turning timer precede parent helper
@@ -789,8 +808,8 @@ physical center from Vehicle `+0x338`, negates those stored three COM words,
 rotates the offset and adds it to the output translation. The standalone
 snapshot carries that configured local `model_origin_from_core`; the client
 requires it and rejects geometry changes within a tank generation. It retains
-the server's basis for presentation, without claiming the native wrapper's
-separate orientation selection/quantization path.
+the server's selected output basis for presentation, without claiming the native
+wrapper's separate orientation quantization path.
 
 `audit_native_model_origin_0922.py` executes only original CPython 2.7 bytecode
 335..413 with an argument-capturing constructor, then the reviewed native
@@ -798,6 +817,56 @@ Vector3 narrowing, selected axle mean and sign-XOR slices. Executable pages
 remain read-only; the game, allocators, native object construction, D3DX
 transform and orientation quantization do not run. Full corpus debug/release
 checks and included ordinary captures cover exact bits, including signed zero.
+
+The wrapper's output orientation selector is now explicit. Reader
+`0xf84add..0xf84afb` reads the exact key `enableSabilization` into Vehicle mode
+`+0x88`; fresh construction `0xf9072d` initializes it true. Output
+`0xf56c42..0xf56c70` selects the CURRENT mode and takes its basis from Vehicle
+`+0x880` (the additional SwayCompensator body) when enabled, or `+0x308`
+(the physical core) otherwise. Translation remains physical core `+0x338`.
+`tank::Session` therefore publishes separate `basis` and `presentation_basis`:
+physical speed/rspeed projections retain the former, while the own/factory
+presentation pose and configured model-origin rotation consume the latter.
+No world-up clamp or independent visual physics is introduced. The profile must
+provide the configured boolean; missing values are errors.
+The camera-only model-point velocity estimate uses successive rotated origin
+offsets at accepted physical timestamps, added to core linear velocity. It does
+not substitute the helper's angular velocity, which excludes preparation-imposed
+yaw, for the physical speed/rspeed getters. Teardown clears this sample history.
+
+`audit_native_presentation_basis_0922.py` checks the reader key, reader and
+constructor stores and core-center output anchors, then executes only the
+original bounded current-mode selector for twelve selections, including mode
+changes and nonzero byte flags. It excludes native orientation normalization,
+quantization, allocation, the D3DX transform and rendered acceptance. Rust tests
+cover both configured selectors with distinct non-world-up core/helper bases,
+retained core position/velocity and missing/invalid settings. Client tests cover
+required finite output bases and model-origin rotation on a slope. These checks
+do not establish stock physical stability or complete game acceptance.
+
+The Rust own presenter also requires the independent `track_scroll` pair.
+Native getters `0xf509e0`/`0xf50e10` read TrackChassis `+0x128`/`+0x12c`;
+after-pass publication `0xf8943c..0xf89455` calls `0xf897b0` for each side.
+That producer visits five pair-major wheel bodies, projects each physical
+angular velocity onto the current core axle, multiplies by selected
+`wheelRadius`, sums in axle order and divides by five. Contact state, hull
+translation and commanded speed do not replace wheel spin. `track_scroll.rs`
+retains that float32 operation order; the bounded original-instruction audit
+`audit_native_track_scroll_0922.py` captured 256 cases, with eight retained
+ordinary fixtures and the complete optional corpus passing exact-bit checks.
+The audit excludes simulation, native Python conversion and rendering.
+
+After native own-Vehicle readiness the presenter feeds
+`CompoundAppearance.updateTracksScroll(left, right)`, the exact stock own
+aux-data consumer. `changeEngineMode(mode, True)` runs before scroll and again
+after model refresh, because the native animator suppresses scroll in modes
+zero and one. The development presentation gate selects off for a disabled
+engine, idle for two zero belt speeds and running for physical wheel motion;
+its second mode word is zero. This is not a retail RPM/sound producer. Loading
+retains the latest pair and model refresh reapplies it. No unattached native
+filter motion method is called. Fake-engine tests cover this ordering, loading,
+opposite belt motion with a stationary hull, refresh and shutdown state; actual
+Windows track animation remains an acceptance boundary.
 
 Normal battle startup remains a distinct join. Exact lifecycle tracing shows
 `configure_battle` selects stock Avatar input/GUI, whereas the map viewer uses

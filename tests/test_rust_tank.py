@@ -16,7 +16,9 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
                   input_sequence=0, owner_id=owner, map_identity=MAP,
                   engine_enabled=True, status='active', selection={'vehicle': 'ussr:R11_MS-1'},
                   center=[0., 2., 0.], basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                  presentation_basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
                   model_origin_from_core=[0., -1., 0.],
+                  track_scroll=[0., 0.],
                   linear_velocity=[0., 0., 0.], angular_velocity=[0., 0., 0.])
     result.update(changes)
     return result
@@ -156,7 +158,7 @@ class TankTests(unittest.TestCase):
                 calls.append((args, kwargs))
 
         presenter = tank.BindingPresentation(Binding(), 42, {'vehicle': 'ussr:R11_MS-1'}, [0., -1., 0.])
-        snapshot = vehicle(basis=[[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
+        snapshot = vehicle(presentation_basis=[[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
         presenter.spawn(snapshot)
         presenter.update(snapshot, 0.05, 3.)
         args, kwargs = calls[-1]
@@ -166,6 +168,30 @@ class TankTests(unittest.TestCase):
         presenter.remove()
         presenter.update(snapshot, 0.05, 4.)
         self.assertEqual(len(calls), 1)
+
+    def test_output_basis_rotates_origin_on_a_slope_without_replacing_physical_basis(self):
+        physical = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+        output = [[0.8, 0.6, 0.], [-0.6, 0.8, 0.], [0., 0., 1.]]
+        snapshot = vehicle(basis=physical, presentation_basis=output,
+                           center=[10., 20., 30.], model_origin_from_core=[0., -2., 0.5])
+        presenter = tank.BindingPresentation(None, 42, snapshot['selection'])
+        presenter.spawn(snapshot)
+        position, rotation = presenter.pose(snapshot)
+        self.assertEqual(position, (11.2, 18.4, 30.5))
+        self.assertAlmostEqual(rotation[0], math.atan2(0.6, 0.8))
+        self.assertEqual(snapshot['basis'], physical)
+
+    def test_output_basis_and_track_scroll_are_required_finite_contracts(self):
+        for field, values in [('presentation_basis', [None, [], [[float('nan')]*3]*3]),
+                              ('track_scroll', [None, [0.], [0., float('inf')]])]:
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(ValueError):
+                        tank.checked_vehicle(vehicle(**{field: value}), MAP)
+            snapshot = vehicle()
+            del snapshot[field]
+            with self.assertRaises(ValueError):
+                tank.checked_vehicle(snapshot, MAP)
 
     def test_presentation_uses_required_server_origin_and_checks_explicit_expectation(self):
         presenter = tank.BindingPresentation(None, 42, vehicle()['selection'])

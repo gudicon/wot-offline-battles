@@ -152,7 +152,10 @@ class Binding:
         entity = Object(id=91, spaceID=7, isStarted=False, inWorld=False,
                         typeDescriptor=Object(makeCompactDescr=lambda: b'complete-mounted-ms1'),
                         matrix=Matrix(), filter=Object(stabilisedMatrix=object()),
-                        model=None, appearance=Object(onModelChanged=Event()))
+                        model=None, appearance=Object(
+                            onModelChanged=Event(),
+                            changeEngineMode=lambda mode, force: self.log.append(('engine_mode', mode, force)),
+                            updateTracksScroll=lambda left, right: self.log.append(('tracks', left, right))))
         self.world.pending[91] = entity
         self.log.append(('create', position, rotation))
         if self.reentrant:
@@ -297,6 +300,40 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(self.connection.requests[-1]['signals'], 5)
         self.assertTrue(self.connection.requests[-1]['engine_enabled'])
 
+    def test_track_speeds_use_server_wheel_motion_and_engine_gate_before_scroll(self):
+        entity = self.ready()
+        self.assertEqual(entity.engineMode, (1, 0))
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, track_scroll=[4., -2.]))]
+        self.session.poll(11.1)
+        self.assertEqual(self.log[-2:], [('engine_mode', (2, 0), True), ('tracks', 4., -2.)])
+        self.assertEqual(self.compat.overlay.speed, 0.)
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=200000, track_scroll=[-1., 3.]))]
+        count = self.log.count(('engine_mode', (2, 0), True))
+        self.session.poll(11.2)
+        self.assertEqual(self.log[-1], ('tracks', -1., 3.))
+        self.assertEqual(self.log.count(('engine_mode', (2, 0), True)), count)
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=300000, engine_enabled=False))]
+        self.session.poll(11.3)
+        self.assertEqual(self.log[-2:], [('engine_mode', (0, 0), True), ('tracks', 0., 0.)])
+
+    def test_loading_and_model_refresh_apply_latest_track_state(self):
+        entity = self.spawn()
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, track_scroll=[-3., 4.]))]
+        self.session.poll(10.1)
+        self.assertFalse(any(row[0] == 'tracks' for row in self.log))
+        self.enter(entity)
+        self.session.poll(10.2)
+        self.assertIn(('tracks', -3., 4.), self.log)
+        self.log[:] = []
+        entity.appearance.onModelChanged()
+        self.session.poll(10.3)
+        self.assertIn(('engine_mode', (2, 0), True), self.log)
+        self.assertIn(('tracks', -3., 4.), self.log)
+
     def test_core_speed_projections_are_separate_from_model_point_velocity(self):
         self.ready()
         self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
@@ -304,8 +341,27 @@ class OwnVehicleTests(unittest.TestCase):
         self.session.poll(11.1)
         self.assertEqual(self.compat.overlay.speed, 5.)
         self.assertEqual(self.compat.overlay.turn, 4.)
-        self.assertEqual(self.compat.overlay.velocity, (9., 0., 3.))
-        self.assertEqual(self.compat.overlay.acceleration, (90., 0., 30.))
+        self.assertEqual(self.compat.overlay.velocity, (3., 0., 5.))
+        self.assertEqual(self.compat.overlay.acceleration, (30., 0., 50.))
+
+    def test_camera_point_velocity_follows_changed_output_offset_and_resets_history(self):
+        self.ready()
+        for time_us, output, expected in [
+                (100000, [[0.8, 0.6, 0.], [-0.6, 0.8, 0.], [0., 0., 1.]], (9., 2., 5.)),
+                (200000, [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]], (-3., -2., 5.))]:
+            self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+                time_us=time_us, presentation_basis=output,
+                linear_velocity=[3., 0., 5.], angular_velocity=[0., 4., 0.]))]
+            self.session.poll(11. + time_us / 1000000.)
+            for actual, wanted in zip(self.compat.overlay.velocity, expected):
+                self.assertAlmostEqual(actual, wanted)
+            self.assertEqual(self.compat.overlay.speed, 5.)
+            self.assertEqual(self.compat.overlay.turn, 4.)
+        self.session.close()
+        self.assertIsNone(self.presenter._previous_time_us)
+        self.assertIsNone(self.presenter._previous_velocity)
+        self.assertIsNone(self.presenter._previous_origin_offset)
+        self.assertIsNone(self.presenter._camera_acceleration)
 
     def test_idle_frames_do_not_rebind_sources_or_reset_camera(self):
         self.ready()

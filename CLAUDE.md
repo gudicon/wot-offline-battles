@@ -310,6 +310,27 @@ temporary output and diff it before replacing tracked catalogs.
   target/probe-rust-tank-client.py and target/rust-input-boundary.txt under
   server-rust. Recheck Git and current test results before resuming.
 
+  The user subsequently drove the Rust MS-1 and reported stationary tracks
+  and tipping while turning on flat ground. The own presenter had no belt
+  animation feed. Snapshots now include exact f897b0 five-wheel side averages
+  and the presenter publishes engine-mode gating before updateTracksScroll,
+  including delayed model readiness and refresh. Native output f56c42 selects
+  helper orientation under enableSabilization; presentation_basis now carries
+  that selection independently of physical core basis/center/velocities.
+  Neither change proves native rendered acceptance or resolves physical roll.
+  A separate resistance bug rejected zero-span intermediate NaN before native
+  MAXSS selected zero; original x86 edge captures now cover this correction.
+  The resource-backed ignored tank::handling_tests regression reproduces gross
+  physical roll on a horizontal heightfield with the existing development
+  profile. It remains a known failure, not a passing handling gate. The exact
+  client exports only partial detailed chassis data; this scenario retains
+  common bodyHeight=2.5, stiffness0/1=1 and five default axle positions spanning
+  5 metres. Do not describe them as captured retail MS-1 suspension settings.
+  No suspension coefficients or approved ground-model values have been changed.
+  A user choice about a separately labelled experimental suspension model is
+  pending; the prior grounds-only approval does not authorize other invented
+  coefficients. Keep gameplay_ready false and retain this unresolved boundary.
+
 - Resume entry point: shared material ownership is already connected to the
   machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,
   `material_settings::SelectedMaterials` and `vehicle_modes::configure_modes`

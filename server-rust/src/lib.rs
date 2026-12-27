@@ -46,6 +46,7 @@ pub mod support;
 pub mod suspension;
 pub mod tank;
 pub mod track;
+pub mod track_scroll;
 pub mod transmission;
 pub mod transport;
 pub mod vehicle;
