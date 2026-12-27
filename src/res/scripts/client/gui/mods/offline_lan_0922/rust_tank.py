@@ -279,6 +279,8 @@ class CameraAttachment(object):
             return
         if self.camera.vehicleMProv is self.provider:
             self.camera.vehicleMProv = self.previous
+            if self.camera.vehicleMProv is not self.previous:
+                raise RuntimeError('arcade camera rejected provider restoration')
         self.closed = True
 
 

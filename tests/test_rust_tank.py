@@ -372,6 +372,34 @@ class FactoryPresentationTests(unittest.TestCase):
         self.assertIs(camera.vehicleMProv, self.previous)
         self.assertEqual(self.factory.actors, {})
 
+    def test_silently_rejected_camera_restore_preserves_actor_for_retry(self):
+        class Camera:
+            reject_restore = False
+
+            def __init__(self, previous):
+                self.previous = self.value = previous
+
+            def get(self):
+                return self.value
+
+            def set(self, value):
+                if value is not self.previous or not self.reject_restore:
+                    self.value = value
+
+            vehicleMProv = property(get, set)
+
+        camera = self.presentation.camera = Camera(self.previous)
+        self.factory.synchronous = True
+        entity_id = self.spawn()
+        camera.reject_restore = True
+        with self.assertRaisesRegex(RuntimeError, 'rejected provider restoration'):
+            self.session.close()
+        self.assertIn(entity_id, self.factory.actors)
+        camera.reject_restore = False
+        self.session.close()
+        self.assertIs(camera.vehicleMProv, self.previous)
+        self.assertEqual(self.factory.actors, {})
+
 
 if __name__ == '__main__':
     unittest.main()
