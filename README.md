@@ -1272,8 +1272,9 @@ explicit presentation expectation can additionally check it. No offset is
 inferred from a bounding box or terrain fit.
 The explicit `rust_development` process mode now connects native map/Avatar
 startup, bootstrap and the own-Vehicle adapter. The normal launcher still selects
-the existing player/worker path. No installed game files were changed for this
-checkpoint; native rendering acceptance remains outstanding.
+the existing player/worker path. A matching development package has now been
+installed through the launcher for Windows startup trials; native rendering
+acceptance remains outstanding.
 The normal battle GUI needs a native own Vehicle. `rust_own_vehicle.OwnVehiclePresentation`
 now joins `AvatarServerBridge` creation/readiness to the compatibility pose overlay
 and external-motion claim. It installs scoped Rust input before creation, claims
@@ -1299,6 +1300,11 @@ Leaving retires the native map before deferred Account restoration. Failed
 cleanup retains ownership for retry and cannot retire a replacement player.
 Keyboard updates preserve a pending explicit engine command across synchronous
 PERIOD input.
+The first Windows trial exposed stock input startup's autorotation preference.
+The presenter now validates and acknowledges that UI setting without changing
+the selected physical resources. A subsequent bounded trial reached native own
+Vehicle readiness and active engine-enabled Rust snapshots without a tank fault.
+Rendered vehicle/camera behavior and driving have not been visually verified.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
 protocol acknowledgement, and launches the visible starter with

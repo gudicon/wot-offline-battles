@@ -45,7 +45,7 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection = binding, selection
         self.entity_id = None
@@ -92,6 +92,7 @@ class ViewerTests(unittest.TestCase):
         self.runtime = _runtime()
         self.runtime.arena_cache[1].id = 1
         self.runtime.arcade_mode = 'arcade'
+        self.runtime.constants.VEHICLE_SETTING.AUTOROTATION_ENABLED = 2
         self.connection = Connection()
         self.viewer = rust_viewer.RustViewer(
             dict(host='127.0.0.1', port=28783, name='Rust driver', startupTimeoutSeconds=30.),
@@ -139,6 +140,12 @@ class ViewerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'room host'):
             self.viewer.poll()
         self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
+
+    def test_server_terminal_reason_is_preserved_in_the_native_session_error(self):
+        self.open_map()
+        self.viewer.session.errors = [dict(type='tank_fault', code='frame_budget_exceeded')]
+        with self.assertRaisesRegex(RuntimeError, 'frame_budget_exceeded'):
+            self.viewer.poll()
 
     def test_wrong_map_or_existing_tank_never_retires_account(self):
         self.connection.messages = [dict(type='tank_spawn', vehicle={})]

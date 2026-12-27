@@ -15,6 +15,19 @@ from audit_lobby_consumers import _instructions
 
 ORDERED_USES = (
     (
+        'scripts/client/Avatar.pyc',
+        'PlayerAvatar.enableOwnVehicleAutorotation',
+        ('invalidateVehicleState', 'AUTO_ROTATION', 'base',
+         'vehicle_changeSetting', 'AUTOROTATION_ENABLED'),
+        'native input startup publishes autorotation preference through the server mailbox',
+    ),
+    (
+        'scripts/client/Avatar.pyc',
+        'PlayerAvatar.updateVehicleSetting',
+        ('AUTOROTATION_ENABLED', 'invalidateVehicleState', 'AUTO_ROTATION'),
+        'autorotation acknowledgement updates UI state without changing mounted resources',
+    ),
+    (
         'scripts/client/Vehicle.pyc',
         'Vehicle.startVisual',
         ('appearance', 'activate', 'isStarted', '_Vehicle__startWGPhysics'),

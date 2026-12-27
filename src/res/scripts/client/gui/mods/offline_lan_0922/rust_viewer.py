@@ -132,8 +132,10 @@ class RustViewer(NativeBattleLifecycle):
                 self._open_map()
         elif self.session is not None:
             self.session.poll(now)
-            if self.session.closed or self.session.errors:
-                raise RuntimeError('Rust tank operation failed or connection closed')
+            if self.session.errors:
+                raise RuntimeError('Rust tank operation failed: %r' % self.session.errors[-1])
+            if self.session.closed:
+                raise RuntimeError('Rust tank connection closed')
             if self.presentation.retired:
                 self.stop()
                 return
@@ -143,11 +145,14 @@ class RustViewer(NativeBattleLifecycle):
                 self._synchronise_player_identity(self.presentation.entity_id)
                 self._invalidate_native_arena_info()
                 self._identity_published = True
+                print('[Offline Rust] own Vehicle identity published: %s' % self.presentation.entity_id)
             if (self.presentation.ready and not self.presentation.live and
                     float(self._runtime.bigworld.spaceLoadStatus()) >= 1.):
                 self._configure_standard_space_visibility()
                 self.presentation.start_controls(True)
                 self.state = 'live'
+                print('[Offline Rust] native controls live: map=%s vehicle=%s' % (
+                    self.scenario['map_identity']['map'], self.presentation.entity_id))
             self._maintain_standard_space_visibility(now)
         if self.state != 'live' and now >= self._deadline:
             raise RuntimeError('Rust development startup timed out')
@@ -198,7 +203,7 @@ class RustViewer(NativeBattleLifecycle):
         self.presentation = self._presentation_type(
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),
-            self._runtime.arcade_mode)
+            self._runtime.arcade_mode, constants.VEHICLE_SETTING.AUTOROTATION_ENABLED)
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands

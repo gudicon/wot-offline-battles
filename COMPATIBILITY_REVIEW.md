@@ -863,9 +863,25 @@ development command-line helper verifies the exact installed client and presence
 of the new package/starter entry, runs an owned Rust server and waits for a
 protocol-6 map/capability acknowledgement before starting the visible client.
 It performs no installation. Fake-engine startup/teardown tests and a real owned
-Rust TCP readiness/engine trial establish these boundaries; no game process was
-launched, stopped or deployed. Exact Windows rendering/startup acceptance remains
-required before any gameplay-ready claim.
+Rust TCP readiness/engine trial establish these boundaries.
+
+Authorized Windows trials with a package installed through the launcher exposed
+`InputHandler.start -> PlayerAvatar.enableOwnVehicleAutorotation ->
+base.vehicle_changeSetting(AUTOROTATION_ENABLED, enable)` during GUI startup.
+Original #1513 bytecode assigns setting code 2; the enable producer already
+invalidates AUTO_ROTATION UI state, and updateVehicleSetting acknowledges the
+same UI state without changing descriptor resources. The Rust presenter now
+validates the exact own actor, explicit setting identity and boolean value, then
+allows the bridge's stock acknowledgement. Other settings remain rejected and
+firing remains locked. Lifecycle audits pin the producer and consumer order;
+the native fake now emits this startup mailbox before declaring readiness.
+A subsequent bounded native trial reached the own identity/readiness boundary
+and active engine-enabled Rust snapshots with no tank_fault observed. An earlier
+post-fix session returned to lobby with a generic operation failure; its exact
+server reason was not retained and its cause remains unknown. The viewer now
+logs the actual terminal payload and readiness transitions. No native crash dump
+was produced. These observations establish startup/input receipt, not rendered
+vehicle/camera behavior, driving feel or complete gameplay readiness.
 
 The lifecycle audit now checks exact `Vehicle.startVisual` appearance activation
 and `isStarted` before `__startWGPhysics`; that producer constructs/configures

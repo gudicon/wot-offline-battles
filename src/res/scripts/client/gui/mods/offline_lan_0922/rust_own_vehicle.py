@@ -38,7 +38,7 @@ class OwnVehiclePresentation(BindingPresentation):
     only after native readiness, source binding and the firing lock succeed.
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
-                 selection, load_timeout, arcade_mode):
+                 selection, load_timeout, arcade_mode, autorotation_setting):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -50,6 +50,9 @@ class OwnVehiclePresentation(BindingPresentation):
         if self.space_id <= 0 or arcade_mode is None:
             raise ValueError('live native space and arcade-mode identity required')
         self.load_timeout, self.arcade_mode = load_timeout, arcade_mode
+        if isinstance(autorotation_setting, bool) or not isinstance(autorotation_setting, integer_types):
+            raise ValueError('exact autorotation setting code required')
+        self.autorotation_setting = autorotation_setting
         self.bridge = self.session = self.spawn_snapshot = None
         self.matrix = self.entity = self.claim = self.input = None
         self.native_matrix = self.native_stabilised = None
@@ -86,6 +89,19 @@ class OwnVehiclePresentation(BindingPresentation):
         raise RuntimeError('unsupported native command in Rust movement slice: %s' % kind)
 
     def change_vehicle_setting(self, vehicle_id, code, value):
+        if (not isinstance(code, bool) and isinstance(code, integer_types) and
+                code == self.autorotation_setting):
+            self._check_entity()
+            if vehicle_id != self.entity_id or not self.active:
+                raise RuntimeError('Rust autorotation setting owner changed')
+            if not isinstance(value, integer_types) or value not in (0, 1):
+                raise ValueError('native autorotation setting must be boolean')
+            # #1513 InputHandler.start synchronously publishes this preference
+            # through enableOwnVehicleAutorotation. It changes UI/input state,
+            # not the selected physical resource configuration. Let the bridge
+            # echo it through stock updateVehicleSetting; firing remains locked
+            # and Rust v1 still accepts only explicit WASD movement.
+            return False
         raise RuntimeError('vehicle settings cannot change inside a Rust generation')
 
     def spawn(self, snapshot):

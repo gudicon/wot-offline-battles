@@ -51,6 +51,9 @@ class Avatar:
     def moveVehicle(self, flags, down):
         self.native_moves.append((flags, down))
 
+    def updateVehicleSetting(self, vehicle_id, code, value):
+        self.last_setting = (vehicle_id, code, value)
+
 
 class World:
     def __init__(self, avatar):
@@ -177,6 +180,8 @@ class Binding:
     def avatar_client_ready(self):
         self.avatar.isGunLocked = False
         self.log.append(('native_unlock',))
+        # Match stock InputHandler.start's synchronous UI preference mailbox.
+        self.avatar.bridge.vehicle_changeSetting(2, True)
 
     def avatar_ready(self):
         self.log.append(('avatar_ready',))
@@ -205,7 +210,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.binding = Binding(self.world, self.avatar, self.log)
         self.presenter = OwnVehiclePresentation(
             self.world, Object(Matrix=Matrix, Vector3=tuple), self.compat,
-            self.avatar, self.binding, vehicle()['selection'], 5., 'arcade')
+            self.avatar, self.binding, vehicle()['selection'], 5., 'arcade', 2)
         self.connection = Connection()
         self.session = tank.TankSession(self.connection, MAP, self.presenter)
         self.bridge = AvatarServerBridge(
@@ -452,6 +457,18 @@ class OwnVehicleTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'settings cannot change'):
             self.bridge.vehicle_changeSetting(1, 2)
         self.assertEqual(self.avatar.native_moves, [])
+
+    def test_native_autorotation_preference_echoes_without_changing_rust_resources(self):
+        self.ready()
+        self.assertEqual(self.avatar.last_setting, (91, 2, True))
+        self.bridge.vehicle_changeSetting(2, False)
+        self.assertEqual(self.avatar.last_setting, (91, 2, False))
+        with self.assertRaisesRegex(ValueError, 'must be boolean'):
+            self.bridge.vehicle_changeSetting(2, 3)
+        with self.assertRaisesRegex(RuntimeError, 'owner changed'):
+            self.presenter.change_vehicle_setting(92, 2, True)
+        self.assertTrue(self.avatar.isGunLocked)
+        self.assertFalse(self.presenter.live)
 
     def test_native_destroy_failure_preserves_claim_and_retry_identity(self):
         entity = self.ready()

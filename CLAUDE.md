@@ -273,7 +273,9 @@ temporary output and diff it before replacing tracked catalogs.
   `rust_own_vehicle.OwnVehiclePresentation` now joins AvatarServerBridge and
   the compatibility overlays/claim, with scoped input, explicit post-readiness
   PERIOD, gun locking, model/control-mode rebinding and retryable teardown.
-  Fake-engine tests cover this join; native startup/rendering remain unproved.
+  Fake-engine tests cover this join. Windows trials now reach native own-Vehicle
+  readiness and publish engine-enabled Rust snapshots; rendered vehicle/camera
+  and driving acceptance remain unproved.
   Bridge startup rollback retains unfinished arena/entity/selection cleanup.
   `rust_viewer.RustViewer` now wires the separate development entry through
   bootstrap, launcher helpers and the starter's --rust-development argument.
@@ -282,8 +284,18 @@ temporary output and diff it before replacing tracked catalogs.
   old simulation. It requires an explicit process-local scenario from a labelled
   profile and fits/checks the complete client module selection before retirement.
   Keyboard input preserves pending engine commands across synchronous PERIOD.
-  Next: install the matching development package through the launcher and obtain
-  permission for exact-client native startup/rendering acceptance. The helper
+  The user has authorized installing the matching development package through
+  the launcher and running exact-client native startup/rendering acceptance in
+  D:\\Games\\World of Tanks for this continuation. Do not ask again for that
+  approved test session. The package has been installed through the launcher's
+  transactional installer and the owned client has been exercised. Stock
+  InputHandler.start publishes AUTOROTATION_ENABLED before full GUI readiness;
+  OwnVehiclePresentation now accepts this validated UI preference and lets the
+  bridge echo stock updateVehicleSetting. It is not a physical module change;
+  other unsupported settings remain rejected and firing stays locked. Preserve
+  the actual server terminal reason in startup/frame diagnostics. A subsequent
+  bounded trial reached native controls and active, engine-enabled Rust snapshots
+  without a tank fault. This does not prove rendering or driving. The helper
   tools/run_rust_development_0922.py has a read-only --check mode and rejects
   older installed packages/starters. Do not adopt the same own entity
   through NativeRemoteVehicleFactory or replace its own gun-rotator providers.
@@ -291,9 +303,9 @@ temporary output and diff it before replacing tracked catalogs.
   keep unimplemented firing locked after native readiness unlocks the gun.
   Reuse the stock OfflineMapCreator and established Account retirement/restore
   boundaries; do not enter the legacy local solver or start a hidden worker.
-  Native startup is implemented but has no game acceptance yet. No deployment
-  or client restart was performed at this checkpoint. Obtain permission before launching or
-  terminating WorldOfTanks.exe. Keep gameplay_ready false. Useful ignored
+  Native readiness has Windows evidence; complete game acceptance is still
+  pending. The user permission above covers this test session's lifecycle. Keep
+  gameplay_ready false. Useful ignored
   local artifacts are target/selected-ms1-lan-profile.json,
   target/probe-rust-tank-client.py and target/rust-input-boundary.txt under
   server-rust. Recheck Git and current test results before resuming.
@@ -643,8 +655,12 @@ temporary output and diff it before replacing tracked catalogs.
   dependency. Installed-system DLL/CPU profile evidence does not prove which
   profile the stock game loads. Keep native binaries, resource exports and
   generated reference corpora under ignored `server-rust/target/`.
-- Never launch or terminate `WorldOfTanks.exe` without asking the user, who
-  may be playing. Read-only executable inspection and owned audit helpers do
+- Obtain user authorization before launching or terminating `WorldOfTanks.exe`;
+  the user may be playing. Authorization already given in the current task persists;
+  do not ask repeatedly for the same approved test session. Its normal lifecycle
+  includes closing the test processes that the agent started. Never terminate
+  a pre-existing user game without separate explicit authorization.
+  Read-only executable inspection and owned audit helpers do
   not require launching the game. Never modify the online `D:\\Games\\Tanki`.
 - REA MCP transport was unavailable during this investigation. Existing offline
   REA CLI/Ghidra analysis is available; do not repeat stale transport calls or
