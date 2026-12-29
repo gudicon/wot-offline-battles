@@ -16,6 +16,29 @@ pub struct Launch {
 }
 
 impl Launch {
+    /// Freeze a gun-pivot launch from explicit current model pose and selected
+    /// shot data. Ammunition, dispersion and fire admission belong to callers.
+    pub fn from_gun(
+        mounts: &crate::shot_geometry::Mounts,
+        pose: crate::shot_geometry::Pose,
+        speed: f64,
+        gravity: f64,
+        lifetime_us: u64,
+    ) -> Result<Self, &'static str> {
+        if !speed.is_finite() || speed <= 0. || !gravity.is_finite() || gravity < 0. {
+            return Err("invalid selected shot speed or gravity");
+        }
+        let (position, direction) = mounts.shot(pose)?;
+        let launch = Self {
+            position,
+            velocity: direction * speed,
+            acceleration: Vec3([0., -gravity, 0.]),
+            lifetime_us,
+        };
+        launch.validate()?;
+        Ok(launch)
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         if !self.position.finite() || !self.velocity.finite() || !self.acceleration.finite() {
             return Err("non-finite launch vector");

@@ -333,6 +333,19 @@ are generated on demand, without building another map-wide triangle mesh.
 Collision holes use authored rectangular footprints with closed solid edges;
 the separate native float32 point-hole lookup retains its reviewed semantics.
 
+`shot_geometry` now ports the working Python adapter's gun transforms from
+explicit descriptor mounts and the current stabilised model pose. Shot origin
+uses the first turret mount; the separate barrel-water endpoint uses the active
+mount and gun hit-tester maximum Z. `projectile::Launch::from_gun` freezes that
+origin/direction with explicit selected speed, gravity and lifetime into the
+existing flight owner. A 48-case Python reference corpus covers compound hull
+rotation, turret rotation, gun pitch and both mount contracts. Regenerate it
+with `python -B tools/audit_rust_shot_geometry.py
+server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
+`cargo test --manifest-path server-rust/Cargo.toml --locked --test shot_geometry`.
+This is a geometry-to-flight boundary; native aim input, ammunition/reload,
+dispersion and fire admission remain separate work. Rust client firing stays locked.
+
 To export all supported maps and run the optional local resource audit:
 
 ```powershell

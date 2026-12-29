@@ -38,6 +38,7 @@ pub mod selected_helpers;
 pub mod selected_machine;
 pub mod selected_mode;
 pub mod selected_parent;
+pub mod shot_geometry;
 pub mod simulation;
 pub mod slip;
 pub mod slope_resistance;

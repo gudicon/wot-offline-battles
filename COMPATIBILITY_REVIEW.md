@@ -2459,6 +2459,19 @@ terrain hits and failure containment; exhaustive synthetic face comparisons
 cover curved traversal and hole filtering. Vehicle hulls, suspension and
 native material/mask behavior remain outside this collision model.
 
+The Rust `shot_geometry` port reuses the existing Python adapter's transform
+order: local roll, pitch, then yaw, with negative-up gun pitch. Its physical
+shot pivot uses `hull.turretPositions[0]`, independent of the active mount;
+the barrel-water endpoint instead uses `activeTurretPosition` and the gun
+hit-tester bbox maximum Z. All mount/pose inputs are explicit, with missing or
+non-finite geometry rejected. `projectile::Launch::from_gun` feeds the existing
+frozen-flight owner from this pivot and selected speed/gravity/lifetime.
+The Python-generated 48-case synthetic corpus tests both mount contracts,
+compound poses and inverse aiming; the integration test moves the source tank
+after launch and checks one terminal event at the frozen trajectory endpoint.
+These are working-source comparison and local integration evidence, not a new
+native oracle, real resource export, ammunition admission or client firing.
+
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
 the original sketches, using #1513 arena-decoded team starts for orientation
