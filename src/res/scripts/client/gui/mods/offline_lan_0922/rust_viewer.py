@@ -26,6 +26,8 @@ def _runtime():
     from gun_rotation_shared import encodeGunAngles
     from gui.app_loader import g_appLoader
     from gui.app_loader.settings import GUI_GLOBAL_SPACE_ID
+    from helpers import dependency
+    from skeletons.gui.game_control import IBrowserController
     from gui.shared.utils import HangarSpace
     from items import vehicles
     from gui.mods.offline_lan_0922.compat import g_compatibility
@@ -37,6 +39,7 @@ def _runtime():
     result = Runtime()
     result.bigworld, result.math, result.constants = BigWorld, Math, constants
     result.game, result.app_loader = game, g_appLoader
+    result.browser_controller = dependency.instance(IBrowserController)
     result.compatibility, result.hangar_space = g_compatibility, HangarSpace
     result.gui_global_space_id = GUI_GLOBAL_SPACE_ID
     result.offline_map_creator = g_offlineMapCreator

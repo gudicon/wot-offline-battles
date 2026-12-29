@@ -2477,6 +2477,17 @@ creation. It does not replace explicit `showBrowser`, disable
 `BrowserController`, affect the training-settings picker or intercept browsers
 opened later by the player.
 
+The explicit offline battle GUI transition now drains the stock
+`IBrowserController.onAvatarBecomePlayer` owner before `showBattleLoading`
+disposes the lobby. Exact #1513 `WebBrowser.destroy` reads the lobby's `movie`
+to reset native Scaleform rendering; waiting until Avatar promotion can access
+an already disposed `LobbyEntry.component` and abort promotion. The later stock
+callback safely sees the drained registry. A Windows startup reproduced this
+ordering failure; lifecycle audits and a live-movie regression cover the fix.
+A launcher-installed development package then reached native own-Vehicle
+controls on `38_mannerheim_line` without the browser exception. This confirms
+startup recovery, not rendered track animation or native driving acceptance.
+
 The x64 Windows server artifact is a PyInstaller deployment of the same Python
 3 service. Its launcher fixes `0.0.0.0:28782`, `server_random` and 30 players;
 the Windows CI gate checks the PE architecture, listener and v5 welcome. This

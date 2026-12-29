@@ -15,6 +15,24 @@ from audit_lobby_consumers import _instructions
 
 ORDERED_USES = (
     (
+        'scripts/client/gui/game_control/BrowserController.pyc',
+        'BrowserController.onAvatarBecomePlayer',
+        ('_BrowserController__stop',),
+        'promotion drains stock browsers; offline GUI retirement invokes this before lobby disposal',
+    ),
+    (
+        'scripts/client/gui/game_control/BrowserController.pyc',
+        'BrowserController.__stop',
+        ('popitem', '_BrowserController__clearCallbacks', 'destroy'),
+        'browser shutdown removes each registry entry and callbacks before destruction',
+    ),
+    (
+        'scripts/client/WebBrowser.pyc',
+        'WebBrowser.destroy',
+        ('resetScaleformRender', '_WebBrowser__uiObj', 'movie', 'removeBrowser'),
+        'native browser teardown requires its live lobby movie before removing the browser',
+    ),
+    (
         'scripts/client/Avatar.pyc',
         'PlayerAvatar.enableOwnVehicleAutorotation',
         ('invalidateVehicleState', 'AUTO_ROTATION', 'base',

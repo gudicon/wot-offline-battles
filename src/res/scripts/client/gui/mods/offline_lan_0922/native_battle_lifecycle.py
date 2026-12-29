@@ -259,6 +259,11 @@ class NativeBattleLifecycle(object):
                 return original_loading(loader)
             if actual_space_id(loader) != lobby_id:
                 return None
+            # Stock Avatar promotion stops browsers too late for our explicit
+            # lobby disposal. WebBrowser.destroy reads its live UI movie while
+            # resetting native Scaleform rendering. Drain the stock owner first;
+            # its later promotion callback then sees an empty browser registry.
+            self._runtime.browser_controller.onAvatarBecomePlayer()
             result = original_loading(loader)
             if (not result or
                     actual_space_id(loader) != loading_id):

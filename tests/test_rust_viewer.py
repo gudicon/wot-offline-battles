@@ -88,6 +88,19 @@ class Session:
 
 
 class ViewerTests(unittest.TestCase):
+    def test_production_runtime_resolves_stock_browser_owner(self):
+        modules = {}
+
+        def import_module(name, *args, **kwargs):
+            return modules.setdefault(name, mock.Mock(name=name))
+
+        with mock.patch('builtins.__import__', side_effect=import_module):
+            runtime = rust_viewer._runtime()
+        dependency = modules['helpers'].dependency
+        dependency.instance.assert_called_once_with(
+            modules['skeletons.gui.game_control'].IBrowserController)
+        self.assertIs(dependency.instance.return_value, runtime.browser_controller)
+
     def setUp(self):
         self.runtime = _runtime()
         self.runtime.arena_cache[1].id = 1

@@ -2575,6 +2575,7 @@ def _runtime():
             useClientGunMarker=lambda: True,
             useServerGunMarker=lambda: False),
         app_loader=app_loader,
+        browser_controller=types.SimpleNamespace(onAvatarBecomePlayer=mock.Mock()),
         client_visibility_flags=types.SimpleNamespace(
             CLIENT_MASK=0xfff00000, SERVER_MASK=0x000fffff),
         compatibility=compatibility, constants=constants,
@@ -16706,6 +16707,27 @@ class BattleRuntimeContractTests(unittest.TestCase):
         self.assertIs(
             _APP_LOADER_SHOW_BATTLE_PAGE,
             type(runtime.app_loader).__dict__['showBattlePage'])
+
+    def test_gui_guard_destroys_browsers_before_disposing_their_lobby_movie(self):
+        runtime = _runtime()
+        battle = BattleRuntime(runtime)
+        browsers = [object()]
+
+        def stop_browsers():
+            if browsers:
+                # Exact WebBrowser.destroy needs LobbyEntry.movie, which dies
+                # synchronously inside showBattleLoading, before promotion.
+                self.assertEqual(0, runtime.app_loader.lobby_disposals)
+                browsers.pop()
+
+        runtime.browser_controller.onAvatarBecomePlayer.side_effect = stop_browsers
+        battle._install_battle_gui_guard()
+        runtime.app_loader.showBattlePage()
+        self.assertEqual([], browsers)
+        self.assertEqual(1, runtime.app_loader.lobby_disposals)
+        runtime.browser_controller.onAvatarBecomePlayer()
+        runtime.app_loader.showBattleLoading()
+        self.assertEqual([(4, 5), (5, 6)], runtime.app_loader.transitions)
 
     def test_gui_guard_does_not_trust_ctx_after_rejected_loading(self):
         runtime = _runtime()

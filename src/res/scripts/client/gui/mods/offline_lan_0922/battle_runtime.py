@@ -1335,6 +1335,8 @@ def _load_runtime():
     from AvatarInputHandler import aih_constants
     from AvatarInputHandler import gun_marker_ctrl
     from helpers import EffectMaterialCalculation
+    from helpers import dependency
+    from skeletons.gui.game_control import IBrowserController
     import material_kinds
     from gun_rotation_shared import encodeGunAngles
     from projectile_trajectory import getShotAngles
@@ -1360,6 +1362,7 @@ def _load_runtime():
     runtime.cameras = cameras
     runtime.gun_marker_ctrl = gun_marker_ctrl
     runtime.app_loader = g_appLoader
+    runtime.browser_controller = dependency.instance(IBrowserController)
     runtime.arena_cache = ArenaType.g_cache
     runtime.arena_visibility_mask = ArenaType.getVisibilityMask
     runtime.bigworld = BigWorld

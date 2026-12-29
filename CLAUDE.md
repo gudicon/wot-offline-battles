@@ -339,6 +339,14 @@ temporary output and diff it before replacing tracked catalogs.
   suspension parity. Native driving acceptance remains pending; keep
   gameplay_ready false.
 
+  A later Windows continuation reproduced a browser teardown race during Rust
+  Avatar promotion: BrowserController still held a WebBrowser whose LobbyEntry
+  component had already been disposed by showBattleLoading. The shared GUI
+  guard now invokes the stock IBrowserController.onAvatarBecomePlayer drain
+  before lobby disposal; its later stock promotion callback sees no browsers.
+  Both playable and Rust runtime loaders must resolve this service. Keep the
+  live-movie ordering regression and exact-client lifecycle audit together.
+
 - Resume entry point: shared material ownership is already connected to the
   machine. Read `machine::{Materials,Dynamics,PrimaryContext,WheelContext}`,
   `material_settings::SelectedMaterials` and `vehicle_modes::configure_modes`
