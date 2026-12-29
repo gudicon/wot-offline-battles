@@ -7,6 +7,49 @@ fn definition() -> Definition {
 }
 
 #[test]
+fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation() {
+    let template = definition().build().unwrap();
+    let selection = template.selection.clone();
+    let mut session = template.start(7, 3);
+    let gun = crate::gun::Definition {
+        shell_ids: vec![101],
+        ammunition: vec![2],
+        selected: 0,
+        clip_size: 1,
+        reload_us: 1000000,
+        clip_reload_us: 0,
+    };
+    assert_eq!(
+        session.configure_gun(8, 3, &selection, &gun),
+        Err("tank_not_owned")
+    );
+    assert_eq!(
+        session.configure_gun(7, 2, &selection, &gun),
+        Err("stale_tank_generation")
+    );
+    let mut other = selection.clone();
+    other.turrets[0].gun.push_str("-other");
+    assert_eq!(
+        session.configure_gun(7, 3, &other, &gun),
+        Err("gun_selection_mismatch")
+    );
+    let mut invalid = gun.clone();
+    invalid.clip_size = 0;
+    assert_eq!(
+        session.configure_gun(7, 3, &selection, &invalid),
+        Err("invalid_gun_definition")
+    );
+    assert!(session.snapshot()["gun_state"].is_null());
+    session.configure_gun(7, 3, &selection, &gun).unwrap();
+    let state = session.snapshot()["gun_state"].clone();
+    assert_eq!(
+        session.configure_gun(7, 3, &selection, &gun),
+        Err("gun_already_configured")
+    );
+    assert_eq!(session.snapshot()["gun_state"], state);
+}
+
+#[test]
 fn measured_gun_angles_have_independent_sequence_and_transactional_rejection() {
     let template = definition().build().unwrap();
     let mut session = template.start(7, 3);

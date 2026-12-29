@@ -79,6 +79,18 @@ pub enum Command {
     TakeTank {
         request_id: u64,
     },
+    TankGun {
+        request_id: u64,
+        generation: u64,
+        selection: Selection,
+        definition: Box<crate::gun::Definition>,
+    },
+    TankFire {
+        request_id: u64,
+        generation: u64,
+        selected: usize,
+        launch: Launch,
+    },
     TankInput {
         request_id: u64,
         generation: u64,
@@ -117,6 +129,8 @@ impl Command {
             | Self::ChassisProbeQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::TakeTank { request_id }
+            | Self::TankGun { request_id, .. }
+            | Self::TankFire { request_id, .. }
             | Self::TankInput { request_id, .. }
             | Self::TankAim { request_id, .. }
             | Self::ReleaseTank { request_id, .. }
@@ -237,6 +251,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
+                capabilities.push("tank_round_admission_v1");
             }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
@@ -296,6 +311,60 @@ impl Room {
         let mut publish_lobby = false;
         let mut leave = false;
         let response = match &command {
+            Command::TankGun {
+                generation,
+                selection,
+                definition,
+                ..
+            } => match self.tank.as_mut() {
+                None => error(request_id, "tank_not_spawned"),
+                Some(tank) => match tank.configure_gun(id, *generation, selection, definition) {
+                    Ok(()) => json!({"type":"reply","request_id":request_id,"ok":true}),
+                    Err(code) => error(request_id, code),
+                },
+            },
+            Command::TankFire {
+                generation,
+                selected,
+                launch,
+                ..
+            } => {
+                let capacity = self
+                    .projectiles
+                    .snapshot()
+                    .iter()
+                    .filter(|p| p.owner_id == id)
+                    .count();
+                if capacity >= MAX_PLAYER_PROJECTILES {
+                    error(request_id, "player_projectile_capacity")
+                } else {
+                    match self
+                        .tank
+                        .as_mut()
+                        .ok_or("tank_not_spawned")
+                        .and_then(|tank| {
+                            tank.fire(
+                                id,
+                                *generation,
+                                request_id,
+                                *selected,
+                                launch.clone(),
+                                &mut self.projectiles,
+                            )
+                        }) {
+                        Ok((flight, shell_id)) => {
+                            self.broadcast(
+                                json!({"type":"projectile_launch","time_us":self.time_us,
+                                "generation":generation,"shell_id":shell_id,
+                                "collision_scope":self.scene.scope(),"projectile":flight}),
+                            );
+                            json!({"type":"reply","request_id":request_id,"ok":true,
+                                "projectile_id":flight.id,"shell_id":shell_id})
+                        }
+                        Err(code) => error(request_id, code),
+                    }
+                }
+            }
             Command::TakeTank { .. } => {
                 if self.host_id != Some(id) {
                     error(request_id, "host_required")

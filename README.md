@@ -343,8 +343,25 @@ rotation, turret rotation, gun pitch and both mount contracts. Regenerate it
 with `python -B tools/audit_rust_shot_geometry.py
 server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 `cargo test --manifest-path server-rust/Cargo.toml --locked --test shot_geometry`.
-This is a geometry-to-flight boundary; native aim input, ammunition/reload,
-dispersion and fire admission remain separate work. Rust client firing stays locked.
+This is a geometry-to-flight boundary; native aiming is connected separately.
+Rust client firing stays locked until the complete firing path is integrated.
+
+`tank_round_admission_v1` now connects the room to server-owned physical-round
+ammunition, clip and reload state. `tank_gun` takes an explicit definition and
+matching module selection once per owner/generation; it cannot refill a live
+generation. `tank_fire` carries the selected shell index and a frozen `Launch`.
+The server admits the projectile before debiting a round, preserves debit/reload
+after terminal query failure, and replays an identical request's acknowledgement
+without creating another projectile. Snapshots include `gun_state`. The
+launch/flight/terminal records also retain the admitted shell and generation,
+so a later shell selection cannot rebind an in-flight round. The reload,
+intra-clip and shell-exhaustion transitions match the working Python `GunState`
+reference cases. Regenerate them with `python -B tools/audit_rust_gun_admission.py
+server-rust/tests/fixtures/gun-admission-reference.json`; run
+`cargo test --manifest-path server-rust/Cargo.toml --locked --test gun_admission`.
+This development contract requires explicit caller data; native descriptor/shell
+export, dispersion/range, burst trigger scheduling and native ammunition/reload/
+projectile presentation remain to be joined before enabling client firing.
 
 To export all supported maps and run the optional local resource audit:
 
@@ -1348,8 +1365,9 @@ the first native sample to Rust. The initial join omitted targeting startup;
 the user reported that aiming did not work. The corrected package reports a
 started native rotator and Rust receives changing nonzero angles, rather than
 only an initial zero pair. On 2026-12-29 the user confirmed that mouse aiming
-and sniper entry work with this correction. Ammunition, reload and fire
-admission remain to be connected.
+and sniper entry work with this correction. The server's physical-round
+admission is now implemented separately; native ammunition/reload and firing
+presentation remain to be connected.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
 protocol acknowledgement, and launches the visible starter with
@@ -1547,7 +1565,7 @@ cargo test --manifest-path server-rust/Cargo.toml --test contact_tangents_corpus
 cargo test --manifest-path server-rust/Cargo.toml --release --test contact_tangents_corpus -- --include-ignored
 ```
 
-Development newline-JSON commands are `hello`, `ping`, `set_team`, `raycast`,
+Development newline-JSON queries include `hello`, `ping`, `set_team`, `raycast`,
 `environment_query`, `launch_query` and `leave`. For example, connect over TCP to `127.0.0.1:28783`
 and send one JSON object per line:
 

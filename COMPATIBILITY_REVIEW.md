@@ -2506,6 +2506,24 @@ after launch and checks one terminal event at the frozen trajectory endpoint.
 These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
+The room now joins explicit `gun::Definition` data to `gun::State` physical-round
+admission under `tank_round_admission_v1`. Owner, generation and selected module
+identity are checked before one immutable setup; neither a second configuration
+nor a stale command can refill the gun. Initial empty/full-reload, intra-clip
+delay and next-shell-on-exhaustion behavior are ported from the working Python
+`GunState`. Reference durations are rounded to integer microseconds; synthetic
+bookkeeping captures are not native gun/resource measurements. A frozen launch
+must enter `Projectiles` before ammunition is debited. Invalid launch or capacity
+failure leaves state unchanged; a later terminal query failure keeps debit and
+reload. Flight snapshots and terminal records retain the admitted shell ID and
+generation independently of later shell selection. Real TCP tests prove duplicate
+acknowledgement replay without another
+launch/debit, foreign/stale rejection, shell identity publication and contained
+missing-terrain terminals. This does not connect the native trigger or UI, nor
+validate resource-derived ballistics, dispersion or range. Descriptor/shell
+export, native ammo/reload/projectile presentation and burst trigger scheduling
+remain separate integration work; the scoped Avatar fire gate remains installed.
+
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
 the original sketches, using #1513 arena-decoded team starts for orientation

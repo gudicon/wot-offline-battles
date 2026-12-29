@@ -265,6 +265,136 @@ fn native_gun_angle_stream_fences_owner_generation_and_reliable_retries() {
     );
 }
 
+#[test]
+fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
+    let server = Server::start_tank();
+    let (mut host, welcome) = Client::connect(&server, "Gunner");
+    let (mut guest, _) = Client::connect(&server, "Observer");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("tank_round_admission_v1"))
+    );
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
+        .as_u64()
+        .unwrap();
+    let definition = json!({"shell_ids":[101,102],"ammunition":[2,3],"selected":0,
+        "clip_size":3,"reload_us":50000,"clip_reload_us":500000});
+    let selection =
+        serde_json::from_slice::<Value>(include_bytes!("fixtures/controlled-ms1-profile.json"))
+            .unwrap()["selection"]
+            .clone();
+    let launch = json!({"position":[0.,10.,0.],"velocity":[0.,0.,100.],
+        "acceleration":[0.,-9.81,0.],"lifetime_us":1000});
+    let fire = |request_id, generation, selected, launch: Value| {
+        json!({
+        "type":"tank_fire","request_id":request_id,"generation":generation,
+        "selected":selected,"launch":launch})
+    };
+    host.send(fire(2, generation, 0, launch.clone()));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 2)["code"],
+        "gun_not_configured"
+    );
+    guest.send(
+        json!({"type":"tank_gun","request_id":1,"generation":generation,"selection":selection,"definition":definition}),
+    );
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 1)["code"],
+        "tank_not_owned"
+    );
+    let configure = json!({"type":"tank_gun","request_id":3,"generation":generation,"selection":selection,"definition":definition});
+    host.send(configure.clone());
+    let configured = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(configured["ok"], true);
+    host.send(configure);
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 3),
+        configured
+    );
+    host.send(
+        json!({"type":"tank_gun","request_id":4,"generation":generation,"selection":selection,"definition":definition}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 4)["code"],
+        "gun_already_configured"
+    );
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["remaining_us"] == 0);
+    let mut invalid = launch.clone();
+    invalid["velocity"] = json!([0., 0., 0.]);
+    host.send(fire(5, generation, 0, invalid));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 5)["ok"],
+        false
+    );
+    host.send(fire(6, generation, 1, launch.clone()));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 6)["code"],
+        "gun_shell_changed"
+    );
+    guest.send(fire(2, generation, 0, launch.clone()));
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 2)["code"],
+        "tank_not_owned"
+    );
+    host.send(fire(7, generation, 0, launch.clone()));
+    let admitted = host.until(|v| v["type"] == "reply" && v["request_id"] == 7);
+    assert_eq!(admitted["ok"], true);
+    host.send(fire(7, generation, 0, launch.clone()));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 7),
+        admitted
+    );
+    let event = guest.until(|v| v["type"] == "projectile_launch");
+    assert_eq!(event["shell_id"], 101);
+    assert_eq!(event["projectile"]["round"]["shell_id"], 101);
+    assert_eq!(event["projectile"]["round"]["generation"], generation);
+    assert_eq!(event["projectile"]["id"], admitted["projectile_id"]);
+    let terminal = guest.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(terminal["terminal"]["id"], admitted["projectile_id"]);
+    assert_eq!(terminal["terminal"]["outcome"], "expired");
+    let state = host.until(|v| {
+        v["type"] == "snapshot" && v["vehicle"]["gun_state"]["ammunition"] == json!([1, 3])
+    });
+    assert_eq!(state["vehicle"]["gun_state"]["clip"], 1);
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["remaining_us"] == 0);
+    let mut missing_terrain = launch.clone();
+    missing_terrain["position"] = json!([250., 10., 25.]);
+    host.send(fire(8, generation, 0, missing_terrain));
+    let failed_flight = host.until(|v| v["type"] == "reply" && v["request_id"] == 8);
+    assert_eq!(failed_flight["ok"], true);
+    let failure = guest.until(|v| v["type"] == "projectile_terminal");
+    assert_eq!(failure["terminal"]["id"], failed_flight["projectile_id"]);
+    assert_eq!(failure["terminal"]["outcome"], "query_failed");
+    assert_eq!(failure["terminal"]["round"]["shell_id"], 101);
+    assert_eq!(failure["terminal"]["round"]["generation"], generation);
+    let debited = host.until(|v| {
+        v["type"] == "snapshot" && v["vehicle"]["gun_state"]["ammunition"] == json!([0, 3])
+    });
+    assert_eq!(debited["vehicle"]["gun_state"]["selected"], 1);
+    host.send(json!({"type":"release_tank","request_id":9,"generation":generation}));
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 9);
+    host.send(json!({"type":"take_tank","request_id":10}));
+    let fresh =
+        host.until(|v| v["type"] == "tank_spawn" && v["vehicle"]["generation"] != generation);
+    assert!(fresh["vehicle"]["gun_state"].is_null());
+    host.send(fire(11, generation, 0, launch));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 11)["code"],
+        "stale_tank_generation"
+    );
+    host.send(
+        json!({"type":"tank_input","request_id":12,"generation":fresh["vehicle"]["generation"],
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 12)["ok"],
+        true
+    );
+}
+
 fn tagged_world() -> World {
     let mut bytes = b"WOTCOLL2".to_vec();
     bytes.extend_from_slice(&1u64.to_le_bytes());

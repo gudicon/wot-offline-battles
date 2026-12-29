@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 pub const MAX_ACTIVE_PROJECTILES: usize = 1024;
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Launch {
     pub position: Vec3,
@@ -57,6 +57,12 @@ impl Launch {
     }
 }
 
+#[derive(Clone, Copy, Debug, Serialize, PartialEq)]
+pub struct RoundIdentity {
+    pub generation: u64,
+    pub shell_id: u32,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Flight {
     pub id: u64,
@@ -67,6 +73,8 @@ pub struct Flight {
     pub acceleration: Vec3,
     pub age_us: u64,
     pub lifetime_us: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round: Option<RoundIdentity>,
     #[serde(skip)]
     origin: Vec3,
     #[serde(skip)]
@@ -83,6 +91,8 @@ pub struct Terminal {
     pub position: Vec3,
     pub hit: Option<CollisionHit>,
     pub failure: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round: Option<RoundIdentity>,
 }
 
 #[derive(Default)]
@@ -97,6 +107,29 @@ impl Projectiles {
         owner_id: u64,
         request_id: u64,
         launch: Launch,
+    ) -> Result<Flight, &'static str> {
+        self.launch_owned(owner_id, request_id, launch, None)
+    }
+
+    pub fn launch_round(
+        &mut self,
+        owner_id: u64,
+        request_id: u64,
+        launch: Launch,
+        round: RoundIdentity,
+    ) -> Result<Flight, &'static str> {
+        if round.generation == 0 || round.shell_id == 0 {
+            return Err("invalid_round_identity");
+        }
+        self.launch_owned(owner_id, request_id, launch, Some(round))
+    }
+
+    fn launch_owned(
+        &mut self,
+        owner_id: u64,
+        request_id: u64,
+        launch: Launch,
+        round: Option<RoundIdentity>,
     ) -> Result<Flight, &'static str> {
         launch.validate()?;
         if self.active.len() >= MAX_ACTIVE_PROJECTILES {
@@ -115,6 +148,7 @@ impl Projectiles {
             acceleration: launch.acceleration,
             age_us: 0,
             lifetime_us: launch.lifetime_us,
+            round,
             origin: launch.position,
             initial_velocity: launch.velocity,
         };
@@ -190,6 +224,7 @@ impl Projectiles {
                 position,
                 hit,
                 failure,
+                round: flight.round,
             });
             false
         });

@@ -244,15 +244,22 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. The next join is
-  admitted firing, not another Dynamics kernel. `shot_geometry`
+  client firing data/presentation, not another Dynamics kernel. `gun::{Definition,State}`
+  now owns explicit physical-round ammo/clip/reload admission. tank_gun configures
+  once per current selection/generation; tank_fire admits a frozen Launch before
+  debiting ammunition. Rejected launches/capacity do not debit; admitted terminal
+  failures keep the debit/reload. Reliable command retries do not launch twice.
+  The Python GunState corpus and real TCP tests cover these boundaries. This is
+  tank_round_admission_v1, not a complete native firing path: descriptor/shell
+  export, dispersion/range, burst trigger scheduling and native ammo/reload/
+  projectile effects still need integration. Keep AvatarFireLock until then.
+  `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime
   into the existing projectile owner. The 48-case corpus comes from that
   Python source with synthetic mounts, not a native capture. Shot pivot always
   uses turretPositions[0]; barrel-water endpoint uses the explicit active mount
-  and gun bbox maximum Z. Neither is a guessed muzzle node. Descriptor export,
-  fire/ammo/reload admission and client effects
-  remain to be connected. Keep firing locked until that complete path exists.
+  and gun bbox maximum Z. Neither is a guessed muzzle node.
   `tank::{Definition,Template,Session}` now loads an explicit
   controlled-development profile and owns one selected machine in protocol 6.
   `--tank-profile` enables `tank_control_v1`; `take_tank`, `tank_input` and

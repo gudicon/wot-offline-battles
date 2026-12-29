@@ -182,6 +182,7 @@ impl Template {
             applied_sequence: 0,
             aim_sequence: 0,
             gun_angles: None,
+            gun: None,
             time_us: 0,
             debt_us: 0,
             fault: None,
@@ -197,12 +198,64 @@ pub struct Session {
     applied_sequence: u64,
     aim_sequence: u64,
     gun_angles: Option<[f64; 2]>,
+    gun: Option<crate::gun::State>,
     time_us: u64,
     debt_us: u64,
     fault: Option<String>,
 }
 
 impl Session {
+    fn check_owner(&self, player: u64, generation: u64) -> Result<(), &'static str> {
+        if player != self.owner {
+            return Err("tank_not_owned");
+        }
+        if generation != self.generation {
+            return Err("stale_tank_generation");
+        }
+        if self.fault.is_some() {
+            return Err("tank_faulted");
+        }
+        Ok(())
+    }
+
+    pub fn configure_gun(
+        &mut self,
+        player: u64,
+        generation: u64,
+        selection: &Selection,
+        definition: &crate::gun::Definition,
+    ) -> Result<(), &'static str> {
+        self.check_owner(player, generation)?;
+        if selection != &self.template.selection {
+            return Err("gun_selection_mismatch");
+        }
+        if self.gun.is_some() {
+            return Err("gun_already_configured");
+        }
+        self.gun = Some(definition.build()?);
+        Ok(())
+    }
+
+    pub fn fire(
+        &mut self,
+        player: u64,
+        generation: u64,
+        request_id: u64,
+        selected: usize,
+        launch: crate::projectile::Launch,
+        projectiles: &mut crate::projectile::Projectiles,
+    ) -> Result<(crate::projectile::Flight, u32), &'static str> {
+        self.check_owner(player, generation)?;
+        self.gun.as_mut().ok_or("gun_not_configured")?.fire(
+            projectiles,
+            player,
+            generation,
+            request_id,
+            selected,
+            launch,
+        )
+    }
+
     /// Trusted LAN input from the exact client's speed/limit-owned rotator.
     /// This records measured relative angles, not an independently simulated
     /// gun or admission of a fire intent.
@@ -271,6 +324,9 @@ impl Session {
         if self.fault.is_some() {
             return None;
         }
+        if let Some(gun) = &mut self.gun {
+            gun.advance(elapsed_us);
+        }
         self.debt_us = self.debt_us.saturating_add(elapsed_us);
         for _ in 0..self.template.max_steps_per_tick {
             if self.debt_us < self.template.step_us {
@@ -313,6 +369,7 @@ impl Session {
             "physics_time_us":self.time_us,"pending_time_us":self.debt_us,
             "input_sequence":self.applied_sequence,"engine_enabled":machine.dynamics.drive.motor.motor.enabled,
             "aim_sequence":self.aim_sequence,"gun_angles":self.gun_angles,
+            "gun_state":self.gun,
             "center":body.frame.center,"basis":body.frame.basis,
             "presentation_basis":presentation_body.frame.basis,
             "model_origin_from_core":self.template.model_origin_from_core,

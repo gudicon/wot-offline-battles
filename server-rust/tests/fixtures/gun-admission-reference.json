@@ -1,0 +1,785 @@
+{
+  "source": "existing Python GunState; synthetic bookkeeping inputs",
+  "cases": [
+    {
+      "definition": {
+        "shell_ids": [
+          101,
+          102
+        ],
+        "ammunition": [
+          2,
+          3
+        ],
+        "selected": 0,
+        "clip_size": 1,
+        "reload_us": 1917546,
+        "clip_reload_us": 500000
+      },
+      "trace": [
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 250000,
+          "fired": null,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1667546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1750000,
+          "fired": null,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        }
+      ]
+    },
+    {
+      "definition": {
+        "shell_ids": [
+          101,
+          102
+        ],
+        "ammunition": [
+          2,
+          3
+        ],
+        "selected": 0,
+        "clip_size": 3,
+        "reload_us": 1917546,
+        "clip_reload_us": 500000
+      },
+      "trace": [
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 250000,
+          "fired": null,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 0,
+          "remaining_us": 1667546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1750000,
+          "fired": null,
+          "ammunition": [
+            2,
+            3
+          ],
+          "selected": 0,
+          "clip": 2,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            1,
+            3
+          ],
+          "selected": 0,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            3
+          ],
+          "selected": 1,
+          "clip": 3,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 2,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 2,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 2,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            2
+          ],
+          "selected": 1,
+          "clip": 2,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 500000
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            1
+          ],
+          "selected": 1,
+          "clip": 1,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": true,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1917546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 1417546
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "fire",
+          "elapsed_us": 0,
+          "fired": false,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        },
+        {
+          "kind": "tick",
+          "elapsed_us": 1500000,
+          "fired": null,
+          "ammunition": [
+            0,
+            0
+          ],
+          "selected": 1,
+          "clip": 0,
+          "remaining_us": 0
+        }
+      ]
+    }
+  ]
+}

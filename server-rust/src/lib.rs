@@ -13,6 +13,7 @@ pub mod drive_frame;
 pub mod engine_settings;
 pub mod environment;
 pub mod geometry;
+pub mod gun;
 pub mod helper_rows;
 pub mod hull_aiming;
 pub mod hydro_resistance;
