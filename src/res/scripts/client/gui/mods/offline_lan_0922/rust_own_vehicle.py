@@ -10,7 +10,7 @@ import math
 import struct
 
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, BindingPresentation, CameraAttachment, integer_types, _vector)
+    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, integer_types, _vector)
 
 
 def _native_vector(values):
@@ -55,6 +55,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.autorotation_setting = autorotation_setting
         self.bridge = self.session = self.spawn_snapshot = None
         self.matrix = self.entity = self.claim = self.input = None
+        self.fire_lock = None
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -152,6 +153,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.matrix = self.math.Matrix()
         self._write_pose(snapshot)
         self.input = AvatarInput(self.avatar, self.session)
+        self.fire_lock = AvatarFireLock(self.avatar)
         actor = copy.deepcopy(self.spawn_snapshot)
         actor['position'], actor['rotation'] = self.pose(snapshot)
         try:
@@ -289,12 +291,30 @@ class OwnVehiclePresentation(BindingPresentation):
             speed, turn, self.math.Vector3(velocity), self.math.Vector3(acceleration))
 
     def _configure_gun_access(self):
-        changed = not self.avatar.isGunLocked
-        self.avatar.isGunLocked = True
         locked = not self.live
+        changed = bool(self.avatar.isGunLocked) != locked
+        self.avatar.isGunLocked = locked
         if changed or self._rotation_locked != locked:
             self.avatar.gunRotator.lock(locked)
             self._rotation_locked = locked
+
+    def _publish_targeting(self):
+        """Start the stock rotator through Avatar's reviewed cell boundary.
+
+        This development selection contains bare modules, without a projected
+        crew/equipment loadout. Reuse the working adapter's descriptor fields
+        with an explicit identity dispersion multiplier, not fitted speeds.
+        """
+        descriptor = self.entity.typeDescriptor
+        gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
+        factors = chassis.shotDispersionFactors
+        values = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch,
+                  turret.rotationSpeed, gun.rotationSpeed, 1.0,
+                  gun.shotDispersionFactors['turretRotation'],
+                  factors[0], factors[1], gun.aimingTime)
+        if not _vector(values, 9) or any(values[i] < 0. for i in (2, 3, 5, 6, 7)) or values[8] <= 0.:
+            raise ValueError('invalid selected bare-module targeting parameters')
+        self.avatar.updateTargetingInfo(*values)
 
     def _bind_model(self):
         model = self.entity.model
@@ -352,6 +372,8 @@ class OwnVehiclePresentation(BindingPresentation):
         self._configure_gun_access()
         self._control_mode = mode
         self._model_dirty = False
+        if self.live:
+            self._publish_targeting()
 
     def poll(self, now):
         if not self.active:
@@ -412,6 +434,10 @@ class OwnVehiclePresentation(BindingPresentation):
         self._configure_gun_access()
         try:
             self.binding.arena_period('battle', 0.)
+            self._publish_targeting()
+            self._configure_gun_access()
+            print('[Offline Rust] native targeting initialized: started=%s' %
+                  getattr(self.avatar.gunRotator, '_VehicleGunRotator__isStarted', None))
         except Exception:
             self.session.close()
             raise
@@ -436,6 +462,9 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.fire_lock is not None:
+            self.fire_lock.close()
+            self.fire_lock = None
         self.compatibility.clear_target_focus()
         if self._model_event is not None and self._model_callback is not None:
             self._model_event -= self._model_callback
@@ -476,6 +505,9 @@ class OwnVehiclePresentation(BindingPresentation):
             self.input.close()
             self.input = None
         self.entity_id = self.entity = self.claim = None
+        if self.fire_lock is not None:
+            self.fire_lock.close()
+            self.fire_lock = None
         self.matrix = self.native_matrix = self.native_stabilised = None
         self._model_callback = self._model_event = self._camera_attachment = self.camera = None
         self._appearance = None

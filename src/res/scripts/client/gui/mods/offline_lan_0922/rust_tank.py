@@ -244,6 +244,35 @@ class AvatarInput(object):
             self.avatar_type.moveVehicle = self.original
 
 
+class AvatarFireLock(object):
+    """Block only this Avatar's shoot entry before native timers/effects.
+
+    isGunLocked is also a stock aiming/control-mode lock, so it cannot serve
+    as a fire-only gate while Rust firing is not implemented.
+    """
+    def __init__(self, avatar):
+        self.avatar_type = type(avatar)
+        self.original = self.avatar_type.shoot
+        original = self.original
+        gate = self
+
+        def shoot(instance, isRepeat=False):
+            if instance is avatar and not gate.closed:
+                return False
+            return original(instance, isRepeat)
+
+        self.wrapper = shoot
+        self.closed = False
+        self.avatar_type.shoot = shoot
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        if self.avatar_type.__dict__.get('shoot') is self.wrapper:
+            self.avatar_type.shoot = self.original
+
+
 class BindingPresentation(object):
     """Use the existing authoritative remote-vehicle presentation boundary.
 

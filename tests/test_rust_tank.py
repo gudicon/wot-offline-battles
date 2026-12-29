@@ -64,6 +64,36 @@ class Presentation:
 
 
 class TankTests(unittest.TestCase):
+    def test_fire_only_gate_preserves_other_avatars_and_later_wrappers(self):
+        calls = []
+
+        class Avatar:
+            def shoot(self, isRepeat=False):
+                calls.append((self, isRepeat))
+                return True
+
+        avatar, other = Avatar(), Avatar()
+        original = Avatar.shoot
+        gate = tank.AvatarFireLock(avatar)
+        self.assertFalse(avatar.shoot(isRepeat=True))
+        self.assertEqual(calls, [])
+        self.assertTrue(other.shoot())
+        wrapped = Avatar.shoot
+
+        def later(instance, isRepeat=False):
+            return wrapped(instance, isRepeat)
+
+        Avatar.shoot = later
+        gate.close()
+        gate.close()
+        self.assertIs(Avatar.shoot, later)
+        self.assertTrue(avatar.shoot(True))
+        self.assertEqual(calls, [(other, False), (avatar, True)])
+        Avatar.shoot = original
+        second = tank.AvatarFireLock(avatar)
+        second.close()
+        self.assertIs(Avatar.shoot, original)
+
     def setUp(self):
         self.connection = Connection()
         self.presentation = Presentation()

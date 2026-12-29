@@ -16,6 +16,25 @@ from audit_lobby_consumers import _instructions
 ORDERED_USES = (
     (
         'scripts/client/VehicleGunRotator.pyc',
+        'VehicleGunRotator.start',
+        ('_VehicleGunRotator__isStarted', '_VehicleGunRotator__maxTurretRotationSpeed',
+         'isOnArena', 'callback'),
+        'native rotator refuses startup before targeting speeds and arena entry exist',
+    ),
+    (
+        'scripts/client/Avatar.pyc',
+        'PlayerAvatar.updateTargetingInfo',
+        ('_PlayerAvatar__aimingInfo', 'gunRotator', 'update'),
+        'targeting publication initializes aiming metadata before the rotator update',
+    ),
+    (
+        'scripts/client/VehicleGunRotator.pyc',
+        'VehicleGunRotator.update',
+        ('_VehicleGunRotator__maxTurretRotationSpeed', '_VehicleGunRotator__maxGunRotationSpeed', 'start'),
+        'targeting update supplies rotation speeds then retries guarded startup',
+    ),
+    (
+        'scripts/client/VehicleGunRotator.pyc',
         'VehicleGunRotator.__rotate',
         ('_VehicleGunRotator__isLocked', '_VehicleGunRotator__getTurretYawLimits',
          'getShotAngles', 'getNextTurretYaw', 'getNextGunPitch'),
@@ -610,6 +629,12 @@ ORDERED_USES = (
 
 
 REQUIRED_USES = (
+    (
+        'scripts/client/AvatarInputHandler/control_modes.pyc',
+        'ArcadeControlMode.__activateAlternateMode',
+        ('isGunLocked', 'isVehicleBarrelUnderWater'),
+        'the broad Avatar gun lock also gates sniper entry and cannot be a fire-only lock',
+    ),
     (
         'scripts/client/gui/prb_control/dispatcher.pyc',
         '_PrbControlLoader.onAccountShowGUI',

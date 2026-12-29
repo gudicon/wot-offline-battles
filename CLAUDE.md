@@ -231,10 +231,17 @@ temporary output and diff it before replacing tracked catalogs.
   the exact client's VehicleGunRotator owns limits/speed/matrices, its existing
   packed-angle echo remains local, and tank_aim_v1 records measured angles in
   Rust with an independent owner/generation/sequence fence. Own snapshots must
-  not replay stale angles into that local rotator. Keep Avatar.isGunLocked true
-  while unlocking only rotator rotation after PERIOD readiness. A Windows trial
-  reached native controls and Rust received aim_sequence=1 with gun_angles
-  [0, 0]; smooth visible mouse aiming is not yet confirmed. The next join is
+  not replay stale angles into that local rotator. The user reported that the
+  initial aiming join did not work. It omitted Avatar.updateTargetingInfo, so
+  native start silently returned with no rotation speed. Publish the selected
+  bare-module targeting fields after PERIOD, and on model/control rebind.
+  The original bytecode reproduces that guard. Do not use isGunLocked as a
+  fire-only gate: it also prevents sniper entry. AvatarFireLock now intercepts
+  only this Avatar's shoot before native timers/effects; normal aiming stays
+  unlocked, and teardown restores only its own hook. The corrected Windows
+  package reports native rotator started=True; Rust observed aim_sequence=45
+  with nonzero yaw/pitch. Smooth visual aiming still needs confirmation; zero
+  angle transport alone is not proof that a native rotator runs. The next join is
   admitted firing, not another Dynamics kernel. `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime

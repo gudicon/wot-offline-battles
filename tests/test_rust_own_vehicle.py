@@ -34,15 +34,35 @@ class Event:
             handler()
 
 
+class Rotator:
+    """Match #1513 start's missing-targeting and arena guards."""
+    def __init__(self, avatar, log):
+        self.avatar, self.log = avatar, log
+        self.turretYaw = self.gunPitch = 0.
+        self.max_turret = self.max_gun = None
+        self.started = False
+
+    def lock(self, flag):
+        self.log.append(('gun_lock', flag))
+
+    def reset(self):
+        self.log.append(('gun_reset',))
+
+    def start(self):
+        if self.max_turret is None or not self.avatar._PlayerAvatar__isOnArena:
+            return
+        self.started = True
+
+
 class Avatar:
     def __init__(self, log):
         self.spaceID, self.playerVehicleID = 7, 0
         self._PlayerAvatar__isOnArena = False
         self.isGunLocked = False
         self.native_moves = []
-        self.gunRotator = Object(lock=lambda flag: log.append(('gun_lock', flag)),
-                                 turretYaw=0., gunPitch=0.,
-                                 reset=lambda: log.append(('gun_reset',)))
+        self.native_shots = []
+        self.gunRotator = Rotator(self, log)
+        self.log = log
         camera = Object(vehicleMProv=object(),
                         setToVehicleDirection=lambda: log.append(('camera_align',)))
         self.inputHandler = Object(
@@ -52,8 +72,17 @@ class Avatar:
     def moveVehicle(self, flags, down):
         self.native_moves.append((flags, down))
 
+    def shoot(self, isRepeat=False):
+        self.native_shots.append(isRepeat)
+        return True
+
     def updateVehicleSetting(self, vehicle_id, code, value):
         self.last_setting = (vehicle_id, code, value)
+
+    def updateTargetingInfo(self, *values):
+        self.log.append(('targeting', values))
+        self.gunRotator.max_turret, self.gunRotator.max_gun = values[2:4]
+        self.gunRotator.start()
 
 
 class World:
@@ -154,7 +183,11 @@ class Binding:
 
     def create_vehicle(self, properties, position, rotation):
         entity = Object(id=91, spaceID=7, isStarted=False, inWorld=False,
-                        typeDescriptor=Object(makeCompactDescr=lambda: b'complete-mounted-ms1'),
+                        typeDescriptor=Object(makeCompactDescr=lambda: b'complete-mounted-ms1',
+                            turret=Object(rotationSpeed=0.7),
+                            gun=Object(rotationSpeed=0.6, aimingTime=2.3,
+                                shotDispersionFactors={'turretRotation': 0.11}),
+                            chassis=Object(shotDispersionFactors=(0.12, 0.13))),
                         matrix=Matrix(), filter=Object(stabilisedMatrix=object()),
                         model=None, appearance=Object(
                             onModelChanged=Event(),
@@ -194,8 +227,8 @@ class Binding:
         self.log.append(('avatar_ready',))
 
     def arena_period(self, period, duration):
-        if not self.avatar.isGunLocked:
-            raise AssertionError('PERIOD before unsupported shooting locked')
+        if self.avatar.shoot() is not False or self.avatar.native_shots:
+            raise AssertionError('PERIOD before scoped shooting gate')
         self.log.append(('period', period))
         self.avatar._PlayerAvatar__isOnArena = True
         self.avatar.moveVehicle(5, False)
@@ -523,7 +556,8 @@ class OwnVehicleTests(unittest.TestCase):
     def test_native_aim_remains_unlocked_but_firing_locked_and_old_snapshots_do_not_rewind(self):
         self.ready()
         self.presenter.start_controls(True)
-        self.assertTrue(self.avatar.isGunLocked)
+        self.assertFalse(self.avatar.isGunLocked)
+        self.assertTrue(self.avatar.gunRotator.started)
         self.assertIn(('gun_lock', False), self.log)
         self.avatar.gunRotator.turretYaw = 0.4
         self.avatar.gunRotator.gunPitch = -0.2
@@ -546,6 +580,24 @@ class OwnVehicleTests(unittest.TestCase):
         self.session.close()
         self.assertLess(self.log.index(('gun_lock', True), self.log.index(('gun_lock', False))),
                         self.log.index(('destroy', 91)))
+
+    def test_rotator_requires_targeting_parameters_after_arena_entry(self):
+        self.ready()
+        self.avatar.gunRotator.lock(False)
+        self.avatar.gunRotator.start()
+        self.assertFalse(self.avatar.gunRotator.started)
+        self.presenter.start_controls(True)
+        self.assertTrue(self.avatar.gunRotator.started)
+        expected = (0., 0., 0.7, 0.6, 1., 0.11, 0.12, 0.13, 2.3)
+        self.assertEqual(self.log[-1], ('targeting', expected))
+        self.assertLess(self.log.index(('period', 'battle')), self.log.index(('targeting', expected)))
+
+    def test_missing_targeting_data_does_not_invent_rotation_speeds(self):
+        entity = self.ready()
+        entity.typeDescriptor.gun.rotationSpeed = float('nan')
+        with self.assertRaisesRegex(ValueError, 'targeting parameters'):
+            self.presenter.start_controls(True)
+        self.assertFalse(self.avatar.gunRotator.started)
 
     def test_native_autorotation_preference_echoes_without_changing_rust_resources(self):
         self.ready()

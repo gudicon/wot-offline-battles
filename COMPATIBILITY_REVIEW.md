@@ -984,8 +984,11 @@ new own-Vehicle/Rust provider combination, still require Windows acceptance.
 The Rust aiming join now distinguishes the two #1513 locks: `Avatar.shoot`
 checks `isGunLocked` before the fire mailbox, whereas `VehicleGunRotator.__rotate`
 uses its separate lock before applying the descriptor's yaw/pitch limits and
-rotation speeds. The presenter keeps the former true and unlocks only the latter
-once controls are live. It retains the working adapter's current packed-angle
+rotation speeds. The initial presenter kept the former true, which also
+prevented stock sniper entry; the user reported that aiming did not work.
+The corrected presenter uses a scoped `AvatarFireLock` at this Avatar's shoot
+entry, before waiting timers/effects, while leaving both aiming locks open once
+controls are live. It retains the working adapter's current packed-angle
 echo and samples the native rotator on the main thread; own network snapshots
 never overwrite that local angular owner. `tank_aim_v1` carries measured relative
 angles through an independent monotonic sequence, with owner/generation checks,
@@ -995,7 +998,18 @@ independence from movement. The installed package
 `development-rust-native-aim-327608ba-r2` reached native controls on
 `38_mannerheim_line`; an independent TCP observer saw `aim_sequence=1`,
 `gun_angles=[0,0]`, `status=active`. This proves initial native-to-Rust delivery;
-smooth visible mouse aiming is not yet confirmed, and no shot is admitted.
+smooth visible mouse aiming was not established by that zero sample.
+The missing initialization was reproduced with original #1513 bytecode:
+`VehicleGunRotator.start` returns when its maximum turret speed is None, even
+if its lock is open. The corrected path publishes selected descriptor speeds,
+dispersion factors and aiming time through `Avatar.updateTargetingInfo` after
+PERIOD and on model/control rebind. The development scenario is explicitly bare
+modules, using an identity dispersion multiplier; no crew/equipment effects or
+rotation coefficients are invented. The package
+`development-rust-targeting-f7ec4a5b-r2` reports `started=True` and a TCP observer
+received `aim_sequence=45` with yaw `0.002371425274759531` and pitch
+`-0.10464728623628616`. This proves native startup and changing-angle delivery;
+smooth visual mouse aiming is still awaiting confirmation, and no shot is admitted.
 Teardown relocks native rotation after identity checks and before model/pose
 destruction; mode/model rebinding reapplies the current rotation access state.
 

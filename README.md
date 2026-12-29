@@ -1333,15 +1333,21 @@ are accepted user playtest evidence; complete gameplay and retail handling
 parity remain outside this confirmation, with `gameplay_ready: false`.
 
 Native aiming now keeps #1513's own `VehicleGunRotator` in charge of angular
-limits, speed and gun matrices. After native readiness the presenter unlocks
-rotation while retaining `Avatar.isGunLocked` for unsupported shooting. Its
+limits, speed and gun matrices. After PERIOD, the presenter publishes the
+selected bare-module targeting fields through `Avatar.updateTargetingInfo`,
+which supplies speeds and starts the native rotator. A scoped `AvatarFireLock`
+blocks only this Avatar's shoot entry before native timers/effects, leaving
+aiming and sniper entry unlocked. Its
 current-angle echo uses the existing packed Vehicle property, and measured
 relative yaw/pitch are coalesced into `tank_aim` under `tank_aim_v1`. Rust checks
 owner, generation and an aim sequence independent of movement, then publishes
 `gun_angles` and `aim_sequence` in snapshots. The initial angles remain absent
 until a real sample arrives; delayed own snapshots never rewind the local
 rotator. A launcher-installed Windows trial reached live controls and delivered
-the first native sample to Rust. Smooth visible mouse aiming is still awaiting
+the first native sample to Rust. The initial join omitted targeting startup;
+the user reported that aiming did not work. The corrected package reports a
+started native rotator and Rust receives changing nonzero angles, rather than
+only an initial zero pair. Smooth visible mouse aiming is still awaiting
 confirmation; ammunition, reload and fire admission remain to be connected.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
