@@ -1283,8 +1283,8 @@ inferred from a bounding box or terrain fit.
 The explicit `rust_development` process mode now connects native map/Avatar
 startup, bootstrap and the own-Vehicle adapter. The normal launcher still selects
 the existing player/worker path. A matching development package has now been
-installed through the launcher for Windows startup trials; native rendering
-acceptance remains outstanding.
+installed through the launcher for Windows trials. User playtesting confirms
+working Rust MS-1 track animation and stable turning after the suspension fix.
 The normal battle GUI needs a native own Vehicle. `rust_own_vehicle.OwnVehiclePresentation`
 now joins `AvatarServerBridge` creation/readiness to the compatibility pose overlay
 and external-motion claim. It installs scoped Rust input before creation, claims
@@ -1296,8 +1296,8 @@ destruction and retains failed cleanup ownership for retry; partial native entry
 requires complete map retirement. Avatar bridge startup rollback also retains
 unfinished arena/entity/selection cleanup. These are fake-engine lifecycle tests;
 `RustViewer` now owns the separate native map startup and main-thread frame loop.
-The installed launcher does not select this path, and native rendering remains
-unproved.
+The installed launcher does not select this path. The user-confirmed Windows
+checks cover track animation and the reported turning/roll fix.
 
 The development entry requires a matching package installed through the launcher,
 an explicit selected-tank profile and the matching exported collision/environment
@@ -1314,7 +1314,10 @@ The first Windows trial exposed stock input startup's autorotation preference.
 The presenter now validates and acknowledges that UI setting without changing
 the selected physical resources. A subsequent bounded trial reached native own
 Vehicle readiness and active engine-enabled Rust snapshots without a tank fault.
-Rendered vehicle/camera behavior and driving have not been visually verified.
+On 2026-12-29 the user reaffirmed that the tracks work and the tank is stable,
+noting that this had already been reported the previous day. These two checks
+are accepted user playtest evidence; complete gameplay and retail handling
+parity remain outside this confirmation, with `gameplay_ready: false`.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
 protocol acknowledgement, and launches the visible starter with

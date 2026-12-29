@@ -167,7 +167,10 @@ both pivots and both diagonals for ten seconds each on a horizontal heightfield.
 The updated resource-backed profile passes too, with maximum core roll about
 3.3 degrees. The optional explicit-profile test still requires
 `WOT_0922_TANK_PROFILE`. No new fitted coefficients or changes to the approved
-ground model were needed. Exact-client driving feel remains unverified.
+ground model were needed. On 2026-12-29 the user reaffirmed the previous day's
+Windows playtest result: the Rust MS-1 tracks work and the tank is stable.
+This accepts the reported track-animation and turning/roll fixes, without
+claiming complete retail handling parity or gameplay readiness.
 
 Selected motor composition now lives in `selected_drive::State`: input
 publication and the `0xf85975..0xf85981` turning timer precede parent helper
@@ -882,8 +885,9 @@ engine, idle for two zero belt speeds and running for physical wheel motion;
 its second mode word is zero. This is not a retail RPM/sound producer. Loading
 retains the latest pair and model refresh reapplies it. No unattached native
 filter motion method is called. Fake-engine tests cover this ordering, loading,
-opposite belt motion with a stationary hull, refresh and shutdown state; actual
-Windows track animation remains an acceptance boundary.
+opposite belt motion with a stationary hull, refresh and shutdown state.
+Windows track animation is also confirmed by the user's playtest, reaffirmed
+on 2026-12-29 as already reported the previous day.
 
 Normal battle startup remains a distinct join. Exact lifecycle tracing shows
 `configure_battle` selects stock Avatar input/GUI, whereas the map viewer uses
@@ -2486,7 +2490,9 @@ callback safely sees the drained registry. A Windows startup reproduced this
 ordering failure; lifecycle audits and a live-movie regression cover the fix.
 A launcher-installed development package then reached native own-Vehicle
 controls on `38_mannerheim_line` without the browser exception. This confirms
-startup recovery, not rendered track animation or native driving acceptance.
+startup recovery. Track animation and the reported turning/roll fix have
+separate user-confirmed Windows playtest evidence, reaffirmed on 2026-12-29;
+they are no longer pending checks.
 
 The x64 Windows server artifact is a PyInstaller deployment of the same Python
 3 service. Its launcher fixes `0.0.0.0:28782`, `server_random` and 30 players;

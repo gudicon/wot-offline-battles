@@ -336,8 +336,14 @@ temporary output and diff it before replacing tracked catalogs.
   degrees). The checked-in handling test is now enabled in ordinary CI; an
   explicit-profile variant still requires WOT_0922_TANK_PROFILE. This ports
   parameter derivation, not the whole Python force/contact integrator or retail
-  suspension parity. Native driving acceptance remains pending; keep
-  gameplay_ready false.
+  suspension parity. The user confirmed on 2026-12-29 that the Rust MS-1
+  tracks work and the tank is stable, and explicitly stated that this had
+  already been reported the previous day. Record this as exact-client user
+  playtest evidence for track animation and the reported turning/roll fix;
+  do not ask to repeat these checks or describe them as pending. Earlier
+  unproved-rendering/driving statements above describe historical milestones,
+  not the current status of these two fixes. Complete gameplay/retail parity
+  remains outside that confirmation; keep gameplay_ready false.
 
   A later Windows continuation reproduced a browser teardown race during Rust
   Avatar promotion: BrowserController still held a WebBrowser whose LobbyEntry
