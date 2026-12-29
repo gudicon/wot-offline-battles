@@ -198,6 +198,73 @@ fn tank_inputs_drive_rust_snapshots_and_fence_owner_generation_and_retries() {
     );
 }
 
+#[test]
+fn native_gun_angle_stream_fences_owner_generation_and_reliable_retries() {
+    let server = Server::start_tank();
+    let (mut host, welcome) = Client::connect(&server, "Gunner");
+    let (mut guest, _) = Client::connect(&server, "Spectator");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("tank_aim_v1"))
+    );
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
+        .as_u64()
+        .unwrap();
+    let aim = |request_id, generation, sequence, gun_angles: [f64; 2]| {
+        json!({
+        "type":"tank_aim","request_id":request_id,"generation":generation,
+        "sequence":sequence,"gun_angles":gun_angles})
+    };
+    guest.send(aim(1, generation, 1, [0.2, -0.1]));
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 1)["code"],
+        "tank_not_owned"
+    );
+    host.send(aim(2, generation, 1, [0.2, -0.1]));
+    let ack = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(ack["ok"], true);
+    host.send(aim(2, generation, 1, [0.2, -0.1]));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 2),
+        ack
+    );
+    let accepted = guest.until(|v| v["type"] == "snapshot" && v["vehicle"]["aim_sequence"] == 1);
+    assert_eq!(accepted["vehicle"]["gun_angles"], json!([0.2, -0.1]));
+    host.send(aim(3, generation, 1, [0.9, 0.9]));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 3)["code"],
+        "stale_tank_aim"
+    );
+    host.send(aim(4, generation + 1, 2, [0., 0.]));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 4)["code"],
+        "stale_tank_generation"
+    );
+    host.send(aim(5, generation, 2, [-0.4, 0.3]));
+    let next = guest.until(|v| v["type"] == "snapshot" && v["vehicle"]["aim_sequence"] == 2);
+    assert_eq!(next["vehicle"]["gun_angles"], json!([-0.4, 0.3]));
+    host.send(
+        json!({"type":"tank_input","request_id":6,"generation":generation,
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    let moving = host.until(|v| v["type"] == "snapshot" && v["vehicle"]["input_sequence"] == 1);
+    assert_eq!(moving["vehicle"]["aim_sequence"], 2);
+    host.send(json!({"type":"release_tank","request_id":7,"generation":generation}));
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 7);
+    host.send(json!({"type":"take_tank","request_id":8}));
+    let fresh =
+        host.until(|v| v["type"] == "tank_spawn" && v["vehicle"]["generation"] != generation);
+    assert!(fresh["vehicle"]["gun_angles"].is_null());
+    host.send(aim(9, generation, 3, [0., 0.]));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 9)["code"],
+        "stale_tank_generation"
+    );
+}
+
 fn tagged_world() -> World {
     let mut bytes = b"WOTCOLL2".to_vec();
     bytes.extend_from_slice(&1u64.to_le_bytes());

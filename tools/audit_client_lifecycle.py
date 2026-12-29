@@ -15,6 +15,13 @@ from audit_lobby_consumers import _instructions
 
 ORDERED_USES = (
     (
+        'scripts/client/VehicleGunRotator.pyc',
+        'VehicleGunRotator.__rotate',
+        ('_VehicleGunRotator__isLocked', '_VehicleGunRotator__getTurretYawLimits',
+         'getShotAngles', 'getNextTurretYaw', 'getNextGunPitch'),
+        'native aiming owns rotation limits and speed independently of Avatar fire lock',
+    ),
+    (
         'scripts/client/gui/game_control/BrowserController.pyc',
         'BrowserController.onAvatarBecomePlayer',
         ('_BrowserController__stop',),
@@ -245,7 +252,7 @@ ORDERED_USES = (
     (
         'scripts/client/Avatar.pyc',
         'PlayerAvatar.shoot',
-        ('base', 'vehicle_shoot', '_PlayerAvatar__startWaitingForShot'),
+        ('isGunLocked', 'base', 'vehicle_shoot', '_PlayerAvatar__startWaitingForShot'),
         'shoot mailbox starts the native acknowledgement wait synchronously',
     ),
     (

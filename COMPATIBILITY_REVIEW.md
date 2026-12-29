@@ -981,6 +981,24 @@ consumer checks an absent body before spring updates. These are Python/static
 contracts. A native appearance/filter without an attached physics body, and the
 new own-Vehicle/Rust provider combination, still require Windows acceptance.
 
+The Rust aiming join now distinguishes the two #1513 locks: `Avatar.shoot`
+checks `isGunLocked` before the fire mailbox, whereas `VehicleGunRotator.__rotate`
+uses its separate lock before applying the descriptor's yaw/pitch limits and
+rotation speeds. The presenter keeps the former true and unlocks only the latter
+once controls are live. It retains the working adapter's current packed-angle
+echo and samples the native rotator on the main thread; own network snapshots
+never overwrite that local angular owner. `tank_aim_v1` carries measured relative
+angles through an independent monotonic sequence, with owner/generation checks,
+atomic rejection and reliable request-ID retries. New generations start with no
+sample. TCP tests cover publication, spectator rejection, stale commands and
+independence from movement. The installed package
+`development-rust-native-aim-327608ba-r2` reached native controls on
+`38_mannerheim_line`; an independent TCP observer saw `aim_sequence=1`,
+`gun_angles=[0,0]`, `status=active`. This proves initial native-to-Rust delivery;
+smooth visible mouse aiming is not yet confirmed, and no shot is admitted.
+Teardown relocks native rotation after identity checks and before model/pose
+destruction; mode/model rebinding reapplies the current rotation access state.
+
 Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
 creation/runtime setting. `roller_friction` now derives it each primary substep
 before initial tangent bounds and callback registration. `f83830` sums active

@@ -10,7 +10,7 @@ import math
 import struct
 
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, BindingPresentation, CameraAttachment, integer_types)
+    AvatarInput, BindingPresentation, CameraAttachment, integer_types, _vector)
 
 
 def _native_vector(values):
@@ -60,6 +60,8 @@ class OwnVehiclePresentation(BindingPresentation):
         self._model_event = self._model_callback = None
         self._appearance = None
         self._engine_mode = None
+        self._aim_echo = None
+        self._rotation_locked = None
         self._snapshot = self._token = self._deadline = None
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
@@ -86,9 +88,42 @@ class OwnVehiclePresentation(BindingPresentation):
         self.compatibility.attach_avatar_server(self.avatar, bridge)
 
     def send_avatar_input(self, vehicle_id, kind, payload):
-        # WASD must bypass this legacy mailbox via AvatarInput. Shooting,
-        # cruise, gun tracking and other commands have no Rust v1 contract.
+        if kind in ('track_world', 'track_relative', 'stop_tracking'):
+            self._check_entity()
+            if vehicle_id != self.entity_id or not self.active:
+                raise RuntimeError('Rust gun input owner changed')
+            if kind == 'stop_tracking':
+                angles = (payload.get('turret_yaw'), payload.get('gun_pitch'))
+                if not _vector(angles, 2):
+                    raise ValueError('invalid native stop-tracking angles')
+            else:
+                try:
+                    point = tuple(payload.get('point'))
+                except TypeError:
+                    raise ValueError('invalid native tracking point')
+                if not _vector(point):
+                    raise ValueError('invalid native tracking point')
+                angles = None
+            if self.live:
+                self._sample_aim(angles)
+            return True
+        # WASD bypasses this mailbox. Fire admission and cruise are separate.
         raise RuntimeError('unsupported native command in Rust movement slice: %s' % kind)
+
+    def _sample_aim(self, angles=None):
+        if angles is None:
+            angles = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch)
+        if not _vector(angles, 2):
+            raise ValueError('invalid native gun angles')
+        if angles != self._aim_echo:
+            # Reuse the working adapter's current-angle echo. The own stock
+            # rotator retains speed/limit/matrix ownership; delayed network
+            # snapshots never replay older angles into this local rotator.
+            hull_yaw = self._current_pose[1][2]
+            self.binding.update_vehicle_aim(self.entity_id, hull_yaw,
+                                           hull_yaw + angles[0], angles[1])
+            self.session.set_aim(*angles)
+            self._aim_echo = angles
 
     def change_vehicle_setting(self, vehicle_id, code, value):
         if (not isinstance(code, bool) and isinstance(code, integer_types) and
@@ -102,7 +137,7 @@ class OwnVehiclePresentation(BindingPresentation):
             # through enableOwnVehicleAutorotation. It changes UI/input state,
             # not the selected physical resource configuration. Let the bridge
             # echo it through stock updateVehicleSetting; firing remains locked
-            # and Rust v1 still accepts only explicit WASD movement.
+            # and Rust receives explicit movement and measured native angles.
             return False
         raise RuntimeError('vehicle settings cannot change inside a Rust generation')
 
@@ -253,9 +288,13 @@ class OwnVehiclePresentation(BindingPresentation):
             self.entity, self.matrix.translation, rotation[2], self.matrix,
             speed, turn, self.math.Vector3(velocity), self.math.Vector3(acceleration))
 
-    def _lock_gun(self):
+    def _configure_gun_access(self):
+        changed = not self.avatar.isGunLocked
         self.avatar.isGunLocked = True
-        self.avatar.gunRotator.lock(True)
+        locked = not self.live
+        if changed or self._rotation_locked != locked:
+            self.avatar.gunRotator.lock(locked)
+            self._rotation_locked = locked
 
     def _bind_model(self):
         model = self.entity.model
@@ -309,7 +348,8 @@ class OwnVehiclePresentation(BindingPresentation):
         elif self._camera_attachment is not None:
             self._camera_attachment.close()
             self._camera_attachment = self.camera = None
-        self._lock_gun()
+        self._rotation_locked = None
+        self._configure_gun_access()
         self._control_mode = mode
         self._model_dirty = False
 
@@ -342,8 +382,9 @@ class OwnVehiclePresentation(BindingPresentation):
             if (self._model_dirty or mode != self._control_mode or
                     current_camera is not self.camera):
                 self._bind_sources()
-            elif not self.avatar.isGunLocked:
-                self._lock_gun()
+            self._configure_gun_access()
+            if self.live:
+                self._sample_aim()
             return
         if self.entity is not None and self.binding.is_vehicle_ready(self.entity_id):
             self._check_entity()
@@ -365,9 +406,10 @@ class OwnVehiclePresentation(BindingPresentation):
         if not self.active or not self.ready or self.live:
             raise RuntimeError('Rust own Vehicle is not ready for PERIOD')
         self._check_entity()
-        self._lock_gun()
+        self._configure_gun_access()
         self.session.set_controls(0, engine_enabled)
         self.live = True  # PERIOD can synchronously re-enter moveVehicle.
+        self._configure_gun_access()
         try:
             self.binding.arena_period('battle', 0.)
         except Exception:
@@ -391,6 +433,9 @@ class OwnVehiclePresentation(BindingPresentation):
         registered = self.bigworld.entity(self.entity_id) if self.entity_id is not None else None
         if self.entity is not None and registered is not None and registered is not self.entity:
             raise RuntimeError('Rust own teardown cannot destroy a replacement registry identity')
+        # Stop native rotation callbacks before removing their model/pose owner.
+        # Only touch the retained Avatar after the ownership checks above.
+        self._configure_gun_access()
         self.compatibility.clear_target_focus()
         if self._model_event is not None and self._model_callback is not None:
             self._model_event -= self._model_callback

@@ -41,6 +41,7 @@ class Avatar:
         self.isGunLocked = False
         self.native_moves = []
         self.gunRotator = Object(lock=lambda flag: log.append(('gun_lock', flag)),
+                                 turretYaw=0., gunPitch=0.,
                                  reset=lambda: log.append(('gun_reset',)))
         camera = Object(vehicleMProv=object(),
                         setToVehicleDirection=lambda: log.append(('camera_align',)))
@@ -147,6 +148,9 @@ class Binding:
     def __init__(self, world, avatar, log):
         self.world, self.avatar, self.log = world, avatar, log
         self.fail_destroy = self.reentrant = False
+
+    def update_vehicle_aim(self, entity_id, hull_yaw, aim_yaw, gun_pitch):
+        self.log.append(('aim_echo', entity_id, hull_yaw, aim_yaw, gun_pitch))
 
     def create_vehicle(self, properties, position, rotation):
         entity = Object(id=91, spaceID=7, isStarted=False, inWorld=False,
@@ -276,7 +280,8 @@ class OwnVehicleTests(unittest.TestCase):
         self.presenter.start_controls(True)
         self.session.poll(12.)
         self.assertEqual(self.avatar.native_moves, [])
-        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        movement = [m for m in self.connection.requests if m['type'] == 'tank_input']
+        self.assertEqual(movement[-1]['signals'], 5)
         self.assertLess(self.log.index(('native_unlock',)), self.log.index(('gun_lock', True)))
         self.assertLess(self.log.index(('gun_lock', True)), self.log.index(('period', 'battle')))
 
@@ -297,8 +302,9 @@ class OwnVehicleTests(unittest.TestCase):
         self.session.poll(11.)
         self.presenter.start_controls(True)
         self.session.poll(12.)
-        self.assertEqual(self.connection.requests[-1]['signals'], 5)
-        self.assertTrue(self.connection.requests[-1]['engine_enabled'])
+        movement = [m for m in self.connection.requests if m['type'] == 'tank_input']
+        self.assertEqual(movement[-1]['signals'], 5)
+        self.assertTrue(movement[-1]['engine_enabled'])
 
     def test_track_speeds_use_server_wheel_motion_and_engine_gate_before_scroll(self):
         entity = self.ready()
@@ -507,12 +513,39 @@ class OwnVehicleTests(unittest.TestCase):
     def test_own_gun_rotator_contract_is_retained_and_legacy_commands_rejected(self):
         entity = self.ready()
         self.assertFalse(hasattr(entity.appearance, 'setupGunMatrixTargets'))
-        for kind in ('move', 'shoot', 'cruise', 'track_world'):
+        for kind in ('move', 'shoot', 'cruise'):
             with self.assertRaisesRegex(RuntimeError, 'unsupported native command'):
                 self.presenter.send_avatar_input(91, kind, {})
         with self.assertRaisesRegex(RuntimeError, 'settings cannot change'):
             self.bridge.vehicle_changeSetting(1, 2)
         self.assertEqual(self.avatar.native_moves, [])
+
+    def test_native_aim_remains_unlocked_but_firing_locked_and_old_snapshots_do_not_rewind(self):
+        self.ready()
+        self.presenter.start_controls(True)
+        self.assertTrue(self.avatar.isGunLocked)
+        self.assertIn(('gun_lock', False), self.log)
+        self.avatar.gunRotator.turretYaw = 0.4
+        self.avatar.gunRotator.gunPitch = -0.2
+        self.bridge.trackRelativePointWithGun((1., 2., 30.))
+        self.session.poll(12.)
+        self.assertEqual(self.connection.requests[-1]['gun_angles'], (0.4, -0.2))
+        echoes = [v for v in self.log if v[0] == 'aim_echo']
+        self.assertEqual(echoes[-1][1:], (91, 0., 0.4, -0.2))
+        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            time_us=100000, aim_sequence=1, gun_angles=[0.1, 0.]))]
+        self.session.poll(13.)
+        self.assertEqual(self.avatar.gunRotator.turretYaw, 0.4)
+        self.assertEqual([v for v in self.log if v[0] == 'aim_echo'], echoes)
+        with self.assertRaisesRegex(RuntimeError, 'owner changed'):
+            self.presenter.send_avatar_input(92, 'track_world', {'point': (1., 2., 3.)})
+        with self.assertRaises(ValueError):
+            self.bridge.trackRelativePointWithGun((float('nan'), 0., 0.))
+        with self.assertRaisesRegex(RuntimeError, 'unsupported native command'):
+            self.bridge.vehicle_shoot()
+        self.session.close()
+        self.assertLess(self.log.index(('gun_lock', True), self.log.index(('gun_lock', False))),
+                        self.log.index(('destroy', 91)))
 
     def test_native_autorotation_preference_echoes_without_changing_rust_resources(self):
         self.ready()

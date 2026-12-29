@@ -29,6 +29,9 @@ def checked_vehicle(value, map_identity):
             not _integer(value.get('owner_id'), 1) or
             not _integer(value.get('physics_time_us')) or
             not _integer(value.get('input_sequence')) or
+            not _integer(value.get('aim_sequence')) or
+            ((value.get('gun_angles') is None) != (value.get('aim_sequence') == 0)) or
+            (value.get('gun_angles') is not None and not _vector(value['gun_angles'], 2)) or
             value.get('map_identity') != map_identity or
             not isinstance(value.get('engine_enabled'), bool) or
             value.get('status') not in ('active', 'faulted') or
@@ -62,6 +65,8 @@ class TankSession(object):
         self._sequence = 0
         self._desired = (0, None)
         self._sent = None
+        self._aim_sequence = 0
+        self._aim_desired = self._aim_sent = None
         self._time_us = -1
         self._take_request = None
         self._release_request = None
@@ -92,6 +97,14 @@ class TankSession(object):
             raise ValueError('invalid standalone tank input')
         self._desired = (signals, engine_enabled)
 
+    def set_aim(self, turret_yaw, gun_pitch):
+        if not _vector((turret_yaw, gun_pitch), 2):
+            raise ValueError('invalid native gun angles')
+        self._ready()
+        if 'tank_aim_v1' not in self.connection.welcome.get('capabilities', ()):
+            raise ValueError('standalone tank aiming capability is not ready')
+        self._aim_desired = (turret_yaw, gun_pitch)
+
     def focus_lost(self):
         self.set_controls(0, self._desired[1])
 
@@ -120,6 +133,8 @@ class TankSession(object):
                     self.presentation.remove()
                     self._generation = vehicle['generation']
                     self._sequence = 0
+                    self._aim_sequence = 0
+                    self._aim_desired = self._aim_sent = None
                     self._time_us = vehicle['physics_time_us']
                     self._sent = None
                     self._take_request = None
@@ -145,6 +160,7 @@ class TankSession(object):
                     self.vehicle = None
                     self._release_request = None
                     self._desired = (0, None)
+                    self._aim_desired = self._aim_sent = None
                 elif kind == 'reply' and message.get('ok') is False:
                     if message.get('request_id') == self._take_request:
                         self._take_request = None
@@ -169,6 +185,12 @@ class TankSession(object):
                                             sequence=self._sequence, signals=signals,
                                             engine_enabled=engine)
                     self._sent = state
+                if self._aim_desired is not None and self._aim_desired != self._aim_sent:
+                    self._aim_sequence += 1
+                    self.connection.request('tank_aim', generation=self._generation,
+                                            sequence=self._aim_sequence,
+                                            gun_angles=self._aim_desired)
+                    self._aim_sent = self._aim_desired
             return messages
         except Exception:
             self.close()

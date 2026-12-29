@@ -227,15 +227,22 @@ temporary output and diff it before replacing tracked catalogs.
 ### Standalone Rust continuation
 
 - Current continuation: movement presentation/startup is connected and the user
-  has accepted tracks and turning stability. The next join is native aiming
-  input and admitted firing, not another Dynamics kernel. `shot_geometry`
+  has accepted tracks and turning stability. Native aiming is now connected:
+  the exact client's VehicleGunRotator owns limits/speed/matrices, its existing
+  packed-angle echo remains local, and tank_aim_v1 records measured angles in
+  Rust with an independent owner/generation/sequence fence. Own snapshots must
+  not replay stale angles into that local rotator. Keep Avatar.isGunLocked true
+  while unlocking only rotator rotation after PERIOD readiness. A Windows trial
+  reached native controls and Rust received aim_sequence=1 with gun_angles
+  [0, 0]; smooth visible mouse aiming is not yet confirmed. The next join is
+  admitted firing, not another Dynamics kernel. `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime
   into the existing projectile owner. The 48-case corpus comes from that
   Python source with synthetic mounts, not a native capture. Shot pivot always
   uses turretPositions[0]; barrel-water endpoint uses the explicit active mount
   and gun bbox maximum Z. Neither is a guessed muzzle node. Descriptor export,
-  gun-angle ownership/limits, fire/ammo/reload admission and client effects
+  fire/ammo/reload admission and client effects
   remain to be connected. Keep firing locked until that complete path exists.
   `tank::{Definition,Template,Session}` now loads an explicit
   controlled-development profile and owns one selected machine in protocol 6.

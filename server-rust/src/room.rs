@@ -90,6 +90,12 @@ pub enum Command {
         request_id: u64,
         generation: u64,
     },
+    TankAim {
+        request_id: u64,
+        generation: u64,
+        sequence: u64,
+        gun_angles: [f64; 2],
+    },
     Leave {
         request_id: u64,
     },
@@ -112,6 +118,7 @@ impl Command {
             | Self::LaunchQuery { request_id, .. }
             | Self::TakeTank { request_id }
             | Self::TankInput { request_id, .. }
+            | Self::TankAim { request_id, .. }
             | Self::ReleaseTank { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -229,6 +236,7 @@ impl Room {
                 vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
+                capabilities.push("tank_aim_v1");
             }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
@@ -324,6 +332,20 @@ impl Room {
                         Err(code) => error(request_id, code),
                     }
                 }
+            },
+            Command::TankAim {
+                generation,
+                sequence,
+                gun_angles,
+                ..
+            } => match self.tank.as_mut() {
+                None => error(request_id, "tank_not_spawned"),
+                Some(tank) => match tank.aim(id, *generation, *sequence, *gun_angles) {
+                    Ok(()) => {
+                        json!({"type":"reply","request_id":request_id,"ok":true,"aim_sequence":sequence})
+                    }
+                    Err(code) => error(request_id, code),
+                },
             },
             Command::ReleaseTank { generation, .. } => match &self.tank {
                 None => error(request_id, "tank_not_spawned"),

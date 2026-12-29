@@ -14,6 +14,7 @@ MAP = dict(client_build='wot-0.9.22.0.1-cn-1513', map='38_mannerheim_line')
 def vehicle(generation=1, time_us=0, owner=7, **changes):
     result = dict(id=1, generation=generation, physics_time_us=time_us,
                   input_sequence=0, owner_id=owner, map_identity=MAP,
+                  aim_sequence=0, gun_angles=None,
                   engine_enabled=True, status='active', selection={'vehicle': 'ussr:R11_MS-1'},
                   center=[0., 2., 0.], basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
                   presentation_basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
@@ -25,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -87,6 +88,38 @@ class TankTests(unittest.TestCase):
         self.session.poll(12.)
         self.assertEqual(self.connection.requests[-1]['signals'], 0)
         self.assertEqual(self.connection.requests[-1]['sequence'], 2)
+
+    def test_native_angles_coalesce_independently_of_movement_and_reset_on_respawn(self):
+        self.spawn()
+        self.session.set_aim(0.1, -0.2)
+        self.session.set_aim(0.3, -0.1)
+        self.session.poll(11.)
+        aim = self.connection.requests[-1]
+        self.assertEqual(aim, dict(type='tank_aim', generation=1, sequence=1,
+                                   gun_angles=(0.3, -0.1)))
+        count = len(self.connection.requests)
+        self.session.poll(12.)
+        self.assertEqual(len(self.connection.requests), count)
+        self.session.set_movement(5)
+        self.session.poll(13.)
+        self.assertEqual(self.connection.requests[-1]['type'], 'tank_input')
+        self.assertEqual(self.connection.requests[-1]['sequence'], 2)
+        for invalid in [True, float('nan'), float('inf')]:
+            with self.assertRaises(ValueError):
+                self.session.set_aim(invalid, 0.)
+        self.connection.messages = [dict(type='tank_removed', generation=1)]
+        self.session.poll(14.)
+        self.spawn(generation=2)
+        self.session.set_aim(-0.2, 0.1)
+        self.session.poll(15.)
+        self.assertEqual(self.connection.requests[-1]['generation'], 2)
+        self.assertEqual(self.connection.requests[-1]['sequence'], 1)
+
+    def test_aim_snapshot_requires_a_finite_sample_for_a_nonzero_sequence(self):
+        for changes in [dict(aim_sequence=1), dict(gun_angles=[0., 0.]),
+                        dict(aim_sequence=1, gun_angles=[0., float('nan')])]:
+            with self.assertRaises(ValueError):
+                tank.checked_vehicle(vehicle(**changes), MAP)
 
     def test_late_snapshots_and_old_generations_never_rewind_or_recreate_a_vehicle(self):
         self.spawn()

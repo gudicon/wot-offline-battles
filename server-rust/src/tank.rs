@@ -180,6 +180,8 @@ impl Template {
             generation,
             input_sequence: 0,
             applied_sequence: 0,
+            aim_sequence: 0,
+            gun_angles: None,
             time_us: 0,
             debt_us: 0,
             fault: None,
@@ -193,12 +195,44 @@ pub struct Session {
     pub generation: u64,
     input_sequence: u64,
     applied_sequence: u64,
+    aim_sequence: u64,
+    gun_angles: Option<[f64; 2]>,
     time_us: u64,
     debt_us: u64,
     fault: Option<String>,
 }
 
 impl Session {
+    /// Trusted LAN input from the exact client's speed/limit-owned rotator.
+    /// This records measured relative angles, not an independently simulated
+    /// gun or admission of a fire intent.
+    pub fn aim(
+        &mut self,
+        player: u64,
+        generation: u64,
+        sequence: u64,
+        angles: [f64; 2],
+    ) -> Result<(), &'static str> {
+        if player != self.owner {
+            return Err("tank_not_owned");
+        }
+        if generation != self.generation {
+            return Err("stale_tank_generation");
+        }
+        if sequence == 0 || sequence <= self.aim_sequence {
+            return Err("stale_tank_aim");
+        }
+        if !angles.iter().all(|angle| angle.is_finite()) {
+            return Err("invalid_tank_aim");
+        }
+        if self.fault.is_some() {
+            return Err("tank_faulted");
+        }
+        self.gun_angles = Some(angles);
+        self.aim_sequence = sequence;
+        Ok(())
+    }
+
     pub fn input(
         &mut self,
         player: u64,
@@ -278,6 +312,7 @@ impl Session {
             "selection":self.template.selection,"map_identity":self.template.map_identity,
             "physics_time_us":self.time_us,"pending_time_us":self.debt_us,
             "input_sequence":self.applied_sequence,"engine_enabled":machine.dynamics.drive.motor.motor.enabled,
+            "aim_sequence":self.aim_sequence,"gun_angles":self.gun_angles,
             "center":body.frame.center,"basis":body.frame.basis,
             "presentation_basis":presentation_body.frame.basis,
             "model_origin_from_core":self.template.model_origin_from_core,

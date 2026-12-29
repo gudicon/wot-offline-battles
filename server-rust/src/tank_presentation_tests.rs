@@ -7,6 +7,34 @@ fn definition() -> Definition {
 }
 
 #[test]
+fn measured_gun_angles_have_independent_sequence_and_transactional_rejection() {
+    let template = definition().build().unwrap();
+    let mut session = template.start(7, 3);
+    assert!(session.snapshot()["gun_angles"].is_null());
+    assert_eq!(session.aim(8, 3, 1, [0.2, -0.1]), Err("tank_not_owned"));
+    assert_eq!(
+        session.aim(7, 2, 1, [0.2, -0.1]),
+        Err("stale_tank_generation")
+    );
+    assert_eq!(session.aim(7, 3, 0, [0.2, -0.1]), Err("stale_tank_aim"));
+    session.aim(7, 3, 1, [0.2, -0.1]).unwrap();
+    for invalid in [[f64::NAN, 0.], [0., f64::INFINITY]] {
+        assert_eq!(session.aim(7, 3, 2, invalid), Err("invalid_tank_aim"));
+    }
+    assert_eq!(session.snapshot()["gun_angles"], json!([0.2, -0.1]));
+    session.input(7, 3, 1, 1, true).unwrap();
+    session.aim(7, 3, 2, [-0.3, 0.2]).unwrap();
+    assert_eq!(session.input_sequence, 1);
+    assert_eq!(session.snapshot()["aim_sequence"], 2);
+    session.fault = Some("local frame failure".into());
+    assert_eq!(session.aim(7, 3, 3, [0., 0.]), Err("tank_faulted"));
+    assert_eq!(session.snapshot()["gun_angles"], json!([-0.3, 0.2]));
+    let fresh = template.start(7, 4).snapshot();
+    assert_eq!(fresh["aim_sequence"], 0);
+    assert!(fresh["gun_angles"].is_null());
+}
+
+#[test]
 fn configured_stabilization_selects_output_orientation_and_keeps_physical_state() {
     let core = [[0.8, 0.6, 0.], [-0.6, 0.8, 0.], [0., 0., 1.]];
     let helper = [[1., 0., 0.], [0., 0.8, 0.6], [0., -0.6, 0.8]];
