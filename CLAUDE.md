@@ -240,8 +240,10 @@ temporary output and diff it before replacing tracked catalogs.
   only this Avatar's shoot before native timers/effects; normal aiming stays
   unlocked, and teardown restores only its own hook. The corrected Windows
   package reports native rotator started=True; Rust observed aim_sequence=45
-  with nonzero yaw/pitch. Smooth visual aiming still needs confirmation; zero
-  angle transport alone is not proof that a native rotator runs. The next join is
+  with nonzero yaw/pitch. On 2026-12-29 the user confirmed that the corrected
+  mouse aiming and sniper entry work. This is accepted Windows playtest
+  evidence; do not describe these checks as pending or ask to repeat them.
+  Zero angle transport alone was not proof that a native rotator ran. The next join is
   admitted firing, not another Dynamics kernel. `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime

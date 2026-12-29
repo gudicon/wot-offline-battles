@@ -1347,8 +1347,9 @@ rotator. A launcher-installed Windows trial reached live controls and delivered
 the first native sample to Rust. The initial join omitted targeting startup;
 the user reported that aiming did not work. The corrected package reports a
 started native rotator and Rust receives changing nonzero angles, rather than
-only an initial zero pair. Smooth visible mouse aiming is still awaiting
-confirmation; ammunition, reload and fire admission remain to be connected.
+only an initial zero pair. On 2026-12-29 the user confirmed that mouse aiming
+and sniper entry work with this correction. Ammunition, reload and fire
+admission remain to be connected.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
 protocol acknowledgement, and launches the visible starter with

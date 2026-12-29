@@ -1009,7 +1009,9 @@ rotation coefficients are invented. The package
 `development-rust-targeting-f7ec4a5b-r2` reports `started=True` and a TCP observer
 received `aim_sequence=45` with yaw `0.002371425274759531` and pitch
 `-0.10464728623628616`. This proves native startup and changing-angle delivery;
-smooth visual mouse aiming is still awaiting confirmation, and no shot is admitted.
+on 2026-12-29 the user also confirmed working mouse aiming and sniper entry
+with this corrected package. These checks are accepted Windows playtest
+evidence and are no longer pending. No shot is admitted.
 Teardown relocks native rotation after identity checks and before model/pose
 destruction; mode/model rebinding reapplies the current rotation access state.
 
