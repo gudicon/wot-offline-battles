@@ -8,29 +8,48 @@ from __future__ import print_function
 
 
 class DestructibleScenery(object):
-    def __init__(self, runtime, avatar):
-        self._runtime, self._avatar = runtime, avatar
-        self._authority = None
+    """Owns the reviewed native guards for one map.
+
+    start() runs before the map loads, so chunk loading already passes the
+    guards and no catalog is parsed during play. bind() follows native
+    promotion, stop() follows the map's retirement.
+    """
+    def __init__(self, runtime, map_name):
+        self._runtime, self._map_name = runtime, map_name
+        self._avatar = self._authority = self._sensor = None
         self._pending, self.failures = [], 0
+
+    def start(self):
+        from gui.mods.offline_lan_0922 import (
+            destructibles_authority, destructibles_compat, destructibles_sensor,
+            prebaked_destructibles)
+        destructibles_compat.install(
+            self._runtime.area_destructibles, self._runtime.destructibles_cache)
+        self._authority, self._sensor = destructibles_authority, destructibles_sensor
+        # The guards prove a tree's native identity against this catalog.
+        catalog = prebaked_destructibles.load_catalog(self._map_name)
+        if catalog is None:
+            raise ValueError('installed destructible catalog lacks this map')
+        self._sensor.set_catalog(catalog)
+
+    def bind(self, avatar):
+        self._avatar = avatar
+        self._sensor.reset(avatar.spaceID)
+
+    def stop(self):
+        sensor, self._sensor = self._sensor, None
+        self._avatar, self._pending = None, []
+        if sensor is not None:
+            sensor.reset()
+            sensor.set_catalog(None)
 
     def broken(self, items):
         self._pending.extend(items)
 
-    def start(self):
-        """Install the reviewed descriptor guards before the first native order."""
-        if self._authority is not None:
-            return
-        from gui.mods.offline_lan_0922 import destructibles_authority, destructibles_compat
-        destructibles_compat.install(
-            self._runtime.area_destructibles, self._runtime.destructibles_cache)
-        destructibles_authority.reset(self._avatar.spaceID)
-        self._authority = destructibles_authority
-
     def poll(self):
         """Present everything received so far. Call only in a live native space."""
-        if not self._pending:
+        if not self._pending or self._avatar is None:
             return
-        self.start()
         items, self._pending = self._pending, []
         for item in items:
             try:
@@ -47,8 +66,10 @@ class DestructibleScenery(object):
         kind = item['kind']
         if kind == 'tree':
             # The exporter read this identity from the reviewed map catalog.
-            applied = authority.destroy_validated_tree(
-                *(wire + (item['fall_yaw'], item['speed'], position)))
+            order = wire + (item['fall_yaw'], item['speed'], position)
+            applied = authority.destroy_validated_tree(*order)
+            if applied and authority.ensure_tree_presentation(*order) == 'pending':
+                raise RuntimeError('native animation did not start')
         elif kind == 'falling':
             applied = authority.destroy_column(
                 *(wire + (item['fall_yaw'], item['speed'], position)))

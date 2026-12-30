@@ -94,7 +94,7 @@ class RustViewer(NativeBattleLifecycle):
         self._deadline = 0.
         self._retired_owners = None
         self._restore_needed = False
-        self._lobby = None
+        self._lobby = self._scenery = None
         self._retained_space = self._retained_mapping = 0
 
     def _warn_optional_failure(self, label, error):
@@ -203,6 +203,9 @@ class RustViewer(NativeBattleLifecycle):
         self._install_battle_gui_guard()
         self._enter_battle_loading()
         self._retire_lobby_entities(boundary)
+        if 'destructibles_v1' in welcome.get('capabilities', ()):
+            self._scenery = DestructibleScenery(self._runtime, map_name)
+            self._scenery.start()
         self._map_create_attempted = True
         self._create_native_battle_map(map_name)
         creator = self._runtime.offline_map_creator
@@ -214,6 +217,8 @@ class RustViewer(NativeBattleLifecycle):
                 not getattr(self._avatar, '_offlineLANPlayerReady', False)):
             raise RuntimeError('stock Rust Avatar did not finish native promotion')
         creator.SetActive(False)
+        if self._scenery is not None:
+            self._scenery.bind(self._avatar)
         self._configure_standard_space_visibility()
         binding = self._binding_type(
             self._runtime.bigworld, self._avatar, constants,
@@ -229,7 +234,7 @@ class RustViewer(NativeBattleLifecycle):
             target=TargetVehicle(self._runtime, self._avatar, binding,
                                  float(self._config['startupTimeoutSeconds'])),
             condition=OwnCondition(self._runtime, self._avatar, binding),
-            scenery=DestructibleScenery(self._runtime, self._avatar))
+            scenery=self._scenery)
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands
@@ -305,6 +310,11 @@ class RustViewer(NativeBattleLifecycle):
             compatibility.deactivate_map()
             self._battle_configured = False
         self._restore_battle_gui_guard()
+        if self._scenery is not None:
+            try:
+                self._scenery.stop()
+            except Exception as error:
+                errors.append(error)
         self._retired_owners = (self.presentation,
                                 dict(self.presentation.__dict__) if self.presentation else None,
                                 self.session, self._server, self._avatar)
