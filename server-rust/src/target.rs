@@ -7,6 +7,7 @@ use crate::assets::MapIdentity;
 use crate::collision::{CollisionScene, Trace};
 use crate::geometry::{Bounds, Vec3};
 use crate::hull_contact::Shape;
+use crate::opponent::Orders;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
 use crate::vehicle::Selection;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ use std::sync::Arc;
 
 /// The own tank is actor 1 of the development room.
 pub const TARGET_ID: u32 = 2;
+pub const OWN_ID: u32 = 1;
 /// Component order of #1513 Vehicle.getComponents.
 pub const COMPONENTS: [&str; 4] = [
     "vehicleChassis",
@@ -82,6 +84,9 @@ pub struct Definition {
     pub selection: Selection,
     pub pose: Pose,
     pub armor: Armor,
+    /// Absent orders leave the target parked and silent.
+    #[serde(default)]
+    pub orders: Option<Orders>,
 }
 
 struct Component {
@@ -103,8 +108,14 @@ struct Model {
 
 #[derive(Clone)]
 pub struct Target {
+    pub id: u32,
+    /// Player who shoots from this vehicle; its shells pass through it.
+    pub owner: u64,
+    pub orders: Option<Orders>,
     model: Model,
     shape: Shape,
+    /// Scenario turret yaw and gun pitch of a fresh vehicle.
+    rest: [f64; 2],
     health: u32,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
@@ -221,6 +232,9 @@ impl Definition {
                 materials: resource.materials,
             })
         };
+        if let Some(orders) = &self.orders {
+            orders.validate()?;
+        }
         let parts = armor.components;
         let shape = Shape::from_boxes(
             parts.chassis.bounds.map(|corner| corner.0),
@@ -228,9 +242,13 @@ impl Definition {
             armor.mounts.hull_position.0[1],
         );
         Ok(Target {
+            id: TARGET_ID,
+            owner: crate::opponent::OWNER,
+            orders: self.orders,
             health: armor.max_health,
             revision: 1,
             shape,
+            rest: [self.pose.turret_yaw, self.pose.gun_pitch],
             model: Model {
                 map_identity: self.map_identity,
                 selection: self.selection,
@@ -434,6 +452,36 @@ impl Target {
         };
     }
 
+    /// The controlled tank mounts the same selected vehicle, so the target's
+    /// authored armour and health describe it too.
+    pub fn twin(&self, id: u32, owner: u64) -> Self {
+        let mut twin = self.clone();
+        (twin.id, twin.owner, twin.orders) = (id, owner, None);
+        twin.health = twin.model.max_health;
+        twin
+    }
+
+    /// Set the relative turret yaw and gun pitch.
+    pub fn lay(&mut self, [turret_yaw, gun_pitch]: [f64; 2]) {
+        self.model.pose.turret_yaw = turret_yaw;
+        self.model.pose.gun_pitch = gun_pitch;
+    }
+
+    pub fn muzzle_ray(&self) -> Result<(Vec3, Vec3), &'static str> {
+        self.model.mounts.shot(self.model.pose)
+    }
+
+    /// Centre of the mounted hull box.
+    pub fn center(&self) -> Vec3 {
+        let [low, high] = self.model.components[1].corners;
+        self.model.origin(1) + self.model.outward(1, (low + high) * 0.5)
+    }
+
+    pub fn condition(&self) -> Value {
+        json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
+            "revision":self.revision})
+    }
+
     pub fn alive(&self) -> bool {
         self.health > 0
     }
@@ -442,6 +490,7 @@ impl Target {
     pub fn reset(&mut self) {
         self.health = self.model.max_health;
         self.revision += 1;
+        self.lay(self.rest);
     }
 
     /// Distance to the first armour face on one chord.
@@ -504,7 +553,7 @@ impl Target {
         let damage = if wreck { 0 } else { self.damage(damage) };
         Some(Strike {
             impact: Impact {
-                vehicle_id: TARGET_ID,
+                vehicle_id: self.id,
                 verdict,
                 component: stop.component,
                 component_name: COMPONENTS[stop.component],
@@ -545,7 +594,7 @@ impl Target {
         let delta = blast.point - burst;
         let length = delta.length();
         Some(Impact {
-            vehicle_id: TARGET_ID,
+            vehicle_id: self.id,
             // The working adapter reports an effective blast as a damaging hit.
             verdict: Verdict::Pierced,
             component: blast.hit.component,
@@ -570,7 +619,7 @@ impl Target {
     }
 
     pub fn snapshot(&self) -> Value {
-        json!({"id":TARGET_ID,"selection":self.model.selection,"pose":self.model.pose,
+        json!({"id":self.id,"selection":self.model.selection,"pose":self.model.pose,
             "max_health":self.model.max_health,"health":self.health,
             "alive":self.alive(),"revision":self.revision})
     }

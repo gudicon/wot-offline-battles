@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v2. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v3. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -261,7 +261,7 @@ temporary output and diff it before replacing tracked catalogs.
   must release the native wait and its two-second guard, never end the session.
   Not joined: multi-round bursts, crew/equipment reload effects and garage shell
   layout.
-  `--target` (tank_target_v2) adds one physical damageable vehicle. `armor`
+  `--target` (tank_target_v3) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
@@ -275,8 +275,14 @@ temporary output and diff it before replacing tracked catalogs.
   together and applies `hull_contact`, the port of tank_collision.py, after each
   physical step. Translate core, wheels and helper together, never the motor
   body. `Target::place` follows that session; do not give the target another
-  pose owner. Not joined: ram damage, modules/crew/fire/equipment and a driving
-  or shooting target. Machine contacts are wheel rays only, so a hull still has
+  pose owner. A target with `orders` has a crew: `opponent` drives a fixed route
+  through ordinary Session input and fires that session's `gun::State`; `gunnery`
+  ports the Bot gunner laws. The room keeps the player's armour/health as a
+  `Target::twin` (id 1); `advance_against` skips a shooter's own vehicle.
+  `rust_target.OwnCondition` presents received damage. After own death never
+  republish targeting (it restarts the stopped rotator) or rebind pose providers
+  (it ends stock's killer view). Not joined: ram damage, modules/crew/fire/
+  equipment, own hull impulse and tactical movement. Machine contacts are wheel rays only, so a hull still has
   no scenery contact of its own.
   A 2026-12-30 installed-client session fired six rounds with correct debits,
   reloads, shell changes and terminals and no client error. Ask the user only

@@ -234,13 +234,14 @@ impl Projectiles {
         self.active.values().collect()
     }
 
-    /// Advance every flight against the scenery and one optional vehicle.
+    /// Advance every flight against the scenery and the other owner's vehicle.
+    /// A shooter's own shells never strike its vehicle, even after a ricochet.
     /// A shell may ricochet once and continue inside the same interval.
     pub fn advance_against(
         &mut self,
         dt_us: u64,
         scene: &CollisionScene,
-        mut target: Option<&mut Target>,
+        vehicles: &mut [&mut Target],
     ) -> Vec<Event> {
         if dt_us == 0 {
             return Vec::new();
@@ -248,8 +249,11 @@ impl Projectiles {
         let mut events = Vec::new();
         self.active.retain(|_, flight| {
             let mut remaining = dt_us;
+            let mut target = vehicles
+                .iter_mut()
+                .find(|vehicle| vehicle.owner != flight.owner_id);
             loop {
-                match flight.step(remaining, scene, target.as_deref_mut()) {
+                match flight.step(remaining, scene, target.as_mut().map(|v| &mut ***v)) {
                     Step::Flying => return true,
                     Step::Ricochet(ricochet, unused_us) => {
                         events.push(Event::Ricochet(ricochet));
@@ -269,7 +273,7 @@ impl Projectiles {
     }
 
     pub fn advance(&mut self, dt_us: u64, scene: &CollisionScene) -> Vec<Terminal> {
-        self.advance_against(dt_us, scene, None)
+        self.advance_against(dt_us, scene, &mut [])
             .into_iter()
             .filter_map(|event| match event {
                 Event::Terminal(terminal) => Some(*terminal),

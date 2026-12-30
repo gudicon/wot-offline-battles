@@ -4,9 +4,16 @@ import unittest
 
 import test_rust_own_vehicle as own
 from test_rust_tank import vehicle
-from gui.mods.offline_lan_0922.rust_gun import OwnGun, gun_definition
+from gui.mods.offline_lan_0922.rust_gun import OwnGun, gun_definition, gunnery_definition
+from gui.mods.offline_lan_0922.rust_target import OwnCondition
+from test_rust_target import Vector, impact
 
 NEXT, CURRENT, RELOAD_CLIP = 1, 0, 4
+GUNNERY = dict(
+    turret_speed=.7, gun_speed=.6, yaw_limits=None, static_pitch=None,
+    minimum_pitch=[[0., -.4], [6.28, -.4]], maximum_pitch=[[0., .1], [6.28, .1]],
+    dispersion_angle=.006, after_shot=3., turret_factor=.11, movement_factor=.12,
+    rotation_factor=.13, aiming_time=2.3)
 IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., piercing=[46., 39.])
 
 
@@ -103,6 +110,9 @@ class GunTests(own.OwnVehicleTests):
         entity.typeDescriptor.activeGunShotIndex = 0
         gun = entity.typeDescriptor.gun
         gun.shots, gun.maxAmmo = (shot(101), shot(102, 500.)), 45
+        gun.turretYawLimits, gun.shotDispersionAngle = None, .006
+        gun.shotDispersionFactors['afterShot'] = 3.
+        gun.pitchLimits = dict(minPitch=((0., -.4), (6.28, -.4)), maxPitch=((0., .1), (6.28, .1)))
         gun.reloadTime, gun.clip, gun.burst = 2., (1, 0.), self.burst
         self.presenter.start_controls(True)
         return entity
@@ -152,6 +162,7 @@ class GunTests(own.OwnVehicleTests):
                     dict(id=102, ammunition=13, speed=400., gravity=9.81, max_distance=500.,
                          impact=IMPACT)],
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0))
+        self.assertEqual(request[0][1]['gunnery'], GUNNERY)
         self.assertIs(self.avatar.shoot(), False)
         self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
         self.assertEqual(self.avatar.ammo, {101: (27, 0), 102: (13, 0)})
@@ -216,6 +227,146 @@ class GunTests(own.OwnVehicleTests):
         # The vehicle effect replaces the ground explosion and the miss voice.
         self.assertEqual(presenter.stopped[1], ((5, hit['position']), dict(
             explosion=None, missed=False)))
+
+    def opponent(self, vehicle_id=92):
+        """Join a drawn target and the real own-condition presenter."""
+        effects = dict((name, ('stages', name, None)) for name in ('armorHit', 'armorResisted'))
+        effects['targetStickers'] = {}
+        runtime = self.gun.runtime
+        runtime.vehicles.g_cache.shotEffects = {1: effects}
+        runtime.math.Vector3 = Vector
+        runtime.constants.SHELL_TYPES_INDICES = {'ARMOR_PIERCING': 3}
+        runtime.battle_feedback_common = Object(BATTLE_EVENT_TYPE=Object(
+            TANKING=4, RECEIVED_DAMAGE=5, packDamage=lambda *args: args[0]))
+        avatar, log = self.avatar, self.log
+        avatar.terrainEffects = Object(addNew=lambda position, group, *args, **kw: log.append(
+            ('own_effect', group, kw['attackerID'], kw['entity_id'], kw['isPlayerVehicle'])))
+        avatar.showOwnVehicleHitDirection = lambda *args: log.append(('direction',) + args)
+        avatar.onBattleEvents = lambda rows: log.append(
+            ('events', [(row['eventType'], row['targetID'], row['details']) for row in rows]))
+
+        def update_health(vehicle, health, reason, crew, respawn):
+            log.append(('own_health', health, crew))
+            if health <= 0:
+                # Stock stops the rotator, whose last command still reaches the cell,
+                # and enters postmortem before returning.
+                avatar.gunRotator.started = False
+                self.bridge.vehicle_stopTrackingWithGun(0., 0.)
+                self.bridge.setCruiseControlMode(0)
+                avatar.inputHandler._AvatarInputHandler__ctrlModeName = 'postmortem'
+                avatar.inputHandler._AvatarInputHandler__curCtrl = Object()
+        avatar.updateVehicleHealth = update_health
+        self.binding.arena_vehicle_killed = lambda *args: log.append(('killed',) + args)
+        self.shooter = None if vehicle_id is None else Object(
+            id=vehicle_id, showShooting=lambda *args: log.append(('enemy_muzzle',) + args))
+        self.presenter.target = Object(
+            vehicle=self.shooter, engine_id=vehicle_id, position=[0., 0., 50.],
+            struck=lambda *args: self.fail('own round expected'), update=lambda *args: None,
+            poll=lambda now: None, close=lambda: None)
+        self.presenter.condition = OwnCondition(runtime, avatar, self.binding)
+        original = self.binding.create_vehicle
+
+        def create(*args):
+            result = original(*args)
+            entity = self.world.pending[result]
+            entity.health, entity.isCrewActive = 100, True
+            entity.typeDescriptor.maxHealth = 100
+            entity.onHealthChanged = lambda *args: log.append(('vehicle_health',) + args)
+            entity.set_isCrewActive = lambda old: log.append(('crew', entity.isCrewActive, old))
+            return result
+        self.binding.create_vehicle = create
+
+    def condition(self, health, revision):
+        return dict(id=1, health=health, max_health=100, revision=revision)
+
+    def frame(self, time_us, health, revision, before=()):
+        self.connection.messages = list(before) + [dict(type='snapshot', vehicle=vehicle(
+            time_us=time_us, gun_state=gun_state(2, 1),
+            condition=self.condition(health, revision)))]
+        self.session.poll(30.)
+
+    def enemy_hit(self, identity, **changes):
+        flight = self.flight(identity, owner_id=0)
+        hit = impact(vehicle_id=1, **changes)
+        return [dict(type='projectile_launch', shell_id=101, projectile=flight),
+                dict(type='projectile_terminal', terminal=dict(
+                    flight, outcome='vehicle', age_us=500000, position=hit['position'],
+                    impact=hit))]
+
+    def test_enemy_round_is_drawn_from_its_vehicle_and_reports_received_damage(self):
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        del self.log[:]
+        self.frame(3, 70, 2, self.enemy_hit(8, revision=2))
+        started, unused = self.gun.presenter.started[-1]
+        self.assertEqual(started[-2:], (92, 8))
+        self.assertEqual(self.muzzles, [])  # The own gun neither flashed nor waited.
+        rows = [row for row in self.log if row[0] not in (
+            'tracks', 'aim_echo', 'engine_mode', 'overlay')]
+        self.assertEqual([row[0] for row in rows], [
+            'enemy_muzzle', 'direction', 'own_effect', 'events', 'vehicle_health', 'own_health'])
+        self.assertEqual(rows[1][2:], (92, 30, 0, False, False, 91))
+        self.assertAlmostEqual(abs(rows[1][1]), 3.14159, 4)
+        self.assertEqual(rows[2][1:], ('armorHit', 92, 91, True))
+        self.assertEqual(rows[3][1], [(5, 92, 30)])
+        self.assertEqual(rows[4][1:], (70, 92, 0))
+        # A snapshot older than the impact cannot heal the tank.
+        self.frame(4, 100, 1)
+        self.assertEqual(self.presenter.entity.health, 70)
+
+    def test_blocked_round_shows_published_damage_and_keeps_health(self):
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        del self.log[:]
+        self.frame(3, 100, 2, self.enemy_hit(
+            8, verdict='resisted', damage=0, health=100, revision=2))
+        directions = [row for row in self.log if row[0] == 'direction']
+        self.assertEqual(directions[0][2:], (92, 30, 0, True, False, 91))
+        self.assertIn(('events', [(4, 92, 30)]), self.log)
+        self.assertFalse([row for row in self.log if row[0] == 'own_health'])
+
+    def test_own_death_enters_postmortem_once_and_closes_every_input(self):
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        del self.log[:]
+        self.frame(3, 0, 2, self.enemy_hit(8, health=0, damage=100, revision=2))
+        kept = [row for row in self.log if row[0] in (
+            'vehicle_health', 'crew', 'own_health', 'killed')]
+        self.assertEqual(kept, [('vehicle_health', 0, 92, 0), ('crew', False, True),
+                                ('own_health', 0, False), ('killed', 91, 92, 0)])
+        requests = len(self.connection.requests)
+        self.avatar.moveVehicle(1, True)
+        self.assertIs(self.avatar.shoot(), False)
+        self.connection.messages = [dict(type='reply', request_id=2, ok=False,
+                                         code='tank_destroyed')]
+        self.session.poll(31.)
+        self.presenter._model_dirty = True  # The wreck model finished loading.
+        self.frame(4, 0, 2)
+        self.assertEqual(len(self.connection.requests), requests)
+        self.assertEqual(self.session.errors, [])
+        self.assertFalse(self.avatar.gunRotator.started)
+        self.assertFalse(self.presenter._model_dirty)
+        self.assertEqual(self.presenter._control_mode, 'postmortem')
+        self.assertEqual(len([row for row in self.log if row[0] == 'killed']), 1)
+        self.session.close()
+        self.assertIsNone(self.presenter.entity)
+
+    def test_damage_from_an_undrawn_vehicle_still_reaches_the_own_health(self):
+        self.opponent(None)
+        self.armed()
+        self.frame(2, 100, 1)
+        self.frame(3, 70, 2, self.enemy_hit(8, revision=2))
+        self.assertEqual(self.gun.presenter.started, [])
+        self.assertEqual(self.presenter.entity.health, 70)
+
+    def test_missing_laying_data_is_not_replaced(self):
+        descriptor = self.live().typeDescriptor
+        del descriptor.gun.shotDispersionFactors['afterShot']
+        with self.assertRaises(KeyError):
+            gunnery_definition(descriptor)
 
     def test_server_rejection_releases_the_native_guards_without_closing_the_battle(self):
         self.armed()

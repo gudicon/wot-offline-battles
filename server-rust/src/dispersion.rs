@@ -50,6 +50,19 @@ impl Random {
         }
     }
 
+    /// bot_gunnery.engagement_error with process-local randomness.
+    pub fn aim_error(&mut self, lead_error: f64) -> crate::gunnery::AimError {
+        let mut radius = (0.5 * self.normal()).abs();
+        if radius > 1. {
+            radius = self.uniform();
+        }
+        crate::gunnery::AimError {
+            radius,
+            azimuth: std::f64::consts::TAU * self.uniform(),
+            lead_scale: 1. + (2. * self.uniform() - 1.) * lead_error,
+        }
+    }
+
     pub fn sample(&mut self) -> Sample {
         Sample {
             normal: self.normal(),

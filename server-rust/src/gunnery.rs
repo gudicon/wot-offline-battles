@@ -1,0 +1,266 @@
+//! Gun-laying laws ported from the working adapter's Bot gunner: the ballistic
+//! intercept of ballistics.py, turret and gun slew limits, the dispersion clock
+//! of _BotGunState and the regular tier of bot_gunnery.py. The tier numbers are
+//! that project's product choice, not retail data. Crew and equipment factors
+//! are the identity, matching the bare-module gun of the controlled tank.
+use crate::geometry::Vec3;
+use serde::{Deserialize, Serialize};
+use std::f64::consts::{PI, TAU};
+
+const MAX_FLIGHT_SECONDS: f64 = 20.;
+const AIM_BIAS_SECONDS: f64 = 1.5;
+const VERTICAL_BIAS_SHARE: f64 = 0.45;
+const MAX_AIM_OFFSET_METRES: f64 = 8.;
+const REACTION_SECONDS: f64 = 0.75;
+const PATIENCE_SECONDS: f64 = 1.1;
+const CONVERGED_FACTOR: f64 = 1.8;
+const AIM_BIAS_FACTOR: f64 = 0.85;
+pub const LEAD_ERROR: f64 = 0.22;
+
+/// Live descriptor fields of the mounted turret, gun and chassis.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Gunnery {
+    pub turret_speed: f64,
+    pub gun_speed: f64,
+    pub yaw_limits: Option<[f64; 2]>,
+    /// Yaw/pitch nodes of the #1513 `minPitch` and `maxPitch` curves.
+    pub minimum_pitch: Vec<[f64; 2]>,
+    pub maximum_pitch: Vec<[f64; 2]>,
+    pub static_pitch: Option<f64>,
+    pub dispersion_angle: f64,
+    pub after_shot: f64,
+    pub turret_factor: f64,
+    pub movement_factor: f64,
+    pub rotation_factor: f64,
+    pub aiming_time: f64,
+}
+
+impl Gunnery {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let factors = [
+            self.turret_speed,
+            self.gun_speed,
+            self.after_shot,
+            self.turret_factor,
+            self.movement_factor,
+            self.rotation_factor,
+        ];
+        let positive = |value: f64| value.is_finite() && value > 0.;
+        let curve = |nodes: &[[f64; 2]]| {
+            nodes.len() >= 2
+                && nodes.iter().flatten().all(|value| value.is_finite())
+                && nodes.windows(2).all(|pair| pair[0][0] < pair[1][0])
+        };
+        if factors.iter().any(|v| !v.is_finite() || *v < 0.)
+            || !positive(self.dispersion_angle)
+            || !positive(self.aiming_time)
+            || !curve(&self.minimum_pitch)
+            || !curve(&self.maximum_pitch)
+            || self
+                .yaw_limits
+                .is_some_and(|[low, high]| !low.is_finite() || !high.is_finite() || low > high)
+            || self.static_pitch.is_some_and(|value| !value.is_finite())
+        {
+            return Err("invalid_gunnery_definition");
+        }
+        Ok(())
+    }
+
+    /// `wg_calcGunPitchLimits`: float32 interpolation at one local turret yaw.
+    pub fn pitch_limits(&self, turret_yaw: f64) -> [f64; 2] {
+        let mut yaw = turret_yaw as f32;
+        if yaw < 0. {
+            yaw += TAU as f32;
+        }
+        [&self.minimum_pitch, &self.maximum_pitch].map(|nodes| {
+            let (mut lower, mut upper) = (0, nodes.len() - 1);
+            while upper - lower > 1 {
+                let middle = (lower + upper) / 2;
+                if yaw > nodes[middle][0] as f32 {
+                    lower = middle;
+                } else {
+                    upper = middle;
+                }
+            }
+            let [low, high] = [nodes[lower], nodes[upper]].map(|node| node.map(|v| v as f32));
+            let fraction = (yaw - low[0]) / (high[0] - low[0]);
+            f64::from(low[1] * (1. - fraction) + high[1] * fraction)
+        })
+    }
+
+    /// Move the turret, then the gun, toward one raw local solution.
+    pub fn slew(&self, current: [f64; 2], wanted: [f64; 2], seconds: f64) -> [f64; 2] {
+        let step = self.turret_speed * seconds;
+        let goal = self
+            .yaw_limits
+            .map_or(wanted[0], |[low, high]| wanted[0].max(low).min(high));
+        let mut yaw = wrap(current[0] + wrap(goal - current[0]).clamp(-step, step));
+        if let Some([low, high]) = self.yaw_limits {
+            yaw = yaw.max(low).min(high);
+        }
+        let turning = if self.turret_speed > 0. {
+            (yaw - wanted[0]).abs() / self.turret_speed
+        } else {
+            0.
+        };
+        [
+            yaw,
+            self.pitch_step(current[1], wanted[1], yaw, turning, seconds),
+        ]
+    }
+
+    /// `hull_aiming.gun_pitch_step`: static-pitch crossing doubles the speed and
+    /// a turning turret slows the gun, so both arrive together.
+    fn pitch_step(&self, current: f64, wanted: f64, yaw: f64, turning: f64, seconds: f64) -> f64 {
+        if self.gun_speed == 0. {
+            return current;
+        }
+        let [low, high] = self.pitch_limits(yaw);
+        let bounded = wanted.min(high).max(low);
+        if (current - wanted).abs() < 1e-6 {
+            return bounded;
+        }
+        let difference = bounded - current;
+        let mut limit = self.gun_speed * seconds;
+        if let Some(rest) = self.static_pitch {
+            if difference * (current - rest) < 0. {
+                limit *= 2.;
+            }
+            if turning > 0. {
+                limit = limit.min(difference.abs() / turning * seconds);
+            }
+        }
+        if difference.abs() > limit {
+            current + limit.copysign(difference)
+        } else {
+            bounded
+        }
+    }
+}
+
+pub fn wrap(angle: f64) -> f64 {
+    let value = angle.rem_euclid(TAU);
+    if value > PI { value - TAU } else { value }
+}
+
+/// Low-arc `(pitch, flight seconds)`; negative pitch raises the barrel.
+fn low_arc(origin: Vec3, target: Vec3, speed: f64, gravity: f64) -> Option<(f64, f64)> {
+    let delta = target - origin;
+    let distance = delta.0[0].hypot(delta.0[2]);
+    if speed <= 1. || gravity <= 0.01 || distance <= 0.1 {
+        return None;
+    }
+    let squared = speed * speed;
+    let discriminant =
+        squared * squared - gravity * (gravity * distance * distance + 2. * delta.0[1] * squared);
+    if discriminant < 0. {
+        return None;
+    }
+    let elevation = ((squared - discriminant.sqrt()) / (gravity * distance)).atan();
+    let seconds = distance / (speed * elevation.cos());
+    (seconds > 0. && seconds <= MAX_FLIGHT_SECONDS).then_some((-elevation, seconds))
+}
+
+/// Lead a constant-velocity target on the real parabola with the adapter's
+/// four fixed-point iterations. Returns the aim point, pitch and flight time.
+pub fn intercept(
+    origin: Vec3,
+    target: Vec3,
+    velocity: Vec3,
+    speed: f64,
+    gravity: f64,
+) -> Option<(Vec3, f64, f64)> {
+    let mut aim = target;
+    for _ in 0..4 {
+        let (_, seconds) = low_arc(origin, aim, speed, gravity)?;
+        aim = target + velocity * seconds;
+    }
+    let (pitch, seconds) = low_arc(origin, aim, speed, gravity)?;
+    Some((aim, pitch, seconds))
+}
+
+/// The dispersion clock, as a multiple of the fully aimed circle.
+#[derive(Clone, Copy, Debug)]
+pub struct Bloom {
+    pub factor: f64,
+    start: f64,
+    elapsed: f64,
+    motion: f64,
+}
+
+impl Default for Bloom {
+    fn default() -> Self {
+        Self {
+            factor: 1.,
+            start: 1.,
+            elapsed: 0.,
+            motion: 0.,
+        }
+    }
+}
+
+impl Bloom {
+    fn open(&mut self, factor: f64) {
+        self.factor = factor;
+        self.start = factor;
+        self.elapsed = 0.;
+    }
+
+    /// Hull speed, hull yaw rate and turret yaw rate open the circle.
+    pub fn advance(&mut self, gunnery: &Gunnery, seconds: f64, rates: [f64; 3]) {
+        let [hull, rotation, turret] = [
+            rates[0] * gunnery.movement_factor,
+            rates[1] * gunnery.rotation_factor,
+            rates[2] * gunnery.turret_factor,
+        ];
+        self.motion = hull * hull + rotation * rotation + turret * turret;
+        let ideal = (1. + self.motion).sqrt();
+        let elapsed = self.elapsed + seconds;
+        let candidate = self.start * (-elapsed / gunnery.aiming_time.max(0.1)).exp();
+        if candidate < ideal {
+            self.open(ideal);
+        } else {
+            self.factor = candidate;
+            self.elapsed = elapsed;
+        }
+    }
+
+    pub fn shot(&mut self, gunnery: &Gunnery) {
+        let ideal = (1. + self.motion + gunnery.after_shot * gunnery.after_shot).sqrt();
+        if self.factor < ideal {
+            self.open(ideal);
+        }
+    }
+}
+
+/// One frozen gunner error for one aiming epoch.
+#[derive(Clone, Copy, Debug)]
+pub struct AimError {
+    /// Truncated half-normal in 0..=1 and its direction around the line of sight.
+    pub radius: f64,
+    pub azimuth: f64,
+    pub lead_scale: f64,
+}
+
+impl AimError {
+    /// Lateral and vertical aim-point offset in metres.
+    pub fn offset(&self, dispersion_angle: f64, distance: f64) -> [f64; 2] {
+        let magnitude = (AIM_BIAS_FACTOR * dispersion_angle * distance * self.radius)
+            .min(MAX_AIM_OFFSET_METRES);
+        [
+            magnitude * self.azimuth.cos(),
+            magnitude * self.azimuth.sin() * VERTICAL_BIAS_SHARE,
+        ]
+    }
+}
+
+pub fn bias_epoch(held: f64) -> u64 {
+    (held.max(0.) / AIM_BIAS_SECONDS) as u64
+}
+
+/// Whether the gunner has reacted and, for an opening shot, finished laying.
+pub fn may_fire(held: f64, laying: f64, factor: f64, opening: bool) -> bool {
+    held >= REACTION_SECONDS
+        && (!opening || factor <= CONVERGED_FACTOR || laying >= PATIENCE_SECONDS)
+}

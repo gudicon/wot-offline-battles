@@ -210,6 +210,7 @@ impl Template {
             time_us: 0,
             debt_us: 0,
             fault: None,
+            destroyed: false,
         }
     }
 }
@@ -226,6 +227,7 @@ pub struct Session {
     time_us: u64,
     debt_us: u64,
     fault: Option<String>,
+    destroyed: bool,
 }
 
 impl Session {
@@ -238,6 +240,9 @@ impl Session {
         }
         if self.fault.is_some() {
             return Err("tank_faulted");
+        }
+        if self.destroyed {
+            return Err("tank_destroyed");
         }
         Ok(())
     }
@@ -354,6 +359,9 @@ impl Session {
         if sequence == 0 || sequence <= self.input_sequence {
             return Err("stale_tank_input");
         }
+        if self.destroyed {
+            return Err("tank_destroyed");
+        }
         if signals & !0xf != 0 {
             return Err("unsupported_tank_controls");
         }
@@ -446,8 +454,28 @@ impl Session {
         }
     }
 
+    /// Horizontal speed and yaw rate of the physical core.
+    pub fn motion_rates(&self) -> [f64; 2] {
+        let body = &self.template.machine.state.bodies[0];
+        let [x, _, z] = body.linear_velocity.map(f64::from);
+        [x.hypot(z), f64::from(body.angular_velocity[1]).abs()]
+    }
+
+    pub fn velocity(&self) -> Vec3 {
+        Vec3(
+            self.template.machine.state.bodies[0]
+                .linear_velocity
+                .map(f64::from),
+        )
+    }
+
+    pub fn gun_angles(&self) -> Option<[f64; 2]> {
+        self.gun_angles
+    }
+
     /// Stop driving after destruction. The wreck remains a physical body.
     pub fn disable(&mut self) {
+        self.destroyed = true;
         self.template.machine.dynamics.input.requested = 0;
         if self.fault.is_none() {
             if let Err(error) = self.template.machine.set_engine_enabled(false) {

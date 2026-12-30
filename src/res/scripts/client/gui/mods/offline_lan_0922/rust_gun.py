@@ -57,6 +57,27 @@ def gun_definition(descriptor):
                 clip_reload_us=_microseconds(gun.clip[1]))
 
 
+def gunnery_definition(descriptor):
+    """Project the mounted laying data a server crew of this vehicle needs.
+
+    These are the fields of the bare-module targeting publication plus the
+    gun's angular limits; a missing one is an error, never a default.
+    """
+    gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
+    limits, rest = gun.turretYawLimits, _field(gun, 'staticPitch')
+    factors, movement = gun.shotDispersionFactors, chassis.shotDispersionFactors
+    curves = [[[float(node[0]), float(node[1])] for node in gun.pitchLimits[name]]
+              for name in ('minPitch', 'maxPitch')]
+    return dict(
+        turret_speed=float(turret.rotationSpeed), gun_speed=float(gun.rotationSpeed),
+        yaw_limits=None if limits is None else [float(value) for value in tuple(limits)[:2]],
+        minimum_pitch=curves[0], maximum_pitch=curves[1],
+        static_pitch=None if rest is None else float(rest),
+        dispersion_angle=float(gun.shotDispersionAngle), after_shot=float(factors['afterShot']),
+        turret_factor=float(factors['turretRotation']), movement_factor=float(movement[0]),
+        rotation_factor=float(movement[1]), aiming_time=float(gun.aimingTime))
+
+
 class OwnGun(object):
     """One generation of native gun presentation for one own Vehicle.
 
@@ -86,7 +107,8 @@ class OwnGun(object):
         self._shots = tuple(entity.typeDescriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
-        session.configure_gun(selection, self.definition)
+        session.configure_gun(selection, self.definition,
+                              gunnery_definition(entity.typeDescriptor))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.
@@ -198,26 +220,33 @@ class OwnGun(object):
 
     # Admitted projectile presentation. Rust keeps every collision verdict.
 
-    def launched(self, message):
+    def launched(self, message, shooter=None):
+        """Start one round of the own gun, or of another vehicle's same gun.
+
+        Both vehicles mount one selection, so this descriptor and shell list
+        describe either of them. shooter is None for the own Vehicle.
+        """
         if self.closed or self.presenter is None:
             return
         flight = message['projectile']
         index = [shell['id'] for shell in self.definition['shells']].index(
             message['shell_id'])
-        self._flights[flight['id']] = (index, flight)
+        entity = self.entity if shooter is None else shooter
+        self._flights[flight['id']] = (index, flight, entity.id)
         self.presenter.play_canonical(
             self.entity.typeDescriptor, index, flight['position'],
             flight['velocity'], -flight['acceleration'][1],
-            self.definition['shells'][index]['max_distance'], self.entity.id,
+            self.definition['shells'][index]['max_distance'], entity.id,
             flight['id'], visual_start=shot_visual_start(
                 getattr(self.runtime, 'cameras', None), self.runtime.math,
-                self.entity, flight['position']))
+                entity, flight['position']))
         try:
             # Owns muzzle flash, sound, recoil, bloom and the shot-wait end.
-            self.entity.showShooting(1, False)
+            entity.showShooting(1, False)
         except Exception as error:
             print('[Offline Rust] muzzle presentation failed: %s' % error)
-            self.avatar.cancelWaitingForShot()
+            if shooter is None:
+                self.avatar.cancelWaitingForShot()
 
     def ricocheted(self, ricochet):
         """Replace the first tracer by its reflection; return the native shot."""
@@ -225,13 +254,13 @@ class OwnGun(object):
         admitted = self._flights.get(flight['id'])
         if self.closed or admitted is None:
             return None
-        index = admitted[0]
-        self._flights[flight['id']] = (index, flight)
+        index, unused, attacker_id = admitted
+        self._flights[flight['id']] = (index, flight, attacker_id)
         self.presenter.stop_canonical(flight['id'], ricochet['impact']['position'])
         self.presenter.play_canonical(
             self.entity.typeDescriptor, index, flight['position'],
             flight['velocity'], -flight['acceleration'][1],
-            self.definition['shells'][index]['max_distance'], self.entity.id,
+            self.definition['shells'][index]['max_distance'], attacker_id,
             flight['id'], is_ricochet=True)
         return self._shots[index]
 
@@ -242,7 +271,7 @@ class OwnGun(object):
             return None
         self.presenter.stop_canonical(
             terminal['id'], terminal['position'],
-            explosion=(self._explosion(terminal, *admitted)
+            explosion=(self._explosion(terminal, *admitted[:2])
                        if terminal['outcome'] == 'hit' else None),
             missed=(terminal['outcome'] in ('hit', 'expired') and
                     terminal.get('impact') is None))

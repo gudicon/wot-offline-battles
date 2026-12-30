@@ -80,7 +80,7 @@ fn fly(
     launch(&mut projectiles, origin, velocity, warhead);
     let mut events = Vec::new();
     while !projectiles.snapshot().is_empty() {
-        events.extend(projectiles.advance_against(step_us, scene, Some(target)));
+        events.extend(projectiles.advance_against(step_us, scene, &mut [target]));
     }
     events
 }
@@ -209,7 +209,7 @@ fn a_track_spends_penetration_before_the_hull_behind_it() {
         launch(&mut low, [-50., 0.4975, 50.], [400., 4.12, 0.], shell);
         let mut events = Vec::new();
         while events.is_empty() {
-            events = low.advance_against(33_333, &wall(200.), Some(&mut target));
+            events = low.advance_against(33_333, &wall(200.), &mut [&mut target]);
         }
         let impact = terminal(&events).impact.as_ref().unwrap();
         assert_eq!((impact.component, impact.verdict), (1, expected));

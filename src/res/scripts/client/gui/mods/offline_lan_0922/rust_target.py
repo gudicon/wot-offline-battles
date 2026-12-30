@@ -1,11 +1,13 @@
-"""Present the Rust server's physical target as one stock enemy Vehicle.
+"""Present the Rust server's two armoured vehicles: the target and own damage.
 
 Rust owns its motion, armour verdicts and health. This adapter reuses the native
 remote Vehicle factory and the stock hit, health, marker and kill boundaries;
 a presentation failure never changes a server result.
 """
 from __future__ import print_function
+import math
 
+from gui.mods.offline_lan_0922 import combat_rules
 from gui.mods.offline_lan_0922.entities.native_remote_vehicle import (
     NativeRemoteVehicleFactory, set_draw_visibility)
 from gui.mods.offline_lan_0922.entities.remote_vehicle import encode_damage_sticker
@@ -44,6 +46,173 @@ def checked_impact(value):
     return value
 
 
+def shell_type(constants, shot):
+    shell = _field(shot, 'shell')
+    return constants.SHELL_TYPES_INDICES[
+        _field(shell, 'kind') or _field(_field(shell, 'type'), 'name')]
+
+
+def present_sticker(runtime, vehicle, matrix, impact, effects):
+    """Mark one live hull through the stock damage-sticker decoder."""
+    stickers = _field(effects, 'targetStickers', None) or {}
+    sticker = stickers.get('armorPierced' if impact['verdict'] == 'pierced'
+                           else 'armorResisted')
+    if sticker is None or impact.get('splash'):
+        return
+    vector = runtime.math.Vector3
+    start, end = [vector(*[impact['position'][i] + impact['direction'][i] * offset
+                           for i in range(3)]) for offset in (-.1, .3)]
+    code = encode_damage_sticker(
+        vehicle, matrix, start, end, impact['component_name'], sticker, runtime.math)
+    if code is None:
+        return
+    from VehicleEffects import DamageFromShotDecoder
+    component, sticker, start, end = DamageFromShotDecoder.decodeSegment(
+        code, vehicle.typeDescriptor)
+    if component and start is not None and end is not None and start != end:
+        vehicle.appearance.addDamageSticker(code, component, sticker, start, end)
+
+
+def present_armor_effect(runtime, avatar, vehicle, vehicle_id, impact, effects,
+                         attacker_id, max_health, own):
+    """Play one stock armour or splash effect with its impact identities."""
+    vector = runtime.math.Vector3
+    direction = vector(*impact['direction'])
+    factor = 100. * impact['damage'] / max_health
+    if impact.get('splash'):
+        stages, group, unused = effects['armorSplashHit']
+        matrix = runtime.math.Matrix()
+        matrix.setTranslate((0., 0., 0.))
+        vehicle.appearance.boundEffects.addNewToNode(
+            runtime.tank_part_names.HULL, matrix, group, stages,
+            entity=vehicle, damageFactor=factor)
+        return
+    stages, group, unused = effects[EFFECT_GROUPS[VERDICTS.index(impact['verdict'])]]
+    position = vector(*impact['position'])
+    avatar.terrainEffects.addNew(
+        position, group, stages, None, dir=direction,
+        start=position - direction.scale(.4), end=position + direction.scale(.4),
+        showShockWave=own, showFlashBang=own,
+        # The identities select the player's own impact sound.
+        isPlayerVehicle=own, entity_id=vehicle_id, attackerID=attacker_id,
+        damageFactor=factor, hitdir=direction)
+
+
+class OwnCondition(object):
+    """Present the controlled tank's server-owned health and received hits.
+
+    Reuses the working adapter's stock order: Vehicle health callbacks, then
+    PlayerAvatar.updateVehicleHealth, which also starts postmortem, then the
+    arena kill. A failed effect never changes the server result.
+    """
+    def __init__(self, runtime, avatar, binding):
+        self.runtime, self.avatar, self.binding = runtime, avatar, binding
+        self.entity = self.matrix = self._state = None
+        self._health = None
+        self.destroyed = self.closed = False
+
+    def bind(self, entity, matrix):
+        self.entity, self.matrix = entity, matrix
+
+    def update(self, state):
+        """Accept one ordered snapshot condition; older coalesced ones lose."""
+        if self.closed or self.entity is None or state is None:
+            return
+        if self._state is None:
+            if int(self.entity.typeDescriptor.maxHealth) != state['max_health']:
+                raise ValueError('client and server own maximum health differ')
+            self._health = state['max_health']
+        elif state['revision'] < self._state['revision']:
+            return
+        self._state = state
+        self._publish_health(0)
+
+    def struck(self, impact, shot, attacker_id, attacker_position, own_position):
+        """Present one received round. attacker_id is zero while it loads."""
+        if self.closed or self._state is None:
+            return
+        checked_impact(impact)
+        if impact['vehicle_id'] != self._state['id']:
+            raise ValueError('Rust impact names another vehicle')
+        print('[Offline Rust] own tank hit: %s component=%s damage=%d health=%d splash=%s' % (
+            impact['verdict'], impact.get('component_name'), impact['damage'],
+            impact['health'], impact.get('splash')))
+        alive = self._health > 0
+        effects = self.runtime.vehicles.g_cache.shotEffects[
+            _field(_field(shot, 'shell'), 'effectsIndex')]
+        steps = [('hit effect', lambda: present_armor_effect(
+            self.runtime, self.avatar, self.entity, self.entity.id, impact, effects,
+            attacker_id, self._state['max_health'], True))]
+        if alive:
+            # Stock drops both of these for a vehicle which is already dead.
+            steps[:0] = [
+                ('hit direction', lambda: self._present_direction(
+                    impact, shot, attacker_id, attacker_position, own_position)),
+                ('sticker', lambda: present_sticker(
+                    self.runtime, self.entity, self.matrix, impact, effects))]
+            steps.append(('damage log', lambda: self._present_event(
+                impact, shot, attacker_id)))
+        for what, present in steps:
+            try:
+                present()
+            except Exception as error:
+                print('[Offline Rust] own %s failed: %s' % (what, error))
+        if impact['revision'] > self._state['revision']:
+            self._state = dict(self._state, health=impact['health'],
+                               revision=impact['revision'])
+            self._publish_health(attacker_id)
+
+    def _blocked(self, impact, shot):
+        """Published damage of a round the armour stopped, else zero."""
+        if (impact['damage'] > 0 or impact.get('splash') or
+                impact['verdict'] == 'pierced' or combat_rules.is_he(shot)):
+            return 0
+        return max(0, int(combat_rules.shell_nominal_damage(shot)))
+
+    def _present_direction(self, impact, shot, attacker_id, attacker, own):
+        if attacker is None:
+            return
+        blocked = self._blocked(impact, shot)
+        self.avatar.showOwnVehicleHitDirection(
+            math.atan2(-(attacker[0] - own[0]), -(attacker[2] - own[2])), attacker_id,
+            blocked or impact['damage'], 0, bool(blocked), combat_rules.is_he(shot),
+            self.entity.id)
+
+    def _present_event(self, impact, shot, attacker_id):
+        kinds = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE
+        blocked = self._blocked(impact, shot)
+        damage = blocked or impact['damage']
+        if damage <= 0 or not attacker_id:
+            return
+        self.avatar.onBattleEvents([dict(
+            eventType=int(kinds.TANKING if blocked else kinds.RECEIVED_DAMAGE),
+            targetID=attacker_id, count=1, details=int(kinds.packDamage(
+                damage, SHOT_REASON, False, shell_type(self.runtime.constants, shot), False)))])
+
+    def _publish_health(self, attacker_id):
+        health, previous = self._state['health'], self._health
+        if health == previous:
+            return
+        self._health = health
+        killed = health <= 0 < previous
+        # The input and gun gates must be shut before stock enters postmortem.
+        self.destroyed = health <= 0
+        vehicle = self.entity
+        vehicle.health = health
+        vehicle.onHealthChanged(health, attacker_id, SHOT_REASON)
+        if killed:
+            crew, vehicle.isCrewActive = vehicle.isCrewActive, False
+            vehicle.set_isCrewActive(crew)
+        self.avatar.updateVehicleHealth(vehicle.id, health, SHOT_REASON, not killed, False)
+        if killed:
+            print('[Offline Rust] own tank destroyed by vehicle=%s' % attacker_id)
+            self.binding.arena_vehicle_killed(vehicle.id, attacker_id, SHOT_REASON)
+
+    def close(self):
+        self.closed = True
+        self.entity = self.matrix = None
+
+
 class TargetVehicle(object):
     """One target for one own-Avatar generation.
 
@@ -60,6 +229,15 @@ class TargetVehicle(object):
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
         self.ready = self.failed = self.closed = False
+
+    @property
+    def vehicle(self):
+        """The drawn native Vehicle, or None while it loads or after a failure."""
+        return self._factory.get(self.engine_id) if self.ready and not self.closed else None
+
+    @property
+    def position(self):
+        return None if self._state is None else self._state['pose']['position']
 
     def _report(self, what, error):
         print('[Offline Rust] target %s: %s' % (what, error))
@@ -193,46 +371,15 @@ class TargetVehicle(object):
                 impulse / 4. if impact.get('splash') else impulse)
 
     def _present_sticker(self, impact, effects, unused_attacker):
-        stickers = _field(effects, 'targetStickers', None) or {}
-        sticker = stickers.get('armorPierced' if impact['verdict'] == 'pierced'
-                               else 'armorResisted')
-        if sticker is None or impact.get('splash') or self._health <= 0:
-            return
-        vector, vehicle = self.runtime.math.Vector3, self._factory.get(self.engine_id)
-        start, end = [vector(*[impact['position'][i] + impact['direction'][i] * offset
-                               for i in range(3)]) for offset in (-.1, .3)]
-        code = encode_damage_sticker(
-            vehicle, self._factory.projectile_collision_matrix(self.engine_id),
-            start, end, impact['component_name'], sticker, self.runtime.math)
-        if code is None:
-            return
-        from VehicleEffects import DamageFromShotDecoder
-        component, sticker, start, end = DamageFromShotDecoder.decodeSegment(
-            code, vehicle.typeDescriptor)
-        if component and start is not None and end is not None and start != end:
-            vehicle.appearance.addDamageSticker(code, component, sticker, start, end)
+        if self._health > 0:
+            present_sticker(self.runtime, self._factory.get(self.engine_id),
+                            self._factory.projectile_collision_matrix(self.engine_id),
+                            impact, effects)
 
     def _present_effect(self, impact, effects, attacker_id):
-        vector = self.runtime.math.Vector3
-        direction = vector(*impact['direction'])
-        factor = 100. * impact['damage'] / self._state['max_health']
-        if impact.get('splash'):
-            stages, group, unused = effects['armorSplashHit']
-            vehicle, matrix = self._factory.get(self.engine_id), self.runtime.math.Matrix()
-            matrix.setTranslate((0., 0., 0.))
-            vehicle.appearance.boundEffects.addNewToNode(
-                self.runtime.tank_part_names.HULL, matrix, group, stages,
-                entity=vehicle, damageFactor=factor)
-            return
-        stages, group, unused = effects[EFFECT_GROUPS[VERDICTS.index(impact['verdict'])]]
-        position = vector(*impact['position'])
-        self.avatar.terrainEffects.addNew(
-            position, group, stages, None, dir=direction,
-            start=position - direction.scale(.4), end=position + direction.scale(.4),
-            showShockWave=False, showFlashBang=False,
-            # The identities select the player's own impact sound.
-            isPlayerVehicle=False, entity_id=self.engine_id, attackerID=attacker_id,
-            damageFactor=factor, hitdir=direction)
+        present_armor_effect(self.runtime, self.avatar, self._factory.get(self.engine_id),
+                             self.engine_id, impact, effects, attacker_id,
+                             self._state['max_health'], False)
 
     def _publish_health(self, attacker_id):
         """Feed one server health change through the stock Vehicle callbacks."""
@@ -272,12 +419,10 @@ class TargetVehicle(object):
         self.avatar.showShotResults([(int(flags) << 32) | self.engine_id])
         kinds, events = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE, []
         if damage > 0:
-            shell = _field(shot, 'shell')
-            kind = _field(shell, 'kind') or _field(_field(shell, 'type'), 'name')
             events.append(dict(eventType=int(kinds.DAMAGE), targetID=self.engine_id, count=1,
                                details=int(kinds.packDamage(
                                    damage, SHOT_REASON, False,
-                                   constants.SHELL_TYPES_INDICES[kind], False))))
+                                   shell_type(constants, shot), False))))
         if killed:
             events.append(dict(eventType=int(kinds.KILL), targetID=self.engine_id,
                                count=1, details=0))

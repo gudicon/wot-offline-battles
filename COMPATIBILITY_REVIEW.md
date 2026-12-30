@@ -2507,7 +2507,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v2`. Owner, generation and selected module identity are checked before
+`tank_gun_v3`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2536,14 +2536,14 @@ reloads, two shell changes, and terminals on terrain, static geometry and range
 without a client error. That is server-side evidence; the rendered muzzle,
 tracer, impact and HUD still need the user's visual confirmation.
 
-`armor` and `target` add one stationary damageable vehicle. The laws are a port
+`armor` and `target` add one damageable vehicle. The laws are a port
 of the working `combat_rules.py`, compared over 320 contacts, distance falloff
 and 160 HE blasts produced by that source; this is parity with the existing
 adapter, not a native or retail capture. Collision uses the authored client BSP
 triangles with their material kinds, and the armour table reproduces
 `_readArmor`: declared kinds only, common defaults plus local overrides. Gun
 armour comes from the turret's own gun section. Internal modules, crew, spall
-liners, fire, target motion and vehicle-to-vehicle contact are not joined.
+liners, fire and ram damage are not joined.
 
 `rust_target.TargetVehicle` creates the enemy through the existing native remote
 factory only after the own Vehicle is live, so its asynchronous entry cannot be
@@ -2559,6 +2559,19 @@ marker and percentages, floating damage, the damage log, the burning wreck, the
 kill message and a 1:0 score. The client logged no script error and exited
 normally. That session exercised hull penetrations only; ricochet, resisted
 hits, HE splash and hits on a wreck have local tests but no native run.
+
+A crewed target fires back. `rust_target.OwnCondition` presents the damage in
+the working adapter's order: hit direction, sticker, armour effect, damage log,
+`Vehicle.onHealthChanged`, the crew edge, `PlayerAvatar.updateVehicleHealth` and
+`VEHICLE_KILLED`. Reviewed bytecode fixes two consequences of that Avatar call at
+zero health. It stops `VehicleGunRotator`, so targeting data must not be
+published again: `VehicleGunRotator.update` would restart it. It also enters
+`PostMortemControlMode`, which takes the attached live matrix and may start its
+killer view; rebinding the pose providers would fire
+`onVehicleMatrixBindingChanged` and end that view. After death the own presenter
+therefore follows only the wreck model and tracks, and sends no input. The hull
+impulse of a received hit stays absent because the own swinging animator is not
+rebound to the Rust pose.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

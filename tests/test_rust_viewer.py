@@ -21,7 +21,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v2'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v3'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1)]
         self.closed = False
@@ -45,7 +45,7 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
         self.target = target

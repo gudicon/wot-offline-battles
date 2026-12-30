@@ -111,6 +111,14 @@ impl State {
         self.selected
     }
 
+    pub fn shell(&self) -> &Shell {
+        &self.definition.shells[self.selected]
+    }
+
+    pub fn ready(&self) -> bool {
+        self.remaining_us == 0 && self.clip > 0 && self.ammunition[self.selected] > 0
+    }
+
     pub fn advance(&mut self, elapsed_us: u64) {
         if self.remaining_us == 0 {
             return;

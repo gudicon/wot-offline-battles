@@ -301,7 +301,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v2"))
+            .contains(&json!("tank_gun_v3"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -473,7 +473,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v2"))
+            .contains(&json!("tank_target_v3"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -536,6 +536,67 @@ fn the_controlled_tank_pushes_the_target_and_a_new_generation_puts_it_back() {
     host.send(json!({"type":"take_tank","request_id":4}));
     let fresh = host.until(|v| v["type"] == "tank_spawn");
     assert!((depth(&fresh["target"]) - 15.).abs() < 1e-3);
+}
+
+#[test]
+fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([10., 0., 30.]);
+    target["pose"]["yaw"] = json!(3.0);
+    target["orders"] = json!({"route":[[10.,40.],[10.,30.]],"halt_seconds":1.});
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Victim");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    assert_eq!(spawn["vehicle"]["condition"]["health"], 100);
+    assert_eq!(spawn["vehicle"]["condition"]["id"], 1);
+    let generation = spawn["vehicle"]["generation"].clone();
+    let shell = json!({"id":101,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":40.,"piercing":[60.,60.]}});
+    let mut gun = json!({"type":"tank_gun","request_id":2,"generation":generation,
+        "selection":spawn["vehicle"]["selection"],
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
+            "clip_reload_us":1}});
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(refused["code"], "target_gunnery_required");
+    gun["request_id"] = json!(3);
+    gun["gunnery"] = json!({"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
+        "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
+        "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+        "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.});
+    host.send(gun);
+    let launch = host.until(|v| v["type"] == "projectile_launch");
+    assert_eq!(launch["projectile"]["owner_id"], 0);
+    assert_eq!(launch["shell_id"], 101);
+    let mut health = 100;
+    while health > 0 {
+        let ended = host.until(|v| v["type"] == "projectile_terminal");
+        assert_eq!(ended["terminal"]["owner_id"], 0);
+        let impact = &ended["terminal"]["impact"];
+        if impact.is_object() {
+            assert_eq!(impact["vehicle_id"], 1);
+            assert!(impact["health"].as_u64().unwrap() <= health);
+            health = impact["health"].as_u64().unwrap();
+        }
+    }
+    let dead = host.until(|v| v["type"] == "snapshot" && v["vehicle"]["condition"]["health"] == 0);
+    // The crew drove toward its first waypoint and never harmed itself.
+    assert_eq!(dead["target"]["health"], 100);
+    assert_ne!(
+        dead["target"]["pose"]["yaw"],
+        spawn["target"]["pose"]["yaw"]
+    );
+    host.send(
+        json!({"type":"tank_input","request_id":4,"generation":generation,
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    assert_eq!(refused["code"], "tank_destroyed");
+    host.send(json!({"type":"release_tank","request_id":5,"generation":generation}));
+    host.send(json!({"type":"take_tank","request_id":6}));
+    let fresh = host.until(|v| v["type"] == "tank_spawn");
+    assert_eq!(fresh["vehicle"]["condition"]["health"], 100);
 }
 
 fn tagged_world() -> World {

@@ -3,9 +3,10 @@
 use crate::collision::CollisionScene;
 use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
+use crate::opponent::{Enemy, Opponent};
 use crate::physics::{Geometry, Parameters};
 use crate::projectile::{Event, Launch, Projectiles};
-use crate::target::Target;
+use crate::target::{OWN_ID, Target};
 use crate::transport::Peer;
 use crate::vehicle::{Catalogue, Selection};
 use crate::vehicle_geometry::GeometryCatalogue;
@@ -85,6 +86,9 @@ pub enum Command {
         generation: u64,
         selection: Selection,
         definition: Box<crate::gun::Definition>,
+        /// Laying data for a target crew, which mounts this same gun.
+        #[serde(default)]
+        gunnery: Option<Box<crate::gunnery::Gunnery>>,
     },
     TankFire {
         request_id: u64,
@@ -172,6 +176,10 @@ pub struct Room {
     target_template: Option<crate::tank::Template>,
     /// Physical body of the target, alive with the controlled generation.
     target_tank: Option<crate::tank::Session>,
+    /// Collision pose, armour and health of the controlled tank.
+    own: Option<Target>,
+    /// Target crew; it starts once the controlled gun is configured.
+    opponent: Option<Opponent>,
     random: crate::dispersion::Random,
 }
 
@@ -200,6 +208,8 @@ impl Room {
             target: None,
             target_template: None,
             target_tank: None,
+            own: None,
+            opponent: None,
             random: crate::dispersion::Random::default(),
         })
     }
@@ -243,6 +253,39 @@ impl Room {
             value["motion"] = json!(self.target_tank.as_ref().map(|tank| tank.motion()));
             value
         })
+    }
+
+    fn vehicle_snapshot(&self) -> Option<Value> {
+        self.tank.as_ref().map(|tank| {
+            let mut value = tank.snapshot();
+            value["condition"] = json!(self.own.as_ref().map(Target::condition));
+            value
+        })
+    }
+
+    fn configure_gun(
+        &mut self,
+        id: u64,
+        generation: u64,
+        selection: &Selection,
+        definition: &crate::gun::Definition,
+        gunnery: Option<&crate::gunnery::Gunnery>,
+    ) -> Result<(), &'static str> {
+        let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
+        let orders = self.target.as_ref().and_then(|v| v.orders.clone());
+        let crew = match (orders, &mut self.target_tank) {
+            (Some(orders), Some(body)) => {
+                let gunnery = gunnery.ok_or("target_gunnery_required")?;
+                Some((Opponent::new(orders, gunnery.clone())?, body))
+            }
+            _ => None,
+        };
+        tank.configure_gun(id, generation, selection, definition)?;
+        if let Some((opponent, body)) = crew {
+            body.configure_gun(body.owner, generation, selection, definition)?;
+            self.opponent = Some(opponent);
+        }
+        Ok(())
     }
 
     pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
@@ -298,9 +341,9 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v2");
+                capabilities.push("tank_gun_v3");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v2");
+                    capabilities.push("tank_target_v3");
                 }
             }
             if self.scene.environment().is_some() {
@@ -328,9 +371,11 @@ impl Room {
                 "collision_scope":self.scene.scope(),
                 "collision_triangles":self.scene.world().triangle_count()}),
             );
-            if let Some(tank) = &self.tank {
-                peer.send(json!({"type":"tank_spawn","vehicle":tank.snapshot(),
-                    "target":self.target_snapshot()}));
+            if self.tank.is_some() {
+                peer.send(
+                    json!({"type":"tank_spawn","vehicle":self.vehicle_snapshot(),
+                    "target":self.target_snapshot()}),
+                );
             }
             self.broadcast(self.lobby());
             return;
@@ -366,14 +411,15 @@ impl Room {
                 generation,
                 selection,
                 definition,
+                gunnery,
                 ..
-            } => match self.tank.as_mut() {
-                None => error(request_id, "tank_not_spawned"),
-                Some(tank) => match tank.configure_gun(id, *generation, selection, definition) {
-                    Ok(()) => gun_reply(request_id, tank),
+            } => {
+                match self.configure_gun(id, *generation, selection, definition, gunnery.as_deref())
+                {
+                    Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
-                },
-            },
+                }
+            }
             Command::TankGunSetting {
                 generation,
                 setting,
@@ -437,19 +483,26 @@ impl Room {
                 } else if let Some(template) = &self.tank_template {
                     if let Some(generation) = self.tank_generation.checked_add(1) {
                         let tank = template.start(id, generation);
-                        let snapshot = tank.snapshot();
                         self.tank_generation = generation;
+                        let pose = tank.pose();
                         self.tank = Some(tank);
+                        self.opponent = None;
                         if let (Some(target), Some(template)) =
                             (&mut self.target, &self.target_template)
                         {
                             let body = template.start(0, generation);
                             target.reset();
                             target.place(body.pose());
+                            let mut own = target.twin(OWN_ID, id);
+                            own.place(pose);
+                            own.lay([0.; 2]);
+                            self.own = Some(own);
                             self.target_tank = Some(body);
                         }
-                        self.broadcast(json!({"type":"tank_spawn","vehicle":snapshot,
-                            "target":self.target_snapshot()}));
+                        self.broadcast(
+                            json!({"type":"tank_spawn","vehicle":self.vehicle_snapshot(),
+                            "target":self.target_snapshot()}),
+                        );
                         json!({"type":"reply","request_id":request_id,"ok":true,"generation":generation})
                     } else {
                         error(request_id, "tank_generation_exhausted")
@@ -738,10 +791,17 @@ impl Room {
                 self.broadcast(json!({"type":kind,"generation":generation,"reason":reason}));
             }
         }
-        for event in self
+        self.advance_opponent(dt_us as f64 / 1e6);
+        let mut vehicles: Vec<_> = self
+            .target
+            .as_mut()
+            .into_iter()
+            .chain(self.own.as_mut())
+            .collect();
+        let events = self
             .projectiles
-            .advance_against(dt_us, &self.scene, self.target.as_mut())
-        {
+            .advance_against(dt_us, &self.scene, &mut vehicles);
+        for event in events {
             self.broadcast(match event {
                 Event::Ricochet(ricochet) => json!({"type":"projectile_ricochet",
                     "server_tick":self.tick, "ricochet":ricochet}),
@@ -749,14 +809,19 @@ impl Room {
                     "server_tick":self.tick, "terminal":terminal}),
             });
         }
-        if self.target.as_ref().is_some_and(|target| !target.alive()) {
-            if let Some(body) = &mut self.target_tank {
-                body.disable();
+        for (vehicle, body) in [
+            (&self.target, &mut self.target_tank),
+            (&self.own, &mut self.tank),
+        ] {
+            if let (Some(vehicle), Some(body)) = (vehicle, body) {
+                if !vehicle.alive() {
+                    body.disable();
+                }
             }
         }
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
-                "projectiles":self.projectiles.snapshot(),"vehicle":self.tank.as_ref().map(|tank| tank.snapshot()),
+                "projectiles":self.projectiles.snapshot(),"vehicle":self.vehicle_snapshot(),
                 "target":self.target_snapshot()});
             for player in self.players.values() {
                 player.peer.snapshot(snapshot.clone());
@@ -772,8 +837,43 @@ impl Room {
         }
     }
 
+    fn advance_opponent(&mut self, seconds: f64) {
+        let (Some(tank), Some(own)) = (&self.tank, &mut self.own) else {
+            return;
+        };
+        own.place(tank.pose());
+        if let Some(angles) = tank.gun_angles() {
+            own.lay(angles);
+        }
+        let (Some(opponent), Some(body), Some(target)) =
+            (&mut self.opponent, &mut self.target_tank, &mut self.target)
+        else {
+            return;
+        };
+        let shot = opponent.advance(
+            seconds,
+            body,
+            target,
+            Enemy {
+                vehicle: own,
+                velocity: tank.velocity(),
+            },
+            &self.scene,
+            &mut self.random,
+            &mut self.projectiles,
+        );
+        let generation = body.generation;
+        if let Some((flight, shell_id)) = shot {
+            self.broadcast(json!({"type":"projectile_launch","time_us":self.time_us,
+                "generation":generation,"shell_id":shell_id,
+                "collision_scope":self.scene.scope(),"projectile":flight}));
+        }
+    }
+
     fn remove_tank(&mut self) {
         self.target_tank = None;
+        self.own = None;
+        self.opponent = None;
         if let Some(tank) = self.tank.take() {
             self.broadcast(json!({"type":"tank_removed","generation":tank.generation}));
         }

@@ -34,6 +34,20 @@ def checked_gun_state(value):
     return value
 
 
+# Server crews own rounds under this id; player ids start at one.
+OPPONENT_OWNER = 0
+
+
+def checked_condition(value):
+    """Validate the own armour owner's health; None on a server without one."""
+    if value is not None and (
+            not isinstance(value, dict) or
+            any(not _integer(value.get(name)) for name in ('id', 'health', 'max_health', 'revision'))
+            or not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
+        raise ValueError('invalid own vehicle condition')
+    return value
+
+
 def checked_vehicle(value, map_identity):
     if (not isinstance(value, dict) or not _integer(value.get('id'), 1) or value.get('id') != 1 or
             not _integer(value.get('generation'), 1) or
@@ -60,6 +74,7 @@ def checked_vehicle(value, map_identity):
             raise ValueError('invalid authoritative tank %s' % name)
     if value.get('gun_state') is not None:
         checked_gun_state(value['gun_state'])
+    checked_condition(value.get('condition'))
     return value
 
 
@@ -92,6 +107,11 @@ class TankSession(object):
         welcome = self.connection.welcome
         return (self.vehicle is not None and welcome is not None and
                 self.vehicle['owner_id'] == welcome['player_id'])
+
+    @property
+    def destroyed(self):
+        condition = None if self.vehicle is None else self.vehicle.get('condition')
+        return condition is not None and condition['health'] == 0
 
     def _ready(self):
         welcome = self.connection.welcome
@@ -128,11 +148,12 @@ class TankSession(object):
         self._gun_requests[request_id] = kind
         return request_id
 
-    def configure_gun(self, selection, definition):
+    def configure_gun(self, selection, definition, gunnery):
         self._ready()
-        if 'tank_gun_v2' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v3' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
-        return self._gun_request('tank_gun', selection=selection, definition=definition)
+        return self._gun_request('tank_gun', selection=selection, definition=definition,
+                                 gunnery=gunnery)
 
     def change_gun_setting(self, setting):
         return self._gun_request('tank_gun_setting', setting=setting)
@@ -202,14 +223,14 @@ class TankSession(object):
                     self._desired = (0, None)
                     self._aim_desired = self._aim_sent = None
                 elif kind == 'projectile_launch':
-                    if self._own_round(message.get('projectile')):
+                    if self._shown_round(message.get('projectile')):
                         self.presentation.projectile_launched(message)
                 elif kind == 'projectile_ricochet':
                     ricochet = message.get('ricochet')
-                    if isinstance(ricochet, dict) and self._own_round(ricochet.get('projectile')):
+                    if isinstance(ricochet, dict) and self._shown_round(ricochet.get('projectile')):
                         self.presentation.projectile_ricocheted(ricochet)
                 elif kind == 'projectile_terminal':
-                    if self._own_round(message.get('terminal')):
+                    if self._shown_round(message.get('terminal')):
                         self.presentation.projectile_ended(message['terminal'])
                 elif (kind == 'reply' and message.get('request_id') in self._gun_requests and
                         self._gun_reply(message)):
@@ -219,15 +240,18 @@ class TankSession(object):
                         self._take_request = None
                     if message.get('request_id') == self._release_request:
                         self._release_request = None
-                    self.errors.append(message)
-                    self.errors = self.errors[-32:]
+                    # Input already on the wire when the tank died is expected.
+                    if message.get('code') != 'tank_destroyed':
+                        self.errors.append(message)
+                        self.errors = self.errors[-32:]
                 elif kind == 'tank_fault' and message.get('generation') == self._generation:
                     self.errors.append(message)
                     self.errors = self.errors[-32:]
             self.presentation.poll(now)
             if self.connection.closed:
                 self.close()
-            elif self.owned and self._release_request is None and self.vehicle['status'] == 'active':
+            elif (self.owned and self._release_request is None and not self.destroyed and
+                  self.vehicle['status'] == 'active'):
                 signals, engine = self._desired
                 if engine is None:
                     engine = self.vehicle['engine_enabled']
@@ -249,11 +273,12 @@ class TankSession(object):
             self.close()
             raise
 
-    def _own_round(self, value):
+    def _shown_round(self, value):
+        """Accept this generation's own rounds and those of the server crew."""
         identity = value.get('round') if isinstance(value, dict) else None
         return (self.vehicle is not None and isinstance(identity, dict) and
                 identity.get('generation') == self._generation and
-                value.get('owner_id') == self.vehicle['owner_id'])
+                value.get('owner_id') in (self.vehicle['owner_id'], OPPONENT_OWNER))
 
     def _gun_reply(self, message):
         """Return whether the owner settled this answer without an error."""

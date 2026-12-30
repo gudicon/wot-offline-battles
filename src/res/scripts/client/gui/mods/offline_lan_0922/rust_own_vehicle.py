@@ -10,7 +10,8 @@ import math
 import struct
 
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, integer_types, _vector)
+    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER,
+    integer_types, _vector)
 
 
 def _native_vector(values):
@@ -39,7 +40,7 @@ class OwnVehiclePresentation(BindingPresentation):
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
-                 target=None):
+                 target=None, condition=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -59,6 +60,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.fire_lock = None
         # Without a gun owner this Avatar can aim, but its trigger stays gated.
         self.gun, self.target = gun, target
+        self.condition = condition  # Server health of this tank, if any.
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -91,7 +93,14 @@ class OwnVehiclePresentation(BindingPresentation):
         self.bridge, self.session = bridge, session
         self.compatibility.attach_avatar_server(self.avatar, bridge)
 
+    @property
+    def destroyed(self):
+        return self.condition is not None and self.condition.destroyed
+
     def send_avatar_input(self, vehicle_id, kind, payload):
+        if self.destroyed:
+            # Stock postmortem still flushes its last gun and cruise commands.
+            return False
         if kind in ('track_world', 'track_relative', 'stop_tracking'):
             self._check_entity()
             if vehicle_id != self.entity_id or not self.active:
@@ -125,19 +134,31 @@ class OwnVehiclePresentation(BindingPresentation):
     def projectile_launched(self, message):
         if self.live and self.gun is not None:
             self._check_entity()
-            self.gun.launched(message)
+            shooter = None
+            if message['projectile']['owner_id'] == OPPONENT_OWNER:
+                shooter = None if self.target is None else self.target.vehicle
+                if shooter is None:
+                    return  # Its round still damages; only the drawing is absent.
+            self.gun.launched(message, shooter)
 
     def projectile_ricocheted(self, ricochet):
         if self.live and self.gun is not None:
-            self._present_impact(self.gun.ricocheted(ricochet), ricochet)
+            self._present_impact(self.gun.ricocheted(ricochet), ricochet,
+                                 ricochet['projectile']['owner_id'])
 
     def projectile_ended(self, terminal):
         if self.live and self.gun is not None:
-            self._present_impact(self.gun.ended(terminal), terminal)
+            self._present_impact(self.gun.ended(terminal), terminal, terminal['owner_id'])
 
-    def _present_impact(self, shot, event):
-        if shot is not None and self.target is not None and event.get('impact') is not None:
+    def _present_impact(self, shot, event, owner_id):
+        if shot is None or self.target is None or event.get('impact') is None:
+            return
+        if owner_id != OPPONENT_OWNER:
             self.target.struck(event['impact'], shot, self.entity_id)
+        elif self.condition is not None:
+            self._check_entity()
+            self.condition.struck(event['impact'], shot, self.target.engine_id or 0,
+                                  self.target.position, self._current_pose[0])
 
     def target_updated(self, state, interval, now):
         if self.target is not None:
@@ -178,6 +199,8 @@ class OwnVehiclePresentation(BindingPresentation):
             # echo it through stock updateVehicleSetting; Rust receives explicit
             # movement and measured native angles.
             return False
+        if self.destroyed:
+            return True  # A dead tank's shell keys have no server owner.
         if self.live and self.gun is not None:
             self._check_entity()
             if vehicle_id != self.entity_id:
@@ -300,7 +323,9 @@ class OwnVehiclePresentation(BindingPresentation):
             self._publish_pose()
             if self.ready:
                 self._publish_tracks()
-            if self.live and self.gun is not None:
+            if self.live and self.condition is not None:
+                self.condition.update(snapshot.get('condition'))
+            if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
 
     def _publish_tracks(self, force=False):
@@ -337,6 +362,10 @@ class OwnVehiclePresentation(BindingPresentation):
             speed, turn, self.math.Vector3(velocity), self.math.Vector3(acceleration))
 
     def _configure_gun_access(self):
+        if self.live and self.destroyed:
+            # Stock death stopped the rotator; only the trigger gate remains.
+            self.fire_lock.locked = True
+            return
         locked = not self.live
         changed = bool(self.avatar.isGunLocked) != locked
         self.avatar.isGunLocked = locked
@@ -393,6 +422,9 @@ class OwnVehiclePresentation(BindingPresentation):
         self._publish_pose()
         self._bind_model()
         self._publish_tracks(force=True)
+        if self.destroyed:
+            self._bind_wreck()
+            return
         self._sources_bound = True  # Restoration also covers partial failure.
         self.compatibility.bind_vehicle_pose_sources(self.avatar, self.entity)
         handler = self.avatar.inputHandler
@@ -422,6 +454,19 @@ class OwnVehiclePresentation(BindingPresentation):
         self._model_dirty = False
         if self.live:
             self._publish_targeting()
+
+    def _bind_wreck(self):
+        """Follow a dead model without touching stock's postmortem camera.
+
+        PostMortemControlMode already took the attached live matrix; binding
+        the providers again would steal its killer view, and targeting data
+        would restart the stopped gun rotator.
+        """
+        mode = self.avatar.inputHandler._AvatarInputHandler__ctrlModeName
+        if mode != self.arcade_mode and self._camera_attachment is not None:
+            self._camera_attachment.close()
+            self._camera_attachment = self.camera = None
+        self._control_mode, self._model_dirty = mode, False
 
     def poll(self, now):
         if not self.active:
@@ -454,7 +499,8 @@ class OwnVehiclePresentation(BindingPresentation):
                 self._bind_sources()
             self._configure_gun_access()
             if self.live:
-                self._sample_aim()
+                if not self.destroyed:
+                    self._sample_aim()
                 if self.target is not None:
                     self.target.poll(now)
             return
@@ -486,6 +532,9 @@ class OwnVehiclePresentation(BindingPresentation):
             self.binding.arena_period('battle', 0.)
             self._publish_targeting()
             self._configure_gun_access()
+            if self.condition is not None:
+                self.condition.bind(self.entity, self.matrix)
+                self.condition.update(self._snapshot.get('condition'))
             if self.gun is not None:
                 self.gun.configure(self.session, self.entity, self.selection)
             print('[Offline Rust] native targeting initialized: started=%s' %
@@ -514,6 +563,8 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.condition is not None:
+            self.condition.close()
         if self.target is not None:
             self.target.close()
         if self.gun is not None:
@@ -558,7 +609,7 @@ class OwnVehiclePresentation(BindingPresentation):
         if claim is not None and claim['token'] is self.claim:
             raise RuntimeError('Rust own motion claim has not retired')
         # Its entity left with the map; close() never runs against a dead space.
-        self.target = None
+        self.target = self.condition = None
         if self.gun is not None:
             self.gun.close()
             self.gun = None

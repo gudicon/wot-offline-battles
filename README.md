@@ -346,7 +346,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v2` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v3` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -372,7 +372,7 @@ round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
 or garage layout. Guns with a multi-round burst stay locked.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v2`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v3`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
@@ -398,10 +398,27 @@ response: yaw-aware chassis boxes separate by inverse mass and lose their
 closing speed after every physical step. A parked target blocks and can be
 pushed; so does its wreck. Snapshots carry its current pose, track speed and
 engine state. As in that source, contact adds no friction, torque or lift.
-Ramming deals no damage yet, and the target has no driver, gun, module or crew
-damage, equipment or fire. Regenerate the contact reference with `python -B
+Ramming deals no damage yet; modules, crew damage, equipment and fire are absent. Regenerate the contact reference with `python -B
 tools/audit_rust_hull_contact.py
 server-rust/tests/fixtures/hull-contact-reference.json`.
+
+An `orders` object in the target file gives it a crew: X/Z `route` waypoints
+driven in a loop and `halt_seconds` at each. `development_target` writes a short
+patrol after checking that its legs are dry, level and clear; delete `orders`
+for a parked target. The crew drives with ordinary movement signals and fires
+the same `gun` owner as the player, so `tank_gun` also carries `gunnery`: the
+live descriptor's traverse, pitch limits and dispersion factors. A crewed target
+rejects a gun without it. `gunnery` ports the working Bot gunner (ballistic
+lead, slew, dispersion clock and the regular tier's reaction and error).
+`opponent` holds fire without a clear line to the player's hull. It is a fixed
+scenario, not Bot tactics or navigation. Regenerate its reference with
+`python -B tools/audit_rust_gunnery.py
+server-rust/tests/fixtures/gunnery-reference.json`.
+
+The controlled tank uses the target's armour table and full health for incoming
+rounds, reported as `condition` in its snapshot. At zero health its engine, gun
+and input stop with `tank_destroyed`; the client enters stock postmortem. A new
+`take_tank` restores both vehicles.
 
 To export all supported maps and run the optional local resource audit:
 
