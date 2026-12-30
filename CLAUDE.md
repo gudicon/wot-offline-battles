@@ -302,6 +302,11 @@ temporary output and diff it before replacing tracked catalogs.
   once their instance is broken; `World` hides broken faces for every query.
   `rust_scenery.DestructibleScenery` replays the ordered one-shot events. Objects
   without an exported identity stay solid. Trees do not block shells or sight.
+  Start that owner before the map loads: its tree guard needs the installed
+  catalog, otherwise a felled tree stays upright. A 2026-12-31 installed-client
+  session on 06_ensk shot out one fence tile, drove through the next and an apple
+  tree at 6-7 m/s, and was stopped by the house behind them; all three were shown.
+  Poles, building modules and rubble have no native run yet.
   A 2026-12-30 installed-client session drove into a building, stopped level at
   it under throttle, slid off along its side and reversed away.
   A 2026-12-30 installed-client session fired six rounds with correct debits,
