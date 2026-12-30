@@ -2571,7 +2571,11 @@ killer view; rebinding the pose providers would fire
 `onVehicleMatrixBindingChanged` and end that view. After death the own presenter
 therefore follows only the wreck model and tracks, and sends no input. The hull
 impulse of a received hit stays absent because the own swinging animator is not
-rebound to the Rust pose.
+rebound to the Rust pose. A launcher-installed #1513 session on 2026-12-30 left
+the MS-1 parked: the crew drove its patrol and fired eleven rounds, and six hits
+took the tank from 100 to 0. Screenshots show the hit direction, health panel,
+damage log with blocked rounds, burning wreck, 0:1 score and observer mode. The
+client raised no session error and kept running after death.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

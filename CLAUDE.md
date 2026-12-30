@@ -281,7 +281,8 @@ temporary output and diff it before replacing tracked catalogs.
   `Target::twin` (id 1); `advance_against` skips a shooter's own vehicle.
   `rust_target.OwnCondition` presents received damage. After own death never
   republish targeting (it restarts the stopped rotator) or rebind pose providers
-  (it ends stock's killer view). Not joined: ram damage, modules/crew/fire/
+  (it ends stock's killer view). A 2026-12-30 installed-client session showed
+  the patrol, incoming fire, own damage, wreck and observer mode. Not joined: ram damage, modules/crew/fire/
   equipment, own hull impulse and tactical movement. Machine contacts are wheel rays only, so a hull still has
   no scenery contact of its own.
   A 2026-12-30 installed-client session fired six rounds with correct debits,

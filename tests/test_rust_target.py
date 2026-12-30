@@ -197,6 +197,16 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(self.log[:2], [('impulse', 2.), ('splash', 10.)])
         self.assertEqual(self.log[-2:], [('voice', 8 | 64, 92), ('ribbons', [(1, 10)])])
 
+    def test_only_components_with_stock_sticker_models_are_marked(self):
+        self.effects['targetStickers'] = {'armorPierced': 4, 'armorResisted': 5}
+        self.ready()
+        marked = []
+        with mock.patch.object(rust_target, 'encode_damage_sticker',
+                               lambda *args: marked.append(args[4:6])):
+            self.target.struck(impact('resisted', 0, 100, component_name='vehicleChassis'), SHOT, 91)
+            self.target.struck(impact(revision=2), SHOT, 91)
+        self.assertEqual(marked, [('vehicleHull', 4)])
+
     def test_missing_effect_does_not_lose_damage(self):
         self.ready()
         del self.effects['armorHit']

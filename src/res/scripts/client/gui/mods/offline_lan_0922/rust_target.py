@@ -57,7 +57,9 @@ def present_sticker(runtime, vehicle, matrix, impact, effects):
     stickers = _field(effects, 'targetStickers', None) or {}
     sticker = stickers.get('armorPierced' if impact['verdict'] == 'pierced'
                            else 'armorResisted')
-    if sticker is None or impact.get('splash'):
+    # #1513 VehicleStickers owns hull, turret and gun models, never the chassis.
+    if (sticker is None or impact.get('splash') or
+            impact['component_name'] == 'vehicleChassis'):
         return
     vector = runtime.math.Vector3
     start, end = [vector(*[impact['position'][i] + impact['direction'][i] * offset
