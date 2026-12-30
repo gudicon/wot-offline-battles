@@ -2530,6 +2530,11 @@ cancellation past the stock call. Older coalesced snapshots cannot rewind a
 newer reply. The fire gate opens after the first acknowledged state, and shot
 visuals are retired before the native map. Fake-engine tests cover this order.
 Multi-round burst scheduling, crew effects, armour and damage are not joined.
+A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
+connection observed six native triggers producing six one-round debits, full
+reloads, two shell changes, and terminals on terrain, static geometry and range
+without a client error. That is server-side evidence; the rendered muzzle,
+tracer, impact and HUD still need the user's visual confirmation.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

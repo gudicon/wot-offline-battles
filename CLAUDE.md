@@ -261,6 +261,9 @@ temporary output and diff it before replacing tracked catalogs.
   must release the native wait and its two-second guard, never end the session.
   Not joined: multi-round bursts, crew/equipment reload effects, garage shell
   layout, armour, damage and other vehicles.
+  A 2026-12-30 installed-client session fired six rounds with correct debits,
+  reloads, shell changes and terminals and no client error. Ask the user only
+  about what that cannot show: rendered muzzle, tracer, impact and HUD.
   `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime

@@ -290,7 +290,8 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         serde_json::from_slice::<Value>(include_bytes!("fixtures/controlled-ms1-profile.json"))
             .unwrap()["selection"]
             .clone();
-    let trigger = json!({"origin":[0.,10.,0.],"direction":[0.,0.,1.],"dispersion_angle":0.02});
+    // Inside the tagged terrain: scatter must not leave its coverage.
+    let trigger = json!({"origin":[1.,10.,1.],"direction":[0.,0.,1.],"dispersion_angle":0.02});
     let fire = |request_id, generation, selected, trigger: Value| {
         json!({
         "type":"tank_fire","request_id":request_id,"generation":generation,
