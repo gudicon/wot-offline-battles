@@ -57,8 +57,8 @@ impl Mul<f64> for Vec3 {
 pub struct Triangle {
     pub vertices: [Vec3; 3],
     pub instance_id: u32,
-    /// Authored BSP material index, NOT a BigWorld collision mask.
-    pub material_index: u32,
+    /// Native BSP flags: material kind in the high byte, collision bits below.
+    pub material_flags: u32,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -69,7 +69,7 @@ pub struct Hit {
     pub normal: Vec3,
     pub triangle_id: usize,
     pub instance_id: u32,
-    pub material_index: u32,
+    pub material_flags: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -166,12 +166,12 @@ impl World {
     }
 
     /// Read the development collision interchange format, not a game resource.
-    /// Header: WOTCOLL2 + u64 count + u32 identity JSON length + identity JSON;
+    /// Header: WOTCOLL3 + u64 count + u32 identity JSON length + identity JSON;
     /// each record: 9*f32 + u32 instance + u32 material. Re-export old prototype assets.
     pub fn read(mut source: impl Read) -> io::Result<Self> {
         let mut header = [0u8; 16];
         source.read_exact(&mut header)?;
-        if &header[..8] != b"WOTCOLL2" {
+        if &header[..8] != b"WOTCOLL3" {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "unsupported collision header; re-export with bake_collision_0922.py",
@@ -214,7 +214,7 @@ impl World {
             triangles.push(Triangle {
                 vertices,
                 instance_id: u32::from_le_bytes(record[36..40].try_into().unwrap()),
-                material_index: u32::from_le_bytes(record[40..44].try_into().unwrap()),
+                material_flags: u32::from_le_bytes(record[40..44].try_into().unwrap()),
             });
         }
         let mut extra = [0];
@@ -325,7 +325,7 @@ impl World {
                                         normal: contact.normal,
                                         triangle_id: id,
                                         instance_id: triangle.instance_id,
-                                        material_index: triangle.material_index,
+                                        material_flags: triangle.material_flags,
                                     },
                                 ));
                             },
@@ -468,7 +468,7 @@ impl World {
             normal,
             triangle_id: id,
             instance_id: triangle.instance_id,
-            material_index: triangle.material_index,
+            material_flags: triangle.material_flags,
         })
     }
 }
@@ -597,7 +597,7 @@ mod tests {
                 Vec3([0.0, 5.0, z]),
             ],
             instance_id: z as u32,
-            material_index: 7,
+            material_flags: 7,
         }
     }
 
@@ -609,7 +609,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(hit.instance_id, 1);
-        assert_eq!(hit.material_index, 7);
+        assert_eq!(hit.material_flags, 7);
         assert_eq!(hit.position, Vec3([0.0, 0.0, 1.0]));
         assert_eq!(hit.normal, Vec3([0.0, 0.0, -1.0]));
         let hit = world
@@ -657,7 +657,7 @@ mod tests {
 
     #[test]
     fn binary_asset_contract_preserves_raw_material_and_rejects_trailing_data() {
-        let mut bytes = b"WOTCOLL2".to_vec();
+        let mut bytes = b"WOTCOLL3".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
         let metadata = serde_json::to_vec(&crate::assets::MapIdentity {
             client_build: crate::CLIENT_BUILD.into(),
@@ -677,7 +677,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(hit.instance_id, 19);
-        assert_eq!(hit.material_index, 18816);
+        assert_eq!(hit.material_flags, 18816);
         bytes.push(0);
         assert!(World::read(bytes.as_slice()).is_err());
     }
@@ -716,7 +716,7 @@ mod tests {
                 Vec3([0.0, 6.0, 5.0]),
             ],
             instance_id: 8,
-            material_index: 2,
+            material_flags: 2,
         };
         let world = World::new(vec![triangle]).unwrap();
         let start = Vec3([0.0; 3]);
@@ -745,7 +745,7 @@ mod tests {
                 Vec3([0.0, 4.0, 7.0]),
             ],
             instance_id: 1,
-            material_index: 0,
+            material_flags: 0,
         };
         let world = World::new(vec![triangle]).unwrap();
         // The ascending plane crossing is outside the triangle; the descending one hits it.

@@ -218,7 +218,7 @@ impl Opponent {
         let visible = engaged
             && own.muzzle_ray().is_ok_and(|(origin, _)| {
                 matches!(
-                    scene.raycast(origin, enemy.vehicle.center()),
+                    scene.shell_raycast(origin, enemy.vehicle.center()),
                     Ok(Trace::Clear)
                 )
             });

@@ -93,7 +93,7 @@ impl ContactIdentity {
             CollisionHit::AuthoredStatic { hit } => Self::Static {
                 instance: hit.instance_id,
                 triangle: hit.triangle_id,
-                material: hit.material_index,
+                material: hit.material_flags,
             },
             CollisionHit::Terrain { hit } => Self::Terrain {
                 chunk: hit.chunk,

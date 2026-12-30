@@ -325,7 +325,7 @@ pub fn cast_scene(
     }
     let start = Vec3(ray.start.map(f64::from));
     let end = Vec3(ray.end().map_err(|_| "invalid_contact_ray")?.map(f64::from));
-    match scene.raycast(start, end)? {
+    match scene.vehicle_raycast(start, end)? {
         Trace::Clear => Ok(None),
         Trace::UnknownTerrain { .. } => Err("contact_terrain_not_loaded"),
         Trace::Hit { hit } => {

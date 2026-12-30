@@ -8,18 +8,28 @@ use crate::{
 use std::{fs::File, path::PathBuf};
 
 pub(super) fn flat_scene(profile: &Definition) -> CollisionScene {
-    let identity = serde_json::to_vec(&profile.map_identity).unwrap();
-    let mut bytes = b"WOTCOLL2".to_vec();
-    bytes.extend(1_u64.to_le_bytes());
-    bytes.extend((identity.len() as u32).to_le_bytes());
-    bytes.extend(identity);
     // A remote dummy authored triangle preserves the interchange identity;
     // all support in this test comes from the horizontal terrain heightfield.
-    for value in [500_f32, -10., 500., 501., -10., 500., 500., -10., 501.] {
-        bytes.extend(value.to_le_bytes());
+    scene(
+        profile,
+        &[([500., -10., 500., 501., -10., 500., 500., -10., 501.], 0)],
+    )
+}
+
+/// The flat heightfield with authored faces and their native BSP flags.
+pub(super) fn scene(profile: &Definition, faces: &[([f32; 9], u32)]) -> CollisionScene {
+    let identity = serde_json::to_vec(&profile.map_identity).unwrap();
+    let mut bytes = b"WOTCOLL3".to_vec();
+    bytes.extend((faces.len() as u64).to_le_bytes());
+    bytes.extend((identity.len() as u32).to_le_bytes());
+    bytes.extend(identity);
+    for (face, flags) in faces {
+        for value in face {
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend(1_u32.to_le_bytes());
+        bytes.extend(flags.to_le_bytes());
     }
-    bytes.extend(1_u32.to_le_bytes());
-    bytes.extend(0_u32.to_le_bytes());
     let environment = Environment::new(EnvironmentAsset {
         format: "wot-environment-prototype-v1".into(),
         identity: profile.map_identity.clone(),

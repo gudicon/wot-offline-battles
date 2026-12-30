@@ -1,0 +1,179 @@
+//! One complete machine driven into authored faces on the flat heightfield.
+use super::{
+    handling_tests::{flat_scene, scene},
+    *,
+};
+
+const SOLID: u32 = 0x6f00;
+/// MS-1 front edge ahead of the model origin.
+const FRONT: f64 = 1.8946;
+const HALF_WIDTH: f64 = 0.8858;
+
+fn profile() -> Definition {
+    Definition::read(include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice())
+        .unwrap()
+}
+
+/// Two faces of a rectangle standing on the horizontal line `a`..`b`.
+fn wall(a: [f32; 2], b: [f32; 2], low: f32, high: f32, flags: u32) -> [([f32; 9], u32); 2] {
+    let ([ax, az], [bx, bz]) = (a, b);
+    [
+        ([ax, low, az, bx, low, bz, bx, high, bz], flags),
+        ([ax, low, az, bx, high, bz, ax, high, az], flags),
+    ]
+}
+
+fn start(yaw: f64) -> Session {
+    let pose = Pose {
+        position: Vec3([0., 0., 0.]),
+        yaw,
+        pitch: 0.,
+        roll: 0.,
+        turret_yaw: 0.,
+        gun_pitch: 0.,
+    };
+    profile().placed(pose).unwrap().build().unwrap().start(1, 1)
+}
+
+/// Settle, hold `signals`, and return the pose after every physical step.
+fn drive(tank: &mut Session, scene: &CollisionScene, signals: u32, steps: usize) -> Vec<Pose> {
+    for _ in 0..60 {
+        assert_eq!(tank.advance(scene, 10_000), None);
+    }
+    tank.input(1, 1, 1, signals, true).unwrap();
+    (0..steps)
+        .map(|step| {
+            assert_eq!(tank.advance(scene, 10_000), None, "step {step}");
+            tank.pose()
+        })
+        .collect()
+}
+
+fn furthest(poses: &[Pose], axis: usize) -> f64 {
+    poses
+        .iter()
+        .map(|pose| pose.position.0[axis])
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
+#[test]
+fn a_wall_stops_the_leading_edge_and_the_tank_stays_level() {
+    let scene = scene(&profile(), &wall([-10., 8.], [10., 8.], -1., 4., SOLID));
+    let mut tank = start(0.);
+    let poses = drive(&mut tank, &scene, 1, 500);
+    let last = poses.last().unwrap();
+    assert!(furthest(&poses, 2) < 8. - FRONT + 0.02, "{last:?}");
+    assert!(last.position.0[2] > 8. - FRONT - 0.1, "{last:?}");
+    assert!(last.pitch.abs() < 0.1 && last.roll.abs() < 0.1, "{last:?}");
+    assert!(tank.velocity().0[2].abs() < 0.1, "{:?}", tank.velocity());
+    // Reverse is free again.
+    tank.input(1, 1, 2, 2, true).unwrap();
+    for _ in 0..200 {
+        assert_eq!(tank.advance(&scene, 10_000), None);
+    }
+    assert!(tank.pose().position.0[2] < last.position.0[2] - 1.);
+}
+
+#[test]
+fn a_post_between_the_hull_centre_and_its_side_stops_the_tank() {
+    let post = wall([0.3, 8.], [0.65, 8.], -1., 1.4, SOLID);
+    let poses = drive(&mut start(0.), &scene(&profile(), &post), 1, 400);
+    assert!(
+        furthest(&poses, 2) < 8. - FRONT + 0.02,
+        "{:?}",
+        poses.last()
+    );
+}
+
+#[test]
+fn an_oblique_wall_deflects_the_tank_along_itself() {
+    // The wall runs 30 degrees off the direction of travel.
+    let scene = scene(&profile(), &wall([-1., 5.], [14., 31.], -1., 4., SOLID));
+    let mut tank = start(0.);
+    let poses = drive(&mut tank, &scene, 1, 500);
+    let last = poses.last().unwrap();
+    // It keeps moving, and only along the wall.
+    assert!(
+        last.position.0[0] > 0.8 && last.position.0[2] > 5.,
+        "{last:?}"
+    );
+    let normal = [26_f64, -15.].map(|axis| axis / 26_f64.hypot(15.));
+    for pose in &poses {
+        let [x, _, z] = pose.position.0;
+        let corner = pose.vector(Vec3([-HALF_WIDTH, 0., FRONT]));
+        let side = (x + corner.0[0] + 1.) * normal[0] + (z + corner.0[2] - 5.) * normal[1];
+        assert!(side > -0.06, "{side} at {pose:?}");
+    }
+}
+
+#[test]
+fn a_pivoting_hull_does_not_swing_through_a_wall() {
+    let x = HALF_WIDTH as f32 + 0.15;
+    let scene = scene(&profile(), &wall([x, -10.], [x, 10.], -1., 4., SOLID));
+    let mut tank = start(0.);
+    let poses = drive(&mut tank, &scene, 8, 400);
+    for pose in &poses {
+        for z in [-1.5735, FRONT] {
+            for side in [-HALF_WIDTH, HALF_WIDTH] {
+                let corner = pose.vector(Vec3([side, 0., z])).0[0] + pose.position.0[0];
+                assert!(corner < f64::from(x) + 0.1, "{corner} at {pose:?}");
+            }
+        }
+    }
+    let turned = poses
+        .iter()
+        .map(|pose| pose.yaw.abs())
+        .fold(0_f64, f64::max);
+    assert!(turned > 0.5, "{turned}");
+}
+
+#[test]
+fn only_faces_which_stop_vehicles_and_reach_the_hull_block_it() {
+    let free = furthest(&drive(&mut start(0.), &flat_scene(&profile()), 1, 400), 2);
+    for (name, faces) in [
+        ("fog", wall([-10., 8.], [10., 8.], -1., 4., 0xff)),
+        (
+            "beam above the hull",
+            wall([-10., 8.], [10., 8.], 2.5, 4., SOLID),
+        ),
+        (
+            "wall beside the lane",
+            wall([1.2, 2.], [1.2, 30.], -1., 4., SOLID),
+        ),
+    ] {
+        let reached = furthest(
+            &drive(&mut start(0.), &scene(&profile(), &faces), 1, 400),
+            2,
+        );
+        assert!((reached - free).abs() < 0.05, "{name}: {reached} {free}");
+    }
+    for (name, flags) in [("intact fence", 0x4980), ("vehicle-only wall", 0x83)] {
+        let faces = wall([-10., 8.], [10., 8.], -1., 4., flags);
+        let reached = furthest(
+            &drive(&mut start(0.), &scene(&profile(), &faces), 1, 400),
+            2,
+        );
+        assert!(reached < 8. - FRONT + 0.02, "{name}: {reached}");
+    }
+}
+
+#[test]
+fn a_drivable_ramp_belongs_to_the_wheels_and_a_cliff_does_not() {
+    // Ramp faces from the ground at z=6 with the given rise over 20 metres.
+    let ramp = |rise: f32| {
+        [
+            ([-10., 0., 6., 10., 0., 6., 10., rise, 26.], SOLID),
+            ([-10., 0., 6., 10., rise, 26., -10., rise, 26.], SOLID),
+        ]
+    };
+    let gentle = scene(&profile(), &ramp(5.));
+    let poses = drive(&mut start(0.), &gentle, 1, 500);
+    let last = poses.last().unwrap();
+    assert!(
+        last.position.0[2] > 8. && last.position.0[1] > 0.4,
+        "{last:?}"
+    );
+    let steep = scene(&profile(), &ramp(40.));
+    let poses = drive(&mut start(0.), &steep, 1, 500);
+    assert!(furthest(&poses, 2) < 6. + 0.6, "{:?}", poses.last());
+}

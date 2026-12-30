@@ -119,7 +119,7 @@ pub fn probe(
         }
     }
     for probe in &mut probes {
-        probe.trace = match scene.raycast(probe.start, probe.end) {
+        probe.trace = match scene.vehicle_raycast(probe.start, probe.end) {
             Ok(Trace::Hit { hit }) => ProbeTrace::Hit {
                 length_fraction: hit.fraction(),
                 hit,

@@ -600,7 +600,7 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
 }
 
 fn tagged_world() -> World {
-    let mut bytes = b"WOTCOLL2".to_vec();
+    let mut bytes = b"WOTCOLL3".to_vec();
     bytes.extend_from_slice(&1u64.to_le_bytes());
     let identity =
         serde_json::to_vec(&json!({"client_build":CLIENT_BUILD,"map":"06_ensk"})).unwrap();

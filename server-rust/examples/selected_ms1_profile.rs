@@ -133,6 +133,7 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
         normal_mode: mode.clone(),
         runtime,
         reduce_uniform_grounds: true,
+        geometry,
         step_us: 10_000,
         max_steps_per_tick: 8,
         budgets: wot_offline_server::machine::Budgets {

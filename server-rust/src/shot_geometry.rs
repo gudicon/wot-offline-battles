@@ -71,7 +71,7 @@ impl Pose {
         }
     }
 
-    pub(crate) fn vector(self, v: Vec3) -> Vec3 {
+    pub fn vector(self, v: Vec3) -> Vec3 {
         rotate_y(rotate_x(rotate_z(v, self.roll), self.pitch), self.yaw)
     }
 

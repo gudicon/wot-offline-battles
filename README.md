@@ -289,16 +289,19 @@ python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --map 0
 server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll --environment server-rust/target/06_ensk.environment.json
 ```
 
-Collision assets now use `WOTCOLL2`, which embeds the client build and map
-identity. Re-export files made by the earlier prototype. The server rejects a
+Collision assets now use `WOTCOLL3`, which embeds the client build and map
+identity. Re-export files made by the earlier formats. The server rejects a
 collision/environment pair for different maps or builds. `--environment` may
 be omitted for static-only queries; no environment capability is then advertised.
 
 The generated collision file and its JSON inspection sidecar are local build
 artifacts. They contain authored static BSP triangles with placement identities,
-not terrain or a complete collision world. Authored material indices are
-preserved separately from compiled material tables: their runtime mapping is
-not verified. Unresolved resources and invalid faces are counted in the sidecar;
+not terrain or a complete collision world. Each triangle carries the native
+flags of its compiled model's material row. One BSP is shared by a building's
+intact modules and their wrecks, so triangles outside the placed model's rows
+are left out and counted. Vehicles ignore flags `0x50` (fog, stumps, debris);
+shells and sight lines ignore `0x80` (vehicle-only walls). Destructible objects
+are solid: there is no destruction state yet. Unresolved resources and invalid faces are counted in the sidecar;
 render meshes never substitute for missing collision. The server reports
 `gameplay_ready: false` and does not accept the existing protocol-5 mod.
 
@@ -398,6 +401,19 @@ response: yaw-aware chassis boxes separate by inverse mass and lose their
 closing speed after every physical step. A parked target blocks and can be
 pushed; so does its wreck. Snapshots carry its current pose, track speed and
 engine state. As in that source, contact adds no friction, torque or lift.
+
+`scenery_contact` stops a hull at buildings, rocks and terrain cliffs. It keeps
+the footprint, probe heights and drivable gradients of `world_collision.py`,
+with closer lanes, and answers like `hull_contact` against an immovable body:
+the tank loses its speed into the obstacle and slides along it. The profile's
+`geometry` supplies the hull boxes; regenerate profiles written without it.
+The optional map trial drives a tank at real objects:
+
+```powershell
+$env:WOT_0922_EXPORT_ROOT = (Resolve-Path server-rust/target).Path
+cargo test --manifest-path server-rust/Cargo.toml --release --test scenery_map -- --ignored --nocapture
+```
+
 Ramming deals no damage yet; modules, crew damage, equipment and fire are absent. Regenerate the contact reference with `python -B
 tools/audit_rust_hull_contact.py
 server-rust/tests/fixtures/hull-contact-reference.json`.

@@ -8,10 +8,12 @@ use crate::{
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
     physics_runtime::RuntimeParameters,
+    scenery_contact::{self, Extents},
     selected_machine::{Input, SelectedMachine, WorldSettings},
     selected_mode::{ConstructionInput, DynamicsInput, SelectedConstruction, WheelPhaseSettings},
     shot_geometry::Pose,
     vehicle::Selection,
+    vehicle_modes::DescriptorGeometry,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -50,6 +52,8 @@ pub struct Definition {
     pub normal_mode: Value,
     pub runtime: Value,
     pub reduce_uniform_grounds: bool,
+    /// Loader boxes of the selected chassis and hull, for scenery contact.
+    pub geometry: DescriptorGeometry,
     pub initial: Initial,
     pub step_us: u64,
     pub max_steps_per_tick: u32,
@@ -63,6 +67,7 @@ pub struct Template {
     model_origin_from_core: [f32; 3],
     presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
+    extents: Extents,
     mass_kg: f64,
     step_us: u64,
     max_steps_per_tick: u32,
@@ -184,6 +189,7 @@ impl Definition {
                 .as_bool()
                 .ok_or("missing configured enableSabilization")?,
             machine,
+            extents: Extents::from_geometry(&self.geometry)?,
             mass_kg: mode["fullMass"].as_f64().ok_or("missing fullMass")? * 1000.,
             step_us: self.step_us,
             max_steps_per_tick: self.max_steps_per_tick,
@@ -415,10 +421,26 @@ impl Session {
             self.fault = Some(reason.clone());
             return Some(reason);
         }
+        let seconds = self.template.step_us as f64 / 1e6;
+        if let Some(response) = scenery_contact::resolve(scene, &self.scenery_body(), seconds) {
+            self.respond(response);
+        }
         self.debt_us -= self.template.step_us;
         self.time_us += self.template.step_us;
         self.applied_sequence = self.input_sequence;
         None
+    }
+
+    fn scenery_body(&self) -> scenery_contact::Body {
+        let basis = self.presentation_basis();
+        let core = &self.template.machine.state.bodies[0];
+        scenery_contact::Body {
+            origin: self.model_origin(basis),
+            basis: basis.map(|row| Vec3(row.map(f64::from))),
+            velocity: [0, 2].map(|axis| f64::from(core.linear_velocity[axis])),
+            yaw_rate: f64::from(core.angular_velocity[1]),
+            extents: self.template.extents,
+        }
     }
 
     fn hull(&self, shape: Shape) -> hull_contact::Body {
@@ -607,3 +629,7 @@ mod presentation_tests;
 #[cfg(test)]
 #[path = "tank_contact_tests.rs"]
 mod contact_tests;
+
+#[cfg(test)]
+#[path = "tank_scenery_tests.rs"]
+mod scenery_tests;

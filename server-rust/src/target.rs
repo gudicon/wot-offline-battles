@@ -415,7 +415,7 @@ impl Model {
                 return true;
             }
             let distance = (candidate.point - eye).length();
-            match scene.raycast(eye, candidate.point) {
+            match scene.shell_raycast(eye, candidate.point) {
                 Ok(Trace::Clear) => true,
                 Ok(Trace::Hit { hit }) => hit.fraction() * distance + OCCLUSION_EPSILON >= distance,
                 // Missing coverage cannot prove an unobstructed blast path.

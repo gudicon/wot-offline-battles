@@ -365,7 +365,7 @@ impl Flight {
 
     fn step(&mut self, dt_us: u64, scene: &CollisionScene, target: Option<&mut Target>) -> Step {
         let interval_us = dt_us.min(self.lifetime_us - self.age_us);
-        let result = scene.ballistic(
+        let result = scene.shell_ballistic(
             self.position,
             self.velocity,
             self.acceleration,
@@ -577,7 +577,7 @@ mod tests {
                 Vec3([0.0, 5.0, 5.0]),
             ],
             instance_id: 3,
-            material_index: 0,
+            material_flags: 0,
         }])
         .unwrap();
         let scene = CollisionScene::new(world, None).unwrap();

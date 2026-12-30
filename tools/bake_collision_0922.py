@@ -25,7 +25,7 @@ MAX_TRIANGLES = 10_000_000
 
 
 def bsp_records(data):
-    """Keep authored material indices; they are not runtime collision flags."""
+    """Yield triangles with their BSP material index, resolved by material_flags."""
     if len(data) < 16:
         raise ValueError('truncated BSP header')
     magic = struct.unpack_from('<I', data)[0]
@@ -54,6 +54,21 @@ def bsp_records(data):
     for index in range(count):
         values = struct.unpack_from('<9fHH', data, offset + index * 40)
         yield (values[:3], values[3:6], values[6:9]), values[9]
+
+
+def material_flags(materials):
+    """Map one compiled model's BSP material indices to native collision flags.
+
+    One BSP file is shared by several compiled models: every intact module of a
+    building and every wreck names only its own indices. The remaining triangles
+    belong to those other models and are not part of this one.
+    """
+    flags = {}
+    for row in materials:
+        index, value = int(row['material_index']), int(row['flags'])
+        if not 0 <= value <= 0xffff or flags.setdefault(index, value) != value:
+            raise ValueError('ambiguous collider material %d' % index)
+    return flags
 
 
 def valid_triangle(vertices):
@@ -89,16 +104,15 @@ def export_collision(client_root, map_name, output):
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     manifest = {
-        'format': 'wot-static-collision-prototype-v2',
+        'format': 'wot-static-collision-prototype-v3',
         'client_build': 'wot-0.9.22.0.1-cn-1513',
         'map': map_name,
         'gameplay_ready': False,
-        'missing': ['terrain', 'water', 'runtime_collision_masks', 'destructible_lifecycle', 'vehicle_geometry'],
+        'missing': ['terrain', 'water', 'destructible_lifecycle', 'vehicle_geometry'],
         'triangle_count': 0,
         'invalid_triangle_count': 0,
         'no_authored_collision_count': 0,
-        'material_mapping_verified': False,
-        'material_indices_outside_compiled_table': 0,
+        'triangles_of_other_models': 0,
         'unresolved': [],
         'instances': [],
         'client_version': inspection['version'],
@@ -109,7 +123,7 @@ def export_collision(client_root, map_name, output):
     try:
         with tempfile.NamedTemporaryFile(mode='w+b', dir=output.parent, prefix=output.name + '.', suffix='.tmp', delete=False) as handle:
             temporary = Path(handle.name)
-            handle.write(HEADER.pack(b'WOTCOLL2', 0, len(identity)))
+            handle.write(HEADER.pack(b'WOTCOLL3', 0, len(identity)))
             handle.write(identity)
             for instance_id, (model_id, transform, mask) in enumerate(zip(model_ids, transforms, masks)):
                 if not mask & 1:  # Compiled CTF visibility; other modes are not exported.
@@ -144,18 +158,18 @@ def export_collision(client_root, map_name, output):
                 if first < 0 or last < first or last >= len(bsmo['bsp_material_kinds']):
                     raise ValueError('invalid collider material range')
                 materials = bsmo['bsp_material_kinds'][first:last + 1]
+                flags = material_flags(materials)
                 start = manifest['triangle_count']
                 for local, material in records:
-                    if material >= len(materials):
-                        # Preserve evidence. These values cannot yet be treated as
-                        # offsets into BSMO's per-model table or as runtime masks.
-                        manifest['material_indices_outside_compiled_table'] += 1
+                    if material not in flags:
+                        manifest['triangles_of_other_models'] += 1
+                        continue
                     transformed = tuple(_transform_0922(transform, p) for p in local)
                     if not valid_triangle(transformed):
                         manifest['invalid_triangle_count'] += 1
                         continue
                     # Validate the serialized float32 vertices as well: quantization can collapse a tiny face.
-                    record = RECORD.pack(*(v for p in transformed for v in p), instance_id, material)
+                    record = RECORD.pack(*(v for p in transformed for v in p), instance_id, flags[material])
                     quantized = struct.unpack_from('<9f', record)
                     if not valid_triangle((quantized[:3], quantized[3:6], quantized[6:9])):
                         manifest['invalid_triangle_count'] += 1
@@ -173,7 +187,7 @@ def export_collision(client_root, map_name, output):
             if not manifest['triangle_count']:
                 raise ValueError('map has no decoded authored collision triangles')
             handle.seek(0)
-            handle.write(HEADER.pack(b'WOTCOLL2', manifest['triangle_count'], len(identity)))
+            handle.write(HEADER.pack(b'WOTCOLL3', manifest['triangle_count'], len(identity)))
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, output)

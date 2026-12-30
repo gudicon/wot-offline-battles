@@ -283,8 +283,16 @@ temporary output and diff it before replacing tracked catalogs.
   republish targeting (it restarts the stopped rotator) or rebind pose providers
   (it ends stock's killer view). A 2026-12-30 installed-client session showed
   the patrol, incoming fire, own damage, wreck and observer mode. Not joined: ram damage, modules/crew/fire/
-  equipment, own hull impulse and tactical movement. Machine contacts are wheel rays only, so a hull still has
-  no scenery contact of its own.
+  equipment, own hull impulse and tactical movement. `scenery_contact` adds
+  hull contact with static scenery and terrain cliffs inside `Session::step`:
+  world_collision.py's footprint/heights/gradients with closer lanes, answered
+  as `hull_contact` against an immovable body. It needs the profile's `geometry`.
+  `WOTCOLL3` triangles carry native BSP flags selected by the placed model's own
+  material rows; never restore raw indices, which also placed wrecks inside
+  intact buildings. Use `vehicle_raycast` for hulls and wheels, `shell_*` for
+  shells and sight. Destructibles stay solid until a destruction state exists.
+  A 2026-12-30 installed-client session drove into a building, stopped level at
+  it under throttle, slid off along its side and reversed away.
   A 2026-12-30 installed-client session fired six rounds with correct debits,
   reloads, shell changes and terminals and no client error. Ask the user only
   about what that cannot show: rendered muzzle, tracer, impact and HUD.

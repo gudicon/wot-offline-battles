@@ -1,5 +1,5 @@
 //! One immutable map owner for static and terrain point collisions.
-//! Raw BSP material values remain unverified; this is a development collision model.
+//! Destructible objects stay intact: no destruction state exists here yet.
 use crate::environment::{Environment, TerrainHit, TerrainTrace};
 use crate::geometry::{Hit, Vec3, World};
 use serde::Serialize;
@@ -11,6 +11,19 @@ pub fn accepts_bsp_without_destructibles(raw_flags: u32) -> bool {
     let flags = raw_flags as u16;
     let material = flags >> 8;
     flags & 0x50 == 0 && !(0x47..=0x64).contains(&material)
+}
+
+/// Faces a vehicle can touch: the flag half of the reviewed predicate above.
+/// Fog, stumps and flora debris carry these bits. Destructibles remain solid
+/// while they are drawn intact.
+pub fn stops_vehicle(raw_flags: u32) -> bool {
+    raw_flags & 0x50 == 0
+}
+
+/// Faces a shell or a sight line can touch. The working adapter passes skip
+/// mask 128 to every such client query, which excludes vehicle-only walls.
+pub fn stops_shell(raw_flags: u32) -> bool {
+    raw_flags & 0x80 == 0
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -96,6 +109,39 @@ impl CollisionScene {
         self.ballistic_filtered(origin, velocity, acceleration, seconds, |_| true)
     }
 
+    fn segment(
+        &self,
+        start: Vec3,
+        end: Vec3,
+        accepts: impl Fn(&crate::geometry::Triangle) -> bool,
+    ) -> Result<Trace, &'static str> {
+        let delta = end - start;
+        if !delta.length().is_finite() || delta.length() == 0. {
+            return Err("ray must have a finite nonzero length");
+        }
+        self.ballistic_filtered(start, delta, Vec3::default(), 1., accepts)
+    }
+
+    pub fn vehicle_raycast(&self, start: Vec3, end: Vec3) -> Result<Trace, &'static str> {
+        self.segment(start, end, |face| stops_vehicle(face.material_flags))
+    }
+
+    pub fn shell_raycast(&self, start: Vec3, end: Vec3) -> Result<Trace, &'static str> {
+        self.segment(start, end, |face| stops_shell(face.material_flags))
+    }
+
+    pub fn shell_ballistic(
+        &self,
+        origin: Vec3,
+        velocity: Vec3,
+        acceleration: Vec3,
+        seconds: f64,
+    ) -> Result<Trace, &'static str> {
+        self.ballistic_filtered(origin, velocity, acceleration, seconds, |face| {
+            stops_shell(face.material_flags)
+        })
+    }
+
     /// Scene query for the native no-destructible BSP callback. Terrain keeps
     /// its own collision contract; BSP flags must never be applied to terrain.
     pub fn raycast_without_destructibles(
@@ -103,12 +149,8 @@ impl CollisionScene {
         start: Vec3,
         end: Vec3,
     ) -> Result<Trace, &'static str> {
-        let delta = end - start;
-        if !delta.length().is_finite() || delta.length() == 0. {
-            return Err("ray must have a finite nonzero length");
-        }
-        self.ballistic_filtered(start, delta, Vec3::default(), 1., |triangle| {
-            accepts_bsp_without_destructibles(triangle.material_index)
+        self.segment(start, end, |face| {
+            accepts_bsp_without_destructibles(face.material_flags)
         })
     }
 
@@ -171,7 +213,7 @@ pub(crate) mod tests {
     }
 
     fn flat_scene_extent(static_y: f32, extent: f32) -> CollisionScene {
-        let mut bytes = b"WOTCOLL2".to_vec();
+        let mut bytes = b"WOTCOLL3".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
         let identity = MapIdentity {
             client_build: crate::CLIENT_BUILD.into(),
@@ -209,14 +251,14 @@ pub(crate) mod tests {
     #[test]
     fn excluded_bsp_faces_do_not_hide_a_later_supporting_surface() {
         use crate::geometry::Triangle;
-        let face = |height, material_index| Triangle {
+        let face = |height, material_flags| Triangle {
             vertices: [
                 Vec3([-10., height, -10.]),
                 Vec3([10., height, -10.]),
                 Vec3([0., height, 10.]),
             ],
             instance_id: 0,
-            material_index,
+            material_flags,
         };
         let scene = CollisionScene::new(
             World::new(vec![
@@ -245,7 +287,7 @@ pub(crate) mod tests {
             panic!("missing admitted support")
         };
         assert_eq!(physical.position.0[1], 0.);
-        assert_eq!(physical.material_index, 0x6500);
+        assert_eq!(physical.material_flags, 0x6500);
         assert_eq!(physical.triangle_id, 3);
     }
 

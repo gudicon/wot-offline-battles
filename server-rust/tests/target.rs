@@ -43,7 +43,7 @@ fn wall(z: f64) -> CollisionScene {
     let triangle = Triangle {
         vertices,
         instance_id: 1,
-        material_index: 0,
+        material_flags: 0,
     };
     CollisionScene::new(World::new(vec![triangle]).unwrap(), None).unwrap()
 }

@@ -36,6 +36,7 @@ pub mod physics_runtime;
 pub mod projectile;
 pub mod roller_friction;
 pub mod room;
+pub mod scenery_contact;
 pub mod selected_additional;
 pub mod selected_chassis;
 pub mod selected_drive;

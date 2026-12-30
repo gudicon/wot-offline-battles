@@ -2299,6 +2299,15 @@ no-destructible BSP callback (`0xf5e600`) rejects flag bits `0x50` and material
 IDs `0x47..0x64`. Its Rust filter is checked against all 65,536 native flag
 decisions and continues traversal past rejected faces to the next surface.
 
+BSP triangles hold a material index, and a compiled BSMO model names the indices
+it owns with their flags. Several models share one BSP: `bld000_base` has three
+intact modules and three wrecks. On `38_mannerheim_line` and `06_ensk`, 91 of
+124 models with foreign triangles match their compiled collision bounds
+within 2 cm only after selecting rows by index value; the other bounds are looser
+than any BSP selection. The exporter therefore writes the selected flags. The
+flag half of the predicate (`0x50`) also applies to intact destructibles; its
+kind half belongs to the unported destruction callback.
+
 `solver::mixed` adds the independent linear/angular coefficients consumed by
 motor/track preparation at `0xf71af0` and its one-body form `0xf723a0`. They
 cannot be represented by the existing point-anchor constraint. The original
