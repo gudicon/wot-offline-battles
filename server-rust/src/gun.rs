@@ -4,7 +4,7 @@
 //! triggers and crew effects such as loader intuition are not implemented.
 use crate::dispersion::{Sample, scatter};
 use crate::geometry::Vec3;
-use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity};
+use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity, Warhead};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -19,6 +19,8 @@ pub struct Shell {
     pub speed: f64,
     pub gravity: f64,
     pub max_distance: f64,
+    /// Armour and damage data of this mounted shot.
+    pub impact: crate::armor::Shell,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -84,6 +86,7 @@ impl Definition {
                     || shell.gravity < 0.
                     || !shell.max_distance.is_finite()
                     || shell.max_distance <= 0.
+                    || !shell.impact.valid()
             })
         {
             return Err("invalid_gun_definition");
@@ -192,6 +195,7 @@ impl State {
         selected: usize,
         trigger: Trigger,
         sample: Sample,
+        range_origin: Vec3,
     ) -> Result<(Flight, u32), &'static str> {
         if selected != self.selected {
             return Err("gun_shell_changed");
@@ -218,6 +222,14 @@ impl State {
             RoundIdentity {
                 generation,
                 shell_id: shell.id,
+            },
+            Warhead {
+                shell: shell.impact,
+                max_distance: shell.max_distance,
+                max_lifetime_us: MAX_FLIGHT_US,
+                range_origin,
+                penetration_factor: sample.penetration,
+                rolled_damage: shell.impact.damage * sample.damage,
             },
         )?;
         self.revision += 1;

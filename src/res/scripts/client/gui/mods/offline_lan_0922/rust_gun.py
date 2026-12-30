@@ -2,10 +2,11 @@
 
 The exact client supplies its mounted descriptor and gun ray. Rust owns
 ammunition, reload, dispersion and flight; stock HUD, muzzle effect and
-ProjectileMover only present its answers. Armour and damage are not joined.
+ProjectileMover only present its answers. Hit vehicles belong to rust_target.
 """
 from __future__ import print_function
 
+from gui.mods.offline_lan_0922 import combat_rules
 from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
@@ -15,6 +16,20 @@ from gui.mods.offline_lan_0922.rust_tank import _vector
 
 def _microseconds(seconds):
     return int(round(float(seconds) * 1000000.0))
+
+
+def _impact(shot):
+    """Project one descriptor shot's armour data through the shared law reader."""
+    legacy = combat_rules.legacy_shot(shot)
+    shell = legacy['shell']
+    result = dict(kind=shell['kind'], caliber=float(shell['caliber']),
+                  damage=float(shell['damage'][0]),
+                  piercing=[float(value) for value in tuple(_field(shot, 'piercingPower'))[:2]])
+    if combat_rules.is_he(shot):
+        damage, absorption, edge = combat_rules.he_factors(shot)
+        result['explosion'] = dict(radius=combat_rules.he_radius(shot), damage_factor=damage,
+                                   absorption_factor=absorption, edge_damage_factor=edge)
+    return result
 
 
 def gun_definition(descriptor):
@@ -32,7 +47,7 @@ def gun_definition(descriptor):
     shells = [dict(id=int(_field(_field(shot, 'shell'), 'compactDescr')),
                    ammunition=count, speed=float(_field(shot, 'speed')),
                    gravity=float(_field(shot, 'gravity')),
-                   max_distance=float(_field(shot, 'maxDistance')))
+                   max_distance=float(_field(shot, 'maxDistance')), impact=_impact(shot))
               for shot, count in zip(shots, ammunition)]
     selected = int(descriptor.activeGunShotIndex)
     if not 0 <= selected < len(shells):
@@ -204,15 +219,34 @@ class OwnGun(object):
             print('[Offline Rust] muzzle presentation failed: %s' % error)
             self.avatar.cancelWaitingForShot()
 
+    def ricocheted(self, ricochet):
+        """Replace the first tracer by its reflection; return the native shot."""
+        flight = ricochet['projectile']
+        admitted = self._flights.get(flight['id'])
+        if self.closed or admitted is None:
+            return None
+        index = admitted[0]
+        self._flights[flight['id']] = (index, flight)
+        self.presenter.stop_canonical(flight['id'], ricochet['impact']['position'])
+        self.presenter.play_canonical(
+            self.entity.typeDescriptor, index, flight['position'],
+            flight['velocity'], -flight['acceleration'][1],
+            self.definition['shells'][index]['max_distance'], self.entity.id,
+            flight['id'], is_ricochet=True)
+        return self._shots[index]
+
     def ended(self, terminal):
+        """Retire the tracer and return the native shot behind it."""
         admitted = self._flights.pop(terminal['id'], None)
         if self.closed or admitted is None:
-            return
+            return None
         self.presenter.stop_canonical(
             terminal['id'], terminal['position'],
             explosion=(self._explosion(terminal, *admitted)
                        if terminal['outcome'] == 'hit' else None),
-            missed=terminal['outcome'] in ('hit', 'expired'))
+            missed=(terminal['outcome'] in ('hit', 'expired') and
+                    terminal.get('impact') is None))
+        return self._shots[admitted[0]]
 
     def _explosion(self, terminal, index, flight):
         vector = self.runtime.math.Vector3
@@ -223,7 +257,8 @@ class OwnGun(object):
             vector, terminal['position'], self.avatar.spaceID)
         if effects is None or material is None:
             return None
-        seconds = terminal['age_us'] / 1000000.0
+        # A reflected segment restarts at its own age and velocity.
+        seconds = (terminal['age_us'] - flight['age_us']) / 1000000.0
         return (self.runtime.vehicles.g_cache.shotEffects[effects], material,
                 [flight['velocity'][axis] + flight['acceleration'][axis] * seconds
                  for axis in range(3)])

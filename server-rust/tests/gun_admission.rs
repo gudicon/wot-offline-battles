@@ -11,6 +11,8 @@ const CENTRE: Sample = Sample {
     normal: 0.,
     redistributed: 0.,
     azimuth: 0.,
+    penetration: 1.,
+    damage: 1.,
 };
 
 fn trigger() -> Trigger {
@@ -28,7 +30,16 @@ fn fire(
     selected: usize,
     trigger: Trigger,
 ) -> Result<(Flight, u32), &'static str> {
-    state.fire(flights, 7, 1, request, selected, trigger, CENTRE)
+    state.fire(
+        flights,
+        7,
+        1,
+        request,
+        selected,
+        trigger,
+        CENTRE,
+        trigger.origin,
+    )
 }
 
 #[derive(Deserialize)]
@@ -117,6 +128,7 @@ fn scatter_matches_working_python_cone_and_rejects_invalid_rays() {
             normal: case.normal,
             redistributed: case.redistributed,
             azimuth: case.azimuth,
+            ..CENTRE
         };
         let shot = scatter(case.direction, case.angle, sample).unwrap();
         assert!((shot - case.result).length() < 1e-12);

@@ -265,6 +265,7 @@ impl Session {
         projectiles: &mut crate::projectile::Projectiles,
     ) -> Result<(crate::projectile::Flight, u32), &'static str> {
         self.check_owner(player, generation)?;
+        let range_origin = self.model_position();
         self.gun.as_mut().ok_or("gun_not_configured")?.fire(
             projectiles,
             player,
@@ -273,7 +274,20 @@ impl Session {
             selected,
             trigger,
             sample,
+            range_origin,
         )
+    }
+
+    /// The presented Vehicle position: the model origin of the current core.
+    fn model_position(&self) -> crate::geometry::Vec3 {
+        let frame = &self.template.machine.state.bodies[0].frame;
+        let origin = self.template.model_origin_from_core;
+        crate::geometry::Vec3(std::array::from_fn(|axis| {
+            f64::from(frame.center[axis])
+                + (0..3)
+                    .map(|row| f64::from(origin[row]) * f64::from(frame.basis[row][axis]))
+                    .sum::<f64>()
+        }))
     }
 
     /// Trusted LAN input from the exact client's speed/limit-owned rotator.

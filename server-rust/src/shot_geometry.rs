@@ -25,12 +25,12 @@ pub struct Pose {
     pub gun_pitch: f64,
 }
 
-fn rotate_x(v: Vec3, angle: f64) -> Vec3 {
+pub(crate) fn rotate_x(v: Vec3, angle: f64) -> Vec3 {
     let (s, c) = angle.sin_cos();
     Vec3([v.0[0], c * v.0[1] - s * v.0[2], s * v.0[1] + c * v.0[2]])
 }
 
-fn rotate_y(v: Vec3, angle: f64) -> Vec3 {
+pub(crate) fn rotate_y(v: Vec3, angle: f64) -> Vec3 {
     let (s, c) = angle.sin_cos();
     Vec3([c * v.0[0] + s * v.0[2], v.0[1], -s * v.0[0] + c * v.0[2]])
 }
@@ -58,17 +58,18 @@ impl Pose {
         Ok(())
     }
 
-    fn vector(self, v: Vec3) -> Vec3 {
+    pub(crate) fn vector(self, v: Vec3) -> Vec3 {
         rotate_y(rotate_x(rotate_z(v, self.roll), self.pitch), self.yaw)
+    }
+
+    pub(crate) fn inverse_vector(self, v: Vec3) -> Vec3 {
+        rotate_z(rotate_x(rotate_y(v, -self.yaw), -self.pitch), -self.roll)
     }
 
     /// Inverse Ry * Rx * Rz, matching the existing server's aiming geometry.
     pub fn local_angles(self, direction: Vec3) -> Result<[f64; 2], &'static str> {
         self.validate()?;
-        let local = rotate_z(
-            rotate_x(rotate_y(direction, -self.yaw), -self.pitch),
-            -self.roll,
-        );
+        let local = self.inverse_vector(direction);
         let length = local.length();
         if !local.finite() || !length.is_finite() || length <= 1e-12 {
             return Err("invalid world gun direction");

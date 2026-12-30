@@ -9,6 +9,9 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use wot_offline_server::{CLIENT_BUILD, environment::Environment, geometry::World, transport};
 
+#[path = "support/box_target.rs"]
+mod box_target;
+
 struct Server {
     address: std::net::SocketAddr,
     stop: Arc<AtomicBool>,
@@ -17,6 +20,10 @@ struct Server {
 
 impl Server {
     fn start_tank() -> Self {
+        Self::start_tank_with(None)
+    }
+
+    fn start_tank_with(target: Option<Value>) -> Self {
         let mut definition = wot_offline_server::tank::Definition::read(
             include_bytes!("fixtures/controlled-ms1-profile.json").as_slice(),
         )
@@ -43,6 +50,19 @@ impl Server {
         .unwrap()
         .with_tank(template)
         .unwrap();
+        let room = match target {
+            None => room,
+            Some(value) => room
+                .with_target(
+                    wot_offline_server::target::Definition::read(
+                        serde_json::to_vec(&value).unwrap().as_slice(),
+                    )
+                    .unwrap()
+                    .build()
+                    .unwrap(),
+                )
+                .unwrap(),
+        };
         let thread =
             thread::spawn(move || transport::serve_room(listener, room, stopping).unwrap());
         Self {
@@ -274,7 +294,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v1"))
+            .contains(&json!("tank_gun_v2"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -282,7 +302,8 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         .unwrap();
     let shell = |id, ammunition| {
         json!({"id":id,"ammunition":ammunition,"speed":100.,
-        "gravity":9.81,"max_distance":0.1})
+        "gravity":9.81,"max_distance":0.1,"impact":{"kind":"ARMOR_PIERCING",
+        "caliber":37.,"damage":30.,"piercing":[34.,27.]}})
     };
     let definition = json!({"shells":[shell(101,2),shell(102,3)],"selected":0,
         "clip_size":3,"reload_us":50000,"clip_reload_us":500000});
@@ -433,6 +454,54 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         host.until(|v| v["type"] == "reply" && v["request_id"] == 32)["ok"],
         true
     );
+}
+
+#[test]
+fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([30., 0., 50.]);
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, welcome) = Client::connect(&server, "Gunner");
+    assert!(
+        welcome["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("tank_target_v1"))
+    );
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    assert_eq!(spawn["target"]["id"], 2);
+    assert_eq!(spawn["target"]["health"], 100);
+    let generation = spawn["vehicle"]["generation"].clone();
+    let selection = spawn["vehicle"]["selection"].clone();
+    let shell = json!({"id":101,"ammunition":2,"speed":400.,"gravity":9.81,"max_distance":720.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,"piercing":[34.,27.]}});
+    host.send(
+        json!({"type":"tank_gun","request_id":2,"generation":generation,"selection":selection,
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":1,"clip_reload_us":1}}),
+    );
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["clip"] == 1);
+    host.send(
+        json!({"type":"tank_fire","request_id":3,"generation":generation,"selected":0,
+        "trigger":{"origin":[30.,2.,20.],"direction":[0.,0.,1.],"dispersion_angle":0.}}),
+    );
+    let ended = host.until(|v| v["type"] == "projectile_terminal");
+    let impact = &ended["terminal"]["impact"];
+    assert_eq!(ended["terminal"]["outcome"], "vehicle");
+    assert_eq!(impact["vehicle_id"], 2);
+    assert_eq!(impact["verdict"], "pierced");
+    // One roll within 25 percent of the mean, truncated like the adapter.
+    let damage = impact["damage"].as_u64().unwrap();
+    assert!((22..=37).contains(&damage), "{damage}");
+    assert_eq!(impact["health"], 100 - damage);
+    let snapshot =
+        host.until(|v| v["type"] == "snapshot" && v["target"]["revision"] == impact["revision"]);
+    assert_eq!(snapshot["target"]["health"], 100 - damage);
+    host.send(json!({"type":"release_tank","request_id":4,"generation":generation}));
+    host.send(json!({"type":"take_tank","request_id":5}));
+    let fresh = host.until(|v| v["type"] == "tank_spawn");
+    assert_eq!(fresh["target"]["health"], 100);
+    assert!(fresh["target"]["revision"].as_u64() > impact["revision"].as_u64());
 }
 
 fn tagged_world() -> World {

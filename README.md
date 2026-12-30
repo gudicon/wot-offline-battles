@@ -346,8 +346,9 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v1` makes the room own ammunition, clip, reload, dispersion and range.
-`tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance)
+`tank_gun_v2` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
+and `impact`: kind, caliber, damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
 it cannot refill a live generation. `tank_fire` carries the selected shell and a
 trigger: gun origin, direction and displayed dispersion angle. The server
@@ -369,8 +370,28 @@ presents launches and terminals with the stock muzzle effect and projectile
 mover. The trigger opens only after the server acknowledged the gun; a refused
 round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
-or garage layout. Guns with a multi-round burst stay locked. Armour, damage and
-other vehicles are not joined.
+or garage layout. Guns with a multi-round burst stay locked.
+
+`--target <file>` adds one stationary, damageable enemy (`tank_target_v1`). Its
+file joins a placement with the authored collision triangles and armour table of
+one vehicle; both outputs stay under the ignored `server-rust/target/`:
+
+```powershell
+python -B tools/bake_vehicle_armor_0922.py --client "$env:WOT_0922_CLIENT" --vehicle ussr:R11_MS-1 --chassis T-18Bis --turret T-18_mod --gun _37mm_Gochkins --output server-rust/target/ms1-armor.json
+cargo run --manifest-path server-rust/Cargo.toml --release --example development_target -- server-rust/target/selected-ms1-lan-profile.json server-rust/target/ms1-armor.json server-rust/target/38_mannerheim_line.wotcoll server-rust/target/environment/38_mannerheim_line.json server-rust/target/ms1-target.json
+```
+
+`armor` ports the working `combat_rules.py` laws: penetration and damage rolls,
+distance falloff, normalisation, ricochet, spaced and single-hit layers, HE
+burst and splash. Regenerate its reference with `python -B
+tools/audit_rust_armor.py server-rust/tests/fixtures/armor-reference.json` and
+run `cargo test --manifest-path server-rust/Cargo.toml --locked --test armor
+--test target`. A shell stopped by the vehicle ends with outcome `vehicle` and an
+`impact` record; a ricochet keeps its projectile ID and continues once after a
+`projectile_ricochet` event. Every `take_tank` restores the target. The client's
+`rust_target.py` shows it as a stock enemy Vehicle and feeds hits, health and
+the kill through the stock callbacks. The target does not move or shoot, has no
+module or crew damage, equipment or fire, and does not block the own tank.
 
 To export all supported maps and run the optional local resource audit:
 

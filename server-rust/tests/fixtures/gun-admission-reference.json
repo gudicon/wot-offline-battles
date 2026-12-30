@@ -9,14 +9,32 @@
       "ammunition": 2,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      },
      {
       "id": 102,
       "ammunition": 3,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      }
     ],
     "selected": 0,
@@ -469,14 +487,32 @@
       "ammunition": 2,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      },
      {
       "id": 102,
       "ammunition": 3,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      }
     ],
     "selected": 0,
@@ -817,14 +853,32 @@
       "ammunition": 2,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      },
      {
       "id": 102,
       "ammunition": 3,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      }
     ],
     "selected": 0,
@@ -1277,14 +1331,32 @@
       "ammunition": 2,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      },
      {
       "id": 102,
       "ammunition": 3,
       "speed": 100.0,
       "gravity": 9.81,
-      "max_distance": 1.0
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
      }
     ],
     "selected": 0,

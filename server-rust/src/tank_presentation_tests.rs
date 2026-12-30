@@ -18,6 +18,13 @@ fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation()
             speed: 100.,
             gravity: 9.81,
             max_distance: 50.,
+            impact: crate::armor::Shell {
+                kind: crate::armor::Kind::ArmorPiercing,
+                caliber: 37.,
+                damage: 30.,
+                piercing: [46., 39.],
+                explosion: None,
+            },
         }],
         selected: 0,
         clip_size: 1,

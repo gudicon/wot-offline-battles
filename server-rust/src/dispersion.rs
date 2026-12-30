@@ -10,6 +10,9 @@ pub struct Sample {
     pub normal: f64,
     pub redistributed: f64,
     pub azimuth: f64,
+    /// Shell penetration and damage rolls, as fractions of their means.
+    pub penetration: f64,
+    pub damage: f64,
 }
 
 /// Process-local SplitMix64 stream. Shots need independence, not secrecy.
@@ -31,12 +34,29 @@ impl Random {
         ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    pub fn sample(&mut self) -> Sample {
+    fn normal(&mut self) -> f64 {
         let radius = (-2. * (1. - self.uniform()).ln()).sqrt();
+        radius * (std::f64::consts::TAU * self.uniform()).cos()
+    }
+
+    /// combat_rules.sample_shell_value of a unit mean: three sigma within
+    /// plus or minus 25 percent, resampling the rare outliers.
+    fn shell_roll(&mut self) -> f64 {
+        loop {
+            let value = 1. + 0.25 / 3. * self.normal();
+            if (0.75..=1.25).contains(&value) {
+                return value;
+            }
+        }
+    }
+
+    pub fn sample(&mut self) -> Sample {
         Sample {
-            normal: radius * (std::f64::consts::TAU * self.uniform()).cos(),
+            normal: self.normal(),
             redistributed: self.uniform(),
             azimuth: self.uniform(),
+            penetration: self.shell_roll(),
+            damage: self.shell_roll(),
         }
     }
 }

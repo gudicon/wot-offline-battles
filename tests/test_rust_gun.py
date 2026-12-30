@@ -7,11 +7,13 @@ from test_rust_tank import vehicle
 from gui.mods.offline_lan_0922.rust_gun import OwnGun, gun_definition
 
 NEXT, CURRENT, RELOAD_CLIP = 1, 0, 4
+IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., piercing=[46., 39.])
 
 
 def shot(key, distance=720.):
-    return Object(shell=Object(compactDescr=key, effectsIndex=key % 100),
-                  speed=400., gravity=9.81, maxDistance=distance)
+    return Object(shell=Object(compactDescr=key, effectsIndex=key % 100, caliber=37.,
+                               damage=(30., 36.), type=Object(name='ARMOR_PIERCING')),
+                  piercingPower=(46., 39.), speed=400., gravity=9.81, maxDistance=distance)
 
 
 def gun_state(revision, cycle, remaining=0, ammunition=(27, 13), selected=0, clip=1):
@@ -137,7 +139,7 @@ class GunTests(own.OwnVehicleTests):
 
     def flight(self, identity=5, generation=1, **changes):
         return dict(dict(id=identity, owner_id=7, position=[1., 2., 3.],
-                         velocity=[0., 0., 400.], acceleration=[0., -9.81, 0.],
+                         velocity=[0., 0., 400.], acceleration=[0., -9.81, 0.], age_us=0,
                          round=dict(generation=generation, shell_id=101)), **changes)
 
     def test_mounted_descriptor_is_sent_once_and_unlocks_only_after_the_server_answers(self):
@@ -145,8 +147,10 @@ class GunTests(own.OwnVehicleTests):
         request = self.requests('tank_gun')
         self.assertEqual(len(request), 1)
         self.assertEqual(request[0][1]['definition'], dict(
-            shells=[dict(id=101, ammunition=27, speed=400., gravity=9.81, max_distance=720.),
-                    dict(id=102, ammunition=13, speed=400., gravity=9.81, max_distance=500.)],
+            shells=[dict(id=101, ammunition=27, speed=400., gravity=9.81, max_distance=720.,
+                         impact=IMPACT),
+                    dict(id=102, ammunition=13, speed=400., gravity=9.81, max_distance=500.,
+                         impact=IMPACT)],
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0))
         self.assertIs(self.avatar.shoot(), False)
         self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
@@ -187,6 +191,31 @@ class GunTests(own.OwnVehicleTests):
         self.session.poll(21.)
         self.assertEqual(presenter.stopped, [((5, [1., 0., 403.]), dict(
             explosion=('ap', 'stone', [0., -9.81, 400.]), missed=True))])
+
+    def test_vehicle_impacts_and_one_ricochet_reach_the_target_with_the_native_shot(self):
+        entity, struck = self.armed(), []
+        self.presenter.target = Object(
+            struck=lambda *args: struck.append(args), poll=lambda now: None, close=lambda: None)
+        self.avatar.shoot()
+        bounce = dict(position=[1., 2., 50.], verdict='ricochet')
+        reflected = self.flight(position=[1., 2., 49.], velocity=[0., 300., 0.], age_us=500000)
+        hit = dict(position=[1., 300., 49.], verdict='pierced')
+        terminal = dict(self.flight(), outcome='vehicle', age_us=1500000,
+                        position=hit['position'], impact=hit)
+        self.connection.messages = [
+            dict(type='projectile_launch', shell_id=101, projectile=self.flight()),
+            dict(type='projectile_ricochet', ricochet=dict(projectile=reflected, impact=bounce)),
+            dict(type='projectile_terminal', terminal=terminal)]
+        self.session.poll(21.)
+        presenter, native = self.gun.presenter, entity.typeDescriptor.gun.shots[0]
+        self.assertEqual(struck, [(bounce, native, 91), (hit, native, 91)])
+        self.assertEqual(presenter.started[1], ((
+            entity.typeDescriptor, 0, [1., 2., 49.], [0., 300., 0.], 9.81, 720., 91, 5),
+            dict(is_ricochet=True)))
+        self.assertEqual(presenter.stopped[0], ((5, [1., 2., 50.]), {}))
+        # The vehicle effect replaces the ground explosion and the miss voice.
+        self.assertEqual(presenter.stopped[1], ((5, hit['position']), dict(
+            explosion=None, missed=False)))
 
     def test_server_rejection_releases_the_native_guards_without_closing_the_battle(self):
         self.armed()
@@ -260,6 +289,18 @@ class GunTests(own.OwnVehicleTests):
             burst=(1, 0.), shots=(Object(shell=Object(compactDescr=1)),), maxAmmo=5,
             clip=(1, 0.), reloadTime=2.))
         with self.assertRaises(TypeError):
+            gun_definition(descriptor)
+
+    def test_missing_penetration_is_not_replaced_and_explosives_carry_their_blast(self):
+        gun = Object(burst=(1, 0.), shots=(shot(101),), maxAmmo=5, clip=(1, 0.), reloadTime=2.)
+        descriptor = Object(activeGunShotIndex=0, gun=gun)
+        shell = gun.shots[0].shell
+        shell.type = Object(name='HIGH_EXPLOSIVE', explosionRadius=1.5, explosionDamageFactor=.5,
+                            explosionDamageAbsorptionFactor=1.3, explosionEdgeDamageFactor=.15)
+        self.assertEqual(gun_definition(descriptor)['shells'][0]['impact']['explosion'], dict(
+            radius=1.5, damage_factor=.5, absorption_factor=1.3, edge_damage_factor=.15))
+        del gun.shots[0].piercingPower
+        with self.assertRaises((AttributeError, TypeError)):
             gun_definition(descriptor)
 
 

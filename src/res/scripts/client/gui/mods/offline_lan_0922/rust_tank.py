@@ -130,7 +130,7 @@ class TankSession(object):
 
     def configure_gun(self, selection, definition):
         self._ready()
-        if 'tank_gun_v1' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v2' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition)
 
@@ -177,6 +177,8 @@ class TankSession(object):
                     self.vehicle = vehicle
                     self.presentation.spawn(vehicle)
                     self.presentation.update(vehicle, 0.0, now)
+                    if message.get('target') is not None:
+                        self.presentation.target_updated(message['target'])
                 elif kind == 'snapshot' and message.get('vehicle') is not None:
                     vehicle = checked_vehicle(message['vehicle'], self.map_identity)
                     if (self.vehicle is None or vehicle['generation'] != self._generation
@@ -191,6 +193,8 @@ class TankSession(object):
                     self.presentation.update(vehicle, interval, now)
                     self.vehicle = vehicle
                     self._time_us = vehicle['physics_time_us']
+                    if message.get('target') is not None:
+                        self.presentation.target_updated(message['target'])
                 elif kind == 'tank_removed' and message.get('generation') == self._generation:
                     self.presentation.remove()
                     self.vehicle = None
@@ -200,6 +204,10 @@ class TankSession(object):
                 elif kind == 'projectile_launch':
                     if self._own_round(message.get('projectile')):
                         self.presentation.projectile_launched(message)
+                elif kind == 'projectile_ricochet':
+                    ricochet = message.get('ricochet')
+                    if isinstance(ricochet, dict) and self._own_round(ricochet.get('projectile')):
+                        self.presentation.projectile_ricocheted(ricochet)
                 elif kind == 'projectile_terminal':
                     if self._own_round(message.get('terminal')):
                         self.presentation.projectile_ended(message['terminal'])
@@ -382,8 +390,14 @@ class BindingPresentation(object):
     def projectile_launched(self, message):
         """Shot visuals belong to a presentation with a native gun owner."""
 
+    def projectile_ricocheted(self, ricochet):
+        """See projectile_launched."""
+
     def projectile_ended(self, terminal):
         """See projectile_launched."""
+
+    def target_updated(self, state):
+        """The damageable target belongs to the native own presentation."""
 
     def gun_replied(self, kind, message):
         return message.get('ok') is True

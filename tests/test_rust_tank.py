@@ -26,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v1'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v2'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -47,7 +47,7 @@ class Connection:
 
 class Presentation:
     def __init__(self):
-        self.updates = []
+        self.updates, self.targets, self.ricochets = [], [], []
         self.removed = 0
 
     def spawn(self, value):
@@ -55,6 +55,12 @@ class Presentation:
 
     def update(self, value, interval, now):
         self.updates.append((value, interval, now))
+
+    def target_updated(self, state):
+        self.targets.append(state)
+
+    def projectile_ricocheted(self, ricochet):
+        self.ricochets.append(ricochet)
 
     def remove(self):
         self.removed += 1
@@ -503,6 +509,23 @@ class FactoryPresentationTests(unittest.TestCase):
         self.session.close()
         self.assertIs(camera.vehicleMProv, self.previous)
         self.assertEqual(self.factory.actors, {})
+
+
+    def test_target_and_ricochet_reach_only_the_current_generation(self):
+        presentation, connection = Presentation(), Connection()
+        session = tank.TankSession(connection, MAP, presentation)
+        current = dict(owner_id=7, round=dict(generation=1))
+        stale = dict(owner_id=7, round=dict(generation=9))
+        connection.messages = [
+            dict(type='tank_spawn', vehicle=vehicle(), target='full'),
+            dict(type='snapshot', vehicle=vehicle(time_us=1), target='hurt'),
+            dict(type='snapshot', vehicle=vehicle(time_us=1), target='late'),
+            dict(type='snapshot', vehicle=vehicle(time_us=2), target=None),
+            dict(type='projectile_ricochet', ricochet=dict(projectile=stale)),
+            dict(type='projectile_ricochet', ricochet=dict(projectile=current))]
+        session.poll(1.)
+        self.assertEqual(presentation.targets, ['full', 'hurt'])
+        self.assertEqual(presentation.ricochets, [dict(projectile=current)])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,57 @@
+"""Armour export contracts that must not depend on an installed client."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from bake_vehicle_armor_0922 import FLAGS, component_materials, material_kind_ids
+from packed_xml import PackedElement, PackedValue, TYPE_ELEMENT, TYPE_STRING
+
+
+def text(value):
+    return PackedValue(TYPE_STRING, value if isinstance(value, bytes) else str(value).encode())
+
+
+def element(*rows, value=None):
+    return PackedElement(value=None if value is None else text(value), children=[
+        (name.encode(), PackedValue(TYPE_ELEMENT, item) if isinstance(item, PackedElement)
+         else text(item)) for name, item in rows])
+
+
+def material(factor, **flags):
+    return element(('vehicleDamageFactor', factor), *[
+        (key, flags.get(key, 'true')) for key in FLAGS])
+
+
+class VehicleArmorBakerTests(unittest.TestCase):
+    def test_kinds_keep_ascii_armour_names_and_reject_ambiguity(self):
+        def kind(identity, name):
+            return ('kind', element(('id', identity), ('desc', name)))
+        root = element(kind(51, 'armor_1'), kind(9, b'\xb2\xdd'), kind(52, 'armor_2'))
+        self.assertEqual(material_kind_ids(root), {'armor_1': 51, 'armor_2': 52})
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            material_kind_ids(element(kind(51, 'armor_1'), kind(52, 'armor_1')))
+
+    def test_declared_armour_uses_common_values_and_only_its_local_overrides(self):
+        defaults = element(('armor_1', material(1.)),
+                           ('gun', material(0., mayRicochet='false')),
+                           ('armor_2', material(1.)))
+        component = element(('armor', element(
+            ('armor_1', 18),
+            ('gun', element(('vehicleDamageFactor', 1.), ('useHitAngle', 'false'), value=10)))))
+        rows = component_materials(component, defaults, {'armor_1': 51, 'armor_2': 52, 'gun': 70})
+        self.assertEqual(set(rows), {'51', '70'})
+        self.assertEqual((rows['51']['armor'], rows['51']['may_ricochet']), (18., True))
+        self.assertEqual((rows['70']['armor'], rows['70']['vehicle_damage_factor'],
+                          rows['70']['may_ricochet'], rows['70']['use_hit_angle']),
+                         (10., 1., False, False))
+
+    def test_unknown_or_missing_armour_is_an_error(self):
+        defaults, kinds = element(('armor_1', material(1.))), {'armor_1': 51}
+        for armour in (element(('armor_9', 5)), element(('armor_1', -1)), element()):
+            with self.assertRaises(ValueError):
+                component_materials(element(('armor', armour)), defaults, kinds)
+
+
+if __name__ == '__main__':
+    unittest.main()

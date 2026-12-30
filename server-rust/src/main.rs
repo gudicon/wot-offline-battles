@@ -15,11 +15,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut physics = None;
     let mut vehicle_geometry = None;
     let mut tank_profile = None;
+    let mut target = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
                 tank_profile = Some(args.next().ok_or("--tank-profile requires a path")?)
             }
+            "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
                 vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
             }
@@ -39,6 +41,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
                     Optional --tank-profile <explicit selected tank JSON> enables one controlled development tank.\n\
+                    Optional --target <development target JSON> adds one stationary damageable vehicle.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -54,6 +57,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             || physics.is_some()
             || vehicle_geometry.is_some()
             || tank_profile.is_some()
+            || target.is_some()
         {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
@@ -109,6 +113,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .build()
             .map_err(std::io::Error::other)?;
         room = room.with_tank(template)?;
+    }
+    if let Some(path) = target {
+        let target = wot_offline_server::target::Definition::read(File::open(path)?)?
+            .build()
+            .map_err(std::io::Error::other)?;
+        room = room.with_target(target)?;
     }
     let listener = TcpListener::bind(bind)?;
     eprintln!(

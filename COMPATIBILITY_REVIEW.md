@@ -2507,7 +2507,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v1`. Owner, generation and selected module identity are checked before
+`tank_gun_v2`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2529,12 +2529,30 @@ interrupted reload before starting another, and defers a refused trigger's
 cancellation past the stock call. Older coalesced snapshots cannot rewind a
 newer reply. The fire gate opens after the first acknowledged state, and shot
 visuals are retired before the native map. Fake-engine tests cover this order.
-Multi-round burst scheduling, crew effects, armour and damage are not joined.
+Multi-round burst scheduling and crew effects are not joined.
 A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
 connection observed six native triggers producing six one-round debits, full
 reloads, two shell changes, and terminals on terrain, static geometry and range
 without a client error. That is server-side evidence; the rendered muzzle,
 tracer, impact and HUD still need the user's visual confirmation.
+
+`armor` and `target` add one stationary damageable vehicle. The laws are a port
+of the working `combat_rules.py`, compared over 320 contacts, distance falloff
+and 160 HE blasts produced by that source; this is parity with the existing
+adapter, not a native or retail capture. Collision uses the authored client BSP
+triangles with their material kinds, and the armour table reproduces
+`_readArmor`: declared kinds only, common defaults plus local overrides. Gun
+armour comes from the turret's own gun section. Internal modules, crew, spall
+liners, fire, target motion and vehicle-to-vehicle contact are not joined.
+
+`rust_target.TargetVehicle` creates the enemy through the existing native remote
+factory only after the own Vehicle is live, so its asynchronous entry cannot be
+taken for the player's. #1513 owns the wreck and marker: the adapter writes
+`health`, calls `onHealthChanged`, then the crew edge, `setVehicleHealth` and
+`VEHICLE_KILLED` once, in that order. A terminal precedes the snapshot of the
+same tick and `revision` rejects an older one, so a kill keeps its attacker. A
+failed effect is reported without losing damage; failed creation disables only
+this presentation. The entity retires before the own Vehicle and map.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

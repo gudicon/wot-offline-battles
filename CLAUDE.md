@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v1. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v2. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -259,8 +259,17 @@ temporary output and diff it before replacing tracked catalogs.
   `_RemoteShotPresenter`. AvatarFireLock opens only once that owner is armed;
   keep it as the gate for no gun, burst guns and teardown. A trigger refusal
   must release the native wait and its two-second guard, never end the session.
-  Not joined: multi-round bursts, crew/equipment reload effects, garage shell
-  layout, armour, damage and other vehicles.
+  Not joined: multi-round bursts, crew/equipment reload effects and garage shell
+  layout.
+  `--target` (tank_target_v1) adds one stationary damageable vehicle. `armor`
+  ports combat_rules.py, `target` owns its pose/health/revision and
+  `Projectiles::advance_against` resolves it against map contacts first.
+  Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
+  an optional impact on `hit`, one ricochet keeps the projectile ID. Damage is
+  health actually lost. `rust_target.TargetVehicle` reuses the native remote
+  factory and stock hit/health/kill callbacks; a presentation failure must not
+  end the session. Not joined: modules/crew/fire/equipment, a moving or shooting
+  target, and vehicle-to-vehicle contact (the own tank drives through it).
   A 2026-12-30 installed-client session fired six rounds with correct debits,
   reloads, shell changes and terminals and no client error. Ask the user only
   about what that cannot show: rendered muzzle, tracer, impact and HUD.

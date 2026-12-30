@@ -28,7 +28,8 @@ def prepare(args):
     if not core.inspect_game_root(str(root))['mod_installed']:
         raise ValueError('install the matching development package through the launcher first')
     for path in (args.server, args.profile, args.collision, args.environment,
-                 core.worker_starter_executable(str(root))):
+                 core.worker_starter_executable(str(root))) + (
+                     () if args.target is None else (args.target,)):
         if not Path(path).is_file():
             raise ValueError('required development artifact is missing: %s' % path)
     starter = Path(core.worker_starter_executable(str(root)))
@@ -41,8 +42,8 @@ def prepare(args):
         if 'res/scripts/client/gui/mods/offline_lan_0922/rust_viewer.pyc' not in archive.namelist():
             raise ValueError('installed client package predates the Rust development entry')
         tank_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_tank.pyc'
-        if tank_module not in archive.namelist() or b'tank_gun_v1' not in archive.read(tank_module):
-            raise ValueError('installed client package predates native Rust firing')
+        if tank_module not in archive.namelist() or b'tank_gun_v2' not in archive.read(tank_module):
+            raise ValueError('installed client package predates Rust armour and damage')
     with open(args.profile, 'rb') as stream:
         raw = stream.read(1048577)
     if len(raw) > 1048576:
@@ -54,11 +55,13 @@ def prepare(args):
               '--collision', str(Path(args.collision).resolve()),
               '--environment', str(Path(args.environment).resolve()),
               '--tank-profile', str(Path(args.profile).resolve())]
+    if args.target is not None:
+        server += ['--target', str(Path(args.target).resolve())]
     environment = core.rust_development_environment(scenario, port=args.port)
     return root, scenario, server, core.rust_development_command(str(root)), environment
 
 
-def await_server(server, scenario, port, timeout=30.):
+def await_server(server, scenario, port, timeout=30., target=False):
     deadline, connection = time.monotonic() + timeout, None
     try:
         while time.monotonic() < deadline:
@@ -78,7 +81,8 @@ def await_server(server, scenario, port, timeout=30.):
                 if (welcome.get('map_identity') != scenario['map_identity'] or
                         'tank_control_v1' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                        'tank_gun_v1' not in welcome.get('capabilities', ())):
+                        'tank_gun_v2' not in welcome.get('capabilities', ()) or
+                        (target and 'tank_target_v1' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
             time.sleep(.01)
@@ -92,6 +96,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('game-root', 'server', 'profile', 'collision', 'environment'):
         parser.add_argument('--' + name, required=True)
+    parser.add_argument('--target', help='development target JSON; omit for an empty range')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)
@@ -108,7 +113,7 @@ def main(argv=None):
     with log_path.open('wb') as log:
         server = subprocess.Popen(server_cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
         try:
-            await_server(server, scenario, args.port)
+            await_server(server, scenario, args.port, target=args.target is not None)
             starter = subprocess.Popen(client_cmd, cwd=str(root), env=environment, creationflags=flags)
             try:
                 return starter.wait()

@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src/res/scripts/client'))
 from gui.mods.offline_lan_0922.gun_mechanics import GunState
 
+# Admission never reads armour data; the contract still requires it.
+IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., piercing=[34., 27.])
+
 
 class Vector:
     def __init__(self, x, y, z):
@@ -59,7 +62,7 @@ def capture():
             state, descriptor = gun_state(clip_size, ids, ammunition)
             definition = dict(
                 shells=[dict(id=key, ammunition=count, speed=100., gravity=9.81,
-                             max_distance=1.) for key, count in zip(ids, ammunition)],
+                             max_distance=1., impact=IMPACT) for key, count in zip(ids, ammunition)],
                 selected=0, clip_size=clip_size,
                 reload_us=round(state.reload * 1000000),
                 clip_reload_us=round(state.clip_reload * 1000000))

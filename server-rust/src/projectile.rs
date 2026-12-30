@@ -1,6 +1,8 @@
-//! Frozen point-projectile flights. Damage, armour and ricochet are not implemented here.
+//! Frozen point-projectile flights with one owner for scenery and vehicle contact.
+use crate::armor::{Power, Shell, Verdict};
 use crate::collision::{CollisionHit, CollisionScene, Trace};
 use crate::geometry::Vec3;
+use crate::target::{Chord, Impact, OCCLUSION_EPSILON, Target};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -47,17 +49,7 @@ impl Launch {
         if !distance.is_finite() || distance <= 0. {
             return Err("invalid projectile range");
         }
-        // Simpson integration of the smooth ballistic speed.
-        let length = |seconds: f64| {
-            const PANELS: u32 = 128;
-            let step = seconds / f64::from(PANELS);
-            let speed =
-                |i: u32| (self.velocity + self.acceleration * (step * f64::from(i))).length();
-            let inner: f64 = (1..PANELS)
-                .map(|i| speed(i) * if i % 2 == 1 { 4. } else { 2. })
-                .sum();
-            step / 3. * (speed(0) + inner + speed(PANELS))
-        };
+        let length = |seconds| path_length(self.velocity, self.acceleration, seconds);
         let (mut low, mut high) = (0, self.lifetime_us);
         if length(high as f64 / 1e6) <= distance {
             return Ok(self);
@@ -98,6 +90,19 @@ pub struct RoundIdentity {
     pub shell_id: u32,
 }
 
+/// Damage state frozen at admission. Every plate and victim reuses its rolls.
+#[derive(Clone, Copy, Debug)]
+pub struct Warhead {
+    pub shell: Shell,
+    pub max_distance: f64,
+    /// Time limit before its reduction to the shell range.
+    pub max_lifetime_us: u64,
+    /// Source vehicle position: penetration falls with straight range from it.
+    pub range_origin: Vec3,
+    pub penetration_factor: f64,
+    pub rolled_damage: f64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Flight {
     pub id: u64,
@@ -114,6 +119,18 @@ pub struct Flight {
     origin: Vec3,
     #[serde(skip)]
     initial_velocity: Vec3,
+    /// Age at the start of the current segment; nonzero after a ricochet.
+    #[serde(skip)]
+    segment_us: u64,
+    /// Path length before the current segment.
+    #[serde(skip)]
+    travelled: f64,
+    #[serde(skip)]
+    ricochets: u32,
+    #[serde(skip)]
+    piercing_loss: f64,
+    #[serde(skip)]
+    warhead: Option<Warhead>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -128,6 +145,22 @@ pub struct Terminal {
     pub failure: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub round: Option<RoundIdentity>,
+    /// Effect on a vehicle, struck directly or caught by the burst.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub impact: Option<Impact>,
+}
+
+/// A shell left the vehicle and flies on under the same projectile identity.
+#[derive(Clone, Debug, Serialize)]
+pub struct Ricochet {
+    pub projectile: Flight,
+    pub impact: Impact,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    Ricochet(Box<Ricochet>),
+    Terminal(Box<Terminal>),
 }
 
 #[derive(Default)]
@@ -152,11 +185,12 @@ impl Projectiles {
         request_id: u64,
         launch: Launch,
         round: RoundIdentity,
+        warhead: Warhead,
     ) -> Result<Flight, &'static str> {
         if round.generation == 0 || round.shell_id == 0 {
             return Err("invalid_round_identity");
         }
-        self.launch_owned(owner_id, request_id, launch, Some(round))
+        self.launch_owned(owner_id, request_id, launch, Some((round, warhead)))
     }
 
     fn launch_owned(
@@ -164,7 +198,7 @@ impl Projectiles {
         owner_id: u64,
         request_id: u64,
         launch: Launch,
-        round: Option<RoundIdentity>,
+        round: Option<(RoundIdentity, Warhead)>,
     ) -> Result<Flight, &'static str> {
         launch.validate()?;
         if self.active.len() >= MAX_ACTIVE_PROJECTILES {
@@ -183,9 +217,14 @@ impl Projectiles {
             acceleration: launch.acceleration,
             age_us: 0,
             lifetime_us: launch.lifetime_us,
-            round,
+            round: round.map(|(identity, _)| identity),
             origin: launch.position,
             initial_velocity: launch.velocity,
+            segment_us: 0,
+            travelled: 0.,
+            ricochets: 0,
+            piercing_loss: 0.,
+            warhead: round.map(|(_, warhead)| warhead),
         };
         self.active.insert(flight.id, flight.clone());
         Ok(flight)
@@ -195,76 +234,320 @@ impl Projectiles {
         self.active.values().collect()
     }
 
-    pub fn advance(&mut self, dt_us: u64, scene: &CollisionScene) -> Vec<Terminal> {
+    /// Advance every flight against the scenery and one optional vehicle.
+    /// A shell may ricochet once and continue inside the same interval.
+    pub fn advance_against(
+        &mut self,
+        dt_us: u64,
+        scene: &CollisionScene,
+        mut target: Option<&mut Target>,
+    ) -> Vec<Event> {
         if dt_us == 0 {
             return Vec::new();
         }
-        let mut terminals = Vec::new();
+        let mut events = Vec::new();
         self.active.retain(|_, flight| {
-            let interval_us = dt_us.min(flight.lifetime_us - flight.age_us);
-            let interval = interval_us as f64 / 1_000_000.0;
-            let result = scene.ballistic(
-                flight.position,
-                flight.velocity,
-                flight.acceleration,
-                interval,
-            );
-            let (outcome, age_us, position, hit, failure) = match result {
-                Ok(Trace::Hit { hit }) => (
+            let mut remaining = dt_us;
+            loop {
+                match flight.step(remaining, scene, target.as_deref_mut()) {
+                    Step::Flying => return true,
+                    Step::Ricochet(ricochet, unused_us) => {
+                        events.push(Event::Ricochet(ricochet));
+                        remaining = unused_us;
+                        if remaining == 0 {
+                            return true;
+                        }
+                    }
+                    Step::Ended(terminal) => {
+                        events.push(Event::Terminal(terminal));
+                        return false;
+                    }
+                }
+            }
+        });
+        events
+    }
+
+    pub fn advance(&mut self, dt_us: u64, scene: &CollisionScene) -> Vec<Terminal> {
+        self.advance_against(dt_us, scene, None)
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::Terminal(terminal) => Some(*terminal),
+                Event::Ricochet(_) => None,
+            })
+            .collect()
+    }
+}
+
+enum Step {
+    Flying,
+    Ricochet(Box<Ricochet>, u64),
+    Ended(Box<Terminal>),
+}
+
+/// Straight-chord length for vehicle queries. At 1/30 s a 9.81 m/s2 arc leaves
+/// its chord by 1.4 mm, the same resolution as the working adapter's frame.
+const CHORD_US: u64 = 33_334;
+
+impl Flight {
+    /// Point on the current segment, `us` microseconds after its launch.
+    fn point(&self, us: f64) -> (Vec3, Vec3) {
+        let t = us / 1e6;
+        (
+            self.origin + self.initial_velocity * t + self.acceleration * (0.5 * t * t),
+            self.initial_velocity + self.acceleration * t,
+        )
+    }
+
+    fn end(
+        &self,
+        outcome: &'static str,
+        age_us: f64,
+        position: Vec3,
+        hit: Option<CollisionHit>,
+        failure: Option<&'static str>,
+        impact: Option<Impact>,
+    ) -> Step {
+        Step::Ended(Box::new(Terminal {
+            id: self.id,
+            owner_id: self.owner_id,
+            request_id: self.request_id,
+            outcome,
+            age_us,
+            position,
+            hit,
+            failure,
+            round: self.round,
+            impact,
+        }))
+    }
+
+    /// First vehicle contact before `limit_us` of this interval, as its chord
+    /// and time. Scenery wins only when it is nearer than the vehicle face.
+    fn vehicle_contact(
+        &self,
+        target: &Target,
+        interval_us: u64,
+        scenery_us: Option<f64>,
+    ) -> Option<(Chord, f64, f64)> {
+        let base = (self.age_us - self.segment_us) as f64;
+        let mut from = 0;
+        while from < interval_us && scenery_us.is_none_or(|limit| from as f64 <= limit) {
+            let to = (from + CHORD_US).min(interval_us);
+            let (start, _) = self.point(base + from as f64);
+            let (end, _) = self.point(base + to as f64);
+            let delta = end - start;
+            let length = delta.length();
+            if length > 1e-6 {
+                let chord = Chord {
+                    start,
+                    direction: delta * (1. / length),
+                    length,
+                };
+                let blocked = scenery_us
+                    .filter(|&limit| limit <= to as f64)
+                    .map(|limit| (self.point(base + limit).0 - start).length());
+                if let Some(distance) = target.first_contact(chord) {
+                    if blocked.is_none_or(|limit| distance <= limit + OCCLUSION_EPSILON) {
+                        let time = from as f64 + (to - from) as f64 * (distance / length);
+                        return Some((chord, distance, time));
+                    }
+                }
+            }
+            from = to;
+        }
+        None
+    }
+
+    fn step(&mut self, dt_us: u64, scene: &CollisionScene, target: Option<&mut Target>) -> Step {
+        let interval_us = dt_us.min(self.lifetime_us - self.age_us);
+        let result = scene.ballistic(
+            self.position,
+            self.velocity,
+            self.acceleration,
+            interval_us as f64 / 1e6,
+        );
+        let scenery_us = match &result {
+            Ok(Trace::Hit { hit }) => Some(hit.fraction() * interval_us as f64),
+            Ok(Trace::UnknownTerrain { fraction, .. }) => Some(fraction * interval_us as f64),
+            Ok(Trace::Clear) => None,
+            Err(_) => Some(0.),
+        };
+        let mut target = target.filter(|_| self.warhead.is_some());
+        if let Some(target) = target.as_deref_mut() {
+            if let Some((chord, distance, time)) =
+                self.vehicle_contact(target, interval_us, scenery_us)
+            {
+                if let Some(step) = self.strike(target, chord, distance, time, dt_us, scene) {
+                    return step;
+                }
+            }
+        }
+        match result {
+            Ok(Trace::Hit { hit }) => {
+                let time = hit.fraction() * interval_us as f64;
+                let impact = target.zip(self.warhead).and_then(|(target, warhead)| {
+                    let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
+                    target.splash(
+                        &warhead.shell,
+                        hit.position(),
+                        velocity * (1. / velocity.length()),
+                        warhead.rolled_damage,
+                        scene,
+                    )
+                });
+                self.end(
                     "hit",
-                    flight.age_us as f64 + hit.fraction() * interval_us as f64,
+                    self.age_us as f64 + time,
                     hit.position(),
                     Some(hit),
                     None,
-                ),
-                Ok(Trace::Clear) => {
-                    flight.age_us += interval_us;
-                    let seconds = flight.age_us as f64 / 1_000_000.0;
-                    // Re-evaluate from the frozen launch; integration error must not accumulate.
-                    flight.position = flight.origin
-                        + flight.initial_velocity * seconds
-                        + flight.acceleration * (0.5 * seconds * seconds);
-                    flight.velocity = flight.initial_velocity + flight.acceleration * seconds;
-                    if flight.age_us < flight.lifetime_us {
-                        return true;
-                    }
-                    ("expired", flight.age_us as f64, flight.position, None, None)
+                    impact,
+                )
+            }
+            Ok(Trace::Clear) => {
+                self.age_us += interval_us;
+                // Re-evaluate from the frozen launch; integration error must not accumulate.
+                (self.position, self.velocity) = self.point((self.age_us - self.segment_us) as f64);
+                if self.age_us < self.lifetime_us {
+                    return Step::Flying;
                 }
-                Ok(Trace::UnknownTerrain { fraction, .. }) => {
-                    let seconds = interval * fraction;
-                    (
-                        "query_failed",
-                        flight.age_us as f64 + interval_us as f64 * fraction,
-                        flight.position
-                            + flight.velocity * seconds
-                            + flight.acceleration * (0.5 * seconds * seconds),
-                        None,
-                        Some("missing_terrain"),
-                    )
-                }
-                Err(reason) => (
-                    "query_failed",
-                    flight.age_us as f64,
-                    flight.position,
+                self.end(
+                    "expired",
+                    self.age_us as f64,
+                    self.position,
                     None,
-                    Some(reason),
-                ),
-            };
-            terminals.push(Terminal {
-                id: flight.id,
-                owner_id: flight.owner_id,
-                request_id: flight.request_id,
-                outcome,
-                age_us,
-                position,
-                hit,
-                failure,
-                round: flight.round,
-            });
-            false
-        });
-        terminals
+                    None,
+                    None,
+                )
+            }
+            Ok(Trace::UnknownTerrain { fraction, .. }) => {
+                let time = interval_us as f64 * fraction;
+                let (position, _) = self.point((self.age_us - self.segment_us) as f64 + time);
+                self.end(
+                    "query_failed",
+                    self.age_us as f64 + time,
+                    position,
+                    None,
+                    Some("missing_terrain"),
+                    None,
+                )
+            }
+            Err(reason) => self.end(
+                "query_failed",
+                self.age_us as f64,
+                self.position,
+                None,
+                Some(reason),
+                None,
+            ),
+        }
     }
+
+    fn strike(
+        &mut self,
+        target: &mut Target,
+        chord: Chord,
+        distance: f64,
+        time: f64,
+        dt_us: u64,
+        scene: &CollisionScene,
+    ) -> Option<Step> {
+        let warhead = self.warhead?;
+        let entry = chord.start + chord.direction * distance;
+        let range = (entry - warhead.range_origin).length();
+        let multiplier = if self.ricochets == 0 {
+            1.
+        } else {
+            warhead.shell.ricochet_multiplier().unwrap_or(1.)
+        };
+        let power = Power {
+            base: warhead.shell.piercing_at(range, warhead.max_distance)
+                * multiplier
+                * warhead.penetration_factor,
+            loss: self.piercing_loss,
+        };
+        let strike = target.strike(
+            &warhead.shell,
+            chord,
+            distance,
+            power,
+            warhead.rolled_damage,
+            scene,
+        )?;
+        let position = strike.impact.position;
+        // The deciding plate can lie behind the first contact.
+        let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
+        let deeper = (position - entry).length() / velocity.length() * 1e6;
+        let contact_us = time + deeper;
+        let reflected = strike
+            .contact
+            .filter(|contact| contact.verdict == Verdict::Ricochet)
+            .filter(|_| !strike.impact.wreck && self.ricochets == 0)
+            .filter(|_| warhead.shell.ricochet_multiplier().is_some())
+            .and_then(|contact| {
+                let normal = contact.hit.normal;
+                let (_, incoming) = self.point((self.age_us - self.segment_us) as f64 + contact_us);
+                let velocity = incoming - normal * (2. * incoming.dot(normal));
+                let position = position + velocity * (0.002 / velocity.length());
+                let travelled = self.travelled
+                    + path_length(
+                        self.initial_velocity,
+                        self.acceleration,
+                        ((self.age_us - self.segment_us) as f64 + contact_us) / 1e6,
+                    );
+                let age_us = self.age_us + contact_us.round() as u64;
+                let lifetime_us = warhead.max_lifetime_us.checked_sub(age_us)?;
+                let launch = Launch {
+                    position,
+                    velocity,
+                    acceleration: self.acceleration,
+                    lifetime_us,
+                }
+                .limit_distance(warhead.max_distance - travelled)
+                .ok()?;
+                Some((launch, age_us, travelled, contact.accumulated_loss))
+            });
+        let Some((launch, age_us, travelled, loss)) = reflected else {
+            return Some(self.end(
+                "vehicle",
+                self.age_us as f64 + contact_us,
+                position,
+                None,
+                None,
+                Some(strike.impact),
+            ));
+        };
+        let unused = (self.age_us + dt_us).saturating_sub(age_us);
+        self.age_us = age_us;
+        self.segment_us = age_us;
+        self.lifetime_us = age_us + launch.lifetime_us;
+        self.position = launch.position;
+        self.origin = launch.position;
+        self.velocity = launch.velocity;
+        self.initial_velocity = launch.velocity;
+        self.piercing_loss = self.piercing_loss.max(loss);
+        self.travelled = travelled;
+        self.ricochets = 1;
+        Some(Step::Ricochet(
+            Box::new(Ricochet {
+                projectile: self.clone(),
+                impact: strike.impact,
+            }),
+            unused,
+        ))
+    }
+}
+
+/// Simpson integration of the smooth ballistic speed.
+fn path_length(velocity: Vec3, acceleration: Vec3, seconds: f64) -> f64 {
+    const PANELS: u32 = 128;
+    let step = seconds / f64::from(PANELS);
+    let speed = |i: u32| (velocity + acceleration * (step * f64::from(i))).length();
+    let inner: f64 = (1..PANELS)
+        .map(|i| speed(i) * if i % 2 == 1 { 4. } else { 2. })
+        .sum();
+    step / 3. * (speed(0) + inner + speed(PANELS))
 }
 
 #[cfg(test)]

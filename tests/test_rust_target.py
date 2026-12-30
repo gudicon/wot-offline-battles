@@ -1,0 +1,225 @@
+"""Server-owned target state behind stock health, hit and kill callbacks."""
+from types import SimpleNamespace as Object
+import unittest
+from unittest import mock
+
+import test_rust_own_vehicle  # noqa: F401  Installs the client import path.
+from gui.mods.offline_lan_0922 import rust_target
+from gui.mods.offline_lan_0922.rust_target import TargetVehicle
+
+FLAGS = Object(VEHICLE_KILLED=1, RICOCHET=2, ATTACK_IS_DIRECT_PROJECTILE=4,
+               ATTACK_IS_EXTERNAL_EXPLOSION=8,
+               MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE=16,
+               MATERIAL_WITH_POSITIVE_DF_NOT_PIERCED_BY_PROJECTILE=32,
+               MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_EXPLOSION=64)
+SHOT = Object(shell=Object(effectsIndex=1, kind='ARMOR_PIERCING'))
+
+
+class Vector(tuple):
+    def __new__(cls, *values):
+        return tuple.__new__(cls, values)
+
+    def __add__(self, other):
+        return Vector(*[a + b for a, b in zip(self, other)])
+
+    def __sub__(self, other):
+        return Vector(*[a - b for a, b in zip(self, other)])
+
+    def scale(self, factor):
+        return Vector(*[a * factor for a in self])
+
+
+def state(health=100, revision=0, **changes):
+    return dict(dict(id=2, selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
+                     health=health, alive=health > 0, revision=revision,
+                     pose=dict(position=[1., 2., 3.], yaw=.5, pitch=.1, roll=.2,
+                               turret_yaw=.25, gun_pitch=-.05)), **changes)
+
+
+def impact(verdict='pierced', damage=30, health=70, revision=1, **changes):
+    return dict(dict(vehicle_id=2, verdict=verdict, component_name='vehicleHull',
+                     position=[1., 2., 3.], direction=[0., 0., 1.], splash=False,
+                     damage=damage, health=health, revision=revision, wreck=False), **changes)
+
+
+class TargetTests(unittest.TestCase):
+    def setUp(self):
+        self.log = log = []
+        self.vehicle = vehicle = Object(
+            id=92, health=100, isCrewActive=True, targetCaps=[], typeDescriptor=Object())
+        vehicle.onHealthChanged = lambda *args: log.append(('health', vehicle.health) + args)
+        vehicle.set_isCrewActive = lambda old: log.append(('crew', vehicle.isCrewActive, old))
+        vehicle.appearance = Object(boundEffects=Object(
+            addNewToNode=lambda *args, **kw: log.append(('splash', kw['damageFactor']))))
+        self.is_ready, self.destroy_error = False, None
+        case = self
+
+        class Factory:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def create(self, descriptor, properties, position, rotation):
+                log.append(('create', properties['health'], tuple(position), rotation))
+                return 92
+
+            def is_ready(self, entity_id):
+                return case.is_ready
+
+            def get(self, entity_id):
+                return vehicle
+
+            def projectile_collision_matrix(self, entity_id):
+                return None
+
+            def present_hit_impulse(self, entity_id, direction, impulse):
+                log.append(('impulse', impulse))
+
+            def destroy_all(self):
+                log.append(('destroy',))
+                if case.destroy_error:
+                    raise case.destroy_error
+
+        effects = dict((name, ('stages', name, None)) for name in (
+            'armorRicochet', 'armorResisted', 'armorHit', 'armorSplashHit'))
+        effects.update(targetImpulse=8., targetStickers={})
+        self.effects = effects
+        runtime = Object(
+            bigworld=Object(), math=Object(Vector3=Vector, Matrix=lambda: Object(
+                setTranslate=lambda value: None)),
+            compatibility=Object(), tank_part_names=Object(HULL='hull'),
+            vehicles=Object(g_cache=Object(shotEffects={1: effects})),
+            constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3}),
+            battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
+                DAMAGE=1, KILL=2, packDamage=lambda *args: args[0])))
+        avatar = Object(
+            spaceID=7, terrainEffects=Object(addNew=lambda position, group, *args, **kw: log.append(
+                ('effect', group, kw['attackerID'], kw['damageFactor']))),
+            guiSessionProvider=Object(setVehicleHealth=lambda *args: log.append(('marker',) + args)),
+            showShotResults=lambda rows: log.append(('voice', rows[0] >> 32, rows[0] & 0xffffffff)),
+            onBattleEvents=lambda rows: log.append(
+                ('ribbons', [(row['eventType'], row['details']) for row in rows])))
+        binding = Object(
+            properties_from_compact_descr=lambda *args: {},
+            set_vehicle_pose=lambda *args: log.append(('pose', args[2])),
+            update_vehicle_aim=lambda *args: log.append(('aim',) + args[1:]),
+            start_vehicle_visual=lambda *args: log.append(('visible',) + args),
+            arena_vehicle_killed=lambda *args: log.append(('killed',) + args))
+        descriptor = Object(maxHealth=100, makeCompactDescr=lambda: b'ms1')
+        for name, value in (('selected_descriptor', lambda *args: descriptor),
+                            ('set_draw_visibility', lambda *args: log.append(('draw', args[1])))):
+            patch = mock.patch.object(rust_target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.descriptor = descriptor
+        self.target = TargetVehicle(runtime, avatar, binding, 5., Factory)
+
+    def ready(self, **kwargs):
+        self.target.update(state(**kwargs))
+        self.target.poll(1.)
+        self.is_ready = True
+        self.target.poll(2.)
+        self.assertTrue(self.target.ready)
+        del self.log[:]
+
+    def names(self):
+        return [row[0] for row in self.log]
+
+    def test_no_target_creates_nothing_and_a_target_is_revealed_after_native_entry(self):
+        self.target.poll(1.)
+        self.assertEqual(self.log, [])
+        self.target.update(state())
+        self.target.poll(1.)
+        self.target.poll(1.5)
+        self.assertEqual(self.log, [('create', 100, (1., 2., 3.), (.2, .1, .5))])
+        self.is_ready = True
+        self.target.poll(2.)
+        self.assertEqual(self.log[1:], [
+            ('pose', (.2, .1, .5)), ('aim', .5, .75, -.05), ('draw', True), ('visible', 92, True)])
+        self.assertTrue(self.vehicle._offlineNativeMarkerVisible)
+        self.assertEqual(self.vehicle.targetCaps, [1])
+
+    def test_penetration_publishes_health_voice_and_damage_once(self):
+        self.ready()
+        self.target.struck(impact(), SHOT, 91)
+        self.assertEqual(self.log, [
+            ('impulse', 8.), ('effect', 'armorHit', 91, 30.), ('health', 70, 70, 91, 0),
+            ('marker', False, 92, 70, 91, 0), ('voice', 4 | 16, 92), ('ribbons', [(1, 30)])])
+        del self.log[:]
+        self.target.update(state(health=70, revision=1))
+        self.target.update(state(health=100, revision=0))  # Older coalesced frame.
+        self.assertEqual((self.log, self.vehicle.health), ([], 70))
+
+    def test_ricochet_and_resisted_hits_change_no_health(self):
+        self.ready()
+        self.target.struck(impact('ricochet', 0, 100, 0), SHOT, 91)
+        self.target.struck(impact('resisted', 0, 100, 0), SHOT, 91)
+        self.assertEqual(self.log, [
+            ('impulse', 8.), ('effect', 'armorRicochet', 91, 0.), ('voice', 4 | 2, 92),
+            ('impulse', 8.), ('effect', 'armorResisted', 91, 0.), ('voice', 4 | 32, 92)])
+
+    def test_kill_is_one_ordered_edge_and_a_wreck_only_shows_later_hits(self):
+        self.ready(health=30)
+        self.target.struck(impact(health=0), SHOT, 91)
+        self.assertEqual(self.names(), ['impulse', 'effect', 'health', 'crew', 'marker',
+                                        'killed', 'voice', 'ribbons'])
+        self.assertEqual(self.log[-3:], [
+            ('killed', 92, 91, 0), ('voice', 1 | 4 | 16, 92), ('ribbons', [(1, 30), (2, 0)])])
+        self.assertEqual(self.vehicle.targetCaps, [])
+        del self.log[:]
+        self.target.struck(impact(damage=0, health=0, wreck=True), SHOT, 91)
+        self.assertEqual(self.names(), ['effect'])
+
+    def test_splash_uses_the_hull_effect_and_quarter_impulse(self):
+        self.ready()
+        self.target.struck(impact('resisted', 10, 90, splash=True), SHOT, 91)
+        self.assertEqual(self.log[:2], [('impulse', 2.), ('splash', 10.)])
+        self.assertEqual(self.log[-2:], [('voice', 8 | 64, 92), ('ribbons', [(1, 10)])])
+
+    def test_missing_effect_does_not_lose_damage(self):
+        self.ready()
+        del self.effects['armorHit']
+        self.target.struck(impact(), SHOT, 91)
+        self.assertEqual(self.names(), ['impulse', 'health', 'marker', 'voice', 'ribbons'])
+
+    def test_damage_taken_while_loading_is_published_on_readiness(self):
+        self.target.update(state())
+        self.target.poll(1.)
+        self.target.struck(impact(), SHOT, 91)
+        self.is_ready = True
+        self.target.poll(2.)
+        self.assertEqual(self.log[-2:], [('health', 70, 70, 0, 0), ('marker', False, 92, 70, 0, 0)])
+
+    def test_health_mismatch_and_timeout_disable_only_the_presentation(self):
+        self.descriptor.maxHealth = 90
+        self.target.update(state())
+        self.target.poll(1.)
+        self.assertTrue(self.target.failed)
+        self.assertEqual(self.log, [])
+        self.target.struck(impact(), SHOT, 91)
+
+    def test_loading_timeout_is_reported_and_still_cleaned_up(self):
+        self.target.update(state())
+        self.target.poll(1.)
+        self.target.poll(6.)
+        self.assertTrue(self.target.failed)
+        self.destroy_error = RuntimeError('native deletion failed')
+        self.target.close()
+        self.target.close()
+        self.assertEqual(self.names().count('destroy'), 1)
+        self.target.update(state(health=1, revision=5))
+        self.target.struck(impact(), SHOT, 91)
+        self.assertNotIn('health', self.names())
+
+    def test_malformed_wire_data_is_rejected(self):
+        for bad in (state(health=101), state(max_health=0), state(pose={}), state(revision=True)):
+            with self.assertRaises(ValueError):
+                self.target.update(bad)
+        self.target.update(state())
+        for bad in (impact('through'), impact(direction=[0., 0.]), impact(damage=-1),
+                    impact(vehicle_id=3)):
+            with self.assertRaises(ValueError):
+                self.target.struck(bad, SHOT, 91)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -4,7 +4,8 @@ use crate::collision::CollisionScene;
 use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
 use crate::physics::{Geometry, Parameters};
-use crate::projectile::{Launch, Projectiles};
+use crate::projectile::{Event, Launch, Projectiles};
+use crate::target::Target;
 use crate::transport::Peer;
 use crate::vehicle::{Catalogue, Selection};
 use crate::vehicle_geometry::GeometryCatalogue;
@@ -167,6 +168,7 @@ pub struct Room {
     tank_template: Option<crate::tank::Template>,
     tank: Option<crate::tank::Session>,
     tank_generation: u64,
+    target: Option<Target>,
     random: crate::dispersion::Random,
 }
 
@@ -192,6 +194,7 @@ impl Room {
             tank_template: None,
             tank: None,
             tank_generation: 0,
+            target: None,
             random: crate::dispersion::Random::default(),
         })
     }
@@ -204,6 +207,21 @@ impl Room {
         }
         self.tank_template = Some(template);
         Ok(self)
+    }
+
+    /// Place one stationary damageable vehicle for the controlled tank.
+    pub fn with_target(mut self, target: Target) -> Result<Self, &'static str> {
+        if self.tank_template.is_none()
+            || self.scene.world().identity() != Some(target.map_identity())
+        {
+            return Err("target requires a tank profile on the same map");
+        }
+        self.target = Some(target);
+        Ok(self)
+    }
+
+    fn target_snapshot(&self) -> Option<Value> {
+        self.target.as_ref().map(Target::snapshot)
     }
 
     pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
@@ -259,7 +277,10 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v1");
+                capabilities.push("tank_gun_v2");
+                if self.target.is_some() {
+                    capabilities.push("tank_target_v1");
+                }
             }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
@@ -287,7 +308,8 @@ impl Room {
                 "collision_triangles":self.scene.world().triangle_count()}),
             );
             if let Some(tank) = &self.tank {
-                peer.send(json!({"type":"tank_spawn","vehicle":tank.snapshot()}));
+                peer.send(json!({"type":"tank_spawn","vehicle":tank.snapshot(),
+                    "target":self.target_snapshot()}));
             }
             self.broadcast(self.lobby());
             return;
@@ -397,7 +419,11 @@ impl Room {
                         let snapshot = tank.snapshot();
                         self.tank_generation = generation;
                         self.tank = Some(tank);
-                        self.broadcast(json!({"type":"tank_spawn","vehicle":snapshot}));
+                        if let Some(target) = &mut self.target {
+                            target.reset();
+                        }
+                        self.broadcast(json!({"type":"tank_spawn","vehicle":snapshot,
+                            "target":self.target_snapshot()}));
                         json!({"type":"reply","request_id":request_id,"ok":true,"generation":generation})
                     } else {
                         error(request_id, "tank_generation_exhausted")
@@ -673,14 +699,21 @@ impl Room {
         if let Some((generation, reason)) = fault {
             self.broadcast(json!({"type":"tank_fault","generation":generation,"reason":reason}));
         }
-        for terminal in self.projectiles.advance(dt_us, &self.scene) {
-            self.broadcast(
-                json!({"type":"projectile_terminal", "server_tick":self.tick, "terminal":terminal}),
-            );
+        for event in self
+            .projectiles
+            .advance_against(dt_us, &self.scene, self.target.as_mut())
+        {
+            self.broadcast(match event {
+                Event::Ricochet(ricochet) => json!({"type":"projectile_ricochet",
+                    "server_tick":self.tick, "ricochet":ricochet}),
+                Event::Terminal(terminal) => json!({"type":"projectile_terminal",
+                    "server_tick":self.tick, "terminal":terminal}),
+            });
         }
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
-                "projectiles":self.projectiles.snapshot(),"vehicle":self.tank.as_ref().map(|tank| tank.snapshot())});
+                "projectiles":self.projectiles.snapshot(),"vehicle":self.tank.as_ref().map(|tank| tank.snapshot()),
+                "target":self.target_snapshot()});
             for player in self.players.values() {
                 player.peer.snapshot(snapshot.clone());
             }

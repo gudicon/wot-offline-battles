@@ -73,27 +73,27 @@ pub struct Hit {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Bounds {
+pub(crate) struct Bounds {
     min: Vec3,
     max: Vec3,
 }
 
 impl Bounds {
-    fn empty() -> Self {
+    pub(crate) fn empty() -> Self {
         Self {
             min: Vec3([f64::INFINITY; 3]),
             max: Vec3([f64::NEG_INFINITY; 3]),
         }
     }
 
-    fn include(&mut self, point: Vec3) {
+    pub(crate) fn include(&mut self, point: Vec3) {
         for axis in 0..3 {
             self.min.0[axis] = self.min.0[axis].min(point.0[axis]);
             self.max.0[axis] = self.max.0[axis].max(point.0[axis]);
         }
     }
 
-    fn entry(self, origin: Vec3, direction: Vec3, limit: f64) -> Option<f64> {
+    pub(crate) fn entry(self, origin: Vec3, direction: Vec3, limit: f64) -> Option<f64> {
         let mut lo: f64 = 0.0;
         let mut hi = limit;
         for axis in 0..3 {

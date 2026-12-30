@@ -1,6 +1,7 @@
 //! Standalone server foundations. No Python runtime or BigWorld dependency.
 pub mod additional_pose;
 pub mod additional_rows;
+pub mod armor;
 pub mod assets;
 pub mod body;
 pub mod chassis;
@@ -49,6 +50,7 @@ pub mod spring;
 pub mod support;
 pub mod suspension;
 pub mod tank;
+pub mod target;
 pub mod track;
 pub mod track_scroll;
 pub mod transmission;

@@ -38,7 +38,8 @@ class OwnVehiclePresentation(BindingPresentation):
     only after native readiness, source binding and the firing lock succeed.
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
-                 selection, load_timeout, arcade_mode, autorotation_setting, gun=None):
+                 selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
+                 target=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -57,7 +58,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.matrix = self.entity = self.claim = self.input = None
         self.fire_lock = None
         # Without a gun owner this Avatar can aim, but its trigger stays gated.
-        self.gun = gun
+        self.gun, self.target = gun, target
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -126,9 +127,21 @@ class OwnVehiclePresentation(BindingPresentation):
             self._check_entity()
             self.gun.launched(message)
 
+    def projectile_ricocheted(self, ricochet):
+        if self.live and self.gun is not None:
+            self._present_impact(self.gun.ricocheted(ricochet), ricochet)
+
     def projectile_ended(self, terminal):
         if self.live and self.gun is not None:
-            self.gun.ended(terminal)
+            self._present_impact(self.gun.ended(terminal), terminal)
+
+    def _present_impact(self, shot, event):
+        if shot is not None and self.target is not None and event.get('impact') is not None:
+            self.target.struck(event['impact'], shot, self.entity_id)
+
+    def target_updated(self, state):
+        if self.target is not None:
+            self.target.update(state)
 
     def gun_replied(self, kind, message):
         if not self.live or self.gun is None:
@@ -442,6 +455,8 @@ class OwnVehiclePresentation(BindingPresentation):
             self._configure_gun_access()
             if self.live:
                 self._sample_aim()
+                if self.target is not None:
+                    self.target.poll(now)
             return
         if self.entity is not None and self.binding.is_vehicle_ready(self.entity_id):
             self._check_entity()
@@ -499,6 +514,8 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.target is not None:
+            self.target.close()
         if self.gun is not None:
             self.gun.close()
         if self.fire_lock is not None:
@@ -540,6 +557,8 @@ class OwnVehiclePresentation(BindingPresentation):
         claim = self.compatibility._external_vehicle_motion
         if claim is not None and claim['token'] is self.claim:
             raise RuntimeError('Rust own motion claim has not retired')
+        # Its entity left with the map; close() never runs against a dead space.
+        self.target = None
         if self.gun is not None:
             self.gun.close()
             self.gun = None

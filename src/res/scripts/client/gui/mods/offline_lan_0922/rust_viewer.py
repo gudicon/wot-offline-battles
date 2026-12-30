@@ -9,6 +9,7 @@ from gui.mods.offline_lan_0922.rust_development import checked_scenario, selecte
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.rust_gun import OwnGun
+from gui.mods.offline_lan_0922.rust_target import TargetVehicle
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.bigworld_binding import BigWorldVehicleBinding
 from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
@@ -17,6 +18,7 @@ from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
 def _runtime():
     import AccountCommands
     import ArenaType
+    import BattleFeedbackCommon
     import AvatarInputHandler
     import BigWorld
     import Math
@@ -34,6 +36,7 @@ def _runtime():
     from skeletons.gui.game_control import IBrowserController
     from gui.shared.utils import HangarSpace
     from items import vehicles
+    from vehicle_systems.tankStructure import TankPartNames
     from gui.mods.offline_lan_0922.compat import g_compatibility
     from gui.mods.offline_lan_0922.native_mapping_mask import call_with_standard_gameplay_mask
 
@@ -52,6 +55,8 @@ def _runtime():
     result.call_with_standard_gameplay_mask = call_with_standard_gameplay_mask
     result.cameras, result.material_kinds = cameras, material_kinds
     result.effect_material_calculation = EffectMaterialCalculation
+    result.battle_feedback_common = BattleFeedbackCommon
+    result.tank_part_names = TankPartNames
     result.vehicles, result.encode_gun_angles = vehicles, encodeGunAngles
     result.account_commands, result.arcade_mode = AccountCommands, AvatarInputHandler._CTRL_MODE.ARCADE
     return result
@@ -171,7 +176,7 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v1' not in welcome.get('capabilities', ()) or
                 'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                'tank_gun_v1' not in welcome.get('capabilities', ()) or
+                'tank_gun_v2' not in welcome.get('capabilities', ()) or
                 self._lobby.get('host_player_id') != welcome.get('player_id')):
             raise ValueError('Rust development requires matching map, capability and room host')
         selected = self.scenario['selection']
@@ -215,7 +220,9 @@ class RustViewer(NativeBattleLifecycle):
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),
             self._runtime.arcade_mode, constants.VEHICLE_SETTING.AUTOROTATION_ENABLED,
-            gun=OwnGun(self._runtime, self._avatar))
+            gun=OwnGun(self._runtime, self._avatar),
+            target=TargetVehicle(self._runtime, self._avatar, binding,
+                                 float(self._config['startupTimeoutSeconds'])))
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands

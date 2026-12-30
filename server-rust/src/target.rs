@@ -1,0 +1,545 @@
+//! One stationary damageable vehicle placed by an explicit development file.
+//! It has no crew, modules, physics or gun, and does not block other vehicles.
+//! A wreck keeps its collision model and still stops shells.
+use crate::armor::{self, Blast, Contact, Face, Hit, Material, Power, Shell, Verdict};
+use crate::assets::MapIdentity;
+use crate::collision::{CollisionScene, Trace};
+use crate::geometry::{Bounds, Vec3};
+use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
+use crate::vehicle::Selection;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::io::{self, Read};
+use std::sync::Arc;
+
+/// The own tank is actor 1 of the development room.
+pub const TARGET_ID: u32 = 2;
+/// Component order of #1513 Vehicle.getComponents.
+pub const COMPONENTS: [&str; 4] = [
+    "vehicleChassis",
+    "vehicleHull",
+    "vehicleTurret",
+    "vehicleGun",
+];
+/// Occlusion tolerance of the working adapter's vehicle/scenery ordering.
+pub const OCCLUSION_EPSILON: f64 = 1e-3;
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Triangle {
+    vertices: [Vec3; 3],
+    kind: u32,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ComponentResource {
+    triangles: Vec<Triangle>,
+    bounds: [Vec3; 2],
+    materials: BTreeMap<u32, Material>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Components {
+    chassis: ComponentResource,
+    hull: ComponentResource,
+    turret: ComponentResource,
+    gun: ComponentResource,
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct ArmorSelection {
+    vehicle: String,
+    chassis: String,
+    turret: String,
+    gun: String,
+}
+
+/// Output of tools/bake_vehicle_armor_0922.py.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Armor {
+    format: String,
+    client_build: String,
+    selection: ArmorSelection,
+    max_health: u32,
+    mounts: Mounts,
+    components: Components,
+}
+
+/// Controlled development placement, not a retail spawn.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definition {
+    pub format: String,
+    pub state_scope: String,
+    pub map_identity: MapIdentity,
+    pub selection: Selection,
+    pub pose: Pose,
+    pub armor: Armor,
+}
+
+struct Component {
+    faces: Vec<Face>,
+    bounds: Bounds,
+    corners: [Vec3; 2],
+    materials: BTreeMap<u32, Material>,
+}
+
+struct Model {
+    map_identity: MapIdentity,
+    selection: Selection,
+    max_health: u32,
+    pose: Pose,
+    mounts: Mounts,
+    components: [Component; 4],
+}
+
+#[derive(Clone)]
+pub struct Target {
+    model: Arc<Model>,
+    health: u32,
+    /// Changes with each accepted hit; snapshots can be older than an event.
+    revision: u64,
+}
+
+/// One resolved shell effect on this vehicle.
+#[derive(Clone, Debug, Serialize)]
+pub struct Impact {
+    pub vehicle_id: u32,
+    pub verdict: Verdict,
+    /// Component index in #1513 order and its item type name.
+    pub component: usize,
+    pub component_name: &'static str,
+    pub material_kind: u32,
+    /// Nominal thickness; null for a material without an armour record.
+    pub armor: Option<f64>,
+    pub effective_armor: Option<f64>,
+    pub piercing: Option<f64>,
+    pub angle_cos: f64,
+    pub position: Vec3,
+    pub direction: Vec3,
+    /// Caught by a burst elsewhere rather than struck by the shell.
+    pub splash: bool,
+    pub damage: u32,
+    pub health: u32,
+    pub revision: u64,
+    /// The struck vehicle was already destroyed: a stop without a verdict.
+    pub wreck: bool,
+}
+
+/// One chord of a flight against the frozen vehicle pose.
+#[derive(Clone, Copy)]
+pub struct Chord {
+    pub start: Vec3,
+    pub direction: Vec3,
+    pub length: f64,
+}
+
+/// Geometry left by one direct hit for its owner's continuation decision.
+pub struct Strike {
+    pub impact: Impact,
+    pub contact: Option<Contact>,
+}
+
+impl Definition {
+    pub fn read(source: impl Read) -> io::Result<Self> {
+        let mut bytes = Vec::new();
+        source.take(16_777_217).read_to_end(&mut bytes)?;
+        if bytes.len() > 16_777_216 {
+            return Err(io::Error::other("target file exceeds resource limit"));
+        }
+        serde_json::from_slice(&bytes).map_err(io::Error::other)
+    }
+
+    pub fn build(self) -> Result<Target, String> {
+        let armor = self.armor;
+        if self.format != "wot-development-target-v1"
+            || self.state_scope != "controlled_development_scenario"
+            || armor.format != "wot-vehicle-armor-v1"
+            || armor.client_build != crate::CLIENT_BUILD
+        {
+            return Err("invalid development target".into());
+        }
+        self.map_identity.validate().map_err(str::to_owned)?;
+        let [mount] = self.selection.turrets.as_slice() else {
+            return Err("target requires one turret".into());
+        };
+        let expected = ArmorSelection {
+            vehicle: self.selection.vehicle.clone(),
+            chassis: self.selection.chassis.clone(),
+            turret: mount.turret.clone(),
+            gun: mount.gun.clone(),
+        };
+        if armor.selection != expected {
+            return Err("target armour belongs to another selection".into());
+        }
+        if armor.max_health == 0 || armor.mounts.turret_positions.len() != 1 {
+            return Err("invalid target health or mounts".into());
+        }
+        // Reject non-finite mounts and poses once, before any flight uses them.
+        armor.mounts.shot(self.pose)?;
+        let component = |resource: ComponentResource| -> Result<Component, String> {
+            let mut bounds = Bounds::empty();
+            for triangle in &resource.triangles {
+                for vertex in triangle.vertices {
+                    if !vertex.finite() {
+                        return Err("non-finite target armour vertex".into());
+                    }
+                    bounds.include(vertex);
+                }
+            }
+            if resource.triangles.is_empty() || !resource.bounds.iter().all(|v| v.finite()) {
+                return Err("empty target armour component".into());
+            }
+            if resource.materials.values().any(|m| {
+                !m.armor.is_finite()
+                    || m.armor < 0.
+                    || !m.vehicle_damage_factor.is_finite()
+                    || m.vehicle_damage_factor < 0.
+            }) {
+                return Err("invalid target armour material".into());
+            }
+            Ok(Component {
+                faces: resource
+                    .triangles
+                    .into_iter()
+                    .map(|t| Face {
+                        vertices: t.vertices,
+                        kind: t.kind,
+                    })
+                    .collect(),
+                bounds,
+                corners: resource.bounds,
+                materials: resource.materials,
+            })
+        };
+        let parts = armor.components;
+        Ok(Target {
+            health: armor.max_health,
+            revision: 1,
+            model: Arc::new(Model {
+                map_identity: self.map_identity,
+                selection: self.selection,
+                max_health: armor.max_health,
+                pose: self.pose,
+                mounts: armor.mounts,
+                components: [
+                    component(parts.chassis)?,
+                    component(parts.hull)?,
+                    component(parts.turret)?,
+                    component(parts.gun)?,
+                ],
+            }),
+        })
+    }
+}
+
+impl Model {
+    /// World vector to one component's space; the inverse of `outward`.
+    fn inward(&self, component: usize, world: Vec3) -> Vec3 {
+        let mut local = self.pose.inverse_vector(world);
+        if component >= 2 {
+            local = rotate_y(local, -self.pose.turret_yaw);
+        }
+        if component == 3 {
+            local = rotate_x(local, -self.pose.gun_pitch);
+        }
+        local
+    }
+
+    fn outward(&self, component: usize, local: Vec3) -> Vec3 {
+        let mut v = local;
+        if component == 3 {
+            v = rotate_x(v, self.pose.gun_pitch);
+        }
+        if component >= 2 {
+            v = rotate_y(v, self.pose.turret_yaw);
+        }
+        self.pose.vector(v)
+    }
+
+    fn origin(&self, component: usize) -> Vec3 {
+        let mut offset = Vec3::default();
+        if component >= 1 {
+            offset = offset + self.mounts.hull_position;
+        }
+        if component >= 2 {
+            offset = offset + self.mounts.turret_positions[0];
+        }
+        if component == 3 {
+            offset = offset + rotate_y(self.mounts.gun_position, self.pose.turret_yaw);
+        }
+        self.pose.position + self.pose.vector(offset)
+    }
+
+    /// Ordered native-style armour intersections along one chord.
+    fn hits(&self, chord: Chord) -> Vec<Hit> {
+        let mut hits = Vec::new();
+        for (index, component) in self.components.iter().enumerate() {
+            let start = self.inward(index, chord.start - self.origin(index));
+            let direction = self.inward(index, chord.direction);
+            if component
+                .bounds
+                .entry(start, direction, chord.length)
+                .is_none()
+            {
+                continue;
+            }
+            for (distance, angle_cos, normal, kind) in
+                armor::faces_hit(&component.faces, start, direction, chord.length)
+            {
+                hits.push(Hit {
+                    distance,
+                    angle_cos,
+                    normal: self.outward(index, normal),
+                    component: index,
+                    kind,
+                    material: component.materials.get(&kind).copied(),
+                });
+            }
+        }
+        hits.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        hits
+    }
+
+    /// Candidate blast directions from each structural component's box. They
+    /// only aim rays: every damage candidate still needs a real plate hit.
+    fn blast_points(&self, burst: Vec3, radius: f64) -> Vec<Vec3> {
+        let mut points: Vec<Vec3> = Vec::new();
+        for (index, component) in self.components.iter().enumerate() {
+            if !component.materials.values().any(Material::structural) {
+                continue;
+            }
+            let local = self.inward(index, burst - self.origin(index));
+            let [low, high] = component.corners;
+            let closest = Vec3(std::array::from_fn(|i| {
+                local.0[i].min(high.0[i]).max(low.0[i])
+            }));
+            if (local - closest).length() > radius {
+                continue;
+            }
+            let middle = (low + high) * 0.5;
+            let mut candidates = vec![closest];
+            for axis in 0..3 {
+                for bound in [low.0[axis], high.0[axis]] {
+                    for mut point in [middle, closest] {
+                        point.0[axis] = bound;
+                        candidates.push(point);
+                    }
+                }
+            }
+            for point in candidates {
+                let world = self.origin(index) + self.outward(index, point);
+                if !points.contains(&world) {
+                    points.push(world);
+                }
+            }
+        }
+        points
+    }
+
+    /// Largest reachable blast damage among real structural plates.
+    fn blast(
+        &self,
+        shell: &Shell,
+        burst: Vec3,
+        incoming: Vec3,
+        rolled: f64,
+        scene: &CollisionScene,
+        seed: Option<(Chord, &[Hit])>,
+    ) -> Option<Blast> {
+        let radius = shell.explosion?.radius;
+        let mut points = self.blast_points(burst, radius);
+        let mut found = Vec::new();
+        if let Some((chord, hits)) = seed {
+            let end = chord.start + chord.direction * chord.length;
+            found.extend(armor::blast(shell, burst, chord.start, end, hits, rolled));
+            points.insert(0, burst + chord.direction * radius);
+        }
+        for point in points {
+            let delta = point - burst;
+            if delta.length() <= 1e-9 {
+                continue;
+            }
+            let direction = delta * (1. / delta.length());
+            let chord = Chord {
+                start: burst - direction * OCCLUSION_EPSILON,
+                direction,
+                length: radius + OCCLUSION_EPSILON,
+            };
+            let end = burst + direction * radius;
+            let hits = self.hits(chord);
+            found.extend(armor::blast(shell, burst, chord.start, end, &hits, rolled));
+        }
+        found.sort_by(|a, b| {
+            b.damage
+                .cmp(&a.damage)
+                .then(a.distance.total_cmp(&b.distance))
+        });
+        // Keep the visibility ray on the incoming side of a surface burst.
+        let eye = burst - incoming * (2. * OCCLUSION_EPSILON);
+        found.into_iter().find(|candidate| {
+            if (candidate.point - burst).length() <= OCCLUSION_EPSILON {
+                return true;
+            }
+            let distance = (candidate.point - eye).length();
+            match scene.raycast(eye, candidate.point) {
+                Ok(Trace::Clear) => true,
+                Ok(Trace::Hit { hit }) => hit.fraction() * distance + OCCLUSION_EPSILON >= distance,
+                // Missing coverage cannot prove an unobstructed blast path.
+                Ok(Trace::UnknownTerrain { .. }) | Err(_) => false,
+            }
+        })
+    }
+}
+
+impl Target {
+    pub fn map_identity(&self) -> &MapIdentity {
+        &self.model.map_identity
+    }
+
+    pub fn alive(&self) -> bool {
+        self.health > 0
+    }
+
+    /// Restore a fresh vehicle for the next tank generation.
+    pub fn reset(&mut self) {
+        self.health = self.model.max_health;
+        self.revision += 1;
+    }
+
+    /// Distance to the first armour face on one chord.
+    pub fn first_contact(&self, chord: Chord) -> Option<f64> {
+        self.model.hits(chord).first().map(|hit| hit.distance)
+    }
+
+    fn damage(&mut self, amount: u32) -> u32 {
+        let dealt = amount.min(self.health);
+        self.health -= dealt;
+        self.revision += 1;
+        dealt
+    }
+
+    /// Resolve the shell which reached `first` metres along this chord.
+    /// `rolled` is the shell's one frozen damage roll.
+    pub fn strike(
+        &mut self,
+        shell: &Shell,
+        chord: Chord,
+        first: f64,
+        power: Power,
+        rolled: f64,
+        scene: &CollisionScene,
+    ) -> Option<Strike> {
+        let model = Arc::clone(&self.model);
+        // Ten calibres from the first material, tracks and screens included.
+        let depth = first + shell.caliber / 100.;
+        let mut trace = chord;
+        if shell.kind != armor::Kind::HighExplosive {
+            trace.length = trace.length.max(depth);
+        }
+        let all = model.hits(trace);
+        let limit = all.partition_point(|hit| hit.distance <= depth + 1e-6);
+        let hits = &all[..limit];
+        let entry = *hits.first()?;
+        let contact = armor::resolve(shell, power, hits);
+        let stop = contact.map_or(entry, |contact| contact.hit);
+        let verdict = contact.map_or(Verdict::Resisted, |contact| contact.verdict);
+        let position = chord.start + chord.direction * stop.distance;
+        let wreck = !self.alive();
+        let damage = if wreck {
+            0
+        } else {
+            match verdict {
+                Verdict::Pierced => rolled as u32,
+                Verdict::Ricochet => 0,
+                Verdict::Resisted => model
+                    .blast(
+                        shell,
+                        position,
+                        chord.direction,
+                        rolled.trunc(),
+                        scene,
+                        Some((chord, &all)),
+                    )
+                    .map_or(0, |blast| blast.damage),
+            }
+        };
+        let damage = if wreck { 0 } else { self.damage(damage) };
+        Some(Strike {
+            impact: Impact {
+                vehicle_id: TARGET_ID,
+                verdict,
+                component: stop.component,
+                component_name: COMPONENTS[stop.component],
+                material_kind: stop.kind,
+                armor: stop.material.map(|material| material.armor),
+                effective_armor: contact.map(|contact| contact.effective_armor),
+                piercing: contact.map(|contact| contact.piercing),
+                angle_cos: stop.angle_cos,
+                position,
+                direction: chord.direction,
+                splash: false,
+                damage,
+                health: self.health,
+                revision: self.revision,
+                wreck,
+            },
+            contact,
+        })
+    }
+
+    /// Burst of a high-explosive shell which stopped on the scenery.
+    pub fn splash(
+        &mut self,
+        shell: &Shell,
+        burst: Vec3,
+        incoming: Vec3,
+        rolled: f64,
+        scene: &CollisionScene,
+    ) -> Option<Impact> {
+        if !self.alive() {
+            return None;
+        }
+        let model = Arc::clone(&self.model);
+        let blast = model
+            .blast(shell, burst, incoming, rolled.trunc(), scene, None)
+            .filter(|blast| blast.damage > 0)?;
+        let damage = self.damage(blast.damage);
+        let delta = blast.point - burst;
+        let length = delta.length();
+        Some(Impact {
+            vehicle_id: TARGET_ID,
+            // The working adapter reports an effective blast as a damaging hit.
+            verdict: Verdict::Pierced,
+            component: blast.hit.component,
+            component_name: COMPONENTS[blast.hit.component],
+            material_kind: blast.hit.kind,
+            armor: blast.hit.material.map(|material| material.armor),
+            effective_armor: None,
+            piercing: None,
+            angle_cos: blast.hit.angle_cos,
+            position: blast.point,
+            direction: if length > 1e-9 {
+                delta * (1. / length)
+            } else {
+                incoming
+            },
+            splash: true,
+            damage,
+            health: self.health,
+            revision: self.revision,
+            wreck: false,
+        })
+    }
+
+    pub fn snapshot(&self) -> Value {
+        json!({"id":TARGET_ID,"selection":self.model.selection,"pose":self.model.pose,
+            "max_health":self.model.max_health,"health":self.health,
+            "alive":self.alive(),"revision":self.revision})
+    }
+}
