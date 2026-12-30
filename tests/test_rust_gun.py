@@ -4,7 +4,8 @@ import unittest
 
 import test_rust_own_vehicle as own
 from test_rust_tank import vehicle
-from gui.mods.offline_lan_0922.rust_gun import OwnGun, gun_definition, gunnery_definition
+from gui.mods.offline_lan_0922.rust_gun import (
+    OwnGun, gun_definition, gunnery_definition, spotting_definition)
 from gui.mods.offline_lan_0922.rust_target import OwnCondition
 from test_rust_target import Vector, impact
 
@@ -113,6 +114,11 @@ class GunTests(own.OwnVehicleTests):
         gun.turretYawLimits, gun.shotDispersionAngle = None, .006
         gun.shotDispersionFactors['afterShot'] = 3.
         gun.pitchLimits = dict(minPitch=((0., -.4), (6.28, -.4)), maxPitch=((0., .1), (6.28, .1)))
+        gun.invisibilityFactorAtShot = .25
+        described = entity.typeDescriptor
+        described.miscAttrs = dict(getattr(described, 'miscAttrs', {}), circularVisionRadiusFactor=1.)
+        described.turret.circularVisionRadius = 310.
+        described.computeBaseInvisibility = lambda crew, camouflage: (.2 * crew, .3 * crew)
         gun.reloadTime, gun.clip, gun.burst = 2., (1, 0.), self.burst
         self.presenter.start_controls(True)
         return entity
@@ -163,6 +169,7 @@ class GunTests(own.OwnVehicleTests):
                          impact=IMPACT)],
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0))
         self.assertEqual(request[0][1]['gunnery'], GUNNERY)
+        self.assertEqual(sorted(request[0][1]['spotting']), ['camouflage', 'shot_factor', 'view_range'])
         self.assertIs(self.avatar.shoot(), False)
         self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
         self.assertEqual(self.avatar.ammo, {101: (27, 0), 102: (13, 0)})
@@ -390,6 +397,30 @@ class GunTests(own.OwnVehicleTests):
         del descriptor.gun.shotDispersionFactors['afterShot']
         with self.assertRaises(KeyError):
             gunnery_definition(descriptor)
+
+    def test_vision_and_camouflage_follow_the_default_crew(self):
+        descriptor = self.live().typeDescriptor
+        # The engine-free crew chain: a trained commander and no camouflage skill.
+        value = spotting_definition(descriptor)
+        self.assertAlmostEqual(value['view_range'], 310.)
+        self.assertAlmostEqual(value['camouflage'][0], .2 * .57)
+        self.assertAlmostEqual(value['camouflage'][1], .3 * .57)
+        self.assertEqual(value['shot_factor'], .25)
+        del descriptor.gun.invisibilityFactorAtShot
+        with self.assertRaises(AttributeError):
+            spotting_definition(descriptor)
+
+    def test_an_unseen_shooter_leaves_only_its_tracer(self):
+        self.armed()
+        muzzles = []
+        enemy = Object(id=92, _spot_visible=False,
+                       showShooting=lambda *args: muzzles.append(args))
+        round_ = dict(shell_id=101, projectile=self.flight(8))
+        self.gun.launched(round_, enemy)
+        self.assertEqual((len(self.gun.presenter.started), muzzles), (1, []))
+        enemy._spot_visible = True
+        self.gun.launched(dict(round_, projectile=self.flight(9)), enemy)
+        self.assertEqual((len(self.gun.presenter.started), muzzles), (2, [(1, False)]))
 
     def test_server_rejection_releases_the_native_guards_without_closing_the_battle(self):
         self.armed()

@@ -52,6 +52,7 @@ pub mod simulation;
 pub mod slip;
 pub mod slope_resistance;
 pub mod solver;
+pub mod spotting;
 pub mod spring;
 pub mod support;
 pub mod suspension;

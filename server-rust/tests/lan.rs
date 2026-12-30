@@ -309,7 +309,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v3"))
+            .contains(&json!("tank_gun_v4"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -481,7 +481,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v4"))
+            .contains(&json!("tank_target_v5"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -493,6 +493,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,"piercing":[34.,27.]}});
     host.send(
         json!({"type":"tank_gun","request_id":2,"generation":generation,"selection":selection,
+            "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
         "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":1,"clip_reload_us":1}}),
     );
     host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["clip"] == 1);
@@ -591,7 +592,7 @@ fn a_crushed_fence_reaches_every_client_and_stands_again_next_generation() {
     let fence = json!({"kind":"fragile","chunk_id":7,"item_index":3,"material_kind":null,
         "health":1,"mass_correction":0.,"position":[10.,0.,14.],"instances":[12],
         "boxes":[{"center":[10.,0.,14.],"half_axes":[[5.,0.,0.],[0.,2.,0.],[0.,0.,0.05]]}]});
-    let asset = json!({"format":"wot-destructibles-v1","map_identity":identity,
+    let asset = json!({"format":"wot-destructibles-v2","map_identity":identity,
         "items":[fence],"trees":[],"unit_vehicle_mass_kg":35000.,
         "shell_through_health":19,"shell_piercing_loss":25.});
     let world = face_world([5., -2., 14., 15., -2., 14., 10., 4., 14.], 0x4780);
@@ -650,8 +651,15 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
             "clip_reload_us":1}});
     host.send(gun.clone());
     let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
-    assert_eq!(refused["code"], "target_gunnery_required");
+    assert_eq!(refused["code"], "target_spotting_required");
     gun["request_id"] = json!(3);
+    gun["spotting"] = json!({"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5});
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(refused["code"], "target_gunnery_required");
+    let hidden = host.until(|v| v["type"] == "snapshot");
+    assert_eq!(hidden["target"]["spotted"], false);
+    gun["request_id"] = json!(4);
     gun["gunnery"] = json!({"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
         "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
         "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
@@ -660,6 +668,8 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
     let launch = host.until(|v| v["type"] == "projectile_launch");
     assert_eq!(launch["projectile"]["owner_id"], 0);
     assert_eq!(launch["shell_id"], 101);
+    // Both crews look with the same eyes.
+    host.until(|v| v["type"] == "snapshot" && v["target"]["spotted"] == true);
     let mut health = 100;
     while health > 0 {
         let ended = host.until(|v| v["type"] == "projectile_terminal");
@@ -679,13 +689,13 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
         spawn["target"]["pose"]["yaw"]
     );
     host.send(
-        json!({"type":"tank_input","request_id":4,"generation":generation,
+        json!({"type":"tank_input","request_id":5,"generation":generation,
         "sequence":1,"signals":1,"engine_enabled":true}),
     );
-    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 5);
     assert_eq!(refused["code"], "tank_destroyed");
-    host.send(json!({"type":"release_tank","request_id":5,"generation":generation}));
-    host.send(json!({"type":"take_tank","request_id":6}));
+    host.send(json!({"type":"release_tank","request_id":6,"generation":generation}));
+    host.send(json!({"type":"take_tank","request_id":7}));
     let fresh = host.until(|v| v["type"] == "tank_spawn");
     assert_eq!(fresh["vehicle"]["condition"]["health"], 100);
 }

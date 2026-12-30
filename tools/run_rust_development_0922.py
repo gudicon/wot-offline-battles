@@ -30,7 +30,8 @@ def prepare(args):
     for path in (args.server, args.profile, args.collision, args.environment,
                  core.worker_starter_executable(str(root))) + (
                      () if args.target is None else (args.target,)) + (
-                     () if args.destructibles is None else (args.destructibles,)):
+                     () if args.destructibles is None else (args.destructibles,)) + (
+                     () if args.foliage is None else (args.foliage,)):
         if not Path(path).is_file():
             raise ValueError('required development artifact is missing: %s' % path)
     starter = Path(core.worker_starter_executable(str(root)))
@@ -43,8 +44,8 @@ def prepare(args):
         if 'res/scripts/client/gui/mods/offline_lan_0922/rust_viewer.pyc' not in archive.namelist():
             raise ValueError('installed client package predates the Rust development entry')
         tank_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_tank.pyc'
-        if tank_module not in archive.namelist() or b'tank_gun_v3' not in archive.read(tank_module):
-            raise ValueError('installed client package predates the Rust target crew')
+        if tank_module not in archive.namelist() or b'tank_gun_v4' not in archive.read(tank_module):
+            raise ValueError('installed client package predates Rust spotting')
         if b'destructibles_broken' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust destructibles')
     with open(args.profile, 'rb') as stream:
@@ -62,6 +63,8 @@ def prepare(args):
         server += ['--target', str(Path(args.target).resolve())]
     if args.destructibles is not None:
         server += ['--destructibles', str(Path(args.destructibles).resolve())]
+    if args.foliage is not None:
+        server += ['--foliage', str(Path(args.foliage).resolve())]
     environment = core.rust_development_environment(scenario, port=args.port)
     return root, scenario, server, core.rust_development_command(str(root)), environment
 
@@ -86,8 +89,8 @@ def await_server(server, scenario, port, timeout=30., target=False):
                 if (welcome.get('map_identity') != scenario['map_identity'] or
                         'tank_control_v1' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                        'tank_gun_v3' not in welcome.get('capabilities', ()) or
-                        (target and 'tank_target_v4' not in welcome.get('capabilities', ()))):
+                        'tank_gun_v4' not in welcome.get('capabilities', ()) or
+                        (target and 'tank_target_v5' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
             time.sleep(.01)
@@ -103,6 +106,7 @@ def main(argv=None):
         parser.add_argument('--' + name, required=True)
     parser.add_argument('--target', help='development target JSON; omit for an empty range')
     parser.add_argument('--destructibles', help='destructible objects JSON; omit to keep all objects solid')
+    parser.add_argument('--foliage', help='foliage/<map>.json; omit for a map without soft cover')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)

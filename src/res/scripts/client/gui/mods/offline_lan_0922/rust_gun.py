@@ -6,7 +6,7 @@ ProjectileMover only present its answers. Hit vehicles belong to rust_target.
 """
 from __future__ import print_function
 
-from gui.mods.offline_lan_0922 import combat_rules
+from gui.mods.offline_lan_0922 import combat_rules, loadout, spotting
 from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
@@ -78,6 +78,27 @@ def gunnery_definition(descriptor):
         rotation_factor=float(movement[1]), aiming_time=float(gun.aimingTime))
 
 
+def spotting_definition(descriptor):
+    """Project the vision and camouflage of this vehicle with its default crew.
+
+    Both development vehicles are bare, so no still-only device is involved.
+    """
+    turret, misc = descriptor.turret, descriptor.miscAttrs
+    profile = loadout.spotting_profile(
+        descriptor, None, level_increase=loadout.crew_level_increase(descriptor),
+        factors=loadout.attribute_factors(descriptor))
+    if profile['has_binoculars'] or profile['has_camouflage_net']:
+        raise ValueError('Rust spotting does not support still-only devices')
+    base = descriptor.computeBaseInvisibility(profile['camouflage_factor'], None)
+    pairs = zip(base, (profile['invisibility_moving'], profile['invisibility_still']))
+    return dict(
+        view_range=spotting.effective_view_range(
+            turret.circularVisionRadius, misc['circularVisionRadiusFactor'],
+            profile['vision_factor']),
+        camouflage=[(float(value) + bonus) * factor for value, (bonus, factor) in pairs],
+        shot_factor=float(descriptor.gun.invisibilityFactorAtShot))
+
+
 class OwnGun(object):
     """One generation of native gun presentation for one own Vehicle.
 
@@ -108,7 +129,8 @@ class OwnGun(object):
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
         session.configure_gun(selection, self.definition,
-                              gunnery_definition(entity.typeDescriptor))
+                              gunnery_definition(entity.typeDescriptor),
+                              spotting_definition(entity.typeDescriptor))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.
@@ -224,7 +246,8 @@ class OwnGun(object):
         """Start one round of the own gun, or of another vehicle's same gun.
 
         Both vehicles mount one selection, so this descriptor and shell list
-        describe either of them. shooter is None for the own Vehicle.
+        describe either of them. shooter is None for the own Vehicle. Retail
+        draws the tracer of an unseen vehicle, but none of its muzzle effects.
         """
         if self.closed or self.presenter is None:
             return
@@ -240,6 +263,8 @@ class OwnGun(object):
             flight['id'], visual_start=shot_visual_start(
                 getattr(self.runtime, 'cameras', None), self.runtime.math,
                 entity, flight['position']))
+        if not getattr(entity, '_spot_visible', True):
+            return
         try:
             # Owns muzzle flash, sound, recoil, bloom and the shot-wait end.
             entity.showShooting(1, False)

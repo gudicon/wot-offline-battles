@@ -181,12 +181,12 @@ class TankSession(object):
         self._gun_requests[request_id] = kind
         return request_id
 
-    def configure_gun(self, selection, definition, gunnery):
+    def configure_gun(self, selection, definition, gunnery, spotting):
         self._ready()
-        if 'tank_gun_v3' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v4' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition,
-                                 gunnery=gunnery)
+                                 gunnery=gunnery, spotting=spotting)
 
     def change_gun_setting(self, setting):
         return self._gun_request('tank_gun_setting', setting=setting)

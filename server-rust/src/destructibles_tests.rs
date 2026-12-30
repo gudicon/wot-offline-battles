@@ -227,7 +227,8 @@ fn a_tank_pushes_a_fence_over_from_rest_but_not_a_pole() {
 fn trees_fall_to_the_hull_and_never_slow_it() {
     let tree = |index: u32, x: f64| {
         json!({"chunk_id":9, "item_index":index,
-        "position":[x, 0., 8.]})
+        "position":[x, 0., 8.], "axes":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],
+        "fall":[1500.,8.,0.3,4000.,600.,60.,0.2]})
     };
     let free = drive(&mut start(), &mut scene(&[], &[]), 1, 400);
     let mut wood = instance_scene(&profile(), &wall(150., 99, SOLID))

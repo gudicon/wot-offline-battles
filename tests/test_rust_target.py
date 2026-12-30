@@ -31,7 +31,7 @@ class Vector(tuple):
 
 def state(health=100, revision=0, **changes):
     return dict(dict(id=2, selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
-                     health=health, alive=health > 0, revision=revision,
+                     health=health, alive=health > 0, revision=revision, spotted=True,
                      pose=dict(position=[1., 2., 3.], yaw=.5, pitch=.1, roll=.2,
                                turret_yaw=.25, gun_pitch=-.05),
                      motion=dict(track_scroll=[0., 0.], engine_enabled=True)), **changes)
@@ -93,7 +93,8 @@ class TargetTests(unittest.TestCase):
             vehicles=Object(g_cache=Object(shotEffects={1: effects})),
             constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3}),
             battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
-                DAMAGE=1, KILL=2, packDamage=lambda damage, reason, burst, shell, gold: (
+                DAMAGE=1, KILL=2, SPOTTED=3, TARGET_VISIBILITY=4,
+                packVisibility=lambda *args: 9, packDamage=lambda damage, reason, burst, shell, gold: (
                     damage + 1000 * reason + (10000 * shell if reason else 0))), NONE_SHELL_TYPE=7))
         avatar = Object(
             spaceID=7, terrainEffects=Object(addNew=lambda position, group, *args, **kw: log.append(
@@ -107,6 +108,7 @@ class TargetTests(unittest.TestCase):
             set_vehicle_pose=lambda *args: log.append(('pose',) + args[2:]),
             update_vehicle_aim=lambda *args: log.append(('aim',) + args[1:]),
             start_vehicle_visual=lambda *args: log.append(('visible',) + args),
+            stop_vehicle_visual=lambda *args: log.append(('unmarked',) + args),
             arena_vehicle_killed=lambda *args: log.append(('killed',) + args))
         descriptor = Object(maxHealth=100, makeCompactDescr=lambda: b'ms1')
         for name, value in (('selected_descriptor', lambda *args: descriptor),
@@ -138,10 +140,42 @@ class TargetTests(unittest.TestCase):
         self.is_ready = True
         self.target.poll(2.)
         self.assertEqual(self.log[1:], [
-            ('pose', (.2, .1, .5), 0., None), ('aim', .5, .75, -.05), ('tracks', 0., 0., (1, 0)),
-            ('draw', True), ('visible', 92, True)])
+            ('draw', True), ('visible', 92, True), ('ribbons', [(3, 0), (4, 9)]),
+            ('pose', (.2, .1, .5), 0., None), ('aim', .5, .75, -.05), ('tracks', 0., 0., (1, 0))])
         self.assertTrue(self.vehicle._offlineNativeMarkerVisible)
         self.assertEqual(self.vehicle.targetCaps, [1])
+
+    def test_a_lost_enemy_disappears_completely_and_returns_with_its_health(self):
+        self.ready()
+        self.target.update(state(spotted=False), .05, 3.)
+        self.assertEqual(self.log[:3], [
+            ('draw', False), ('tracks', 0., 0., (1, 0)), ('unmarked', 92, False)])
+        self.assertEqual(self.names()[3:], ['pose', 'aim'])
+        self.assertFalse(self.vehicle._spot_visible or self.vehicle._offlineNativeMarkerVisible)
+        self.assertEqual(self.vehicle.targetCaps, [])
+        del self.log[:]
+        # A blind hit still damages; its marker learns that on return.
+        self.target.struck(impact(), SHOT, 91)
+        self.assertNotIn('marker', self.names())
+        self.target.update(state(health=70, revision=1), .05, 3.1)
+        self.assertIn(('marker', False, 92, 70, 0, 0), self.log)
+        self.assertEqual(self.vehicle.targetCaps, [1])
+        self.assertNotIn(('ribbons', [(3, 0), (4, 9)]), self.log)  # Found only once.
+
+    def test_an_unseen_enemy_starts_hidden_and_its_wreck_is_drawn_without_a_marker(self):
+        self.ready(spotted=False)
+        self.assertFalse(self.vehicle._offlineNativeDrawVisible)
+        self.target.struck(impact(damage=100, health=0), SHOT, 91)
+        self.target.update(state(health=0, revision=1, spotted=False), .05, 3.)
+        self.assertIn(('draw', True), self.log)
+        self.assertNotIn('visible', self.names())
+
+    def test_a_wreck_keeps_the_marker_it_had(self):
+        self.ready()
+        self.target.struck(impact(damage=100, health=0), SHOT, 91)
+        self.target.update(state(health=0, revision=1, spotted=False), .05, 3.)
+        self.assertNotIn('unmarked', self.names())
+        self.assertNotIn('draw', self.names())
 
     def test_penetration_publishes_health_voice_and_damage_once(self):
         self.ready()
@@ -264,7 +298,7 @@ class TargetTests(unittest.TestCase):
         self.assertNotIn('health', self.names())
 
     def test_malformed_wire_data_is_rejected(self):
-        for bad in (state(health=101), state(max_health=0), state(pose={}), state(motion=None), state(revision=True)):
+        for bad in (state(health=101), state(max_health=0), state(pose={}), state(motion=None), state(spotted=None), state(revision=True)):
             with self.assertRaises(ValueError):
                 self.target.update(bad)
         self.target.update(state())

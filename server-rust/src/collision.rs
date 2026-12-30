@@ -3,6 +3,7 @@
 use crate::destructibles::Destructibles;
 use crate::environment::{Environment, TerrainHit, TerrainTrace};
 use crate::geometry::{Hit, Vec3, World};
+use crate::spotting::Foliage;
 use serde::Serialize;
 
 /// Reviewed triangle-mask policy of BSPRaycastNoDestrCb_::operator() at
@@ -67,6 +68,7 @@ pub struct CollisionScene {
     pub(crate) world: World,
     environment: Option<Environment>,
     pub(crate) destructibles: Option<Destructibles>,
+    pub(crate) foliage: Option<Foliage>,
 }
 
 impl CollisionScene {
@@ -80,6 +82,7 @@ impl CollisionScene {
             world,
             environment,
             destructibles: None,
+            foliage: None,
         })
     }
 

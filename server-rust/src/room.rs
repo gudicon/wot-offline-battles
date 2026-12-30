@@ -91,6 +91,9 @@ pub enum Command {
         /// Laying data for a target crew, which mounts this same gun.
         #[serde(default)]
         gunnery: Option<Box<crate::gunnery::Gunnery>>,
+        /// Vision and camouflage of this same vehicle; a target requires them.
+        #[serde(default)]
+        spotting: Option<Box<crate::spotting::Definition>>,
     },
     TankFire {
         request_id: u64,
@@ -184,6 +187,11 @@ pub struct Room {
     own: Option<Target>,
     /// Target crew; it starts once the controlled gun is configured.
     opponent: Option<Opponent>,
+    /// Known once the controlled vehicle is configured; one selection
+    /// describes both vehicles.
+    vision: Option<crate::spotting::Definition>,
+    target_contact: crate::spotting::Contact,
+    own_contact: crate::spotting::Contact,
     random: crate::dispersion::Random,
 }
 
@@ -215,6 +223,9 @@ impl Room {
             ramming: Default::default(),
             own: None,
             opponent: None,
+            vision: None,
+            target_contact: Default::default(),
+            own_contact: Default::default(),
             random: crate::dispersion::Random::default(),
         })
     }
@@ -224,6 +235,11 @@ impl Room {
         value: crate::destructibles::Destructibles,
     ) -> Result<Self, &'static str> {
         self.scene = self.scene.with_destructibles(value)?;
+        Ok(self)
+    }
+
+    pub fn with_foliage(mut self, value: crate::spotting::Foliage) -> Result<Self, &'static str> {
+        self.scene = self.scene.with_foliage(value)?;
         Ok(self)
     }
 
@@ -263,9 +279,14 @@ impl Room {
     fn target_snapshot(&self) -> Option<Value> {
         self.target.as_ref().map(|target| {
             let mut value = target.snapshot();
+            value["spotted"] = json!(self.target_contact.known(self.seconds()));
             value["motion"] = json!(self.target_tank.as_ref().map(|tank| tank.motion()));
             value
         })
+    }
+
+    fn seconds(&self) -> f64 {
+        self.time_us as f64 / 1e6
     }
 
     fn vehicle_snapshot(&self) -> Option<Value> {
@@ -276,6 +297,7 @@ impl Room {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn configure_gun(
         &mut self,
         id: u64,
@@ -283,8 +305,12 @@ impl Room {
         selection: &Selection,
         definition: &crate::gun::Definition,
         gunnery: Option<&crate::gunnery::Gunnery>,
+        spotting: Option<crate::spotting::Definition>,
     ) -> Result<(), &'static str> {
         let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
+        if self.target.is_some() {
+            spotting.ok_or("target_spotting_required")?.validate()?;
+        }
         let orders = self.target.as_ref().and_then(|v| v.orders.clone());
         let crew = match (orders, &mut self.target_tank) {
             (Some(orders), Some(body)) => {
@@ -298,6 +324,7 @@ impl Room {
             body.configure_gun(body.owner, generation, selection, definition)?;
             self.opponent = Some(opponent);
         }
+        self.vision = spotting;
         Ok(())
     }
 
@@ -354,9 +381,9 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v3");
+                capabilities.push("tank_gun_v4");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v4");
+                    capabilities.push("tank_target_v5");
                 }
                 if self.scene.destructibles().is_some() {
                     capabilities.push("destructibles_v1");
@@ -432,10 +459,17 @@ impl Room {
                 selection,
                 definition,
                 gunnery,
+                spotting,
                 ..
             } => {
-                match self.configure_gun(id, *generation, selection, definition, gunnery.as_deref())
-                {
+                match self.configure_gun(
+                    id,
+                    *generation,
+                    selection,
+                    definition,
+                    gunnery.as_deref(),
+                    spotting.as_deref().copied(),
+                ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
                 }
@@ -482,6 +516,7 @@ impl Room {
                             )
                         }) {
                         Ok((flight, shell_id)) => {
+                            self.own_contact.fired(self.seconds());
                             self.broadcast(
                                 json!({"type":"projectile_launch","time_us":self.time_us,
                                 "generation":generation,"shell_id":shell_id,
@@ -508,6 +543,7 @@ impl Room {
                         let pose = tank.pose();
                         self.tank = Some(tank);
                         self.opponent = None;
+                        self.forget();
                         if let (Some(target), Some(template)) =
                             (&mut self.target, &self.target_template)
                         {
@@ -825,6 +861,8 @@ impl Room {
                 "generation":generation, "ram":ram}));
         }
         self.disable_wrecks();
+        self.scene.advance_foliage(dt_us as f64 / 1e6);
+        self.advance_spotting();
         self.advance_opponent(dt_us as f64 / 1e6);
         let mut vehicles: Vec<_> = self
             .target
@@ -886,10 +924,49 @@ impl Room {
         }
     }
 
+    fn forget(&mut self) {
+        self.vision = None;
+        self.target_contact = Default::default();
+        self.own_contact = Default::default();
+    }
+
+    /// Each crew looks for the other vehicle at the source's two samples a second.
+    fn advance_spotting(&mut self) {
+        let now = self.seconds();
+        let (Some(vision), Some(tank), Some(body), Some(own), Some(target)) = (
+            &self.vision,
+            &self.tank,
+            &self.target_tank,
+            &self.own,
+            &self.target,
+        ) else {
+            return;
+        };
+        if !own.alive() || !target.alive() {
+            return;
+        }
+        let scene = &self.scene;
+        let look = |observer: &crate::tank::Session, seen: &crate::tank::Session| {
+            let (eye, position) = (observer.pose().position, seen.pose().position);
+            let speed = seen.motion_rates()[0];
+            move |fired| {
+                let seen = crate::spotting::Seen {
+                    position,
+                    speed,
+                    fired,
+                };
+                crate::spotting::detects(scene, (vision, eye), (vision, seen))
+            }
+        };
+        self.target_contact.observe(now, look(tank, body));
+        self.own_contact.observe(now, look(body, tank));
+    }
+
     fn advance_opponent(&mut self, seconds: f64) {
         let (Some(tank), Some(own)) = (&self.tank, &mut self.own) else {
             return;
         };
+        let spotted = self.own_contact.known(self.time_us as f64 / 1e6);
         own.place(tank.pose());
         if let Some(angles) = tank.gun_angles() {
             own.lay(angles);
@@ -906,6 +983,7 @@ impl Room {
             Enemy {
                 vehicle: own,
                 velocity: tank.velocity(),
+                spotted,
             },
             &self.scene,
             &mut self.random,
@@ -913,6 +991,7 @@ impl Room {
         );
         let generation = body.generation;
         if let Some((flight, shell_id)) = shot {
+            self.target_contact.fired(self.seconds());
             self.broadcast(json!({"type":"projectile_launch","time_us":self.time_us,
                 "generation":generation,"shell_id":shell_id,
                 "collision_scope":self.scene.scope(),"projectile":flight}));
@@ -924,6 +1003,7 @@ impl Room {
         self.ramming = Default::default();
         self.own = None;
         self.opponent = None;
+        self.forget();
         if let Some(tank) = self.tank.take() {
             self.broadcast(json!({"type":"tank_removed","generation":tank.generation}));
         }

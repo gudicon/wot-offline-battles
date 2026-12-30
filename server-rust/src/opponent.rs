@@ -51,6 +51,8 @@ impl Orders {
 pub struct Enemy<'a> {
     pub vehicle: &'a Target,
     pub velocity: Vec3,
+    /// Known to this crew: detected now or within the spotting memory.
+    pub spotted: bool,
 }
 
 pub struct Opponent {
@@ -216,6 +218,7 @@ impl Opponent {
             }
         }
         let visible = engaged
+            && enemy.spotted
             && own.muzzle_ray().is_ok_and(|(origin, _)| {
                 matches!(
                     scene.shell_raycast(origin, enemy.vehicle.center()),

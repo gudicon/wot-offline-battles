@@ -31,6 +31,7 @@ def checked_target(value):
                 'yaw', 'pitch', 'roll', 'turret_yaw', 'gun_pitch')], 5) or
             not isinstance(motion, dict) or not _vector(motion.get('track_scroll'), 2) or
             not isinstance(motion.get('engine_enabled'), bool) or
+            not isinstance(value.get('spotted'), bool) or
             not _integer(value.get('health')) or not _integer(value.get('max_health')) or
             not _integer(value.get('revision')) or
             not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
@@ -259,6 +260,8 @@ class TargetVehicle(object):
         self.engine_id = self._state = self._deadline = None
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
+        self._shown = None  # Last (model, marker) given to the client.
+        self._discovered = self._health_deferred = False
         self.ready = self.failed = self.closed = False
 
     @property
@@ -297,6 +300,7 @@ class TargetVehicle(object):
             self._publish_health(0)
             if not self.failed:
                 try:
+                    self._show()
                     self._move(interval, now)
                 except Exception as error:
                     self._fail('motion failed', error)
@@ -308,6 +312,8 @@ class TargetVehicle(object):
             (pose['roll'], pose['pitch'], pose['yaw']), interval, now)
         self.binding.update_vehicle_aim(
             self.engine_id, pose['yaw'], pose['yaw'] + pose['turret_yaw'], pose['gun_pitch'])
+        if not self._shown[0]:
+            return
         left, right = motion['track_scroll']
         # Stock engine modes: stopped, idle, moving; as for the own Vehicle.
         mode = (0 if not motion['engine_enabled'] else 2 if left or right else 1)
@@ -347,19 +353,59 @@ class TargetVehicle(object):
             (pose['roll'], pose['pitch'], pose['yaw']))
 
     def _reveal(self):
-        """Open the initial enemy gate; this development target is always seen."""
-        vehicle, pose = self._factory.get(self.engine_id), self._state['pose']
-        vehicle._spot_visible = True
-        vehicle._offlineNativeDrawVisible = True
+        """The native Vehicle exists; Rust decides when it is seen."""
+        self._show()
         self._move()
-        set_draw_visibility(vehicle, True)
-        self.binding.start_vehicle_visual(self.engine_id, True)
-        vehicle._offlineNativeMarkerVisible = True
-        vehicle.targetCaps = [1] if self._health > 0 else []
         self.ready = True
-        print('[Offline Rust] target ready: vehicle=%s health=%s position=%s' % (
-            self.engine_id, self._health, tuple(pose['position'])))
+        print('[Offline Rust] target ready: vehicle=%s health=%s position=%s spotted=%s' % (
+            self.engine_id, self._health, tuple(self._state['pose']['position']),
+            self._state['spotted']))
         self._publish_health(0)
+
+    def _show(self):
+        """Hide or show the complete presentation of the spotting state.
+
+        A wreck is a world object and stays drawn; its marker stays once shown.
+        """
+        spotted, alive = self._state['spotted'], self._health > 0
+        marked = self._shown is not None and self._shown[1]
+        shown = (spotted or not alive, spotted or (marked and not alive))
+        vehicle = self._factory.get(self.engine_id)
+        vehicle._spot_visible = shown[0]
+        if shown == self._shown:
+            return
+        if self._shown is None or shown[0] != self._shown[0]:
+            vehicle._offlineNativeDrawVisible = shown[0]
+            set_draw_visibility(vehicle, shown[0])
+            if not shown[0]:
+                vehicle.update_tracks(0., 0., (1, 0))
+        vehicle.targetCaps = [1] if spotted and alive else []
+        if shown[1] and not marked:
+            self.binding.start_vehicle_visual(self.engine_id, True)
+        elif marked and not shown[1]:
+            self.binding.stop_vehicle_visual(self.engine_id, False)
+        vehicle._offlineNativeMarkerVisible = shown[1]
+        if self._shown is not None:
+            print('[Offline Rust] target %s' % ('spotted' if spotted else 'lost from sight'))
+        self._shown = shown
+        if shown[1] and self._health_deferred:
+            self._health_deferred = False
+            self.avatar.guiSessionProvider.setVehicleHealth(
+                False, self.engine_id, self._health, 0, SHOT_REASON)
+        if spotted and not self._discovered:
+            self._discovered = True
+            self._present_discovery()
+
+    def _present_discovery(self):
+        """The one stock ribbon and sound for finding this enemy."""
+        try:
+            kinds = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE
+            self.avatar.onBattleEvents([
+                dict(eventType=int(kinds.SPOTTED), targetID=self.engine_id, count=1, details=0),
+                dict(eventType=int(kinds.TARGET_VISIBILITY), targetID=self.engine_id, count=1,
+                     details=int(kinds.packVisibility(True, True)))])
+        except Exception as error:
+            self._report('spotting feedback failed', error)
 
     def struck(self, impact, shot, attacker_id):
         """Present one ordered direct hit, ricochet or splash of the own gun."""
@@ -466,8 +512,11 @@ class TargetVehicle(object):
             vehicle.targetCaps = []
             crew, vehicle.isCrewActive = vehicle.isCrewActive, False
             vehicle.set_isCrewActive(crew)
-        self.avatar.guiSessionProvider.setVehicleHealth(
-            False, self.engine_id, health, attacker_id, reason)
+        if self._shown is not None and self._shown[1]:
+            self.avatar.guiSessionProvider.setVehicleHealth(
+                False, self.engine_id, health, attacker_id, reason)
+        else:
+            self._health_deferred = True  # No marker can take it yet.
         if health <= 0 < previous:
             self.binding.arena_vehicle_killed(self.engine_id, attacker_id, reason)
 

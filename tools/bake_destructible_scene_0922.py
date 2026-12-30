@@ -47,11 +47,16 @@ def strengths(data):
                 modules.sort(key=lambda module: _text(module['matName']))
                 health = [int(_text(module['health'])) for module in modules]
                 correction = 0.
+                physics = None
             else:
                 health = int(_text(row['health']))
                 correction = (float(_text(row['kineticDamageCorrection']))
                               if 'kineticDamageCorrection' in row else 0.)
-            items[filename] = (health, correction)
+                physics = ([float(value) for value in _text(row['physicParams']).split()]
+                           if section == 'trees' else None)
+                if physics is not None and len(physics) != 7:
+                    raise ValueError('invalid fall parameters: ' + filename)
+            items[filename] = (health, correction, physics)
     loss = _text(root['projectilePiercingPowerReduction'].value.children[0][1]).split()
     for _, value in root['projectilePiercingPowerReduction'].value.children:
         if _text(value).split() != loss:
@@ -94,12 +99,14 @@ def export_scene(client_root, map_name, output):
                              ['BWST', 'BSMI', 'BSMO', 'WGDE', 'SpTr'])
     bsmo, bsmi = compiled.sections['BSMO']._data, compiled.sections['BSMI']
     models, transforms = list(bsmi.model_ids()), bsmi._data['transforms']
-    _, wire_rows, _ = native_wires(compiled, len(models))
+    _, wire_rows, tree_wires = native_wires(compiled, len(models))
+    speedtrees = compiled.sections['SpTr']._data['speedtree_list']
+    placed = dict((wire, speedtrees[index]['transform']) for index, wire in tree_wires.items())
     items = []
     for row in catalog['instances']:
         filename, box_index, chunk_id, item_index, scale = row[12:]
         resource = catalog['resources'][filename]
-        strength, correction = health[filename]
+        strength, correction, _ = health[filename]
         parts = {}
         for instance in sorted(wire_rows[(chunk_id, item_index)]):
             collider = bsmo['models_colliders'][models[instance]]
@@ -120,9 +127,11 @@ def export_scene(client_root, map_name, output):
                 boxes=[world_box(transforms[instances[0]], box) for box in boxes]))
     low, high = TREE_HEALTH
     trees = [dict(chunk_id=row[13], item_index=row[14],
-                  position=[value / 1000. for value in row[:3]])
+                  position=list(placed[row[13], row[14]][12:15]),
+                  axes=[list(placed[row[13], row[14]][axis * 4:axis * 4 + 3]) for axis in range(3)],
+                  fall=health[row[12]][2])
              for row in catalog['tree_instances'] if low <= health[row[12]][0] <= high]
-    result = dict(format='wot-destructibles-v1',
+    result = dict(format='wot-destructibles-v2',
                   map_identity=dict(client_build=CLIENT_BUILD, map=map_name),
                   items=items, trees=trees, **constants)
     Path(output).write_text(json.dumps(result, separators=(',', ':'), allow_nan=False) + '\n',

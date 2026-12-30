@@ -4,14 +4,19 @@
 //! the reachable-speed rule and shell traversal follow the working
 //! destructibles_sensor.py. A breaking object never slows the vehicle, as in
 //! that source. Objects without an exported identity stay solid.
-use crate::{assets::MapIdentity, collision::CollisionScene, geometry::Vec3};
+use crate::{
+    assets::MapIdentity,
+    collision::CollisionScene,
+    geometry::Vec3,
+    spotting::{FallParameters, Trunk},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap},
     io::{self, Read},
 };
 
-const FORMAT: &str = "wot-destructibles-v1";
+const FORMAT: &str = "wot-destructibles-v2";
 const MAX_BYTES: u64 = 16 << 20;
 /// Joules to destructible health in the stock gate.
 const KINETIC_FACTOR: f64 = 0.00015;
@@ -58,6 +63,9 @@ struct Tree {
     chunk_id: u32,
     item_index: u32,
     position: Vec3,
+    /// World images of the local axes; they include the placed scale.
+    axes: [Vec3; 3],
+    fall: FallParameters,
 }
 
 #[derive(Debug, Deserialize)]
@@ -268,7 +276,11 @@ impl Destructibles {
         }
         let mut tree_cells = HashMap::<_, Vec<_>>::new();
         for (index, tree) in asset.trees.iter().enumerate() {
-            if !tree.position.finite() || !wires.insert((tree.chunk_id, tree.item_index, None)) {
+            let placed = tree.position.finite()
+                && tree.axes.iter().all(|axis| axis.finite())
+                && tree.axes[1].length() > 0.
+                && tree.fall.sound();
+            if !placed || !wires.insert((tree.chunk_id, tree.item_index, None)) {
                 return Err(format!("invalid destructible tree {index}"));
             }
             let point = [tree.position.0[0], tree.position.0[2]];
@@ -408,6 +420,7 @@ impl CollisionScene {
             state.record(index, fall_yaw, hull.speed, false);
             self.world.replace(&state.items[index].instances);
         }
+        let mut dropped = Vec::new();
         for index in trees {
             state.felled.insert(index);
             let tree = &state.trees[index];
@@ -421,6 +434,15 @@ impl CollisionScene {
                 speed: hull.speed,
                 shot: false,
             });
+            let trunk = Trunk {
+                position: tree.position,
+                axes: tree.axes,
+                fall: tree.fall,
+            };
+            dropped.push(((tree.chunk_id, tree.item_index), trunk));
+        }
+        for (wire, trunk) in dropped {
+            self.drop_crown(wire, trunk, fall_yaw, hull.speed);
         }
     }
 
@@ -490,6 +512,9 @@ impl CollisionScene {
             state.felled.clear();
             state.events.clear();
             state.published = 0;
+        }
+        if let Some(foliage) = &mut self.foliage {
+            foliage.restore();
         }
     }
 }

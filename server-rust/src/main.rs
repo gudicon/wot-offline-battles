@@ -17,6 +17,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut tank_profile = None;
     let mut target = None;
     let mut destructibles = None;
+    let mut foliage = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
@@ -25,6 +26,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "--destructibles" => {
                 destructibles = Some(args.next().ok_or("--destructibles requires a path")?)
             }
+            "--foliage" => foliage = Some(args.next().ok_or("--foliage requires a path")?),
             "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
                 vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
@@ -47,6 +49,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Optional --tank-profile <explicit selected tank JSON> enables one controlled development tank.\n\
                     Optional --target <development target JSON> adds one physical damageable vehicle.\n\
                     Optional --destructibles <destructibles JSON> lets tanks and shells break map objects.\n\
+                    Optional --foliage <foliage JSON> lets bushes and felled crowns hide vehicles.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -64,6 +67,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             || tank_profile.is_some()
             || target.is_some()
             || destructibles.is_some()
+            || foliage.is_some()
         {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
@@ -119,6 +123,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         room = room.with_destructibles(wot_offline_server::destructibles::Destructibles::read(
             File::open(path)?,
         )?)?;
+    }
+    if let Some(path) = foliage {
+        room = room.with_foliage(wot_offline_server::spotting::Foliage::read(File::open(
+            path,
+        )?)?)?;
     }
     let tank_profile = tank_profile
         .map(|path| -> Result<_, Box<dyn std::error::Error>> {
