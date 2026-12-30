@@ -4,7 +4,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from bake_collision_0922 import HEADER, RECORD, bsp_records, material_flags, valid_triangle
+from bake_collision_0922 import (
+    HEADER, NO_MODEL, RECORD, broken_models, bsp_records, material_flags, valid_triangle)
+from bake_destructible_scene_0922 import scaled_health, world_box
 
 
 class CollisionExportTest(unittest.TestCase):
@@ -39,6 +41,26 @@ class CollisionExportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             material_flags([{'material_index': 0, 'flags': 0},
                             {'material_index': 0, 'flags': 0xff}])
+
+    def test_only_a_destructible_with_a_collider_has_rubble(self):
+        bsmo = dict(
+            model_info_items=[dict(type=2, info_index=0), dict(type=0, info_index=0),
+                              dict(type=2, info_index=1), dict(type=2, info_index=2)],
+            fragile_model_info_items=[dict(destroyed_model_index=1),
+                                      dict(destroyed_model_index=NO_MODEL),
+                                      dict(destroyed_model_index=2)],
+            models_colliders=[dict(bsp_material_kind_begin=value)
+                              for value in (0, 1, NO_MODEL, 3)])
+        self.assertEqual([broken_models(bsmo, model) for model in range(4)],
+                         [(1,), (), (), ()])
+
+    def test_destructible_boxes_and_health_follow_the_placement(self):
+        # Row-major native transform: scale 2, a quarter turn and a move.
+        transform = (0, 0, -2, 0, 0, 2, 0, 0, 2, 0, 0, 0, 10, 20, 30, 1)
+        box = world_box(transform, [0, 0, 0, 2, 1, 4, 73])
+        self.assertEqual(box, dict(center=[14., 21., 28.],
+                                   half_axes=[[0., 0., -2.], [0., 1., 0.], [4., 0., 0.]]))
+        self.assertEqual([scaled_health(scale, 3) for scale in (1., 1.1, .5)], [3, 4, 1])
 
     def test_invalid_or_collapsed_faces_are_not_collision_surfaces(self):
         self.assertFalse(valid_triangle(((0, 0, 0), (1, 0, 0), (2, 0, 0))))

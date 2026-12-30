@@ -136,8 +136,13 @@ enum Contents {
     Branch(usize, usize),
 }
 
+/// Marks an instance's rubble: present only once the instance is broken.
+pub const BROKEN_INSTANCE: u32 = 1 << 31;
+
 pub struct World {
     identity: Option<MapIdentity>,
+    /// Broken instances, indexed by id; empty while the map is intact.
+    broken: Vec<bool>,
     triangles: Vec<Triangle>,
     order: Vec<usize>,
     nodes: Vec<Node>,
@@ -160,6 +165,7 @@ impl World {
         }
         let mut world = Self {
             identity: None,
+            broken: Vec::new(),
             order: (0..triangles.len()).collect(),
             triangles,
             nodes: Vec::new(),
@@ -171,12 +177,12 @@ impl World {
     }
 
     /// Read the development collision interchange format, not a game resource.
-    /// Header: WOTCOLL3 + u64 count + u32 identity JSON length + identity JSON;
+    /// Header: WOTCOLL4 + u64 count + u32 identity JSON length + identity JSON;
     /// each record: 9*f32 + u32 instance + u32 material. Re-export old prototype assets.
     pub fn read(mut source: impl Read) -> io::Result<Self> {
         let mut header = [0u8; 16];
         source.read_exact(&mut header)?;
-        if &header[..8] != b"WOTCOLL3" {
+        if &header[..8] != b"WOTCOLL4" {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "unsupported collision header; re-export with bake_collision_0922.py",
@@ -237,6 +243,31 @@ impl World {
 
     pub fn identity(&self) -> Option<&MapIdentity> {
         self.identity.as_ref()
+    }
+
+    /// Swap these instances for their rubble.
+    pub(crate) fn replace(&mut self, instances: &[u32]) {
+        for &instance in instances {
+            let index = instance as usize;
+            if self.broken.len() <= index {
+                self.broken.resize(index + 1, false);
+            }
+            self.broken[index] = true;
+        }
+    }
+
+    pub(crate) fn restore(&mut self) {
+        self.broken.clear();
+    }
+
+    pub(crate) fn instances(&self) -> std::collections::HashSet<u32> {
+        self.triangles.iter().map(|face| face.instance_id).collect()
+    }
+
+    fn present(&self, face: &Triangle) -> bool {
+        let index = (face.instance_id & !BROKEN_INSTANCE) as usize;
+        let broken = self.broken.get(index).is_some_and(|broken| *broken);
+        broken == (face.instance_id & BROKEN_INSTANCE != 0)
     }
 
     pub fn triangle_count(&self) -> usize {
@@ -306,7 +337,7 @@ impl World {
                 Contents::Leaf(range) => {
                     for &id in &self.order[range.clone()] {
                         let triangle = self.triangles[id];
-                        if !accepts(&triangle) {
+                        if !self.present(&triangle) || !accepts(&triangle) {
                             continue;
                         }
                         triangle_crossings(
@@ -363,7 +394,7 @@ impl World {
                         face.vertices
                             .into_iter()
                             .for_each(|vertex| extent.include(vertex));
-                        if extent.overlaps(bounds) && accepts(face) {
+                        if extent.overlaps(bounds) && self.present(face) && accepts(face) {
                             return true;
                         }
                     }
@@ -693,7 +724,7 @@ mod tests {
 
     #[test]
     fn binary_asset_contract_preserves_raw_material_and_rejects_trailing_data() {
-        let mut bytes = b"WOTCOLL3".to_vec();
+        let mut bytes = b"WOTCOLL4".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
         let metadata = serde_json::to_vec(&crate::assets::MapIdentity {
             client_build: crate::CLIENT_BUILD.into(),

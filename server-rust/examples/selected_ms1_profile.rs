@@ -13,7 +13,7 @@ use wot_offline_server::{
     motor::MotorState,
     physics_runtime::RuntimeParameters,
     selected_mode::{BodyMotion, ConstructionInput},
-    tank::{Definition, Initial},
+    tank::{Definition, Initial, Limits},
     vehicle::{Catalogue, Selection, TurretSelection},
     vehicle_modes::{self, DescriptorGeometry, ModeDescriptor, SelectedModules},
 };
@@ -134,6 +134,11 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
         runtime,
         reduce_uniform_grounds: true,
         geometry,
+        limits: Some(Limits {
+            forward: drive.speed_m_s[0],
+            backward: drive.speed_m_s[1],
+            traverse: drive.rotation_rad_s,
+        }),
         step_us: 10_000,
         max_steps_per_tick: 8,
         budgets: wot_offline_server::machine::Budgets {

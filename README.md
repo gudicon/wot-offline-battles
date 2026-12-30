@@ -289,7 +289,7 @@ python -B tools/bake_environment_0922.py --client "$env:WOT_0922_CLIENT" --map 0
 server-rust/target/release/wot-offline-server.exe --collision server-rust/target/06_ensk.wotcoll --environment server-rust/target/06_ensk.environment.json
 ```
 
-Collision assets now use `WOTCOLL3`, which embeds the client build and map
+Collision assets now use `WOTCOLL4`, which embeds the client build and map
 identity. Re-export files made by the earlier formats. The server rejects a
 collision/environment pair for different maps or builds. `--environment` may
 be omitted for static-only queries; no environment capability is then advertised.
@@ -300,8 +300,9 @@ not terrain or a complete collision world. Each triangle carries the native
 flags of its compiled model's material row. One BSP is shared by a building's
 intact modules and their wrecks, so triangles outside the placed model's rows
 are left out and counted. Vehicles ignore flags `0x50` (fog, stumps, debris);
-shells and sight lines ignore `0x80` (vehicle-only walls). Destructible objects
-are solid: there is no destruction state yet. Unresolved resources and invalid faces are counted in the sidecar;
+shells and sight lines ignore `0x80` (vehicle-only walls). The rubble of a
+destructible object is exported beside it and appears once the object breaks;
+without `--destructibles` every object stays solid. Unresolved resources and invalid faces are counted in the sidecar;
 render meshes never substitute for missing collision. The server reports
 `gameplay_ready: false` and does not accept the existing protocol-5 mod.
 
@@ -423,6 +424,31 @@ modules, crew damage, equipment and fire are absent. Regenerate the references
 with `python -B tools/audit_rust_hull_contact.py
 server-rust/tests/fixtures/hull-contact-reference.json` and `python -B
 tools/audit_rust_ram.py server-rust/tests/fixtures/ram-reference.json`.
+
+`--destructibles <file>` lets tanks and shells break fences, props, poles,
+building modules and trees (`destructibles_v1`). The export joins the reviewed
+map catalog with stock health and the collision instances:
+
+```powershell
+python -B tools/bake_destructible_scene_0922.py --client "$env:WOT_0922_CLIENT" --map 38_mannerheim_line --output server-rust/target/38_mannerheim_line.destructibles.json
+```
+
+`destructibles` checks the hull before every physical step. An object breaks when
+the stock kinetic gate exceeds its health; everything but a pole also yields when
+the tank's descriptor speed limit in the held direction would do it, as in the
+working `destructibles_sensor.py`. The profile's `limits` supply those speeds;
+older profiles must be regenerated. A broken object never slows the tank and
+leaves only rubble that is solid in the client. Trees fall when the hull comes
+within 0.5 m of their origin; bushes are ignored. A shell breaks the first intact
+box on its path. AP, APCR and APHE pass an object of up to 19 health for 25 mm of
+penetration; every other shell or object ends the flight. Trees are not in the
+collision export, so shells and sight lines still ignore them, and bot-style
+camouflage is absent. `destructibles_broken` events carry each item once, in
+order, to every client; a late client receives the whole list. `take_tank`
+restores the map. The client's `rust_scenery.py` replays the events through the
+working native controller adapter. Regenerate the reference with Python 2.7:
+`python tools/audit_rust_destructibles.py --client "$env:WOT_0922_CLIENT"
+server-rust/tests/fixtures/destructible-reference.json`.
 
 An `orders` object in the target file gives it a crew: X/Z `route` waypoints
 driven in a loop and `halt_seconds` at each. `development_target` writes a short

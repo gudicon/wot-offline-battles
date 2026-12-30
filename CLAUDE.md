@@ -292,10 +292,16 @@ temporary output and diff it before replacing tracked catalogs.
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.
-  `WOTCOLL3` triangles carry native BSP flags selected by the placed model's own
+  `WOTCOLL4` triangles carry native BSP flags selected by the placed model's own
   material rows; never restore raw indices, which also placed wrecks inside
   intact buildings. Use `vehicle_raycast` for hulls and wheels, `shell_*` for
-  shells and sight. Destructibles stay solid until a destruction state exists.
+  shells and sight. `destructibles` owns what breaks (`--destructibles`,
+  `destructibles_v1`): the stock crush gate before every physical step, falling
+  trees, and shells against catalog boxes, because most intact fences carry flag
+  `0x80` and native shell rays pass them. Ids with bit 31 are rubble, present only
+  once their instance is broken; `World` hides broken faces for every query.
+  `rust_scenery.DestructibleScenery` replays the ordered one-shot events. Objects
+  without an exported identity stay solid. Trees do not block shells or sight.
   A 2026-12-30 installed-client session drove into a building, stopped level at
   it under throttle, slid off along its side and reversed away.
   A 2026-12-30 installed-client session fired six rounds with correct debits,

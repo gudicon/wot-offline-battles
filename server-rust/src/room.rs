@@ -18,6 +18,8 @@ use std::collections::{BTreeMap, VecDeque};
 const MAX_PLAYERS: usize = 30;
 const REQUEST_HISTORY: usize = 32;
 const MAX_PLAYER_PROJECTILES: usize = 64;
+/// Broken objects in one message to a late client.
+const BROKEN_BATCH: usize = 512;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -217,6 +219,14 @@ impl Room {
         })
     }
 
+    pub fn with_destructibles(
+        mut self,
+        value: crate::destructibles::Destructibles,
+    ) -> Result<Self, &'static str> {
+        self.scene = self.scene.with_destructibles(value)?;
+        Ok(self)
+    }
+
     pub fn with_tank(mut self, template: crate::tank::Template) -> Result<Self, &'static str> {
         if self.scene.environment().is_none()
             || self.scene.world().identity() != Some(&template.map_identity)
@@ -348,6 +358,9 @@ impl Room {
                 if self.target.is_some() {
                     capabilities.push("tank_target_v4");
                 }
+                if self.scene.destructibles().is_some() {
+                    capabilities.push("destructibles_v1");
+                }
             }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
@@ -379,6 +392,10 @@ impl Room {
                     json!({"type":"tank_spawn","vehicle":self.vehicle_snapshot(),
                     "target":self.target_snapshot()}),
                 );
+                let generation = self.tank.as_ref().map(|tank| tank.generation);
+                for items in self.scene.broken().chunks(BROKEN_BATCH) {
+                    peer.send(broken_message(generation, items));
+                }
             }
             self.broadcast(self.lobby());
             return;
@@ -487,6 +504,7 @@ impl Room {
                     if let Some(generation) = self.tank_generation.checked_add(1) {
                         let tank = template.start(id, generation);
                         self.tank_generation = generation;
+                        self.scene.restore();
                         let pose = tank.pose();
                         self.tank = Some(tank);
                         self.opponent = None;
@@ -784,14 +802,14 @@ impl Room {
                     let reasons = crate::tank::advance_pair(
                         [tank, body],
                         [shape, shape],
-                        &self.scene,
+                        &mut self.scene,
                         dt_us,
                         |touch| rams.extend(self.ramming.observe(touch, [own, target])),
                     );
                     target.place(body.pose());
                     reasons
                 }
-                _ => [tank.advance(&self.scene, dt_us), None],
+                _ => [tank.advance(&mut self.scene, dt_us), None],
             };
             faults = reasons.map(|reason| reason.map(|reason| (generation, reason)));
         }
@@ -800,6 +818,7 @@ impl Room {
                 self.broadcast(json!({"type":kind,"generation":generation,"reason":reason}));
             }
         }
+        self.publish_broken();
         for ram in rams {
             let generation = self.tank.as_ref().map(|tank| tank.generation);
             self.broadcast(json!({"type":"vehicle_ram", "server_tick":self.tick,
@@ -815,7 +834,8 @@ impl Room {
             .collect();
         let events = self
             .projectiles
-            .advance_against(dt_us, &self.scene, &mut vehicles);
+            .advance_against(dt_us, &mut self.scene, &mut vehicles);
+        self.publish_broken();
         for event in events {
             self.broadcast(match event {
                 Event::Ricochet(ricochet) => json!({"type":"projectile_ricochet",
@@ -840,6 +860,16 @@ impl Room {
             .collect();
         for id in closed {
             self.disconnect(id);
+        }
+    }
+
+    /// Clients must remove an object before they see what happens behind it.
+    fn publish_broken(&mut self) {
+        let generation = self.tank.as_ref().map(|tank| tank.generation);
+        let items = self.scene.newly_broken();
+        if !items.is_empty() {
+            let message = broken_message(generation, items);
+            self.broadcast(message);
         }
     }
 
@@ -910,6 +940,10 @@ impl Room {
             player.peer.send(message.clone());
         }
     }
+}
+
+fn broken_message(generation: Option<u64>, items: &[crate::destructibles::Broken]) -> Value {
+    json!({"type":"destructibles_broken", "generation":generation, "items":items})
 }
 
 fn gun_reply(request_id: u64, tank: &crate::tank::Session) -> Value {

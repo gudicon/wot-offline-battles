@@ -1,6 +1,7 @@
 //! Frozen point-projectile flights with one owner for scenery and vehicle contact.
 use crate::armor::{Power, Shell, Verdict};
 use crate::collision::{CollisionHit, CollisionScene, Trace};
+use crate::destructibles::Obstacle;
 use crate::geometry::Vec3;
 use crate::target::{Chord, Impact, OCCLUSION_EPSILON, Target};
 use serde::{Deserialize, Serialize};
@@ -240,7 +241,7 @@ impl Projectiles {
     pub fn advance_against(
         &mut self,
         dt_us: u64,
-        scene: &CollisionScene,
+        scene: &mut CollisionScene,
         vehicles: &mut [&mut Target],
     ) -> Vec<Event> {
         if dt_us == 0 {
@@ -272,7 +273,7 @@ impl Projectiles {
         events
     }
 
-    pub fn advance(&mut self, dt_us: u64, scene: &CollisionScene) -> Vec<Terminal> {
+    pub fn advance(&mut self, dt_us: u64, scene: &mut CollisionScene) -> Vec<Terminal> {
         self.advance_against(dt_us, scene, &mut [])
             .into_iter()
             .filter_map(|event| match event {
@@ -282,6 +283,9 @@ impl Projectiles {
             .collect()
     }
 }
+
+/// The working adapter ends a shell with less than 1 mm of piercing left.
+const MINIMUM_PIERCING: f64 = 1.;
 
 enum Step {
     Flying,
@@ -363,7 +367,107 @@ impl Flight {
         None
     }
 
-    fn step(&mut self, dt_us: u64, scene: &CollisionScene, target: Option<&mut Target>) -> Step {
+    fn step(
+        &mut self,
+        dt_us: u64,
+        scene: &mut CollisionScene,
+        mut target: Option<&mut Target>,
+    ) -> Step {
+        // Every retry has one intact object less on this shell's way.
+        loop {
+            if let Some(step) = self.attempt(dt_us, scene, target.as_deref_mut()) {
+                return step;
+            }
+        }
+    }
+
+    /// The first intact destructible before `limit_us` of this interval, with
+    /// its contact time and position.
+    fn object_contact(
+        &self,
+        scene: &CollisionScene,
+        interval_us: u64,
+        result: &Result<Trace, &'static str>,
+        limit_us: Option<f64>,
+    ) -> Option<(f64, Vec3, usize)> {
+        self.warhead?;
+        let base = (self.age_us - self.segment_us) as f64;
+        let limit = limit_us.unwrap_or(f64::INFINITY);
+        let mut from = 0;
+        while from < interval_us && from as f64 <= limit {
+            let to = (from + CHORD_US).min(interval_us);
+            let (start, _) = self.point(base + from as f64);
+            let (end, _) = self.point(base + to as f64);
+            if let Some((fraction, index)) = scene.first_object(start, end) {
+                let time = from as f64 + (to - from) as f64 * fraction;
+                if time <= limit {
+                    return Some((time, start + (end - start) * fraction, index));
+                }
+            }
+            from = to;
+        }
+        let Ok(Trace::Hit {
+            hit: CollisionHit::AuthoredStatic { hit },
+        }) = result
+        else {
+            return None;
+        };
+        Some((limit, hit.position, scene.object_of(hit.instance_id)?))
+    }
+
+    /// A damaging shell breaks the object it reaches. Penetrating kinds pay
+    /// some armour piercing for a weak one and fly on.
+    fn passes(&mut self, index: usize, time: f64, scene: &mut CollisionScene) -> bool {
+        let Some(warhead) = self.warhead else {
+            return false;
+        };
+        let (position, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
+        let yaw = velocity.0[0].atan2(velocity.0[2]);
+        let obstacle = scene.shoot(index, yaw, warhead.shell.is_kinetic());
+        let Some(Obstacle::Passed { piercing_loss }) = obstacle else {
+            return false;
+        };
+        self.piercing_loss += piercing_loss;
+        let power = self.power(&warhead, (position - warhead.range_origin).length());
+        power.base - power.loss >= MINIMUM_PIERCING
+    }
+
+    /// End on scenery, with the blast reaching a nearby vehicle.
+    fn land(
+        &self,
+        time: f64,
+        position: Vec3,
+        hit: Option<CollisionHit>,
+        target: Option<&mut Target>,
+        scene: &CollisionScene,
+    ) -> Step {
+        let impact = target.zip(self.warhead).and_then(|(target, warhead)| {
+            let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
+            target.splash(
+                &warhead.shell,
+                position,
+                velocity * (1. / velocity.length()),
+                warhead.rolled_damage,
+                scene,
+            )
+        });
+        self.end(
+            "hit",
+            self.age_us as f64 + time,
+            position,
+            hit,
+            None,
+            impact,
+        )
+    }
+
+    /// One pass over the interval, or None after flying through an object.
+    fn attempt(
+        &mut self,
+        dt_us: u64,
+        scene: &mut CollisionScene,
+        target: Option<&mut Target>,
+    ) -> Option<Step> {
         let interval_us = dt_us.min(self.lifetime_us - self.age_us);
         let result = scene.shell_ballistic(
             self.position,
@@ -377,44 +481,35 @@ impl Flight {
             Ok(Trace::Clear) => None,
             Err(_) => Some(0.),
         };
+        let object = self.object_contact(scene, interval_us, &result, scenery_us);
+        let scenery_us = object.map(|(time, ..)| time).or(scenery_us);
         let mut target = target.filter(|_| self.warhead.is_some());
         if let Some(target) = target.as_deref_mut() {
             if let Some((chord, distance, time)) =
                 self.vehicle_contact(target, interval_us, scenery_us)
             {
                 if let Some(step) = self.strike(target, chord, distance, time, dt_us, scene) {
-                    return step;
+                    return Some(step);
                 }
             }
         }
-        match result {
+        if let Some((time, position, index)) = object {
+            if self.passes(index, time, scene) {
+                return None;
+            }
+            return Some(self.land(time, position, None, target, scene));
+        }
+        Some(match result {
             Ok(Trace::Hit { hit }) => {
                 let time = hit.fraction() * interval_us as f64;
-                let impact = target.zip(self.warhead).and_then(|(target, warhead)| {
-                    let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
-                    target.splash(
-                        &warhead.shell,
-                        hit.position(),
-                        velocity * (1. / velocity.length()),
-                        warhead.rolled_damage,
-                        scene,
-                    )
-                });
-                self.end(
-                    "hit",
-                    self.age_us as f64 + time,
-                    hit.position(),
-                    Some(hit),
-                    None,
-                    impact,
-                )
+                self.land(time, hit.position(), Some(hit), target, scene)
             }
             Ok(Trace::Clear) => {
                 self.age_us += interval_us;
                 // Re-evaluate from the frozen launch; integration error must not accumulate.
                 (self.position, self.velocity) = self.point((self.age_us - self.segment_us) as f64);
                 if self.age_us < self.lifetime_us {
-                    return Step::Flying;
+                    return Some(Step::Flying);
                 }
                 self.end(
                     "expired",
@@ -445,6 +540,20 @@ impl Flight {
                 Some(reason),
                 None,
             ),
+        })
+    }
+
+    fn power(&self, warhead: &Warhead, range: f64) -> Power {
+        let multiplier = if self.ricochets == 0 {
+            1.
+        } else {
+            warhead.shell.ricochet_multiplier().unwrap_or(1.)
+        };
+        Power {
+            base: warhead.shell.piercing_at(range, warhead.max_distance)
+                * multiplier
+                * warhead.penetration_factor,
+            loss: self.piercing_loss,
         }
     }
 
@@ -460,17 +569,7 @@ impl Flight {
         let warhead = self.warhead?;
         let entry = chord.start + chord.direction * distance;
         let range = (entry - warhead.range_origin).length();
-        let multiplier = if self.ricochets == 0 {
-            1.
-        } else {
-            warhead.shell.ricochet_multiplier().unwrap_or(1.)
-        };
-        let power = Power {
-            base: warhead.shell.piercing_at(range, warhead.max_distance)
-                * multiplier
-                * warhead.penetration_factor,
-            loss: self.piercing_loss,
-        };
+        let power = self.power(&warhead, range);
         let strike = target.strike(
             &warhead.shell,
             chord,
@@ -580,16 +679,16 @@ mod tests {
             material_flags: 0,
         }])
         .unwrap();
-        let scene = CollisionScene::new(world, None).unwrap();
+        let mut scene = CollisionScene::new(world, None).unwrap();
         let mut projectiles = Projectiles::default();
         let admitted = projectiles.launch(2, 19, launch()).unwrap();
-        let results = projectiles.advance(1_000_000, &scene);
+        let results = projectiles.advance(1_000_000, &mut scene);
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].id, admitted.id);
         assert_eq!(results[0].request_id, 19);
         assert_eq!(results[0].outcome, "hit");
         assert!((results[0].age_us - 50_000.0).abs() < 1e-6);
-        assert!(projectiles.advance(1_000_000, &scene).is_empty());
+        assert!(projectiles.advance(1_000_000, &mut scene).is_empty());
     }
 
     #[test]
@@ -617,12 +716,12 @@ mod tests {
             })
             .sum();
         assert!((path - 720.).abs() < 1e-3, "{path}");
-        let scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
+        let mut scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
         let mut flights = Projectiles::default();
         flights.launch(1, 1, curved.clone()).unwrap();
         let mut terminals = Vec::new();
         while terminals.is_empty() {
-            terminals = flights.advance(33_333, &scene);
+            terminals = flights.advance(33_333, &mut scene);
         }
         assert_eq!(terminals[0].outcome, "expired");
         assert_eq!(terminals[0].age_us, curved.lifetime_us as f64);
@@ -631,7 +730,7 @@ mod tests {
     #[test]
     fn catchup_preserves_frozen_trajectory_and_expiration() {
         let world = World::new(vec![]).unwrap();
-        let scene = CollisionScene::new(world, None).unwrap();
+        let mut scene = CollisionScene::new(world, None).unwrap();
         let mut slow = Projectiles::default();
         let mut fast = Projectiles::default();
         let mut launch = launch();
@@ -639,11 +738,11 @@ mod tests {
         slow.launch(1, 1, launch.clone()).unwrap();
         fast.launch(1, 1, launch).unwrap();
         for _ in 0..9 {
-            assert!(fast.advance(100_000, &scene).is_empty());
+            assert!(fast.advance(100_000, &mut scene).is_empty());
         }
-        assert!(slow.advance(900_000, &scene).is_empty());
+        assert!(slow.advance(900_000, &mut scene).is_empty());
         assert_eq!(slow.snapshot()[0].position, fast.snapshot()[0].position);
-        let terminal = slow.advance(2_000_000, &scene);
+        let terminal = slow.advance(2_000_000, &mut scene);
         assert_eq!(terminal[0].outcome, "expired");
         assert_eq!(terminal[0].age_us, 1_000_000.0);
         assert_eq!(terminal[0].position, Vec3([0.0, -6.0, 100.0]));
@@ -651,7 +750,7 @@ mod tests {
 
     #[test]
     fn terrain_hits_and_missing_coverage_settle_locally_without_cancelling_other_flights() {
-        let scene = crate::collision::tests::flat_scene(-1000.);
+        let mut scene = crate::collision::tests::flat_scene(-1000.);
         let mut projectiles = Projectiles::default();
         let admitted = |position, velocity| Launch {
             position: Vec3(position),
@@ -668,7 +767,7 @@ mod tests {
         let flying = projectiles
             .launch(3, 3, admitted([25., 20., 25.], [0., 1., 0.]))
             .unwrap();
-        let terminals = projectiles.advance(1_000_000, &scene);
+        let terminals = projectiles.advance(1_000_000, &mut scene);
         assert_eq!(terminals.len(), 2);
         let failure = terminals.iter().find(|t| t.id == bad.id).unwrap();
         assert_eq!(failure.outcome, "query_failed");
@@ -682,16 +781,16 @@ mod tests {
         assert!((contact.age_us - 100_000.).abs() < 1e-8);
         assert_eq!(projectiles.snapshot().len(), 1);
         assert_eq!(projectiles.snapshot()[0].id, flying.id);
-        let expiry = projectiles.advance(1_000_000, &scene);
+        let expiry = projectiles.advance(1_000_000, &mut scene);
         assert_eq!(expiry.len(), 1);
         assert_eq!(expiry[0].id, flying.id);
         assert_eq!(expiry[0].outcome, "expired");
-        assert!(projectiles.advance(1_000_000, &scene).is_empty());
+        assert!(projectiles.advance(1_000_000, &mut scene).is_empty());
     }
 
     #[test]
     fn lifetime_ends_before_a_later_terrain_contact() {
-        let scene = crate::collision::tests::flat_scene(-1000.);
+        let mut scene = crate::collision::tests::flat_scene(-1000.);
         let mut projectiles = Projectiles::default();
         projectiles
             .launch(
@@ -705,7 +804,7 @@ mod tests {
                 },
             )
             .unwrap();
-        let terminal = projectiles.advance(1_000_000, &scene);
+        let terminal = projectiles.advance(1_000_000, &mut scene);
         assert_eq!(terminal[0].outcome, "expired");
         assert_eq!(terminal[0].position, Vec3([25., 5., 25.]));
         assert!(terminal[0].hit.is_none());

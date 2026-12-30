@@ -8,6 +8,7 @@ use std::{
 };
 use wot_offline_server::{
     collision::{CollisionHit, CollisionScene, Trace},
+    destructibles::Destructibles,
     environment::Environment,
     geometry::{Vec3, World},
     shot_geometry::Pose,
@@ -76,13 +77,13 @@ fn penetration(scene: &CollisionScene, pose: &Pose) -> f64 {
 }
 
 #[test]
-#[ignore = "requires WOT_0922_EXPORT_ROOT with the v3 collision export"]
+#[ignore = "requires WOT_0922_EXPORT_ROOT with the v4 collision export"]
 fn tanks_driven_at_map_objects_do_not_enter_them() {
     let root = PathBuf::from(std::env::var("WOT_0922_EXPORT_ROOT").unwrap());
     let open = |name: &str| File::open(root.join(name)).unwrap();
     let world = World::read(open("38_mannerheim_line.wotcoll")).unwrap();
     let environment = Environment::read(open("environment/38_mannerheim_line.json")).unwrap();
-    let scene = CollisionScene::new(world, Some(environment)).unwrap();
+    let mut scene = CollisionScene::new(world, Some(environment)).unwrap();
     let profile = Definition::read(open("selected-ms1-lan-profile.json")).unwrap();
     let raw = std::fs::read(root.join("38_mannerheim_line.wotcoll")).unwrap();
     let manifest: serde_json::Value =
@@ -107,7 +108,8 @@ fn tanks_driven_at_map_objects_do_not_enter_them() {
         }
         let count = chosen.entry(name.into()).or_default();
         *count += 1;
-        if *count > 3 {
+        // Rubble has the high id bit and is absent from an intact map.
+        if *count > 3 || object["id"].as_u64().unwrap() >> 31 != 0 {
             continue;
         }
         let ([x, z], radius) = footprint(&raw, object);
@@ -135,7 +137,7 @@ fn tanks_driven_at_map_objects_do_not_enter_them() {
             let mut worst = (0., 0, start);
             for step in 0..500 {
                 let clock = Instant::now();
-                assert_eq!(tank.advance(&scene, 10_000), None, "{name} {quarter}");
+                assert_eq!(tank.advance(&mut scene, 10_000), None, "{name} {quarter}");
                 spent += clock.elapsed();
                 steps += 1;
                 let now = tank.pose();
@@ -162,4 +164,80 @@ fn tanks_driven_at_map_objects_do_not_enter_them() {
     );
     assert!(runs > 20 && stopped > 5);
     assert!(deep.is_empty(), "{deep:#?}");
+}
+
+#[test]
+#[ignore = "requires WOT_0922_EXPORT_ROOT with the 06_ensk exports"]
+fn a_tank_drives_through_the_light_fences_of_a_town() {
+    let root = PathBuf::from(std::env::var("WOT_0922_EXPORT_ROOT").unwrap());
+    let open = |name: &str| File::open(root.join(name)).unwrap();
+    let world = World::read(open("06_ensk.wotcoll")).unwrap();
+    let environment = Environment::read(open("environment/06_ensk.json")).unwrap();
+    let objects: serde_json::Value =
+        serde_json::from_reader(open("06_ensk.destructibles.json")).unwrap();
+    let mut scene = CollisionScene::new(world, Some(environment))
+        .unwrap()
+        .with_destructibles(Destructibles::read(open("06_ensk.destructibles.json")).unwrap())
+        .unwrap();
+    let mut profile = Definition::read(open("selected-ms1-lan-profile.json")).unwrap();
+    profile.map_identity.map = "06_ensk".into();
+    let (mut runs, mut crossed) = (0, 0);
+    let (mut steps, mut spent) = (0_u32, Duration::ZERO);
+    for item in objects["items"].as_array().unwrap() {
+        if item["kind"] != "fragile" || item["health"].as_i64().unwrap() > 5 || runs == 60 {
+            continue;
+        }
+        let vector =
+            |value: &serde_json::Value| serde_json::from_value::<Vec3>(value.clone()).unwrap();
+        let center = vector(&item["boxes"][0]["center"]);
+        let sides = [0, 2].map(|axis| vector(&item["boxes"][0]["half_axes"][axis]));
+        // Head-on to a long tile only.
+        let [thin, long] = if sides[0].length() < sides[1].length() {
+            sides
+        } else {
+            [sides[1], sides[0]]
+        };
+        if thin.length() > 0.4 || long.length() < 1. {
+            continue;
+        }
+        let yaw = thin.0[0].atan2(thin.0[2]);
+        let (px, pz) = (center.0[0] - yaw.sin() * 7., center.0[2] - yaw.cos() * 7.);
+        scene.restore();
+        let sample = scene.environment().unwrap().query(px, pz).unwrap();
+        let Some(ground) = sample.terrain else {
+            continue;
+        };
+        let start = pose(Vec3([px, ground.height + 0.1, pz]), yaw);
+        if ground.normal.0[1] < 0.98 || penetration(&scene, &start) > 0. {
+            continue;
+        }
+        let template = profile.clone().placed(start).unwrap().build().unwrap();
+        let mut tank = template.start(1, 1);
+        tank.input(1, 1, 1, 1, true).unwrap();
+        runs += 1;
+        for _ in 0..450 {
+            let clock = Instant::now();
+            assert_eq!(tank.advance(&mut scene, 10_000), None);
+            spent += clock.elapsed();
+            steps += 1;
+        }
+        let moved = tank.pose().position - start.position;
+        let ahead = moved.0[0] * yaw.sin() + moved.0[2] * yaw.cos();
+        let broke = scene.broken().iter().any(|event| {
+            (event.chunk_id, event.item_index)
+                == (
+                    item["chunk_id"].as_u64().unwrap() as u32,
+                    item["item_index"].as_u64().unwrap() as u32,
+                )
+        });
+        crossed += usize::from(broke && ahead > 7.);
+        if !broke || ahead <= 7. {
+            println!("{px:.1} {pz:.1} yaw {yaw:.2}: broke {broke}, moved {ahead:.2}");
+        }
+    }
+    println!(
+        "{runs} runs, {crossed} crossed, {:?} per step",
+        spent / steps
+    );
+    assert!(runs > 20 && crossed * 10 > runs * 7);
 }

@@ -69,7 +69,7 @@ fn launch(projectiles: &mut Projectiles, origin: [f64; 3], velocity: [f64; 3], w
 }
 
 fn fly(
-    scene: &CollisionScene,
+    scene: &mut CollisionScene,
     target: &mut Target,
     origin: [f64; 3],
     velocity: [f64; 3],
@@ -96,12 +96,12 @@ const AHEAD: [f64; 3] = [0., 0., 400.];
 
 #[test]
 fn penetrations_damage_once_until_the_wreck_only_stops_shells() {
-    let scene = wall(200.);
+    let mut scene = wall(200.);
     let mut target = target(16.);
     let mut revisions = Vec::new();
     for expected in [70, 40, 10, 0] {
         let events = fly(
-            &scene,
+            &mut scene,
             &mut target,
             [0., 2., 0.],
             AHEAD,
@@ -124,7 +124,7 @@ fn penetrations_damage_once_until_the_wreck_only_stops_shells() {
     assert!(revisions.windows(2).all(|pair| pair[0] < pair[1]));
     assert!(!target.alive());
     let events = fly(
-        &scene,
+        &mut scene,
         &mut target,
         [0., 2., 0.],
         AHEAD,
@@ -138,7 +138,7 @@ fn penetrations_damage_once_until_the_wreck_only_stops_shells() {
     assert_eq!(target.snapshot()["health"], 100);
     // A shell which misses the vehicle still reaches the scenery behind it.
     let events = fly(
-        &scene,
+        &mut scene,
         &mut target,
         [5., 2., 0.],
         AHEAD,
@@ -153,7 +153,7 @@ fn penetrations_damage_once_until_the_wreck_only_stops_shells() {
 fn nearer_scenery_and_thick_or_out_of_range_plates_keep_the_health() {
     let mut protected = target(16.);
     let events = fly(
-        &wall(40.),
+        &mut wall(40.),
         &mut protected,
         [0., 2., 0.],
         AHEAD,
@@ -163,7 +163,7 @@ fn nearer_scenery_and_thick_or_out_of_range_plates_keep_the_health() {
     assert_eq!(terminal(&events).outcome, "hit");
     let mut thick = target(35.);
     let events = fly(
-        &wall(200.),
+        &mut wall(200.),
         &mut thick,
         [0., 2., 0.],
         AHEAD,
@@ -176,7 +176,14 @@ fn nearer_scenery_and_thick_or_out_of_range_plates_keep_the_health() {
     let mut far = warhead("ARMOR_PIERCING");
     far.range_origin = Vec3([0., 2., -452.]);
     let mut medium = target(30.);
-    let events = fly(&wall(200.), &mut medium, [0., 2., 0.], AHEAD, far, 33_333);
+    let events = fly(
+        &mut wall(200.),
+        &mut medium,
+        [0., 2., 0.],
+        AHEAD,
+        far,
+        33_333,
+    );
     let impact = terminal(&events).impact.as_ref().unwrap();
     assert_eq!(impact.verdict, Verdict::Resisted);
     assert!((impact.piercing.unwrap() - 27.).abs() < 1e-9);
@@ -192,7 +199,7 @@ fn a_track_spends_penetration_before_the_hull_behind_it() {
     for (armor, expected) in [(28., Verdict::Pierced), (30., Verdict::Resisted)] {
         let mut target = target(armor);
         let events = fly(
-            &wall(200.),
+            &mut wall(200.),
             &mut target,
             [-50., 1.5, 50.],
             side,
@@ -209,7 +216,7 @@ fn a_track_spends_penetration_before_the_hull_behind_it() {
         launch(&mut low, [-50., 0.4975, 50.], [400., 4.12, 0.], shell);
         let mut events = Vec::new();
         while events.is_empty() {
-            events = low.advance_against(33_333, &wall(200.), &mut [&mut target]);
+            events = low.advance_against(33_333, &mut wall(200.), &mut [&mut target]);
         }
         let impact = terminal(&events).impact.as_ref().unwrap();
         assert_eq!((impact.component, impact.verdict), (1, expected));
@@ -219,7 +226,7 @@ fn a_track_spends_penetration_before_the_hull_behind_it() {
 
 #[test]
 fn one_ricochet_reflects_the_shell_and_retains_its_identity() {
-    let scene = wall(200.);
+    let mut scene = wall(200.);
     // The hull side is 80 degrees off the shell; 37 mm does not overmatch 16.
     let angle = 80f64.to_radians();
     let mut results = Vec::new();
@@ -228,7 +235,7 @@ fn one_ricochet_reflects_the_shell_and_retains_its_identity() {
         let velocity = [400. * angle.cos(), 0., 400. * angle.sin()];
         let origin = [-1. - 48. * angle.cos(), 2.5, 50. - 48. * angle.sin()];
         let events = fly(
-            &scene,
+            &mut scene,
             &mut target,
             origin,
             velocity,
@@ -258,8 +265,8 @@ fn one_ricochet_reflects_the_shell_and_retains_its_identity() {
 
 #[test]
 fn explosive_shells_damage_by_plate_and_by_reachable_blast() {
-    let scene = wall(200.);
-    let strike = |armor, origin, velocity, scene: &CollisionScene| {
+    let mut scene = wall(200.);
+    let strike = |armor, origin, velocity, scene: &mut CollisionScene| {
         let mut target = target(armor);
         let events = fly(
             scene,
@@ -271,23 +278,31 @@ fn explosive_shells_damage_by_plate_and_by_reachable_blast() {
         );
         terminal(&events).clone()
     };
-    let through = strike(20., [0., 2., 0.], AHEAD, &scene);
+    let through = strike(20., [0., 2., 0.], AHEAD, &mut scene);
     assert_eq!(through.impact.unwrap().damage, 30);
     // Not pierced: 30 * 0.5 - 40 * 0.5 is absorbed; 20 mm less piercing leaves 5.
-    let absorbed = strike(40., [0., 2., 0.], AHEAD, &scene).impact.unwrap();
+    let absorbed = strike(40., [0., 2., 0.], AHEAD, &mut scene).impact.unwrap();
     assert_eq!((absorbed.verdict, absorbed.damage), (Verdict::Resisted, 0));
     let mut weak = warhead("HIGH_EXPLOSIVE");
     weak.penetration_factor = 0.5;
     let mut soft = target(20.);
-    let events = fly(&scene, &mut soft, [0., 2., 0.], AHEAD, weak, 33_333);
+    let events = fly(&mut scene, &mut soft, [0., 2., 0.], AHEAD, weak, 33_333);
     assert_eq!(terminal(&events).impact.as_ref().unwrap().damage, 5);
     // Past the hull into a wall one metre behind it: the burst faces the rear.
-    let behind = strike(2., [0.9, 3.05, 0.], AHEAD, &wall(53.));
+    let behind = strike(2., [0.9, 3.05, 0.], AHEAD, &mut wall(53.));
     assert_eq!(behind.outcome, "hit");
     let splash = behind.impact.unwrap();
     assert!(splash.splash);
     assert!((1..=8).contains(&splash.damage), "{}", splash.damage);
     // The same burst distance on the far side of a wall is shielded by it.
-    assert!(strike(2., [0., 2., 0.], AHEAD, &wall(47.)).impact.is_none());
-    assert!(strike(2., [0., 2., 0.], AHEAD, &wall(40.)).impact.is_none());
+    assert!(
+        strike(2., [0., 2., 0.], AHEAD, &mut wall(47.))
+            .impact
+            .is_none()
+    );
+    assert!(
+        strike(2., [0., 2., 0.], AHEAD, &mut wall(40.))
+            .impact
+            .is_none()
+    );
 }

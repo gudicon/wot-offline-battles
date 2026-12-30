@@ -1,5 +1,6 @@
-//! One immutable map owner for static and terrain point collisions.
-//! Destructible objects stay intact: no destruction state exists here yet.
+//! One map owner for static and terrain point collisions. `destructibles`
+//! changes which authored faces are present.
+use crate::destructibles::Destructibles;
 use crate::environment::{Environment, TerrainHit, TerrainTrace};
 use crate::geometry::{Hit, Vec3, World};
 use serde::Serialize;
@@ -14,8 +15,8 @@ pub fn accepts_bsp_without_destructibles(raw_flags: u32) -> bool {
 }
 
 /// Faces a vehicle can touch: the flag half of the reviewed predicate above.
-/// Fog, stumps and flora debris carry these bits. Destructibles remain solid
-/// while they are drawn intact.
+/// Fog, stumps and flora debris carry these bits. An intact destructible is
+/// solid; `World` drops its faces once it is broken.
 pub fn stops_vehicle(raw_flags: u32) -> bool {
     raw_flags & 0x50 == 0
 }
@@ -63,8 +64,9 @@ pub enum Trace {
 }
 
 pub struct CollisionScene {
-    world: World,
+    pub(crate) world: World,
     environment: Option<Environment>,
+    pub(crate) destructibles: Option<Destructibles>,
 }
 
 impl CollisionScene {
@@ -74,7 +76,11 @@ impl CollisionScene {
                 return Err("collision/environment map identities disagree");
             }
         }
-        Ok(Self { world, environment })
+        Ok(Self {
+            world,
+            environment,
+            destructibles: None,
+        })
     }
 
     pub fn world(&self) -> &World {
@@ -213,7 +219,7 @@ pub(crate) mod tests {
     }
 
     fn flat_scene_extent(static_y: f32, extent: f32) -> CollisionScene {
-        let mut bytes = b"WOTCOLL3".to_vec();
+        let mut bytes = b"WOTCOLL4".to_vec();
         bytes.extend_from_slice(&1u64.to_le_bytes());
         let identity = MapIdentity {
             client_build: crate::CLIENT_BUILD.into(),

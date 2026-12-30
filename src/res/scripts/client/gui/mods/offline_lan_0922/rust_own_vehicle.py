@@ -40,7 +40,7 @@ class OwnVehiclePresentation(BindingPresentation):
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
-                 target=None, condition=None):
+                 target=None, condition=None, scenery=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -61,6 +61,7 @@ class OwnVehiclePresentation(BindingPresentation):
         # Without a gun owner this Avatar can aim, but its trigger stays gated.
         self.gun, self.target = gun, target
         self.condition = condition  # Server health of this tank, if any.
+        self.scenery = scenery
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -172,6 +173,11 @@ class OwnVehiclePresentation(BindingPresentation):
         self.target.rammed(losses[target], ram['position'], ram['closing_speed'],
                            self.entity_id)
         self.condition.rammed(losses[OWN_ID], self.target.engine_id or 0)
+
+    def scenery_broken(self, items):
+        # Kept until the native space can show them.
+        if self.scenery is not None:
+            self.scenery.broken(items)
 
     def target_updated(self, state, interval, now):
         if self.target is not None:
@@ -516,6 +522,8 @@ class OwnVehiclePresentation(BindingPresentation):
                     self._sample_aim()
                 if self.target is not None:
                     self.target.poll(now)
+                if self.scenery is not None:
+                    self.scenery.poll()
             return
         if self.entity is not None and self.binding.is_vehicle_ready(self.entity_id):
             self._check_entity()

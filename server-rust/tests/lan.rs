@@ -24,6 +24,10 @@ impl Server {
     }
 
     fn start_tank_with(target: Option<Value>) -> Self {
+        Self::start_tank_among(target, tagged_world(), None)
+    }
+
+    fn start_tank_among(target: Option<Value>, world: World, destructibles: Option<Value>) -> Self {
         let mut definition = wot_offline_server::tank::Definition::read(
             include_bytes!("fixtures/controlled-ms1-profile.json").as_slice(),
         )
@@ -40,16 +44,20 @@ impl Server {
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = stop.clone();
-        let room = wot_offline_server::room::Room::new(
-            tagged_world(),
+        let mut room = wot_offline_server::room::Room::new(
+            world,
             Some(environment("06_ensk")),
             None,
             None,
             None,
         )
-        .unwrap()
-        .with_tank(template)
         .unwrap();
+        if let Some(value) = destructibles {
+            let bytes = serde_json::to_vec(&value).unwrap();
+            let objects = wot_offline_server::destructibles::Destructibles::read(bytes.as_slice());
+            room = room.with_destructibles(objects.unwrap()).unwrap();
+        }
+        let room = room.with_tank(template).unwrap();
         let room = match target {
             None => room,
             Some(mut value) => {
@@ -577,6 +585,51 @@ fn ramming_the_target_hurts_both_vehicles_once_for_one_contact() {
 }
 
 #[test]
+fn a_crushed_fence_reaches_every_client_and_stands_again_next_generation() {
+    let identity = json!({"client_build":CLIENT_BUILD,"map":"06_ensk"});
+    // The machine starts at z=10; its front edge is 1.9 m ahead.
+    let fence = json!({"kind":"fragile","chunk_id":7,"item_index":3,"material_kind":null,
+        "health":1,"mass_correction":0.,"position":[10.,0.,14.],"instances":[12],
+        "boxes":[{"center":[10.,0.,14.],"half_axes":[[5.,0.,0.],[0.,2.,0.],[0.,0.,0.05]]}]});
+    let asset = json!({"format":"wot-destructibles-v1","map_identity":identity,
+        "items":[fence],"trees":[],"unit_vehicle_mass_kg":35000.,
+        "shell_through_health":19,"shell_piercing_loss":25.});
+    let world = face_world([5., -2., 14., 15., -2., 14., 10., 4., 14.], 0x4780);
+    let server = Server::start_tank_among(None, world, Some(asset));
+    let (mut host, welcome) = Client::connect(&server, "Driver");
+    let capabilities = welcome["capabilities"].as_array().unwrap();
+    assert!(capabilities.contains(&json!("destructibles_v1")));
+    for round in 0..2 {
+        host.send(json!({"type":"take_tank","request_id":3 * round + 1}));
+        let spawn = host.until(|v| v["type"] == "tank_spawn");
+        let generation = spawn["vehicle"]["generation"].clone();
+        host.send(
+            json!({"type":"tank_input","request_id":3 * round + 2,"generation":generation,
+            "sequence":1,"signals":1,"engine_enabled":true}),
+        );
+        let event = host.until(|v| v["type"] == "destructibles_broken");
+        assert_eq!(event["generation"], generation);
+        let items = event["items"].as_array().unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["kind"], "fragile");
+        assert_eq!(
+            (&items[0]["chunk_id"], &items[0]["item_index"]),
+            (&json!(7), &json!(3))
+        );
+        assert_eq!(items[0]["shot"], false);
+        if round == 0 {
+            // A client which joins later learns about it as well.
+            let (mut late, _) = Client::connect(&server, "Late");
+            let known = late.until(|v| v["type"] == "destructibles_broken");
+            assert_eq!(known["items"], event["items"]);
+        }
+        host.send(json!({"type":"release_tank","request_id":3 * round + 3,
+            "generation":generation}));
+        host.until(|v| v["type"] == "tank_removed");
+    }
+}
+
+#[test]
 fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
     let mut target = box_target::definition(16.);
     target["pose"]["position"] = json!([10., 0., 30.]);
@@ -638,17 +691,21 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
 }
 
 fn tagged_world() -> World {
-    let mut bytes = b"WOTCOLL3".to_vec();
+    face_world([-5., -5., 5., 5., -5., 5., 0., 5., 5.], 3)
+}
+
+fn face_world(face: [f32; 9], flags: u32) -> World {
+    let mut bytes = b"WOTCOLL4".to_vec();
     bytes.extend_from_slice(&1u64.to_le_bytes());
     let identity =
         serde_json::to_vec(&json!({"client_build":CLIENT_BUILD,"map":"06_ensk"})).unwrap();
     bytes.extend_from_slice(&(identity.len() as u32).to_le_bytes());
     bytes.extend_from_slice(&identity);
-    for value in [-5f32, -5., 5., 5., -5., 5., 0., 5., 5.] {
+    for value in face {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.extend_from_slice(&12u32.to_le_bytes());
-    bytes.extend_from_slice(&3u32.to_le_bytes());
+    bytes.extend_from_slice(&flags.to_le_bytes());
     World::read(bytes.as_slice()).unwrap()
 }
 

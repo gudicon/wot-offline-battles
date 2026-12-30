@@ -9,6 +9,7 @@ from gui.mods.offline_lan_0922.rust_development import checked_scenario, selecte
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.rust_gun import OwnGun
+from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
 from gui.mods.offline_lan_0922.rust_target import OwnCondition, TargetVehicle
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.bigworld_binding import BigWorldVehicleBinding
@@ -17,10 +18,12 @@ from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
 
 def _runtime():
     import AccountCommands
+    import AreaDestructibles
     import ArenaType
     import BattleFeedbackCommon
     import AvatarInputHandler
     import BigWorld
+    import DestructiblesCache
     import Math
     import constants
     import game
@@ -55,6 +58,8 @@ def _runtime():
     result.call_with_standard_gameplay_mask = call_with_standard_gameplay_mask
     result.cameras, result.material_kinds = cameras, material_kinds
     result.effect_material_calculation = EffectMaterialCalculation
+    result.area_destructibles = AreaDestructibles
+    result.destructibles_cache = DestructiblesCache
     result.battle_feedback_common = BattleFeedbackCommon
     result.tank_part_names = TankPartNames
     result.vehicles, result.encode_gun_angles = vehicles, encodeGunAngles
@@ -223,7 +228,8 @@ class RustViewer(NativeBattleLifecycle):
             gun=OwnGun(self._runtime, self._avatar),
             target=TargetVehicle(self._runtime, self._avatar, binding,
                                  float(self._config['startupTimeoutSeconds'])),
-            condition=OwnCondition(self._runtime, self._avatar, binding))
+            condition=OwnCondition(self._runtime, self._avatar, binding),
+            scenery=DestructibleScenery(self._runtime, self._avatar))
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands

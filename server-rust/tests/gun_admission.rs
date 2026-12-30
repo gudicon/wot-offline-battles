@@ -198,8 +198,8 @@ fn rejected_triggers_and_capacity_leave_ammo_unchanged_while_terminal_retains_de
     }
     assert!(fire(&mut state, &mut flights, 1, 0, trigger()).is_err());
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
-    let scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
-    flights.advance(1000, &scene);
+    let mut scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
+    flights.advance(1000, &mut scene);
     let (accepted, _) = fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
     assert_eq!(accepted.velocity, Vec3([0., 0., 100.]));
     assert_eq!(accepted.acceleration, Vec3([0., -9.81, 0.]));
@@ -207,14 +207,14 @@ fn rejected_triggers_and_capacity_leave_ammo_unchanged_while_terminal_retains_de
     assert_eq!(accepted.lifetime_us, 10_000);
     assert_eq!(flights.snapshot()[0].round, accepted.round);
     let after = serde_json::to_value(&state).unwrap();
-    let terminal = flights.advance(10_000, &scene);
+    let terminal = flights.advance(10_000, &mut scene);
     assert_eq!(terminal.len(), 1);
     assert_eq!(terminal[0].id, accepted.id);
     assert_eq!(terminal[0].outcome, "expired");
     assert_eq!(terminal[0].round, accepted.round);
     assert_eq!(terminal[0].round.unwrap().shell_id, definition.shells[0].id);
     assert_eq!(serde_json::to_value(&state).unwrap(), after);
-    assert!(flights.advance(1000, &scene).is_empty());
+    assert!(flights.advance(1000, &mut scene).is_empty());
 }
 
 #[test]

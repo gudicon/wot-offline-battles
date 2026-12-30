@@ -2306,7 +2306,19 @@ intact modules and three wrecks. On `38_mannerheim_line` and `06_ensk`, 91 of
 within 2 cm only after selecting rows by index value; the other bounds are looser
 than any BSP selection. The exporter therefore writes the selected flags. The
 flag half of the predicate (`0x50`) also applies to intact destructibles; its
-kind half belongs to the unported destruction callback.
+kind half belongs to the destruction callback.
+
+The Rust server's destruction state follows the original
+`Vehicle._isDestructibleMayBeBroken` bytecode: `0.5 * mass * speed^2 * 0.00015`,
+scaled by `(mass / unitVehicleMass) ^ kineticDamageCorrection` for everything but
+structure modules, must exceed `ceil(scale^2 * health)`. The audit runs that code
+object and `scaledDestructibleHealth` on 240 synthetic cases. Contact, reachable
+speed, tree and shell rules come from the working `destructibles_sensor.py`, not
+from a native capture. A compiled destructible names its replacement model in
+`fragile_model_info_items.destroyed_model_index`; rubble faces with normal
+destructible kinds `71..86` are dropped, because the client controller reports
+the item broken. On `06_ensk`, 2,284 material rows of intact fragile objects carry
+flag `0x80`, so a shell must be tested against the item's reviewed box.
 
 `solver::mixed` adds the independent linear/angular coefficients consumed by
 motor/track preparation at `0xf71af0` and its one-body form `0xf723a0`. They

@@ -36,7 +36,7 @@ fn start(yaw: f64) -> Session {
 }
 
 /// Settle, hold `signals`, and return the pose after every physical step.
-fn drive(tank: &mut Session, scene: &CollisionScene, signals: u32, steps: usize) -> Vec<Pose> {
+fn drive(tank: &mut Session, scene: &mut CollisionScene, signals: u32, steps: usize) -> Vec<Pose> {
     for _ in 0..60 {
         assert_eq!(tank.advance(scene, 10_000), None);
     }
@@ -58,9 +58,9 @@ fn furthest(poses: &[Pose], axis: usize) -> f64 {
 
 #[test]
 fn a_wall_stops_the_leading_edge_and_the_tank_stays_level() {
-    let scene = scene(&profile(), &wall([-10., 8.], [10., 8.], -1., 4., SOLID));
+    let mut scene = scene(&profile(), &wall([-10., 8.], [10., 8.], -1., 4., SOLID));
     let mut tank = start(0.);
-    let poses = drive(&mut tank, &scene, 1, 500);
+    let poses = drive(&mut tank, &mut scene, 1, 500);
     let last = poses.last().unwrap();
     assert!(furthest(&poses, 2) < 8. - FRONT + 0.02, "{last:?}");
     assert!(last.position.0[2] > 8. - FRONT - 0.1, "{last:?}");
@@ -69,7 +69,7 @@ fn a_wall_stops_the_leading_edge_and_the_tank_stays_level() {
     // Reverse is free again.
     tank.input(1, 1, 2, 2, true).unwrap();
     for _ in 0..200 {
-        assert_eq!(tank.advance(&scene, 10_000), None);
+        assert_eq!(tank.advance(&mut scene, 10_000), None);
     }
     assert!(tank.pose().position.0[2] < last.position.0[2] - 1.);
 }
@@ -77,7 +77,7 @@ fn a_wall_stops_the_leading_edge_and_the_tank_stays_level() {
 #[test]
 fn a_post_between_the_hull_centre_and_its_side_stops_the_tank() {
     let post = wall([0.3, 8.], [0.65, 8.], -1., 1.4, SOLID);
-    let poses = drive(&mut start(0.), &scene(&profile(), &post), 1, 400);
+    let poses = drive(&mut start(0.), &mut scene(&profile(), &post), 1, 400);
     assert!(
         furthest(&poses, 2) < 8. - FRONT + 0.02,
         "{:?}",
@@ -88,9 +88,9 @@ fn a_post_between_the_hull_centre_and_its_side_stops_the_tank() {
 #[test]
 fn an_oblique_wall_deflects_the_tank_along_itself() {
     // The wall runs 30 degrees off the direction of travel.
-    let scene = scene(&profile(), &wall([-1., 5.], [14., 31.], -1., 4., SOLID));
+    let mut scene = scene(&profile(), &wall([-1., 5.], [14., 31.], -1., 4., SOLID));
     let mut tank = start(0.);
-    let poses = drive(&mut tank, &scene, 1, 500);
+    let poses = drive(&mut tank, &mut scene, 1, 500);
     let last = poses.last().unwrap();
     // It keeps moving, and only along the wall.
     assert!(
@@ -109,9 +109,9 @@ fn an_oblique_wall_deflects_the_tank_along_itself() {
 #[test]
 fn a_pivoting_hull_does_not_swing_through_a_wall() {
     let x = HALF_WIDTH as f32 + 0.15;
-    let scene = scene(&profile(), &wall([x, -10.], [x, 10.], -1., 4., SOLID));
+    let mut scene = scene(&profile(), &wall([x, -10.], [x, 10.], -1., 4., SOLID));
     let mut tank = start(0.);
-    let poses = drive(&mut tank, &scene, 8, 400);
+    let poses = drive(&mut tank, &mut scene, 8, 400);
     for pose in &poses {
         for z in [-1.5735, FRONT] {
             for side in [-HALF_WIDTH, HALF_WIDTH] {
@@ -129,7 +129,10 @@ fn a_pivoting_hull_does_not_swing_through_a_wall() {
 
 #[test]
 fn only_faces_which_stop_vehicles_and_reach_the_hull_block_it() {
-    let free = furthest(&drive(&mut start(0.), &flat_scene(&profile()), 1, 400), 2);
+    let free = furthest(
+        &drive(&mut start(0.), &mut flat_scene(&profile()), 1, 400),
+        2,
+    );
     for (name, faces) in [
         ("fog", wall([-10., 8.], [10., 8.], -1., 4., 0xff)),
         (
@@ -142,7 +145,7 @@ fn only_faces_which_stop_vehicles_and_reach_the_hull_block_it() {
         ),
     ] {
         let reached = furthest(
-            &drive(&mut start(0.), &scene(&profile(), &faces), 1, 400),
+            &drive(&mut start(0.), &mut scene(&profile(), &faces), 1, 400),
             2,
         );
         assert!((reached - free).abs() < 0.05, "{name}: {reached} {free}");
@@ -150,7 +153,7 @@ fn only_faces_which_stop_vehicles_and_reach_the_hull_block_it() {
     for (name, flags) in [("intact fence", 0x4980), ("vehicle-only wall", 0x83)] {
         let faces = wall([-10., 8.], [10., 8.], -1., 4., flags);
         let reached = furthest(
-            &drive(&mut start(0.), &scene(&profile(), &faces), 1, 400),
+            &drive(&mut start(0.), &mut scene(&profile(), &faces), 1, 400),
             2,
         );
         assert!(reached < 8. - FRONT + 0.02, "{name}: {reached}");
@@ -166,14 +169,14 @@ fn a_drivable_ramp_belongs_to_the_wheels_and_a_cliff_does_not() {
             ([-10., 0., 6., 10., rise, 26., -10., rise, 26.], SOLID),
         ]
     };
-    let gentle = scene(&profile(), &ramp(5.));
-    let poses = drive(&mut start(0.), &gentle, 1, 500);
+    let mut gentle = scene(&profile(), &ramp(5.));
+    let poses = drive(&mut start(0.), &mut gentle, 1, 500);
     let last = poses.last().unwrap();
     assert!(
         last.position.0[2] > 8. && last.position.0[1] > 0.4,
         "{last:?}"
     );
-    let steep = scene(&profile(), &ramp(40.));
-    let poses = drive(&mut start(0.), &steep, 1, 500);
+    let mut steep = scene(&profile(), &ramp(40.));
+    let poses = drive(&mut start(0.), &mut steep, 1, 500);
     assert!(furthest(&poses, 2) < 6. + 0.6, "{:?}", poses.last());
 }

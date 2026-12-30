@@ -18,16 +18,28 @@ pub(super) fn flat_scene(profile: &Definition) -> CollisionScene {
 
 /// The flat heightfield with authored faces and their native BSP flags.
 pub(super) fn scene(profile: &Definition, faces: &[([f32; 9], u32)]) -> CollisionScene {
+    let faces: Vec<_> = faces
+        .iter()
+        .map(|&(face, flags)| (face, 1, flags))
+        .collect();
+    instance_scene(profile, &faces)
+}
+
+/// The same with an instance id between each face and its flags.
+pub(crate) fn instance_scene(
+    profile: &Definition,
+    faces: &[([f32; 9], u32, u32)],
+) -> CollisionScene {
     let identity = serde_json::to_vec(&profile.map_identity).unwrap();
-    let mut bytes = b"WOTCOLL3".to_vec();
+    let mut bytes = b"WOTCOLL4".to_vec();
     bytes.extend((faces.len() as u64).to_le_bytes());
     bytes.extend((identity.len() as u32).to_le_bytes());
     bytes.extend(identity);
-    for (face, flags) in faces {
+    for (face, instance, flags) in faces {
         for value in face {
             bytes.extend(value.to_le_bytes());
         }
-        bytes.extend(1_u32.to_le_bytes());
+        bytes.extend(instance.to_le_bytes());
         bytes.extend(flags.to_le_bytes());
     }
     let environment = Environment::new(EnvironmentAsset {
@@ -75,7 +87,7 @@ fn flat_turns(mut profile: Definition) {
         + profile.mode["chassis"]["wheelRadius"].as_f64().unwrap() as f32;
     profile.initial.construction.core_motion.center = [25., height, 25.];
     profile.initial.construction.motor_motion.center = [25., height, 25.];
-    let scene = flat_scene(&profile);
+    let mut scene = flat_scene(&profile);
     let template = profile.build().unwrap();
     let mut lowest_up = Vec::new();
     let mut roll_peaks = Vec::new();
@@ -84,13 +96,13 @@ fn flat_turns(mut profile: Definition) {
         let mut session = template.start(1, 1);
         session.input(1, 1, 1, 0, true).unwrap();
         for _ in 0..100 {
-            assert!(session.advance(&scene, 10_000).is_none());
+            assert!(session.advance(&mut scene, 10_000).is_none());
         }
         session.input(1, 1, 2, signals, true).unwrap();
         let mut minimum_up = 1_f64;
         let mut maximum_roll = 0_f64;
         for frame in 0..1000 {
-            let fault = session.advance(&scene, 10_000);
+            let fault = session.advance(&mut scene, 10_000);
             if let Some(reason) = fault {
                 faults.push((signals, frame, reason));
                 break;

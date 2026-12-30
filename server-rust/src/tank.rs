@@ -3,6 +3,7 @@ use crate::{
     assets::MapIdentity,
     chassis::NormalPolicy,
     collision::CollisionScene,
+    destructibles,
     geometry::Vec3,
     hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
@@ -55,10 +56,23 @@ pub struct Definition {
     pub reduce_uniform_grounds: bool,
     /// Loader boxes of the selected chassis and hull, for scenery contact.
     pub geometry: DescriptorGeometry,
+    /// Authored speed limits. Without them a tank breaks only what its present
+    /// speed can, never what it leans on from rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Limits>,
     pub initial: Initial,
     pub step_us: u64,
     pub max_steps_per_tick: u32,
     pub budgets: Budgets,
+}
+
+/// Descriptor limits: speeds in m/s and chassis traverse in rad/s.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    pub forward: f64,
+    pub backward: f64,
+    pub traverse: f64,
 }
 
 #[derive(Clone)]
@@ -69,6 +83,9 @@ pub struct Template {
     presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
     extents: Extents,
+    /// Lowest chassis and highest hull point above the model origin.
+    heights: [f64; 2],
+    limits: Option<Limits>,
     mass_kg: f64,
     step_us: u64,
     max_steps_per_tick: u32,
@@ -191,6 +208,12 @@ impl Definition {
                 .ok_or("missing configured enableSabilization")?,
             machine,
             extents: Extents::from_geometry(&self.geometry)?,
+            heights: [
+                f64::from(self.geometry.chassis_bounds[0][1]),
+                f64::from(self.geometry.hull_position[1])
+                    + f64::from(self.geometry.hull_bounds[1][1]),
+            ],
+            limits: self.limits,
             mass_kg: mode["fullMass"].as_f64().ok_or("missing fullMass")? * 1000.,
             step_us: self.step_us,
             max_steps_per_tick: self.max_steps_per_tick,
@@ -386,7 +409,7 @@ impl Session {
 
     /// Preserve all accumulated time and held input. A failed frame stays local
     /// to this tank and publishes a terminal fault; room time and peers continue.
-    pub fn advance(&mut self, scene: &CollisionScene, elapsed_us: u64) -> Option<String> {
+    pub fn advance(&mut self, scene: &mut CollisionScene, elapsed_us: u64) -> Option<String> {
         self.owe(elapsed_us);
         for _ in 0..self.template.max_steps_per_tick {
             if !self.due() {
@@ -412,7 +435,53 @@ impl Session {
         self.fault.is_none() && self.debt_us >= self.template.step_us
     }
 
-    fn step(&mut self, scene: &CollisionScene) -> Option<String> {
+    /// The hull and its drive as the crush gate sees them.
+    fn crushing_hull(&self) -> destructibles::Hull {
+        let body = self.scenery_body();
+        let Extents {
+            half_width,
+            back,
+            front,
+        } = body.extents;
+        let [low, high] = self.template.heights;
+        let [right, up, forward] = body.basis;
+        let signals = self.template.machine.dynamics.input.requested;
+        let turning = signals & 12 != 0;
+        let drive = self.template.limits.filter(|_| signals != 0).map(|limits| {
+            let along = match signals & 3 {
+                0 => 0.,
+                bits if bits & 2 != 0 => limits.backward,
+                _ => limits.forward,
+            };
+            let corner = if turning {
+                limits.traverse * half_width.hypot(back.max(front))
+            } else {
+                0.
+            };
+            let side = if signals & 2 != 0 { -1. } else { 1. };
+            destructibles::Drive {
+                speed: along.max(corner),
+                direction: (!turning).then(|| forward * side),
+            }
+        });
+        destructibles::Hull {
+            shape: destructibles::OrientedBox {
+                center: body.origin + up * ((low + high) * 0.5) + forward * ((front - back) * 0.5),
+                half_axes: [
+                    right * half_width,
+                    up * ((high - low) * 0.5),
+                    forward * ((front + back) * 0.5),
+                ],
+            },
+            travel: self.velocity() * (self.template.step_us as f64 / 1e6),
+            mass_kg: self.template.mass_kg,
+            speed: body.velocity[0].hypot(body.velocity[1]),
+            drive,
+        }
+    }
+
+    fn step(&mut self, scene: &mut CollisionScene) -> Option<String> {
+        scene.crush(&self.crushing_hull());
         if let Err(error) = self.template.machine.advance(
             scene,
             self.template.step_us as f32 / 1_000_000.,
@@ -587,7 +656,7 @@ impl Session {
 pub fn advance_pair(
     pair: [&mut Session; 2],
     shapes: [Shape; 2],
-    scene: &CollisionScene,
+    scene: &mut CollisionScene,
     elapsed_us: u64,
     mut contact: impl FnMut(Option<Touch>),
 ) -> [Option<String>; 2] {
@@ -628,7 +697,7 @@ pub fn advance_pair(
 
 #[cfg(test)]
 #[path = "tank_handling_tests.rs"]
-mod handling_tests;
+pub(crate) mod handling_tests;
 
 #[cfg(test)]
 #[path = "tank_presentation_tests.rs"]

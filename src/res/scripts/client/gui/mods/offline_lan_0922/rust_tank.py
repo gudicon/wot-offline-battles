@@ -54,6 +54,23 @@ def checked_ram(value):
     return dict((loss['vehicle_id'], loss) for loss in vehicles)
 
 
+def checked_broken(items):
+    """Validate one ordered batch of destroyed map objects."""
+    if not isinstance(items, list):
+        raise ValueError('invalid Rust destruction batch')
+    for item in items:
+        module = isinstance(item, dict) and item.get('kind') == 'module'
+        if (not isinstance(item, dict) or
+                item.get('kind') not in ('fragile', 'module', 'falling', 'tree') or
+                not _integer(item.get('chunk_id')) or not _integer(item.get('item_index')) or
+                module != _integer(item.get('material_kind')) or
+                not _vector(item.get('position')) or
+                not _vector((item.get('fall_yaw'), item.get('speed')), 2) or
+                not isinstance(item.get('shot'), bool)):
+            raise ValueError('invalid Rust destruction')
+    return items
+
+
 def checked_condition(value):
     """Validate the own armour owner's health; None on a server without one."""
     if value is not None and (
@@ -252,6 +269,10 @@ class TankSession(object):
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
                         self.presentation.vehicles_rammed(message.get('ram'))
+                elif kind == 'destructibles_broken':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.presentation.scenery_broken(checked_broken(message.get('items')))
                 elif (kind == 'reply' and message.get('request_id') in self._gun_requests and
                         self._gun_reply(message)):
                     pass
@@ -443,6 +464,9 @@ class BindingPresentation(object):
 
     def vehicles_rammed(self, ram):
         """Both sides of a ram belong to the native own presentation."""
+
+    def scenery_broken(self, items):
+        """Map objects belong to the native own presentation."""
 
     def target_updated(self, state, interval, now):
         """The damageable target belongs to the native own presentation."""

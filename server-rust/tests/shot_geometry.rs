@@ -98,8 +98,8 @@ fn frozen_gun_launch_reaches_one_terminal_after_the_source_tank_moves() {
     pose.position = Vec3([100., 50., -100.]);
     pose.turret_yaw += 1.;
     assert_ne!(data.mounts.shot(pose).unwrap().0, admitted.position);
-    let scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
-    let terminal = flights.advance(2_000_000, &scene);
+    let mut scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
+    let terminal = flights.advance(2_000_000, &mut scene);
     assert_eq!(terminal.len(), 1);
     assert_eq!((terminal[0].owner_id, terminal[0].request_id), (7, 19));
     assert_eq!(terminal[0].outcome, "expired");
@@ -107,5 +107,5 @@ fn frozen_gun_launch_reaches_one_terminal_after_the_source_tank_moves() {
         terminal[0].position,
         origin + direction * speed + Vec3([0., -gravity * 0.5, 0.]),
     );
-    assert!(flights.advance(2_000_000, &scene).is_empty());
+    assert!(flights.advance(2_000_000, &mut scene).is_empty());
 }

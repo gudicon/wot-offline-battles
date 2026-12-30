@@ -41,7 +41,7 @@ fn pair(second: Pose) -> ([Session; 2], CollisionScene) {
     ([start(pose(0., 0., 0.)), start(second)], scene)
 }
 
-fn run(tanks: &mut [Session; 2], scene: &CollisionScene, frames: usize) {
+fn run(tanks: &mut [Session; 2], scene: &mut CollisionScene, frames: usize) {
     let [a, b] = tanks;
     for frame in 0..frames {
         let faults = advance_pair([a, b], [ms1(); 2], scene, 10_000, |_| ());
@@ -55,15 +55,15 @@ fn gap(tanks: &[Session; 2]) -> f64 {
 
 #[test]
 fn a_driven_tank_stops_against_and_pushes_a_parked_tank_without_entering_it() {
-    let (mut tanks, scene) = pair(pose(0., 6., 0.));
-    run(&mut tanks, &scene, 60);
+    let (mut tanks, mut scene) = pair(pose(0., 6., 0.));
+    run(&mut tanks, &mut scene, 60);
     let parked = tanks[1].pose().position.0;
     assert!((parked[2] - 6.).abs() < 0.01, "{parked:?}");
     tanks[0].input(1, 1, 1, 1, true).unwrap();
     let mut fastest = 0_f64;
     let length = ms1().half_length * 2.;
     for _ in 0..400 {
-        run(&mut tanks, &scene, 1);
+        run(&mut tanks, &mut scene, 1);
         fastest = fastest.max(tanks[0].hull(ms1()).velocity[1]);
         assert!(gap(&tanks) > length - 0.1, "{}", gap(&tanks));
     }
@@ -85,28 +85,28 @@ fn a_driven_tank_stops_against_and_pushes_a_parked_tank_without_entering_it() {
 
 #[test]
 fn distant_tanks_keep_their_single_machine_motion() {
-    let (mut tanks, scene) = pair(pose(20., 20., 1.));
+    let (mut tanks, mut scene) = pair(pose(20., 20., 1.));
     let ([mut alone, _], _) = pair(pose(20., 20., 1.));
     for session in [&mut tanks[0], &mut alone] {
         session.input(1, 1, 1, 9, true).unwrap();
     }
-    run(&mut tanks, &scene, 120);
+    run(&mut tanks, &mut scene, 120);
     for _ in 0..120 {
-        assert_eq!(alone.advance(&scene, 10_000), None);
+        assert_eq!(alone.advance(&mut scene, 10_000), None);
     }
     assert_eq!(tanks[0].snapshot(), alone.snapshot());
 }
 
 #[test]
 fn a_disabled_wreck_still_blocks_and_a_faulted_body_does_not_yield() {
-    let (mut tanks, scene) = pair(pose(0., 5., std::f64::consts::FRAC_PI_2));
-    run(&mut tanks, &scene, 40);
+    let (mut tanks, mut scene) = pair(pose(0., 5., std::f64::consts::FRAC_PI_2));
+    run(&mut tanks, &mut scene, 40);
     tanks[1].disable();
     assert_eq!(tanks[1].motion()["engine_enabled"], false);
     tanks[1].fault = Some("test".into());
     let fixed = tanks[1].pose().position;
     tanks[0].input(1, 1, 1, 1, true).unwrap();
-    run(&mut tanks, &scene, 250);
+    run(&mut tanks, &mut scene, 250);
     assert_eq!(tanks[1].pose().position, fixed);
     let reach = ms1().half_length + ms1().half_width;
     assert!((gap(&tanks) - reach).abs() < 0.1, "{}", gap(&tanks));

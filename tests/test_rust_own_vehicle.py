@@ -328,6 +328,18 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(self.compat.overlay.speed, 2.)
         self.assertEqual(self.compat.overlay.acceleration, (0., 0., 20.))
 
+    def test_broken_objects_wait_for_the_live_native_space(self):
+        log = []
+        self.presenter.scenery = Object(broken=lambda items: log.append(('broken', items)),
+                                        poll=lambda: log.append('poll'))
+        self.ready()
+        self.presenter.scenery_broken(['fence'])
+        self.session.poll(11.5)
+        self.assertEqual(log, [('broken', ['fence'])])
+        self.presenter.start_controls(True)
+        self.session.poll(12.)
+        self.assertEqual(log[1:], ['poll'])
+
     def test_synchronous_period_movement_preserves_pending_engine_start(self):
         self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(engine_enabled=False))]
         self.session.poll(10.)

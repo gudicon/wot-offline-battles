@@ -66,6 +66,14 @@ impl Shell {
         matches!(self.kind, Kind::ArmorPiercing | Kind::ArmorPiercingCr)
     }
 
+    /// Stock `Shell.isAmmoPercingType`: the kinds which pass weak objects.
+    pub fn is_kinetic(&self) -> bool {
+        matches!(
+            self.kind,
+            Kind::ArmorPiercing | Kind::ArmorPiercingCr | Kind::ArmorPiercingHe
+        )
+    }
+
     /// Penetration retained by a first ricochet; None never ricochets.
     pub fn ricochet_multiplier(&self) -> Option<f64> {
         match self.kind {

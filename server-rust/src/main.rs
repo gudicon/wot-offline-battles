@@ -16,10 +16,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut vehicle_geometry = None;
     let mut tank_profile = None;
     let mut target = None;
+    let mut destructibles = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
                 tank_profile = Some(args.next().ok_or("--tank-profile requires a path")?)
+            }
+            "--destructibles" => {
+                destructibles = Some(args.next().ok_or("--destructibles requires a path")?)
             }
             "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
@@ -38,10 +42,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "wot-offline-server --collision <WOTCOLL3 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
+                    "wot-offline-server --collision <WOTCOLL4 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
                     Optional --tank-profile <explicit selected tank JSON> enables one controlled development tank.\n\
                     Optional --target <development target JSON> adds one physical damageable vehicle.\n\
+                    Optional --destructibles <destructibles JSON> lets tanks and shells break map objects.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -58,6 +63,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             || vehicle_geometry.is_some()
             || tank_profile.is_some()
             || target.is_some()
+            || destructibles.is_some()
         {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
@@ -108,6 +114,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         physics,
         vehicle_geometry,
     )?;
+    let breakable = destructibles.is_some();
+    if let Some(path) = destructibles {
+        room = room.with_destructibles(wot_offline_server::destructibles::Destructibles::read(
+            File::open(path)?,
+        )?)?;
+    }
     let tank_profile = tank_profile
         .map(|path| -> Result<_, Box<dyn std::error::Error>> {
             Ok(wot_offline_server::tank::Definition::read(File::open(
@@ -116,6 +128,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .transpose()?;
     if let Some(profile) = &tank_profile {
+        if breakable && profile.limits.is_none() {
+            return Err("--destructibles requires a tank profile with speed limits".into());
+        }
         room = room.with_tank(profile.build().map_err(std::io::Error::other)?)?;
     }
     if let Some(path) = target {

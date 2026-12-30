@@ -47,7 +47,7 @@ class Connection:
 
 class Presentation:
     def __init__(self):
-        self.updates, self.targets, self.ricochets = [], [], []
+        self.updates, self.targets, self.ricochets, self.broken = [], [], [], []
         self.removed = 0
 
     def spawn(self, value):
@@ -61,6 +61,9 @@ class Presentation:
 
     def projectile_ricocheted(self, ricochet):
         self.ricochets.append(ricochet)
+
+    def scenery_broken(self, items):
+        self.broken += items
 
     def remove(self):
         self.removed += 1
@@ -99,6 +102,23 @@ class TankTests(unittest.TestCase):
         second = tank.AvatarFireLock(avatar)
         second.close()
         self.assertIs(Avatar.shoot, original)
+
+    def test_broken_objects_belong_to_one_generation_and_are_checked(self):
+        item = dict(kind='fragile', chunk_id=7, item_index=3, material_kind=None,
+                    position=[1., 2., 3.], fall_yaw=.5, speed=4., shot=False)
+        self.spawn(generation=2)
+        for generation in (1, 2, None):
+            self.connection.messages.append(dict(
+                type='destructibles_broken', generation=generation, items=[item]))
+        self.session.poll(11.)
+        self.assertEqual(self.presentation.broken, [item])
+        module = dict(item, kind='module', material_kind=73)
+        self.assertEqual(tank.checked_broken([module]), [module])
+        for changes in (dict(kind='wall'), dict(material_kind=73), dict(kind='module'),
+                        dict(position=[1., 2.]), dict(speed=float('nan')), dict(shot=None),
+                        dict(chunk_id=-1)):
+            with self.assertRaises(ValueError):
+                tank.checked_broken([dict(item, **changes)])
 
     def setUp(self):
         self.connection = Connection()
