@@ -56,7 +56,7 @@ class Presentation:
     def update(self, value, interval, now):
         self.updates.append((value, interval, now))
 
-    def target_updated(self, state):
+    def target_updated(self, state, interval, now):
         self.targets.append(state)
 
     def projectile_ricocheted(self, ricochet):

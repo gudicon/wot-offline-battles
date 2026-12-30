@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{fs::File, path::PathBuf};
 
-fn flat_scene(profile: &Definition) -> CollisionScene {
+pub(super) fn flat_scene(profile: &Definition) -> CollisionScene {
     let identity = serde_json::to_vec(&profile.map_identity).unwrap();
     let mut bytes = b"WOTCOLL2".to_vec();
     bytes.extend(1_u64.to_le_bytes());

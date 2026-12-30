@@ -1,13 +1,16 @@
-//! Explicit resource-backed single-tank development session. No native worker.
+//! Explicit resource-backed development tank sessions. No native worker.
 use crate::{
     assets::MapIdentity,
     chassis::NormalPolicy,
     collision::CollisionScene,
+    geometry::Vec3,
+    hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
     physics_runtime::RuntimeParameters,
     selected_machine::{Input, SelectedMachine, WorldSettings},
     selected_mode::{ConstructionInput, DynamicsInput, SelectedConstruction, WheelPhaseSettings},
+    shot_geometry::Pose,
     vehicle::Selection,
 };
 use serde::{Deserialize, Serialize};
@@ -60,6 +63,7 @@ pub struct Template {
     model_origin_from_core: [f32; 3],
     presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
+    mass_kg: f64,
     step_us: u64,
     max_steps_per_tick: u32,
     budgets: Budgets,
@@ -73,6 +77,25 @@ impl Definition {
             return Err(io::Error::other("tank profile exceeds resource limit"));
         }
         serde_json::from_slice(&bytes).map_err(io::Error::other)
+    }
+
+    /// The same controlled vehicle with its model origin at another pose.
+    pub fn placed(mut self, pose: Pose) -> Result<Self, String> {
+        let origin = crate::model_origin::from_configured_modes(&self.normal_mode, &self.mode)
+            .map_err(|e| format!("model origin: {e:?}"))?;
+        let basis = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]].map(|axis| pose.vector(Vec3(axis)));
+        let offset = (0..3).fold(Vec3::default(), |sum, row| {
+            sum + basis[row] * f64::from(origin[row])
+        });
+        let construction = &mut self.initial.construction;
+        for motion in [
+            &mut construction.core_motion,
+            &mut construction.motor_motion,
+        ] {
+            motion.basis = basis.map(|row| row.0.map(|value| value as f32));
+            motion.center = (pose.position - offset).0.map(|value| value as f32);
+        }
+        Ok(self)
     }
 
     pub fn build(&self) -> Result<Template, String> {
@@ -161,6 +184,7 @@ impl Definition {
                 .as_bool()
                 .ok_or("missing configured enableSabilization")?,
             machine,
+            mass_kg: mode["fullMass"].as_f64().ok_or("missing fullMass")? * 1000.,
             step_us: self.step_us,
             max_steps_per_tick: self.max_steps_per_tick,
             budgets: self.budgets,
@@ -279,15 +303,8 @@ impl Session {
     }
 
     /// The presented Vehicle position: the model origin of the current core.
-    fn model_position(&self) -> crate::geometry::Vec3 {
-        let frame = &self.template.machine.state.bodies[0].frame;
-        let origin = self.template.model_origin_from_core;
-        crate::geometry::Vec3(std::array::from_fn(|axis| {
-            f64::from(frame.center[axis])
-                + (0..3)
-                    .map(|row| f64::from(origin[row]) * f64::from(frame.basis[row][axis]))
-                    .sum::<f64>()
-        }))
+    fn model_position(&self) -> Vec3 {
+        self.model_origin(self.template.machine.state.bodies[0].frame.basis)
     }
 
     /// Trusted LAN input from the exact client's speed/limit-owned rotator.
@@ -355,49 +372,147 @@ impl Session {
     /// Preserve all accumulated time and held input. A failed frame stays local
     /// to this tank and publishes a terminal fault; room time and peers continue.
     pub fn advance(&mut self, scene: &CollisionScene, elapsed_us: u64) -> Option<String> {
-        if self.fault.is_some() {
-            return None;
-        }
-        if let Some(gun) = &mut self.gun {
-            gun.advance(elapsed_us);
-        }
-        self.debt_us = self.debt_us.saturating_add(elapsed_us);
+        self.owe(elapsed_us);
         for _ in 0..self.template.max_steps_per_tick {
-            if self.debt_us < self.template.step_us {
+            if !self.due() {
                 break;
             }
-            if let Err(error) = self.template.machine.advance(
-                scene,
-                self.template.step_us as f32 / 1_000_000.,
-                self.template.budgets,
-            ) {
-                let reason = format!("{error:?}");
-                self.fault = Some(reason.clone());
+            if let Some(reason) = self.step(scene) {
                 return Some(reason);
             }
-            self.debt_us -= self.template.step_us;
-            self.time_us += self.template.step_us;
-            self.applied_sequence = self.input_sequence;
         }
         None
+    }
+
+    fn owe(&mut self, elapsed_us: u64) {
+        if self.fault.is_none() {
+            if let Some(gun) = &mut self.gun {
+                gun.advance(elapsed_us);
+            }
+            self.debt_us = self.debt_us.saturating_add(elapsed_us);
+        }
+    }
+
+    fn due(&self) -> bool {
+        self.fault.is_none() && self.debt_us >= self.template.step_us
+    }
+
+    fn step(&mut self, scene: &CollisionScene) -> Option<String> {
+        if let Err(error) = self.template.machine.advance(
+            scene,
+            self.template.step_us as f32 / 1_000_000.,
+            self.template.budgets,
+        ) {
+            let reason = format!("{error:?}");
+            self.fault = Some(reason.clone());
+            return Some(reason);
+        }
+        self.debt_us -= self.template.step_us;
+        self.time_us += self.template.step_us;
+        self.applied_sequence = self.input_sequence;
+        None
+    }
+
+    fn hull(&self, shape: Shape) -> hull_contact::Body {
+        let pose = self.pose();
+        let immovable = self.fault.is_some();
+        let [x, _, z] = self.template.machine.state.bodies[0]
+            .linear_velocity
+            .map(f64::from);
+        hull_contact::Body {
+            position: pose.position.0,
+            yaw: pose.yaw,
+            velocity: if immovable { [0.; 2] } else { [x, z] },
+            mass: if immovable {
+                f64::INFINITY
+            } else {
+                self.template.mass_kg
+            },
+            shape,
+        }
+    }
+
+    /// Translate the complete vehicle: core, wheels and additional helper. The
+    /// motor body carries only drivetrain rotation.
+    fn respond(&mut self, response: hull_contact::Response) {
+        let machine = &mut self.template.machine;
+        let helper = machine.dynamics.parent.additional.helper_index();
+        for index in (0..=WHEEL_COUNT).chain([helper]) {
+            let body = &mut machine.state.bodies[index];
+            for (slot, axis) in [0, 2].into_iter().enumerate() {
+                body.frame.center[axis] += response.correction[slot] as f32;
+                body.linear_velocity[axis] += response.delta_velocity[slot] as f32;
+            }
+        }
+    }
+
+    /// Stop driving after destruction. The wreck remains a physical body.
+    pub fn disable(&mut self) {
+        self.template.machine.dynamics.input.requested = 0;
+        if self.fault.is_none() {
+            if let Err(error) = self.template.machine.set_engine_enabled(false) {
+                self.fault = Some(format!("{error:?}"));
+            }
+        }
+    }
+
+    fn presentation_basis(&self) -> [[f32; 3]; 3] {
+        // #1513 f56c42..f56c70 selects helper +0x880 or core +0x308
+        // under the current mode's enableSabilization flag. Translation and
+        // speed getters retain the physical core; this is output orientation.
+        let machine = &self.template.machine;
+        let index = if self.template.presentation_stabilized {
+            machine.dynamics.parent.additional.helper_index()
+        } else {
+            0
+        };
+        machine.state.bodies[index].frame.basis
+    }
+
+    /// The presented Vehicle pose, exactly as the client derives it.
+    pub fn pose(&self) -> Pose {
+        let basis = self.presentation_basis();
+        Pose::from_basis(self.model_origin(basis), basis)
+    }
+
+    fn model_origin(&self, basis: [[f32; 3]; 3]) -> Vec3 {
+        let center = self.template.machine.state.bodies[0].frame.center;
+        let origin = self.template.model_origin_from_core;
+        Vec3(std::array::from_fn(|axis| {
+            f64::from(center[axis])
+                + (0..3)
+                    .map(|row| f64::from(origin[row]) * f64::from(basis[row][axis]))
+                    .sum::<f64>()
+        }))
+    }
+
+    fn track_scroll(&self) -> [f32; 2] {
+        let machine = &self.template.machine;
+        crate::track_scroll::speeds(
+            machine.state.bodies[0].frame.basis[0],
+            std::array::from_fn(|wheel| machine.state.bodies[wheel + 1].angular_velocity),
+            machine.settings.wheels[0].spring.radius,
+        )
+    }
+
+    /// Presentation-only motion of a vehicle which no client controls.
+    pub fn motion(&self) -> Value {
+        json!({"physics_time_us":self.time_us,"track_scroll":self.track_scroll(),
+            "engine_enabled":self.template.machine.dynamics.drive.motor.motor.enabled,
+            "status":self.status()})
+    }
+
+    fn status(&self) -> &'static str {
+        if self.fault.is_some() {
+            "faulted"
+        } else {
+            "active"
+        }
     }
 
     pub fn snapshot(&self) -> Value {
         let machine = &self.template.machine;
         let body = &machine.state.bodies[0];
-        // #1513 f56c42..f56c70 selects helper +0x880 or core +0x308
-        // under the current mode's enableSabilization flag. Translation and
-        // speed getters retain the physical core; this is output orientation.
-        let presentation_body = if self.template.presentation_stabilized {
-            &machine.state.bodies[machine.dynamics.parent.additional.helper_index()]
-        } else {
-            body
-        };
-        let track_scroll = crate::track_scroll::speeds(
-            body.frame.basis[0],
-            std::array::from_fn(|wheel| machine.state.bodies[wheel + 1].angular_velocity),
-            machine.settings.wheels[0].spring.radius,
-        );
         json!({"id":1,"generation":self.generation,"owner_id":self.owner,
             "selection":self.template.selection,"map_identity":self.template.map_identity,
             "physics_time_us":self.time_us,"pending_time_us":self.debt_us,
@@ -405,12 +520,52 @@ impl Session {
             "aim_sequence":self.aim_sequence,"gun_angles":self.gun_angles,
             "gun_state":self.gun,
             "center":body.frame.center,"basis":body.frame.basis,
-            "presentation_basis":presentation_body.frame.basis,
+            "presentation_basis":self.presentation_basis(),
             "model_origin_from_core":self.template.model_origin_from_core,
             "linear_velocity":body.linear_velocity,"angular_velocity":body.angular_velocity,
-            "track_scroll":track_scroll,
-            "status":if self.fault.is_some() {"faulted"} else {"active"}})
+            "track_scroll":self.track_scroll(),
+            "status":self.status()})
     }
+}
+
+/// Advance two vehicles in lockstep and resolve their hull contact after every
+/// physical step, so a contact never depends on room tick cadence. A faulted
+/// vehicle keeps its last pose and becomes an immovable obstacle. Returns each
+/// vehicle's new terminal fault.
+pub fn advance_pair(
+    pair: [&mut Session; 2],
+    shapes: [Shape; 2],
+    scene: &CollisionScene,
+    elapsed_us: u64,
+) -> [Option<String>; 2] {
+    let mut faults = [None, None];
+    let [first, second] = pair;
+    first.owe(elapsed_us);
+    second.owe(elapsed_us);
+    let steps = first
+        .template
+        .max_steps_per_tick
+        .max(second.template.max_steps_per_tick);
+    for _ in 0..steps {
+        let mut moved = false;
+        for (session, fault) in [&mut *first, &mut *second].into_iter().zip(&mut faults) {
+            if session.due() {
+                moved = true;
+                if let Some(reason) = session.step(scene) {
+                    *fault = Some(reason);
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+        if let Some([a, b]) = hull_contact::resolve(&first.hull(shapes[0]), &second.hull(shapes[1]))
+        {
+            first.respond(a);
+            second.respond(b);
+        }
+    }
+    faults
 }
 
 #[cfg(test)]
@@ -420,3 +575,7 @@ mod handling_tests;
 #[cfg(test)]
 #[path = "tank_presentation_tests.rs"]
 mod presentation_tests;
+
+#[cfg(test)]
+#[path = "tank_contact_tests.rs"]
+mod contact_tests;

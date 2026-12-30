@@ -1,10 +1,12 @@
 //! One stationary damageable vehicle placed by an explicit development file.
-//! It has no crew, modules, physics or gun, and does not block other vehicles.
+//! This owner holds its armour, health and collision pose. A physical tank
+//! session moves it; it has no crew, modules or gun.
 //! A wreck keeps its collision model and still stops shells.
 use crate::armor::{self, Blast, Contact, Face, Hit, Material, Power, Shell, Verdict};
 use crate::assets::MapIdentity;
 use crate::collision::{CollisionScene, Trace};
 use crate::geometry::{Bounds, Vec3};
+use crate::hull_contact::Shape;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
 use crate::vehicle::Selection;
 use serde::{Deserialize, Serialize};
@@ -89,18 +91,20 @@ struct Component {
     materials: BTreeMap<u32, Material>,
 }
 
+#[derive(Clone)]
 struct Model {
     map_identity: MapIdentity,
     selection: Selection,
     max_health: u32,
     pose: Pose,
     mounts: Mounts,
-    components: [Component; 4],
+    components: Arc<[Component; 4]>,
 }
 
 #[derive(Clone)]
 pub struct Target {
-    model: Arc<Model>,
+    model: Model,
+    shape: Shape,
     health: u32,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
@@ -218,22 +222,28 @@ impl Definition {
             })
         };
         let parts = armor.components;
+        let shape = Shape::from_boxes(
+            parts.chassis.bounds.map(|corner| corner.0),
+            parts.hull.bounds[1].0[1],
+            armor.mounts.hull_position.0[1],
+        );
         Ok(Target {
             health: armor.max_health,
             revision: 1,
-            model: Arc::new(Model {
+            shape,
+            model: Model {
                 map_identity: self.map_identity,
                 selection: self.selection,
                 max_health: armor.max_health,
                 pose: self.pose,
                 mounts: armor.mounts,
-                components: [
+                components: Arc::new([
                     component(parts.chassis)?,
                     component(parts.hull)?,
                     component(parts.turret)?,
                     component(parts.gun)?,
-                ],
-            }),
+                ]),
+            },
         })
     }
 }
@@ -402,6 +412,28 @@ impl Target {
         &self.model.map_identity
     }
 
+    pub fn selection(&self) -> &Selection {
+        &self.model.selection
+    }
+
+    pub fn pose(&self) -> Pose {
+        self.model.pose
+    }
+
+    pub fn shape(&self) -> Shape {
+        self.shape
+    }
+
+    /// Follow the hull of the physical session which carries this vehicle.
+    /// Turret and gun angles are not physical and stay with this owner.
+    pub fn place(&mut self, hull: Pose) {
+        self.model.pose = Pose {
+            turret_yaw: self.model.pose.turret_yaw,
+            gun_pitch: self.model.pose.gun_pitch,
+            ..hull
+        };
+    }
+
     pub fn alive(&self) -> bool {
         self.health > 0
     }
@@ -435,7 +467,7 @@ impl Target {
         rolled: f64,
         scene: &CollisionScene,
     ) -> Option<Strike> {
-        let model = Arc::clone(&self.model);
+        let model = self.model.clone();
         // Ten calibres from the first material, tracks and screens included.
         let depth = first + shell.caliber / 100.;
         let mut trace = chord;
@@ -505,7 +537,7 @@ impl Target {
         if !self.alive() {
             return None;
         }
-        let model = Arc::clone(&self.model);
+        let model = self.model.clone();
         let blast = model
             .blast(shell, burst, incoming, rolled.trunc(), scene, None)
             .filter(|blast| blast.damage > 0)?;

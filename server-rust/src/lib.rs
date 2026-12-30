@@ -18,6 +18,7 @@ pub mod geometry;
 pub mod gun;
 pub mod helper_rows;
 pub mod hull_aiming;
+pub mod hull_contact;
 pub mod hydro_resistance;
 pub mod machine;
 pub mod material_kinds;

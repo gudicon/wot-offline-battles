@@ -41,7 +41,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     "wot-offline-server --collision <WOTCOLL2 file> [--environment <environment JSON>] [--vehicles <bare drive JSON>] [--physics <physics JSON>] [--vehicle-geometry <BSP bounds JSON>] [--bind 127.0.0.1:28783]\n\
                     wot-offline-server --inspect-environment <environment JSON>\n\
                     Optional --tank-profile <explicit selected tank JSON> enables one controlled development tank.\n\
-                    Optional --target <development target JSON> adds one stationary damageable vehicle.\n\
+                    Optional --target <development target JSON> adds one physical damageable vehicle.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -108,17 +108,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         physics,
         vehicle_geometry,
     )?;
-    if let Some(path) = tank_profile {
-        let template = wot_offline_server::tank::Definition::read(File::open(path)?)?
-            .build()
-            .map_err(std::io::Error::other)?;
-        room = room.with_tank(template)?;
+    let tank_profile = tank_profile
+        .map(|path| -> Result<_, Box<dyn std::error::Error>> {
+            Ok(wot_offline_server::tank::Definition::read(File::open(
+                path,
+            )?)?)
+        })
+        .transpose()?;
+    if let Some(profile) = &tank_profile {
+        room = room.with_tank(profile.build().map_err(std::io::Error::other)?)?;
     }
     if let Some(path) = target {
         let target = wot_offline_server::target::Definition::read(File::open(path)?)?
             .build()
             .map_err(std::io::Error::other)?;
-        room = room.with_target(target)?;
+        let body = tank_profile
+            .ok_or("--target requires --tank-profile")?
+            .placed(target.pose())
+            .and_then(|profile| profile.build())
+            .map_err(std::io::Error::other)?;
+        room = room.with_target(target, body)?;
     }
     let listener = TcpListener::bind(bind)?;
     eprintln!(

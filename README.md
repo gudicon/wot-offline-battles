@@ -372,7 +372,7 @@ round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
 or garage layout. Guns with a multi-round burst stay locked.
 
-`--target <file>` adds one stationary, damageable enemy (`tank_target_v1`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v2`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
@@ -390,8 +390,18 @@ run `cargo test --manifest-path server-rust/Cargo.toml --locked --test armor
 `impact` record; a ricochet keeps its projectile ID and continues once after a
 `projectile_ricochet` event. Every `take_tank` restores the target. The client's
 `rust_target.py` shows it as a stock enemy Vehicle and feeds hits, health and
-the kill through the stock callbacks. The target does not move or shoot, has no
-module or crew damage, equipment or fire, and does not block the own tank.
+the kill through the stock callbacks.
+
+The target runs its own instance of the `--tank-profile` machine, so both must
+select the same vehicle. `hull_contact` ports the working `tank_collision.py`
+response: yaw-aware chassis boxes separate by inverse mass and lose their
+closing speed after every physical step. A parked target blocks and can be
+pushed; so does its wreck. Snapshots carry its current pose, track speed and
+engine state. As in that source, contact adds no friction, torque or lift.
+Ramming deals no damage yet, and the target has no driver, gun, module or crew
+damage, equipment or fire. Regenerate the contact reference with `python -B
+tools/audit_rust_hull_contact.py
+server-rust/tests/fixtures/hull-contact-reference.json`.
 
 To export all supported maps and run the optional local resource audit:
 

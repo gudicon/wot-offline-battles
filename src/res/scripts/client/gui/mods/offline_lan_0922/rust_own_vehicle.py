@@ -139,9 +139,9 @@ class OwnVehiclePresentation(BindingPresentation):
         if shot is not None and self.target is not None and event.get('impact') is not None:
             self.target.struck(event['impact'], shot, self.entity_id)
 
-    def target_updated(self, state):
+    def target_updated(self, state, interval, now):
         if self.target is not None:
-            self.target.update(state)
+            self.target.update(state, interval, now)
 
     def gun_replied(self, kind, message):
         if not self.live or self.gun is None:

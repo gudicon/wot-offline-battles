@@ -58,6 +58,19 @@ impl Pose {
         Ok(())
     }
 
+    /// Hull angles of BigWorld right/up/forward rows; the gun stays centred.
+    pub(crate) fn from_basis(position: Vec3, basis: [[f32; 3]; 3]) -> Self {
+        let [right, up, forward] = basis.map(|row| row.map(f64::from));
+        Self {
+            position,
+            yaw: forward[0].atan2(forward[2]),
+            pitch: (-forward[1]).atan2(forward[0].hypot(forward[2])),
+            roll: right[1].atan2(up[1]),
+            turret_yaw: 0.,
+            gun_pitch: 0.,
+        }
+    }
+
     pub(crate) fn vector(self, v: Vec3) -> Vec3 {
         rotate_y(rotate_x(rotate_z(v, self.roll), self.pitch), self.yaw)
     }

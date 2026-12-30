@@ -33,7 +33,8 @@ def state(health=100, revision=0, **changes):
     return dict(dict(id=2, selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
                      health=health, alive=health > 0, revision=revision,
                      pose=dict(position=[1., 2., 3.], yaw=.5, pitch=.1, roll=.2,
-                               turret_yaw=.25, gun_pitch=-.05)), **changes)
+                               turret_yaw=.25, gun_pitch=-.05),
+                     motion=dict(track_scroll=[0., 0.], engine_enabled=True)), **changes)
 
 
 def impact(verdict='pierced', damage=30, health=70, revision=1, **changes):
@@ -47,6 +48,7 @@ class TargetTests(unittest.TestCase):
         self.log = log = []
         self.vehicle = vehicle = Object(
             id=92, health=100, isCrewActive=True, targetCaps=[], typeDescriptor=Object())
+        vehicle.update_tracks = lambda *args: log.append(('tracks',) + args)
         vehicle.onHealthChanged = lambda *args: log.append(('health', vehicle.health) + args)
         vehicle.set_isCrewActive = lambda old: log.append(('crew', vehicle.isCrewActive, old))
         vehicle.appearance = Object(boundEffects=Object(
@@ -100,7 +102,7 @@ class TargetTests(unittest.TestCase):
                 ('ribbons', [(row['eventType'], row['details']) for row in rows])))
         binding = Object(
             properties_from_compact_descr=lambda *args: {},
-            set_vehicle_pose=lambda *args: log.append(('pose', args[2])),
+            set_vehicle_pose=lambda *args: log.append(('pose',) + args[2:]),
             update_vehicle_aim=lambda *args: log.append(('aim',) + args[1:]),
             start_vehicle_visual=lambda *args: log.append(('visible',) + args),
             arena_vehicle_killed=lambda *args: log.append(('killed',) + args))
@@ -134,7 +136,8 @@ class TargetTests(unittest.TestCase):
         self.is_ready = True
         self.target.poll(2.)
         self.assertEqual(self.log[1:], [
-            ('pose', (.2, .1, .5)), ('aim', .5, .75, -.05), ('draw', True), ('visible', 92, True)])
+            ('pose', (.2, .1, .5), 0., None), ('aim', .5, .75, -.05), ('tracks', 0., 0., (1, 0)),
+            ('draw', True), ('visible', 92, True)])
         self.assertTrue(self.vehicle._offlineNativeMarkerVisible)
         self.assertEqual(self.vehicle.targetCaps, [1])
 
@@ -147,7 +150,26 @@ class TargetTests(unittest.TestCase):
         del self.log[:]
         self.target.update(state(health=70, revision=1))
         self.target.update(state(health=100, revision=0))  # Older coalesced frame.
-        self.assertEqual((self.log, self.vehicle.health), ([], 70))
+        self.assertEqual((self.names(), self.vehicle.health),
+                         (['pose', 'aim', 'tracks'] * 2, 70))
+
+    def test_physical_motion_is_drawn_over_its_interval_with_running_tracks(self):
+        self.ready()
+        moved = state(motion=dict(track_scroll=[1.5, -1.], engine_enabled=True))
+        self.target.update(moved, .05, 3.)
+        self.target.update(state(motion=dict(track_scroll=[0., 0.], engine_enabled=False)), .05, 3.1)
+        self.assertEqual([row for row in self.log if row[0] != 'aim'], [
+            ('pose', (.2, .1, .5), .05, 3.), ('tracks', 1.5, -1., (2, 0)),
+            ('pose', (.2, .1, .5), .05, 3.1), ('tracks', 0., 0., (0, 0))])
+
+    def test_failed_motion_stops_only_the_moving_presentation(self):
+        self.ready()
+        del self.vehicle.update_tracks
+        self.target.update(state(), .05, 3.)
+        self.assertTrue(self.target.failed)
+        del self.log[:]
+        self.target.update(state(health=60, revision=1), .05, 3.1)
+        self.assertEqual(self.names(), ['health', 'marker'])
 
     def test_ricochet_and_resisted_hits_change_no_health(self):
         self.ready()
@@ -211,7 +233,7 @@ class TargetTests(unittest.TestCase):
         self.assertNotIn('health', self.names())
 
     def test_malformed_wire_data_is_rejected(self):
-        for bad in (state(health=101), state(max_health=0), state(pose={}), state(revision=True)):
+        for bad in (state(health=101), state(max_health=0), state(pose={}), state(motion=None), state(revision=True)):
             with self.assertRaises(ValueError):
                 self.target.update(bad)
         self.target.update(state())

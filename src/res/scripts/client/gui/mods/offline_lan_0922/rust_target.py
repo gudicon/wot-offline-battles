@@ -1,6 +1,6 @@
-"""Present the Rust server's stationary target as one stock enemy Vehicle.
+"""Present the Rust server's physical target as one stock enemy Vehicle.
 
-Rust owns its pose, armour verdicts and health. This adapter reuses the native
+Rust owns its motion, armour verdicts and health. This adapter reuses the native
 remote Vehicle factory and the stock hit, health, marker and kill boundaries;
 a presentation failure never changes a server result.
 """
@@ -21,11 +21,13 @@ SHOT_REASON = 0  # constants.ATTACK_REASON_INDICES['shot'].
 def checked_target(value):
     if not isinstance(value, dict):
         raise ValueError('invalid Rust target')
-    pose = value.get('pose')
+    pose, motion = value.get('pose'), value.get('motion')
     if (not _integer(value.get('id')) or not isinstance(value.get('selection'), dict) or
             not isinstance(pose, dict) or not _vector(pose.get('position')) or
             not _vector([pose.get(name) for name in (
                 'yaw', 'pitch', 'roll', 'turret_yaw', 'gun_pitch')], 5) or
+            not isinstance(motion, dict) or not _vector(motion.get('track_scroll'), 2) or
+            not isinstance(motion.get('engine_enabled'), bool) or
             not _integer(value.get('health')) or not _integer(value.get('max_health')) or
             not _integer(value.get('revision')) or
             not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
@@ -67,16 +69,36 @@ class TargetVehicle(object):
         self.failed = True
         self._report(what, error)
 
-    def update(self, state):
-        """Accept one snapshot; an older coalesced one cannot restore health."""
+    def update(self, state, interval=0., now=None):
+        """Accept one ordered snapshot, drawn over its physical interval.
+
+        A coalesced frame older than a struck impact cannot restore health.
+        """
         if self.closed:
             return
         checked_target(state)
         if state['revision'] < self._revision:
-            return
+            state = dict(state, health=self._state['health'], revision=self._revision)
         self._state, self._revision = state, state['revision']
         if self.ready:
             self._publish_health(0)
+            if not self.failed:
+                try:
+                    self._move(interval, now)
+                except Exception as error:
+                    self._fail('motion failed', error)
+
+    def _move(self, interval=0., now=None):
+        pose, motion = self._state['pose'], self._state['motion']
+        self.binding.set_vehicle_pose(
+            self.engine_id, self.runtime.math.Vector3(*pose['position']),
+            (pose['roll'], pose['pitch'], pose['yaw']), interval, now)
+        self.binding.update_vehicle_aim(
+            self.engine_id, pose['yaw'], pose['yaw'] + pose['turret_yaw'], pose['gun_pitch'])
+        left, right = motion['track_scroll']
+        # Stock engine modes: stopped, idle, moving; as for the own Vehicle.
+        mode = (0 if not motion['engine_enabled'] else 2 if left or right else 1)
+        self._factory.get(self.engine_id).update_tracks(left, right, (mode, 0))
 
     def poll(self, now):
         if self.closed or self.failed or self.ready or self._state is None:
@@ -104,7 +126,7 @@ class TargetVehicle(object):
         self._factory = self._factory_type(
             world, self.runtime.math, None, self.avatar.spaceID,
             binding=self.binding, compatibility=self.runtime.compatibility,
-            interpolate_motion=False)
+            interpolate_motion=True)
         self._deadline = now + self._load_timeout
         pose = state['pose']
         self.engine_id = self._factory.create(
@@ -114,13 +136,9 @@ class TargetVehicle(object):
     def _reveal(self):
         """Open the initial enemy gate; this development target is always seen."""
         vehicle, pose = self._factory.get(self.engine_id), self._state['pose']
-        self.binding.set_vehicle_pose(
-            self.engine_id, self.runtime.math.Vector3(*pose['position']),
-            (pose['roll'], pose['pitch'], pose['yaw']))
-        self.binding.update_vehicle_aim(
-            self.engine_id, pose['yaw'], pose['yaw'] + pose['turret_yaw'], pose['gun_pitch'])
         vehicle._spot_visible = True
         vehicle._offlineNativeDrawVisible = True
+        self._move()
         set_draw_visibility(vehicle, True)
         self.binding.start_vehicle_visual(self.engine_id, True)
         vehicle._offlineNativeMarkerVisible = True

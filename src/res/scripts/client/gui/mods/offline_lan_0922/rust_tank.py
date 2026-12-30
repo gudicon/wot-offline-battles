@@ -178,7 +178,7 @@ class TankSession(object):
                     self.presentation.spawn(vehicle)
                     self.presentation.update(vehicle, 0.0, now)
                     if message.get('target') is not None:
-                        self.presentation.target_updated(message['target'])
+                        self.presentation.target_updated(message['target'], 0.0, now)
                 elif kind == 'snapshot' and message.get('vehicle') is not None:
                     vehicle = checked_vehicle(message['vehicle'], self.map_identity)
                     if (self.vehicle is None or vehicle['generation'] != self._generation
@@ -194,7 +194,7 @@ class TankSession(object):
                     self.vehicle = vehicle
                     self._time_us = vehicle['physics_time_us']
                     if message.get('target') is not None:
-                        self.presentation.target_updated(message['target'])
+                        self.presentation.target_updated(message['target'], interval, now)
                 elif kind == 'tank_removed' and message.get('generation') == self._generation:
                     self.presentation.remove()
                     self.vehicle = None
@@ -396,7 +396,7 @@ class BindingPresentation(object):
     def projectile_ended(self, terminal):
         """See projectile_launched."""
 
-    def target_updated(self, state):
+    def target_updated(self, state, interval, now):
         """The damageable target belongs to the native own presentation."""
 
     def gun_replied(self, kind, message):

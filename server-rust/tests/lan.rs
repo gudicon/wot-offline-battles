@@ -52,16 +52,23 @@ impl Server {
         .unwrap();
         let room = match target {
             None => room,
-            Some(value) => room
-                .with_target(
-                    wot_offline_server::target::Definition::read(
-                        serde_json::to_vec(&value).unwrap().as_slice(),
-                    )
-                    .unwrap()
-                    .build()
-                    .unwrap(),
+            Some(mut value) => {
+                // The synthetic plates ride on the controlled MS-1 machine.
+                value["selection"] = serde_json::to_value(&definition.selection).unwrap();
+                let turret = &definition.selection.turrets[0];
+                value["armor"]["selection"] = json!({
+                    "vehicle":definition.selection.vehicle,
+                    "chassis":definition.selection.chassis,
+                    "turret":turret.turret,"gun":turret.gun});
+                let target = wot_offline_server::target::Definition::read(
+                    serde_json::to_vec(&value).unwrap().as_slice(),
                 )
-                .unwrap(),
+                .unwrap()
+                .build()
+                .unwrap();
+                let body = definition.placed(target.pose()).unwrap().build().unwrap();
+                room.with_target(target, body).unwrap()
+            }
         };
         let thread =
             thread::spawn(move || transport::serve_room(listener, room, stopping).unwrap());
@@ -466,7 +473,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v1"))
+            .contains(&json!("tank_target_v2"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -502,6 +509,33 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     let fresh = host.until(|v| v["type"] == "tank_spawn");
     assert_eq!(fresh["target"]["health"], 100);
     assert!(fresh["target"]["revision"].as_u64() > impact["revision"].as_u64());
+}
+
+#[test]
+fn the_controlled_tank_pushes_the_target_and_a_new_generation_puts_it_back() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([10., 0., 15.]);
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Driver");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let depth = |v: &Value| v["pose"]["position"][2].as_f64().unwrap();
+    assert!((depth(&spawn["target"]) - 15.).abs() < 1e-3);
+    assert_eq!(spawn["target"]["motion"]["status"], "active");
+    let generation = spawn["vehicle"]["generation"].clone();
+    host.send(
+        json!({"type":"tank_input","request_id":2,"generation":generation,
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    let pushed = host.until(|v| v["type"] == "snapshot" && depth(&v["target"]) > 15.5);
+    let own = pushed["vehicle"]["center"][2].as_f64().unwrap();
+    // Two chassis half-lengths apart, not inside or behind the target.
+    assert!(own < depth(&pushed["target"]) - 3., "{own}");
+    assert_eq!(pushed["target"]["health"], 100);
+    host.send(json!({"type":"release_tank","request_id":3,"generation":generation}));
+    host.send(json!({"type":"take_tank","request_id":4}));
+    let fresh = host.until(|v| v["type"] == "tank_spawn");
+    assert!((depth(&fresh["target"]) - 15.).abs() < 1e-3);
 }
 
 fn tagged_world() -> World {

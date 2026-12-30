@@ -261,7 +261,7 @@ temporary output and diff it before replacing tracked catalogs.
   must release the native wait and its two-second guard, never end the session.
   Not joined: multi-round bursts, crew/equipment reload effects and garage shell
   layout.
-  `--target` (tank_target_v1) adds one stationary damageable vehicle. `armor`
+  `--target` (tank_target_v2) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
@@ -270,8 +270,14 @@ temporary output and diff it before replacing tracked catalogs.
   factory and stock hit/health/kill callbacks; a presentation failure must not
   end the session. A 2026-12-30 installed-client session with screenshots showed
   marker, damage, wreck and kill for hull penetrations; ricochet, resisted hits
-  and splash have no native run yet. Not joined: modules/crew/fire/equipment, a moving or shooting
-  target, and vehicle-to-vehicle contact (the own tank drives through it).
+  and splash have no native run yet. The target owns a second `tank::Session` of the
+  same profile (`Definition::placed`); `tank::advance_pair` steps both machines
+  together and applies `hull_contact`, the port of tank_collision.py, after each
+  physical step. Translate core, wheels and helper together, never the motor
+  body. `Target::place` follows that session; do not give the target another
+  pose owner. Not joined: ram damage, modules/crew/fire/equipment and a driving
+  or shooting target. Machine contacts are wheel rays only, so a hull still has
+  no scenery contact of its own.
   A 2026-12-30 installed-client session fired six rounds with correct debits,
   reloads, shell changes and terminals and no client error. Ask the user only
   about what that cannot show: rendered muzzle, tracer, impact and HUD.

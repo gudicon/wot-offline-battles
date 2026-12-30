@@ -169,6 +169,9 @@ pub struct Room {
     tank: Option<crate::tank::Session>,
     tank_generation: u64,
     target: Option<Target>,
+    target_template: Option<crate::tank::Template>,
+    /// Physical body of the target, alive with the controlled generation.
+    target_tank: Option<crate::tank::Session>,
     random: crate::dispersion::Random,
 }
 
@@ -195,6 +198,8 @@ impl Room {
             tank: None,
             tank_generation: 0,
             target: None,
+            target_template: None,
+            target_tank: None,
             random: crate::dispersion::Random::default(),
         })
     }
@@ -209,19 +214,35 @@ impl Room {
         Ok(self)
     }
 
-    /// Place one stationary damageable vehicle for the controlled tank.
-    pub fn with_target(mut self, target: Target) -> Result<Self, &'static str> {
-        if self.tank_template.is_none()
-            || self.scene.world().identity() != Some(target.map_identity())
+    /// Add one physical damageable vehicle. Its hull box also describes the
+    /// controlled tank, so both must mount the same selected vehicle.
+    pub fn with_target(
+        mut self,
+        target: Target,
+        template: crate::tank::Template,
+    ) -> Result<Self, &'static str> {
+        let Some(own) = &self.tank_template else {
+            return Err("target requires a tank profile");
+        };
+        if self.scene.world().identity() != Some(target.map_identity())
+            || &template.map_identity != target.map_identity()
         {
             return Err("target requires a tank profile on the same map");
         }
+        if &own.selection != target.selection() || &template.selection != target.selection() {
+            return Err("target and tank profile select different vehicles");
+        }
         self.target = Some(target);
+        self.target_template = Some(template);
         Ok(self)
     }
 
     fn target_snapshot(&self) -> Option<Value> {
-        self.target.as_ref().map(Target::snapshot)
+        self.target.as_ref().map(|target| {
+            let mut value = target.snapshot();
+            value["motion"] = json!(self.target_tank.as_ref().map(|tank| tank.motion()));
+            value
+        })
     }
 
     pub fn command(&mut self, id: u64, peer: &Peer, command: Command) {
@@ -279,7 +300,7 @@ impl Room {
                 capabilities.push("tank_aim_v1");
                 capabilities.push("tank_gun_v2");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v1");
+                    capabilities.push("tank_target_v2");
                 }
             }
             if self.scene.environment().is_some() {
@@ -419,8 +440,13 @@ impl Room {
                         let snapshot = tank.snapshot();
                         self.tank_generation = generation;
                         self.tank = Some(tank);
-                        if let Some(target) = &mut self.target {
+                        if let (Some(target), Some(template)) =
+                            (&mut self.target, &self.target_template)
+                        {
+                            let body = template.start(0, generation);
                             target.reset();
+                            target.place(body.pose());
+                            self.target_tank = Some(body);
                         }
                         self.broadcast(json!({"type":"tank_spawn","vehicle":snapshot,
                             "target":self.target_snapshot()}));
@@ -692,12 +718,25 @@ impl Room {
         for player in self.players.values_mut() {
             player.commands_this_tick = 0;
         }
-        let fault = self.tank.as_mut().and_then(|tank| {
-            tank.advance(&self.scene, dt_us)
-                .map(|reason| (tank.generation, reason))
-        });
-        if let Some((generation, reason)) = fault {
-            self.broadcast(json!({"type":"tank_fault","generation":generation,"reason":reason}));
+        let mut faults = [None, None];
+        if let Some(tank) = &mut self.tank {
+            let generation = tank.generation;
+            let reasons = match (&mut self.target_tank, &mut self.target) {
+                (Some(body), Some(target)) => {
+                    let shape = target.shape();
+                    let reasons =
+                        crate::tank::advance_pair([tank, body], [shape, shape], &self.scene, dt_us);
+                    target.place(body.pose());
+                    reasons
+                }
+                _ => [tank.advance(&self.scene, dt_us), None],
+            };
+            faults = reasons.map(|reason| reason.map(|reason| (generation, reason)));
+        }
+        for (kind, fault) in ["tank_fault", "target_fault"].into_iter().zip(faults) {
+            if let Some((generation, reason)) = fault {
+                self.broadcast(json!({"type":kind,"generation":generation,"reason":reason}));
+            }
         }
         for event in self
             .projectiles
@@ -709,6 +748,11 @@ impl Room {
                 Event::Terminal(terminal) => json!({"type":"projectile_terminal",
                     "server_tick":self.tick, "terminal":terminal}),
             });
+        }
+        if self.target.as_ref().is_some_and(|target| !target.alive()) {
+            if let Some(body) = &mut self.target_tank {
+                body.disable();
+            }
         }
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
@@ -729,6 +773,7 @@ impl Room {
     }
 
     fn remove_tank(&mut self) {
+        self.target_tank = None;
         if let Some(tank) = self.tank.take() {
             self.broadcast(json!({"type":"tank_removed","generation":tank.generation}));
         }
