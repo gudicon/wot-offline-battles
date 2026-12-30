@@ -2553,6 +2553,12 @@ taken for the player's. #1513 owns the wreck and marker: the adapter writes
 same tick and `revision` rejects an older one, so a kill keeps its attacker. A
 failed effect is reported without losing damage; failed creation disables only
 this presentation. The entity retires before the own Vehicle and map.
+A launcher-installed #1513 session on 2026-12-30 destroyed an MS-1 target with
+four aimed rounds (health 100, 70, 42, 11, 0). Its screenshots show the enemy
+marker and percentages, floating damage, the damage log, the burning wreck, the
+kill message and a 1:0 score. The client logged no script error and exited
+normally. That session exercised hull penetrations only; ricochet, resisted
+hits, HE splash and hits on a wreck have local tests but no native run.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

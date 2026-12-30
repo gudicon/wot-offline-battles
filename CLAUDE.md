@@ -268,7 +268,9 @@ temporary output and diff it before replacing tracked catalogs.
   an optional impact on `hit`, one ricochet keeps the projectile ID. Damage is
   health actually lost. `rust_target.TargetVehicle` reuses the native remote
   factory and stock hit/health/kill callbacks; a presentation failure must not
-  end the session. Not joined: modules/crew/fire/equipment, a moving or shooting
+  end the session. A 2026-12-30 installed-client session with screenshots showed
+  marker, damage, wreck and kill for hull penetrations; ricochet, resisted hits
+  and splash have no native run yet. Not joined: modules/crew/fire/equipment, a moving or shooting
   target, and vehicle-to-vehicle contact (the own tank drives through it).
   A 2026-12-30 installed-client session fired six rounds with correct debits,
   reloads, shell changes and terminals and no client error. Ask the user only
