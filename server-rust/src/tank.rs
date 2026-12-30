@@ -236,13 +236,32 @@ impl Session {
         Ok(())
     }
 
+    pub fn gun_setting(
+        &mut self,
+        player: u64,
+        generation: u64,
+        setting: crate::gun::Setting,
+    ) -> Result<(), &'static str> {
+        self.check_owner(player, generation)?;
+        self.gun
+            .as_mut()
+            .ok_or("gun_not_configured")?
+            .apply(setting)
+    }
+
+    pub fn gun_state(&self) -> Option<&crate::gun::State> {
+        self.gun.as_ref()
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub fn fire(
         &mut self,
         player: u64,
         generation: u64,
         request_id: u64,
         selected: usize,
-        launch: crate::projectile::Launch,
+        trigger: crate::gun::Trigger,
+        sample: crate::dispersion::Sample,
         projectiles: &mut crate::projectile::Projectiles,
     ) -> Result<(crate::projectile::Flight, u32), &'static str> {
         self.check_owner(player, generation)?;
@@ -252,7 +271,8 @@ impl Session {
             generation,
             request_id,
             selected,
-            launch,
+            trigger,
+            sample,
         )
     }
 

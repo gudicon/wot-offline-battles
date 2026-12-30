@@ -89,7 +89,12 @@ pub enum Command {
         request_id: u64,
         generation: u64,
         selected: usize,
-        launch: Launch,
+        trigger: crate::gun::Trigger,
+    },
+    TankGunSetting {
+        request_id: u64,
+        generation: u64,
+        setting: crate::gun::Setting,
     },
     TankInput {
         request_id: u64,
@@ -131,6 +136,7 @@ impl Command {
             | Self::TakeTank { request_id }
             | Self::TankGun { request_id, .. }
             | Self::TankFire { request_id, .. }
+            | Self::TankGunSetting { request_id, .. }
             | Self::TankInput { request_id, .. }
             | Self::TankAim { request_id, .. }
             | Self::ReleaseTank { request_id, .. }
@@ -161,6 +167,7 @@ pub struct Room {
     tank_template: Option<crate::tank::Template>,
     tank: Option<crate::tank::Session>,
     tank_generation: u64,
+    random: crate::dispersion::Random,
 }
 
 impl Room {
@@ -185,6 +192,7 @@ impl Room {
             tank_template: None,
             tank: None,
             tank_generation: 0,
+            random: crate::dispersion::Random::default(),
         })
     }
 
@@ -251,7 +259,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_round_admission_v1");
+                capabilities.push("tank_gun_v1");
             }
             if self.scene.environment().is_some() {
                 capabilities.push("environment_query_v2");
@@ -319,14 +327,25 @@ impl Room {
             } => match self.tank.as_mut() {
                 None => error(request_id, "tank_not_spawned"),
                 Some(tank) => match tank.configure_gun(id, *generation, selection, definition) {
-                    Ok(()) => json!({"type":"reply","request_id":request_id,"ok":true}),
+                    Ok(()) => gun_reply(request_id, tank),
+                    Err(code) => error(request_id, code),
+                },
+            },
+            Command::TankGunSetting {
+                generation,
+                setting,
+                ..
+            } => match self.tank.as_mut() {
+                None => error(request_id, "tank_not_spawned"),
+                Some(tank) => match tank.gun_setting(id, *generation, *setting) {
+                    Ok(()) => gun_reply(request_id, tank),
                     Err(code) => error(request_id, code),
                 },
             },
             Command::TankFire {
                 generation,
                 selected,
-                launch,
+                trigger,
                 ..
             } => {
                 let capacity = self
@@ -348,7 +367,8 @@ impl Room {
                                 *generation,
                                 request_id,
                                 *selected,
-                                launch.clone(),
+                                *trigger,
+                                self.random.sample(),
                                 &mut self.projectiles,
                             )
                         }) {
@@ -359,7 +379,8 @@ impl Room {
                                 "collision_scope":self.scene.scope(),"projectile":flight}),
                             );
                             json!({"type":"reply","request_id":request_id,"ok":true,
-                                "projectile_id":flight.id,"shell_id":shell_id})
+                                "projectile_id":flight.id,"shell_id":shell_id,
+                                "gun_state":self.tank.as_ref().and_then(|tank| tank.gun_state())})
                         }
                         Err(code) => error(request_id, code),
                     }
@@ -691,6 +712,10 @@ impl Room {
             player.peer.send(message.clone());
         }
     }
+}
+
+fn gun_reply(request_id: u64, tank: &crate::tank::Session) -> Value {
+    json!({"type":"reply", "request_id":request_id, "ok":true, "gun_state":tank.gun_state()})
 }
 
 fn error(request_id: u64, code: &str) -> Value {

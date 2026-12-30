@@ -671,6 +671,44 @@ class _RemoteAppearance(object):
             callback()
 
 
+def shot_visual_start(cameras, math_module, entity, segment_origin):
+    """Return #1513's current on-screen HP_gunFire tracer start, or None."""
+    is_point_on_screen = getattr(cameras, 'isPointOnScreen', None)
+    if not callable(is_point_on_screen):
+        return None
+    try:
+        node = entity.appearance.compoundModel.node('HP_gunFire')
+        native_point = math_module.Matrix(node).translation
+        point = tuple(float(native_point[index]) for index in range(3))
+        if any(math.isnan(value) or math.isinf(value) for value in point):
+            return None
+        if not bool(is_point_on_screen(native_point)):
+            return None
+        offset_sq = sum((point[index] - float(segment_origin[index])) ** 2
+                        for index in range(3))
+        # Mirror ProjectileMover.add here as well as in the presenter so the
+        # frontier bridge records the start the presenter will accept.
+        if offset_sq > PROJECTILE_VISUAL_START_MAX_DIFF ** 2:
+            return None
+        return point
+    except Exception:
+        # The stock visual start is optional. A changing compound or camera
+        # must fall back to the immutable canonical launch point.
+        return None
+
+
+def surface_effect_material(calculation, materials, vector, impact, space_id):
+    """Resolve one impact surface to an ``EFFECT_MATERIALS`` name, or None."""
+    if calculation is None or materials is None:
+        return None
+    try:
+        index = calculation.calcSurfaceMaterialNearPoint(
+            vector(impact), vector((0.0, 1.0, 0.0)), space_id).effectIdx
+        return None if index is None else materials.EFFECT_MATERIALS[int(index)]
+    except Exception:
+        return None
+
+
 class _RemoteShotPresenter(object):
     """Shared #1513 tracer and gun-recoil resources for remote vehicles.
 

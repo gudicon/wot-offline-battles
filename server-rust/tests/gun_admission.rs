@@ -1,29 +1,47 @@
 use serde::Deserialize;
 use wot_offline_server::{
     collision::CollisionScene,
+    dispersion::{Sample, scatter},
     geometry::{Vec3, World},
-    gun::Definition,
-    projectile::{Launch, MAX_ACTIVE_PROJECTILES, Projectiles},
+    gun::{Definition, Setting, State, Trigger},
+    projectile::{Flight, Launch, MAX_ACTIVE_PROJECTILES, Projectiles},
 };
 
-fn launch() -> Launch {
-    Launch {
-        position: Vec3([0., 10., 0.]),
-        velocity: Vec3([0., 0., 100.]),
-        acceleration: Vec3([0., -9.81, 0.]),
-        lifetime_us: 1000,
+const CENTRE: Sample = Sample {
+    normal: 0.,
+    redistributed: 0.,
+    azimuth: 0.,
+};
+
+fn trigger() -> Trigger {
+    Trigger {
+        origin: Vec3([0., 10., 0.]),
+        direction: Vec3([0., 0., 2.]),
+        dispersion_angle: 0.01,
     }
+}
+
+fn fire(
+    state: &mut State,
+    flights: &mut Projectiles,
+    request: u64,
+    selected: usize,
+    trigger: Trigger,
+) -> Result<(Flight, u32), &'static str> {
+    state.fire(flights, 7, 1, request, selected, trigger, CENTRE)
 }
 
 #[derive(Deserialize)]
 struct Step {
     kind: String,
-    elapsed_us: u64,
+    value: u64,
     fired: Option<bool>,
     ammunition: Vec<u32>,
     selected: usize,
+    pending: Option<usize>,
     clip: u32,
     remaining_us: u64,
+    reload_us: u64,
 }
 #[derive(Deserialize)]
 struct Case {
@@ -31,8 +49,18 @@ struct Case {
     trace: Vec<Step>,
 }
 #[derive(Deserialize)]
+struct Scatter {
+    direction: Vec3,
+    angle: f64,
+    normal: f64,
+    redistributed: f64,
+    azimuth: f64,
+    result: Vec3,
+}
+#[derive(Deserialize)]
 struct Corpus {
     cases: Vec<Case>,
+    scatter: Vec<Scatter>,
 }
 
 fn corpus() -> Corpus {
@@ -40,60 +68,139 @@ fn corpus() -> Corpus {
 }
 
 #[test]
-fn reload_clips_and_shell_exhaustion_match_working_python_source() {
+fn reload_clips_shell_changes_and_exhaustion_match_working_python_source() {
     for case in corpus().cases {
         let mut state = case.definition.build().unwrap();
         let mut flights = Projectiles::default();
         for (request, step) in case.trace.into_iter().enumerate() {
-            if step.kind == "tick" {
-                state.advance(step.elapsed_us);
-            } else {
-                let selected = state.selected();
-                let result = state.fire(&mut flights, 7, 1, request as u64 + 1, selected, launch());
-                assert_eq!(result.is_ok(), step.fired.unwrap());
-                if let Ok((flight, shell)) = result {
-                    assert_eq!(shell, case.definition.shell_ids[selected]);
-                    assert_eq!(flight.request_id, request as u64 + 1);
+            let selected = step.value as usize;
+            match step.kind.as_str() {
+                "tick" => state.advance(step.value),
+                "next_shell" => state.apply(Setting::NextShell { selected }).unwrap(),
+                "current_shell" => state.apply(Setting::CurrentShell { selected }).unwrap(),
+                // GunState reports a refused partial reload as False.
+                "reload_clip" => drop(state.apply(Setting::ReloadClip)),
+                "fire" => {
+                    let selected = state.selected();
+                    let result = fire(
+                        &mut state,
+                        &mut flights,
+                        request as u64 + 1,
+                        selected,
+                        trigger(),
+                    );
+                    assert_eq!(result.is_ok(), step.fired.unwrap());
+                    if let Ok((flight, shell)) = result {
+                        assert_eq!(shell, case.definition.shells[selected].id);
+                        assert_eq!(flight.request_id, request as u64 + 1);
+                    }
                 }
+                other => panic!("{other}"),
             }
             let snapshot = serde_json::to_value(&state).unwrap();
             assert_eq!(snapshot["ammunition"], serde_json::json!(step.ammunition));
             assert_eq!(snapshot["selected"], step.selected);
+            assert_eq!(snapshot["pending"], serde_json::json!(step.pending));
             assert_eq!(snapshot["clip"], step.clip);
             assert_eq!(snapshot["remaining_us"], step.remaining_us);
+            assert_eq!(snapshot["reload_us"], step.reload_us);
         }
     }
 }
 
 #[test]
-fn rejected_launches_and_capacity_leave_ammo_unchanged_while_terminal_retains_debit() {
+fn scatter_matches_working_python_cone_and_rejects_invalid_rays() {
+    let cases = corpus().scatter;
+    assert!(cases.iter().any(|case| case.normal.abs() > 2.));
+    for case in cases {
+        let sample = Sample {
+            normal: case.normal,
+            redistributed: case.redistributed,
+            azimuth: case.azimuth,
+        };
+        let shot = scatter(case.direction, case.angle, sample).unwrap();
+        assert!((shot - case.result).length() < 1e-12);
+    }
+    let ahead = Vec3([0., 0., 1.]);
+    assert!(scatter(Vec3::default(), 0.1, CENTRE).is_err());
+    assert!(scatter(Vec3([f64::NAN, 0., 1.]), 0.1, CENTRE).is_err());
+    for angle in [-0.1, f64::NAN, 4.] {
+        assert!(scatter(ahead, angle, CENTRE).is_err());
+    }
+}
+
+#[test]
+fn revisions_separate_every_reload_even_when_snapshots_are_coalesced() {
+    let definition = corpus().cases.remove(0).definition;
+    let mut state = definition.build().unwrap();
+    let mut flights = Projectiles::default();
+    let read = |state: &State| {
+        let value = serde_json::to_value(state).unwrap();
+        (value["revision"].as_u64(), value["reload_cycle"].as_u64())
+    };
+    assert_eq!(read(&state), (Some(1), Some(1)));
+    state.advance(1);
+    assert_eq!(read(&state), (Some(1), Some(1)));
+    state.advance(definition.reload_us);
+    assert_eq!(read(&state), (Some(2), Some(1)));
+    fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
+    assert_eq!(read(&state), (Some(3), Some(2)));
+    state.apply(Setting::NextShell { selected: 1 }).unwrap();
+    assert_eq!(read(&state), (Some(4), Some(2)));
+    state.apply(Setting::CurrentShell { selected: 1 }).unwrap();
+    assert_eq!(read(&state), (Some(5), Some(3)));
+    for invalid in [
+        Setting::NextShell { selected: 2 },
+        // A single-round gun has no partial clip.
+        Setting::ReloadClip,
+    ] {
+        assert!(state.apply(invalid).is_err());
+        assert_eq!(read(&state), (Some(5), Some(3)));
+    }
+}
+
+#[test]
+fn rejected_triggers_and_capacity_leave_ammo_unchanged_while_terminal_retains_debit() {
     let definition = corpus().cases.remove(0).definition;
     let mut state = definition.build().unwrap();
     state.advance(definition.reload_us);
     let before = serde_json::to_value(&state).unwrap();
     let mut flights = Projectiles::default();
-    let mut invalid = launch();
-    invalid.velocity = Vec3([f64::NAN, 0., 0.]);
-    assert!(state.fire(&mut flights, 7, 1, 1, 0, invalid).is_err());
-    assert!(state.fire(&mut flights, 7, 1, 1, 1, launch()).is_err());
+    let mut invalid = trigger();
+    invalid.origin = Vec3([f64::NAN, 0., 0.]);
+    assert!(fire(&mut state, &mut flights, 1, 0, invalid).is_err());
+    invalid = trigger();
+    invalid.direction = Vec3::default();
+    assert!(fire(&mut state, &mut flights, 1, 0, invalid).is_err());
+    assert!(fire(&mut state, &mut flights, 1, 1, trigger()).is_err());
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
     assert!(flights.snapshot().is_empty());
+    let filler = Launch {
+        position: Vec3([0., 10., 0.]),
+        velocity: Vec3([0., 0., 100.]),
+        acceleration: Vec3::default(),
+        lifetime_us: 1000,
+    };
     for request in 0..MAX_ACTIVE_PROJECTILES {
-        flights.launch(8, request as u64, launch()).unwrap();
+        flights.launch(8, request as u64, filler.clone()).unwrap();
     }
-    assert!(state.fire(&mut flights, 7, 1, 1, 0, launch()).is_err());
+    assert!(fire(&mut state, &mut flights, 1, 0, trigger()).is_err());
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
     let scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
     flights.advance(1000, &scene);
-    let (accepted, _) = state.fire(&mut flights, 7, 1, 1, 0, launch()).unwrap();
+    let (accepted, _) = fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
+    assert_eq!(accepted.velocity, Vec3([0., 0., 100.]));
+    assert_eq!(accepted.acceleration, Vec3([0., -9.81, 0.]));
+    // One metre at 100 m/s, not the shared time limit.
+    assert_eq!(accepted.lifetime_us, 10_000);
     assert_eq!(flights.snapshot()[0].round, accepted.round);
     let after = serde_json::to_value(&state).unwrap();
-    let terminal = flights.advance(1000, &scene);
+    let terminal = flights.advance(10_000, &scene);
     assert_eq!(terminal.len(), 1);
     assert_eq!(terminal[0].id, accepted.id);
     assert_eq!(terminal[0].outcome, "expired");
     assert_eq!(terminal[0].round, accepted.round);
-    assert_eq!(terminal[0].round.unwrap().shell_id, definition.shell_ids[0]);
+    assert_eq!(terminal[0].round.unwrap().shell_id, definition.shells[0].id);
     assert_eq!(serde_json::to_value(&state).unwrap(), after);
     assert!(flights.advance(1000, &scene).is_empty());
 }
@@ -101,15 +208,18 @@ fn rejected_launches_and_capacity_leave_ammo_unchanged_while_terminal_retains_de
 #[test]
 fn malformed_explicit_gun_data_is_not_replaced_with_defaults() {
     let original = corpus().cases.remove(0).definition;
-    for mutate in 0..6 {
+    for mutate in 0..9 {
         let mut definition = original.clone();
         match mutate {
             0 => definition.clip_size = 0,
             1 => definition.reload_us = 0,
             2 => definition.selected = 2,
-            3 => definition.shell_ids[0] = 0,
-            4 => definition.shell_ids[1] = definition.shell_ids[0],
-            _ => definition.ammunition.clear(),
+            3 => definition.shells[0].id = 0,
+            4 => definition.shells[1].id = definition.shells[0].id,
+            5 => definition.shells[0].speed = 0.,
+            6 => definition.shells[1].gravity = f64::NAN,
+            7 => definition.shells[1].max_distance = -1.,
+            _ => definition.shells.clear(),
         }
         assert!(definition.build().is_err());
     }

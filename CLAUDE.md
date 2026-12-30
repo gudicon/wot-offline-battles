@@ -139,6 +139,8 @@ PY27="$(PYENV_VERSION=2.7.18 pyenv which python2.7)"
   return/sentinel/exception shape, producer-consumer schema, lifecycle guards,
   asynchronous completion, ownership, idempotence, failure behavior, and
   teardown order. Encode stable contracts in focused ABI/lifecycle audits.
+- Tests must never reach the real `APPDATA`/`LOCALAPPDATA`: the launcher reset
+  path deletes the saved garage it finds there. Isolate both in the fixture.
 - Test fakes must reproduce the native guards relevant to the bug. A fake that
   always succeeds can hide an initialization-order failure.
 
@@ -243,16 +245,22 @@ temporary output and diff it before replacing tracked catalogs.
   with nonzero yaw/pitch. On 2026-12-29 the user confirmed that the corrected
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
-  Zero angle transport alone was not proof that a native rotator ran. The next join is
-  client firing data/presentation, not another Dynamics kernel. `gun::{Definition,State}`
-  now owns explicit physical-round ammo/clip/reload admission. tank_gun configures
-  once per current selection/generation; tank_fire admits a frozen Launch before
-  debiting ammunition. Rejected launches/capacity do not debit; admitted terminal
-  failures keep the debit/reload. Reliable command retries do not launch twice.
-  The Python GunState corpus and real TCP tests cover these boundaries. This is
-  tank_round_admission_v1, not a complete native firing path: descriptor/shell
-  export, dispersion/range, burst trigger scheduling and native ammo/reload/
-  projectile effects still need integration. Keep AvatarFireLock until then.
+  Zero angle transport alone was not proof that a native rotator ran. Client firing
+  is now joined under tank_gun_v1. `gun::{Definition,State}` owns per-shell
+  ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
+  ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
+  path length. tank_gun configures once per selection/generation, tank_fire
+  carries a selected shell plus native trigger ray/dispersion, and
+  tank_gun_setting carries next/current/reload_clip. Rejections do not debit;
+  admitted terminal failures keep the debit/reload. gun_state.revision fences
+  coalesced snapshots against newer replies; reload_cycle separates reloads.
+  `rust_gun.OwnGun` exports the live bare descriptor, publishes ammo, current
+  shell, then reload, and drives stock showShooting and the shared
+  `_RemoteShotPresenter`. AvatarFireLock opens only once that owner is armed;
+  keep it as the gate for no gun, burst guns and teardown. A trigger refusal
+  must release the native wait and its two-second guard, never end the session.
+  Not joined: multi-round bursts, crew/equipment reload effects, garage shell
+  layout, armour, damage and other vehicles.
   `shot_geometry`
   ports the working Python adapter's current stabilised-pose gun transforms;
   `projectile::Launch::from_gun` freezes explicit pivot/speed/gravity/lifetime

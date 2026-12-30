@@ -274,26 +274,29 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_round_admission_v1"))
+            .contains(&json!("tank_gun_v1"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
         .as_u64()
         .unwrap();
-    let definition = json!({"shell_ids":[101,102],"ammunition":[2,3],"selected":0,
+    let shell = |id, ammunition| {
+        json!({"id":id,"ammunition":ammunition,"speed":100.,
+        "gravity":9.81,"max_distance":0.1})
+    };
+    let definition = json!({"shells":[shell(101,2),shell(102,3)],"selected":0,
         "clip_size":3,"reload_us":50000,"clip_reload_us":500000});
     let selection =
         serde_json::from_slice::<Value>(include_bytes!("fixtures/controlled-ms1-profile.json"))
             .unwrap()["selection"]
             .clone();
-    let launch = json!({"position":[0.,10.,0.],"velocity":[0.,0.,100.],
-        "acceleration":[0.,-9.81,0.],"lifetime_us":1000});
-    let fire = |request_id, generation, selected, launch: Value| {
+    let trigger = json!({"origin":[0.,10.,0.],"direction":[0.,0.,1.],"dispersion_angle":0.02});
+    let fire = |request_id, generation, selected, trigger: Value| {
         json!({
         "type":"tank_fire","request_id":request_id,"generation":generation,
-        "selected":selected,"launch":launch})
+        "selected":selected,"trigger":trigger})
     };
-    host.send(fire(2, generation, 0, launch.clone()));
+    host.send(fire(2, generation, 0, trigger.clone()));
     assert_eq!(
         host.until(|v| v["type"] == "reply" && v["request_id"] == 2)["code"],
         "gun_not_configured"
@@ -309,6 +312,8 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
     host.send(configure.clone());
     let configured = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
     assert_eq!(configured["ok"], true);
+    assert_eq!(configured["gun_state"]["ammunition"], json!([2, 3]));
+    assert_eq!(configured["gun_state"]["remaining_us"], 50000);
     host.send(configure);
     assert_eq!(
         host.until(|v| v["type"] == "reply" && v["request_id"] == 3),
@@ -322,33 +327,41 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         "gun_already_configured"
     );
     host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["remaining_us"] == 0);
-    let mut invalid = launch.clone();
-    invalid["velocity"] = json!([0., 0., 0.]);
+    let mut invalid = trigger.clone();
+    invalid["direction"] = json!([0., 0., 0.]);
     host.send(fire(5, generation, 0, invalid));
     assert_eq!(
         host.until(|v| v["type"] == "reply" && v["request_id"] == 5)["ok"],
         false
     );
-    host.send(fire(6, generation, 1, launch.clone()));
+    host.send(fire(6, generation, 1, trigger.clone()));
     assert_eq!(
         host.until(|v| v["type"] == "reply" && v["request_id"] == 6)["code"],
         "gun_shell_changed"
     );
-    guest.send(fire(2, generation, 0, launch.clone()));
+    guest.send(fire(2, generation, 0, trigger.clone()));
     assert_eq!(
         guest.until(|v| v["type"] == "reply" && v["request_id"] == 2)["code"],
         "tank_not_owned"
     );
-    host.send(fire(7, generation, 0, launch.clone()));
+    host.send(fire(7, generation, 0, trigger.clone()));
     let admitted = host.until(|v| v["type"] == "reply" && v["request_id"] == 7);
     assert_eq!(admitted["ok"], true);
-    host.send(fire(7, generation, 0, launch.clone()));
+    assert_eq!(admitted["gun_state"]["ammunition"], json!([1, 3]));
+    assert_eq!(admitted["gun_state"]["reload_us"], 500000);
+    host.send(fire(7, generation, 0, trigger.clone()));
     assert_eq!(
         host.until(|v| v["type"] == "reply" && v["request_id"] == 7),
         admitted
     );
     let event = guest.until(|v| v["type"] == "projectile_launch");
     assert_eq!(event["shell_id"], 101);
+    // Server-owned scatter keeps the selected speed inside the sent cone.
+    let velocity: [f64; 3] =
+        serde_json::from_value(event["projectile"]["velocity"].clone()).unwrap();
+    let speed = velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+    assert!((speed - 100.).abs() < 1e-9);
+    assert!((velocity[2] / speed).acos() <= 0.02 + 1e-9);
     assert_eq!(event["projectile"]["round"]["shell_id"], 101);
     assert_eq!(event["projectile"]["round"]["generation"], generation);
     assert_eq!(event["projectile"]["id"], admitted["projectile_id"]);
@@ -360,8 +373,8 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
     });
     assert_eq!(state["vehicle"]["gun_state"]["clip"], 1);
     host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["remaining_us"] == 0);
-    let mut missing_terrain = launch.clone();
-    missing_terrain["position"] = json!([250., 10., 25.]);
+    let mut missing_terrain = trigger.clone();
+    missing_terrain["origin"] = json!([250., 10., 25.]);
     host.send(fire(8, generation, 0, missing_terrain));
     let failed_flight = host.until(|v| v["type"] == "reply" && v["request_id"] == 8);
     assert_eq!(failed_flight["ok"], true);
@@ -374,23 +387,49 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         v["type"] == "snapshot" && v["vehicle"]["gun_state"]["ammunition"] == json!([0, 3])
     });
     assert_eq!(debited["vehicle"]["gun_state"]["selected"], 1);
-    host.send(json!({"type":"release_tank","request_id":9,"generation":generation}));
-    host.until(|v| v["type"] == "reply" && v["request_id"] == 9);
-    host.send(json!({"type":"take_tank","request_id":10}));
+    guest.send(
+        json!({"type":"tank_gun_setting","request_id":3,"generation":generation,
+        "setting":{"kind":"reload_clip"}}),
+    );
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 3)["code"],
+        "tank_not_owned"
+    );
+    host.send(
+        json!({"type":"tank_gun_setting","request_id":20,"generation":generation,
+        "setting":{"kind":"next_shell","selected":0}}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 20)["code"],
+        "gun_shell_empty"
+    );
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["remaining_us"] == 0);
+    host.send(fire(21, generation, 1, trigger.clone()));
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 21);
+    host.send(
+        json!({"type":"tank_gun_setting","request_id":22,"generation":generation,
+        "setting":{"kind":"reload_clip"}}),
+    );
+    let reloading = host.until(|v| v["type"] == "reply" && v["request_id"] == 22);
+    assert_eq!(reloading["gun_state"]["clip"], 0);
+    assert_eq!(reloading["gun_state"]["reload_us"], 50000);
+    host.send(json!({"type":"release_tank","request_id":29,"generation":generation}));
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 29);
+    host.send(json!({"type":"take_tank","request_id":30}));
     let fresh =
         host.until(|v| v["type"] == "tank_spawn" && v["vehicle"]["generation"] != generation);
     assert!(fresh["vehicle"]["gun_state"].is_null());
-    host.send(fire(11, generation, 0, launch));
+    host.send(fire(31, generation, 0, trigger));
     assert_eq!(
-        host.until(|v| v["type"] == "reply" && v["request_id"] == 11)["code"],
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 31)["code"],
         "stale_tank_generation"
     );
     host.send(
-        json!({"type":"tank_input","request_id":12,"generation":fresh["vehicle"]["generation"],
+        json!({"type":"tank_input","request_id":32,"generation":fresh["vehicle"]["generation"],
         "sequence":1,"signals":1,"engine_enabled":true}),
     );
     assert_eq!(
-        host.until(|v| v["type"] == "reply" && v["request_id"] == 12)["ok"],
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 32)["ok"],
         true
     );
 }

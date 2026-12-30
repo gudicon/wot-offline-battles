@@ -344,24 +344,33 @@ with `python -B tools/audit_rust_shot_geometry.py
 server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 `cargo test --manifest-path server-rust/Cargo.toml --locked --test shot_geometry`.
 This is a geometry-to-flight boundary; native aiming is connected separately.
-Rust client firing stays locked until the complete firing path is integrated.
+The room builds a client shot from the native gun ray, as described next.
 
-`tank_round_admission_v1` now connects the room to server-owned physical-round
-ammunition, clip and reload state. `tank_gun` takes an explicit definition and
-matching module selection once per owner/generation; it cannot refill a live
-generation. `tank_fire` carries the selected shell index and a frozen `Launch`.
-The server admits the projectile before debiting a round, preserves debit/reload
-after terminal query failure, and replays an identical request's acknowledgement
-without creating another projectile. Snapshots include `gun_state`. The
-launch/flight/terminal records also retain the admitted shell and generation,
-so a later shell selection cannot rebind an in-flight round. The reload,
-intra-clip and shell-exhaustion transitions match the working Python `GunState`
-reference cases. Regenerate them with `python -B tools/audit_rust_gun_admission.py
+`tank_gun_v1` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance)
+and reload timing with a matching module selection, once per owner/generation;
+it cannot refill a live generation. `tank_fire` carries the selected shell and a
+trigger: gun origin, direction and displayed dispersion angle. The server
+scatters it with the working `GunState` two-sigma cone, ends the flight at the
+shell's travelled distance or 20 seconds, admits the projectile, then debits one
+round. `tank_gun_setting` applies next-shell, current-shell and partial-clip
+reload keys. A terminal query failure keeps debit/reload, and an identical
+request replays its acknowledgement without another projectile. Snapshots and
+gun replies include `gun_state`; its `revision` orders both, and `reload_cycle`
+separates reloads. Launch and terminal records keep the admitted shell and
+generation. Reload, shell-change and scatter cases match the working Python
+source. Regenerate them with `python -B tools/audit_rust_gun_admission.py
 server-rust/tests/fixtures/gun-admission-reference.json`; run
 `cargo test --manifest-path server-rust/Cargo.toml --locked --test gun_admission`.
-This development contract requires explicit caller data; native descriptor/shell
-export, dispersion/range, burst trigger scheduling and native ammunition/reload/
-projectile presentation remain to be joined before enabling client firing.
+
+The client's `rust_gun.py` reads that definition from the live descriptor,
+publishes server state through the stock ammunition and reload callbacks, and
+presents launches and terminals with the stock muzzle effect and projectile
+mover. The trigger opens only after the server acknowledged the gun; a refused
+round releases the native wait locally. Reload uses the bare descriptor value
+and ammunition the `maxAmmo` split, because this detached selection has no crew
+or garage layout. Guns with a multi-round burst stay locked. Armour, damage and
+other vehicles are not joined.
 
 To export all supported maps and run the optional local resource audit:
 
@@ -1365,9 +1374,8 @@ the first native sample to Rust. The initial join omitted targeting startup;
 the user reported that aiming did not work. The corrected package reports a
 started native rotator and Rust receives changing nonzero angles, rather than
 only an initial zero pair. On 2026-12-29 the user confirmed that mouse aiming
-and sniper entry work with this correction. The server's physical-round
-admission is now implemented separately; native ammunition/reload and firing
-presentation remain to be connected.
+and sniper entry work with this correction. Firing uses the
+server-owned gun described above.
 
 `tools/run_rust_development_0922.py` starts an owned Rust server, waits for a real
 protocol acknowledgement, and launches the visible starter with
@@ -1382,7 +1390,7 @@ python -B tools/run_rust_development_0922.py --check --game-root $env:WOT_0922_C
 After installing the matching development package, omit `--check` to run the
 controlled movement slice. The helper stops only its owned Rust server after
 the visible session ends; the existing starter retains ownership of its client
-job. This is still `gameplay_ready: false`, with unsupported firing locked.
+job. This is still `gameplay_ready: false`.
 
 The origin audit executes original #1513 `configurePhysics` bytecode for the
 constructor arguments, then bounded native conversion, axle-mean and sign

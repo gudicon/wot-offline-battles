@@ -21,7 +21,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v1'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1)]
         self.closed = False
@@ -45,9 +45,9 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
-        self.binding, self.selection = binding, selection
+        self.binding, self.selection, self.gun = binding, selection, gun
         self.entity_id = None
         self.ready = self.live = self.active = False
         self.retired = False
@@ -128,6 +128,7 @@ class ViewerTests(unittest.TestCase):
     def test_map_joins_existing_retirement_mapping_and_own_vehicle_readiness(self):
         self.open_map()
         self.assertTrue(self.viewer.session.taken)
+        self.assertIs(self.viewer.presentation.gun.avatar, self.viewer.presentation.avatar)
         self.assertEqual(self.runtime.offline_map_creator.viewer_camera_calls, 0)
         self.assertEqual(self.runtime.bigworld.mapped_visibility_masks, [1])
         self.assertFalse(self.runtime.offline_map_creator.Active())

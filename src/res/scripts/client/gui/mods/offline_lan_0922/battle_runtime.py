@@ -39,11 +39,12 @@ from gui.mods.offline_lan_0922 import turret_obstacle_schema
 from gui.mods.offline_lan_0922.entities.native_remote_vehicle import \
     NativeRemoteVehicleFactory, present_shot_impulse, set_draw_visibility
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
-    PROJECTILE_VISUAL_START_MAX_DIFF, RemoteVehicleFactory,
+    RemoteVehicleFactory,
     _collide_vehicle_evidence_at_matrix,
     _component_aim_angles, _pose_components, collide_vehicle_at_matrix,
     encode_damage_sticker, pose_animation_writes,
-    reset_pose_animation_writes,
+    reset_pose_animation_writes, shot_visual_start,
+    surface_effect_material,
     vehicle_blast_probe_points_at_matrix, vehicle_target_bounds_at_matrix)
 from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
 from gui.mods.offline_lan_0922.projectile_manager import InFlightProjectiles
@@ -11088,36 +11089,9 @@ class BattleRuntime(NativeBattleLifecycle):
                 normalized.get('ricochet_count') != 0 or
                 self._projectile_visual_age(normalized) > 0.0):
             return None
-        cameras = getattr(self._runtime, 'cameras', None)
-        is_point_on_screen = getattr(cameras, 'isPointOnScreen', None)
-        if not callable(is_point_on_screen):
-            return None
-        try:
-            appearance = entity.appearance
-            compound = appearance.compoundModel
-            node = compound.node('HP_gunFire')
-            matrix = self._runtime.math.Matrix(node)
-            native_point = matrix.translation
-            point = tuple(float(native_point[index]) for index in range(3))
-            if any(math.isnan(value) or math.isinf(value)
-                   for value in point):
-                return None
-            if not bool(is_point_on_screen(native_point)):
-                return None
-            reference = tuple(float(value) for value in
-                              normalized['segment_origin'])
-            offset_sq = sum((point[index] - reference[index]) ** 2
-                            for index in range(3))
-            if offset_sq > PROJECTILE_VISUAL_START_MAX_DIFF ** 2:
-                # Mirror ProjectileMover.add here as well as in the final
-                # presenter so the frontier bridge records the start point
-                # the native-compatible presenter will actually accept.
-                return None
-            return point
-        except Exception:
-            # The stock visual start is optional. A changing compound or
-            # camera must fall back to the immutable canonical launch point.
-            return None
+        return shot_visual_start(
+            getattr(self._runtime, 'cameras', None), self._runtime.math,
+            entity, normalized['segment_origin'])
 
     def _shot_muzzle_drawn(self, record):
         """Whether the stock muzzle effect belongs to a drawable shooter.
@@ -12435,21 +12409,11 @@ class BattleRuntime(NativeBattleLifecycle):
         ``ProjectileMover.explode`` indexes the effect descriptor with
         ``effectMaterial + 'Hit'``, so a wrong name raises instead of drawing.
         """
-        calculation = getattr(
-            self._runtime, 'effect_material_calculation', None)
-        materials = getattr(self._runtime, 'material_kinds', None)
-        if calculation is None or materials is None:
-            return None
-        try:
-            surface = calculation.calcSurfaceMaterialNearPoint(
-                self._vector(_xyz(impact)), self._vector((0.0, 1.0, 0.0)),
-                self._avatar.spaceID)
-            index = surface.effectIdx
-            if index is None:
-                return None
-            return materials.EFFECT_MATERIALS[int(index)]
-        except Exception:
-            return None
+        return surface_effect_material(
+            getattr(self._runtime, 'effect_material_calculation', None),
+            getattr(self._runtime, 'material_kinds', None),
+            lambda value: self._vector(_xyz(value)), impact,
+            self._avatar.spaceID)
 
     def _stop_projectile_visual(self, projectile_id, event):
         if self._worker_mode:

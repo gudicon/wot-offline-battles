@@ -39,6 +39,41 @@ impl Launch {
         Ok(launch)
     }
 
+    /// End the flight after a travelled path length, like the working
+    /// adapter's ProjectileManager. Solving it once from the frozen launch
+    /// keeps the endpoint independent of tick cadence and catch-up.
+    pub fn limit_distance(mut self, distance: f64) -> Result<Self, &'static str> {
+        self.validate()?;
+        if !distance.is_finite() || distance <= 0. {
+            return Err("invalid projectile range");
+        }
+        // Simpson integration of the smooth ballistic speed.
+        let length = |seconds: f64| {
+            const PANELS: u32 = 128;
+            let step = seconds / f64::from(PANELS);
+            let speed =
+                |i: u32| (self.velocity + self.acceleration * (step * f64::from(i))).length();
+            let inner: f64 = (1..PANELS)
+                .map(|i| speed(i) * if i % 2 == 1 { 4. } else { 2. })
+                .sum();
+            step / 3. * (speed(0) + inner + speed(PANELS))
+        };
+        let (mut low, mut high) = (0, self.lifetime_us);
+        if length(high as f64 / 1e6) <= distance {
+            return Ok(self);
+        }
+        while high - low > 1 {
+            let middle = low + (high - low) / 2;
+            if length(middle as f64 / 1e6) < distance {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        self.lifetime_us = high;
+        Ok(self)
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         if !self.position.finite() || !self.velocity.finite() || !self.acceleration.finite() {
             return Err("non-finite launch vector");
@@ -268,6 +303,42 @@ mod tests {
         assert_eq!(results[0].outcome, "hit");
         assert!((results[0].age_us - 50_000.0).abs() < 1e-6);
         assert!(projectiles.advance(1_000_000, &scene).is_empty());
+    }
+
+    #[test]
+    fn range_ends_at_travelled_path_length_independently_of_ticks() {
+        let mut shot = launch();
+        shot.lifetime_us = 20_000_000;
+        let straight = shot.clone().limit_distance(50.).unwrap();
+        assert_eq!(straight.lifetime_us, 500_000);
+        assert_eq!(
+            shot.clone().limit_distance(1e6).unwrap().lifetime_us,
+            20_000_000
+        );
+        assert!(shot.clone().limit_distance(0.).is_err());
+        shot.velocity = Vec3([0., 60., 80.]);
+        shot.acceleration = Vec3([0., -9.81, 0.]);
+        let curved = shot.clone().limit_distance(720.).unwrap();
+        // Independent fine polyline over the frozen trajectory.
+        let point = |t: f64| shot.velocity * t + shot.acceleration * (0.5 * t * t);
+        let steps = 100_000;
+        let end = curved.lifetime_us as f64 / 1e6;
+        let path: f64 = (0..steps)
+            .map(|i| {
+                let at = |i: i32| point(end * f64::from(i) / f64::from(steps));
+                (at(i + 1) - at(i)).length()
+            })
+            .sum();
+        assert!((path - 720.).abs() < 1e-3, "{path}");
+        let scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
+        let mut flights = Projectiles::default();
+        flights.launch(1, 1, curved.clone()).unwrap();
+        let mut terminals = Vec::new();
+        while terminals.is_empty() {
+            terminals = flights.advance(33_333, &scene);
+        }
+        assert_eq!(terminals[0].outcome, "expired");
+        assert_eq!(terminals[0].age_us, curved.lifetime_us as f64);
     }
 
     #[test]

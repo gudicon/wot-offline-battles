@@ -2506,23 +2506,30 @@ after launch and checks one terminal event at the frozen trajectory endpoint.
 These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
-The room now joins explicit `gun::Definition` data to `gun::State` physical-round
-admission under `tank_round_admission_v1`. Owner, generation and selected module
-identity are checked before one immutable setup; neither a second configuration
-nor a stale command can refill the gun. Initial empty/full-reload, intra-clip
-delay and next-shell-on-exhaustion behavior are ported from the working Python
-`GunState`. Reference durations are rounded to integer microseconds; synthetic
-bookkeeping captures are not native gun/resource measurements. A frozen launch
-must enter `Projectiles` before ammunition is debited. Invalid launch or capacity
-failure leaves state unchanged; a later terminal query failure keeps debit and
-reload. Flight snapshots and terminal records retain the admitted shell ID and
-generation independently of later shell selection. Real TCP tests prove duplicate
-acknowledgement replay without another
-launch/debit, foreign/stale rejection, shell identity publication and contained
-missing-terrain terminals. This does not connect the native trigger or UI, nor
-validate resource-derived ballistics, dispersion or range. Descriptor/shell
-export, native ammo/reload/projectile presentation and burst trigger scheduling
-remain separate integration work; the scoped Avatar fire gate remains installed.
+The room joins explicit `gun::Definition` data to `gun::State` under
+`tank_gun_v1`. Owner, generation and selected module identity are checked before
+one immutable setup; neither a second configuration nor a stale command can
+refill the gun. Initial full reload, intra-clip delay, shell changes, partial
+clip reload and next-shell-on-exhaustion are ported from the working Python
+`GunState`, as is its two-sigma scatter cone; 48 scatter cases use explicit
+draws. Synthetic captures compare working source, not a native distribution.
+Range is solved once at launch from the travelled path length, so it does not
+depend on tick cadence. A launch must enter `Projectiles` before ammunition is
+debited. Real TCP tests prove acknowledgement replay without another
+launch/debit, foreign/stale rejection, shell identity and contained terminals.
+
+`rust_gun.OwnGun` joins the stock trigger. Reviewed #1513 bytecode fixes its
+order: `PlayerAvatar.shoot` needs a current shell, ammunition and no reload,
+then sends `base.vehicle_shoot` and only afterwards starts its shot wait and a
+two-second refire guard. `updateVehicleGunReloadTime` clears that guard and
+announces completion on a transition to zero. `Vehicle.showShooting` presents an
+own shot only while that wait is active, then cancels it. The adapter therefore
+publishes ammunition, current shell and reload in that order, closes an
+interrupted reload before starting another, and defers a refused trigger's
+cancellation past the stock call. Older coalesced snapshots cannot rewind a
+newer reply. The fire gate opens after the first acknowledged state, and shot
+visuals are retired before the native map. Fake-engine tests cover this order.
+Multi-round burst scheduling, crew effects, armour and damage are not joined.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to

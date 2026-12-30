@@ -23,6 +23,17 @@ def _vector(value, width=3):
                 and not math.isnan(v) and not math.isinf(v) for v in value))
 
 
+def checked_gun_state(value):
+    counters = ('selected', 'clip', 'remaining_us', 'reload_us', 'revision', 'reload_cycle')
+    if (not isinstance(value, dict) or
+            not all(_integer(value.get(name)) for name in counters) or
+            not isinstance(value.get('ammunition'), list) or
+            not all(_integer(count) for count in value['ammunition']) or
+            value['selected'] >= len(value['ammunition'])):
+        raise ValueError('invalid authoritative gun state')
+    return value
+
+
 def checked_vehicle(value, map_identity):
     if (not isinstance(value, dict) or not _integer(value.get('id'), 1) or value.get('id') != 1 or
             not _integer(value.get('generation'), 1) or
@@ -47,6 +58,8 @@ def checked_vehicle(value, map_identity):
         if not (isinstance(basis, list) and len(basis) == 3 and
                 all(_vector(row) for row in basis)):
             raise ValueError('invalid authoritative tank %s' % name)
+    if value.get('gun_state') is not None:
+        checked_gun_state(value['gun_state'])
     return value
 
 
@@ -70,6 +83,7 @@ class TankSession(object):
         self._time_us = -1
         self._take_request = None
         self._release_request = None
+        self._gun_requests = {}
         self.closed = False
         self.errors = []
 
@@ -105,6 +119,27 @@ class TankSession(object):
             raise ValueError('standalone tank aiming capability is not ready')
         self._aim_desired = (turret_yaw, gun_pitch)
 
+    def _gun_request(self, kind, **fields):
+        """Queue one reliable gun operation for the current owned generation."""
+        if (self.closed or not self.owned or self._release_request is not None or
+                self.vehicle['status'] != 'active'):
+            return None
+        request_id = self.connection.request(kind, generation=self._generation, **fields)
+        self._gun_requests[request_id] = kind
+        return request_id
+
+    def configure_gun(self, selection, definition):
+        self._ready()
+        if 'tank_gun_v1' not in self.connection.welcome.get('capabilities', ()):
+            raise ValueError('standalone tank gun capability is not ready')
+        return self._gun_request('tank_gun', selection=selection, definition=definition)
+
+    def change_gun_setting(self, setting):
+        return self._gun_request('tank_gun_setting', setting=setting)
+
+    def fire(self, selected, trigger):
+        return self._gun_request('tank_fire', selected=selected, trigger=trigger)
+
     def focus_lost(self):
         self.set_controls(0, self._desired[1])
 
@@ -137,6 +172,7 @@ class TankSession(object):
                     self._aim_desired = self._aim_sent = None
                     self._time_us = vehicle['physics_time_us']
                     self._sent = None
+                    self._gun_requests = {}
                     self._take_request = None
                     self.vehicle = vehicle
                     self.presentation.spawn(vehicle)
@@ -161,6 +197,15 @@ class TankSession(object):
                     self._release_request = None
                     self._desired = (0, None)
                     self._aim_desired = self._aim_sent = None
+                elif kind == 'projectile_launch':
+                    if self._own_round(message.get('projectile')):
+                        self.presentation.projectile_launched(message)
+                elif kind == 'projectile_terminal':
+                    if self._own_round(message.get('terminal')):
+                        self.presentation.projectile_ended(message['terminal'])
+                elif (kind == 'reply' and message.get('request_id') in self._gun_requests and
+                        self._gun_reply(message)):
+                    pass
                 elif kind == 'reply' and message.get('ok') is False:
                     if message.get('request_id') == self._take_request:
                         self._take_request = None
@@ -195,6 +240,19 @@ class TankSession(object):
         except Exception:
             self.close()
             raise
+
+    def _own_round(self, value):
+        identity = value.get('round') if isinstance(value, dict) else None
+        return (self.vehicle is not None and isinstance(identity, dict) and
+                identity.get('generation') == self._generation and
+                value.get('owner_id') == self.vehicle['owner_id'])
+
+    def _gun_reply(self, message):
+        """Return whether the owner settled this answer without an error."""
+        kind = self._gun_requests.pop(message['request_id'])
+        if message.get('gun_state') is not None:
+            checked_gun_state(message['gun_state'])
+        return self.presentation.gun_replied(kind, message)
 
     def close(self):
         self.closed = True
@@ -248,7 +306,7 @@ class AvatarFireLock(object):
     """Block only this Avatar's shoot entry before native timers/effects.
 
     isGunLocked is also a stock aiming/control-mode lock, so it cannot serve
-    as a fire-only gate while Rust firing is not implemented.
+    as a fire-only gate. The owner clears locked once Rust answers for a gun.
     """
     def __init__(self, avatar):
         self.avatar_type = type(avatar)
@@ -257,11 +315,12 @@ class AvatarFireLock(object):
         gate = self
 
         def shoot(instance, isRepeat=False):
-            if instance is avatar and not gate.closed:
+            if instance is avatar and gate.locked and not gate.closed:
                 return False
             return original(instance, isRepeat)
 
         self.wrapper = shoot
+        self.locked = True
         self.closed = False
         self.avatar_type.shoot = shoot
 
@@ -319,6 +378,15 @@ class BindingPresentation(object):
             self.origin[row] * basis[row][axis] for row in range(3))
                          for axis in range(3))
         return position, rotation
+
+    def projectile_launched(self, message):
+        """Shot visuals belong to a presentation with a native gun owner."""
+
+    def projectile_ended(self, terminal):
+        """See projectile_launched."""
+
+    def gun_replied(self, kind, message):
+        return message.get('ok') is True
 
     def remove(self):
         self.active = False

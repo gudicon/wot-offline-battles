@@ -12,8 +12,13 @@ fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation()
     let selection = template.selection.clone();
     let mut session = template.start(7, 3);
     let gun = crate::gun::Definition {
-        shell_ids: vec![101],
-        ammunition: vec![2],
+        shells: vec![crate::gun::Shell {
+            id: 101,
+            ammunition: 2,
+            speed: 100.,
+            gravity: 9.81,
+            max_distance: 50.,
+        }],
         selected: 0,
         clip_size: 1,
         reload_us: 1000000,

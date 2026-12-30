@@ -38,7 +38,7 @@ class OwnVehiclePresentation(BindingPresentation):
     only after native readiness, source binding and the firing lock succeed.
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
-                 selection, load_timeout, arcade_mode, autorotation_setting):
+                 selection, load_timeout, arcade_mode, autorotation_setting, gun=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -56,6 +56,8 @@ class OwnVehiclePresentation(BindingPresentation):
         self.bridge = self.session = self.spawn_snapshot = None
         self.matrix = self.entity = self.claim = self.input = None
         self.fire_lock = None
+        # Without a gun owner this Avatar can aim, but its trigger stays gated.
+        self.gun = gun
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -108,8 +110,31 @@ class OwnVehiclePresentation(BindingPresentation):
             if self.live:
                 self._sample_aim(angles)
             return True
-        # WASD bypasses this mailbox. Fire admission and cruise are separate.
+        if kind == 'shoot' and self.gun is not None:
+            self._check_entity()
+            if vehicle_id != self.entity_id or not self.live:
+                raise RuntimeError('Rust gun trigger owner changed')
+            return self.gun.shoot()
+        # WASD bypasses this mailbox; cruise control is not implemented.
         raise RuntimeError('unsupported native command in Rust movement slice: %s' % kind)
+
+    def reject_native_shot_wait(self):
+        self.gun.reject_native_shot_wait()
+
+    def projectile_launched(self, message):
+        if self.live and self.gun is not None:
+            self._check_entity()
+            self.gun.launched(message)
+
+    def projectile_ended(self, terminal):
+        if self.live and self.gun is not None:
+            self.gun.ended(terminal)
+
+    def gun_replied(self, kind, message):
+        if not self.live or self.gun is None:
+            return message.get('ok') is True
+        self._check_entity()
+        return self.gun.replied(kind, message)
 
     def _sample_aim(self, angles=None):
         if angles is None:
@@ -137,9 +162,15 @@ class OwnVehiclePresentation(BindingPresentation):
             # #1513 InputHandler.start synchronously publishes this preference
             # through enableOwnVehicleAutorotation. It changes UI/input state,
             # not the selected physical resource configuration. Let the bridge
-            # echo it through stock updateVehicleSetting; firing remains locked
-            # and Rust receives explicit movement and measured native angles.
+            # echo it through stock updateVehicleSetting; Rust receives explicit
+            # movement and measured native angles.
             return False
+        if self.live and self.gun is not None:
+            self._check_entity()
+            if vehicle_id != self.entity_id:
+                raise RuntimeError('Rust gun setting owner changed')
+            if self.gun.change_setting(code, value):
+                return True
         raise RuntimeError('vehicle settings cannot change inside a Rust generation')
 
     def spawn(self, snapshot):
@@ -256,6 +287,8 @@ class OwnVehiclePresentation(BindingPresentation):
             self._publish_pose()
             if self.ready:
                 self._publish_tracks()
+            if self.live and self.gun is not None:
+                self.gun.present(snapshot.get('gun_state'))
 
     def _publish_tracks(self, force=False):
         # Stock own aux-data consumption calls this appearance boundary after
@@ -297,6 +330,8 @@ class OwnVehiclePresentation(BindingPresentation):
         if changed or self._rotation_locked != locked:
             self.avatar.gunRotator.lock(locked)
             self._rotation_locked = locked
+        if self.fire_lock is not None:
+            self.fire_lock.locked = not (self.live and self.gun is not None and self.gun.armed)
 
     def _publish_targeting(self):
         """Start the stock rotator through Avatar's reviewed cell boundary.
@@ -436,6 +471,8 @@ class OwnVehiclePresentation(BindingPresentation):
             self.binding.arena_period('battle', 0.)
             self._publish_targeting()
             self._configure_gun_access()
+            if self.gun is not None:
+                self.gun.configure(self.session, self.entity, self.selection)
             print('[Offline Rust] native targeting initialized: started=%s' %
                   getattr(self.avatar.gunRotator, '_VehicleGunRotator__isStarted', None))
         except Exception:
@@ -462,6 +499,8 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.gun is not None:
+            self.gun.close()
         if self.fire_lock is not None:
             self.fire_lock.close()
             self.fire_lock = None
@@ -501,6 +540,9 @@ class OwnVehiclePresentation(BindingPresentation):
         claim = self.compatibility._external_vehicle_motion
         if claim is not None and claim['token'] is self.claim:
             raise RuntimeError('Rust own motion claim has not retired')
+        if self.gun is not None:
+            self.gun.close()
+            self.gun = None
         if self.input is not None:
             self.input.close()
             self.input = None

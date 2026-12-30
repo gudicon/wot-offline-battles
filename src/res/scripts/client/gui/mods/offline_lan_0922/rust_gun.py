@@ -1,0 +1,242 @@
+"""Own native gun UI, trigger and shot visuals driven by the Rust server.
+
+The exact client supplies its mounted descriptor and gun ray. Rust owns
+ammunition, reload, dispersion and flight; stock HUD, muzzle effect and
+ProjectileMover only present its answers. Armour and damage are not joined.
+"""
+from __future__ import print_function
+
+from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
+from gui.mods.offline_lan_0922.entities.remote_vehicle import (
+    _RemoteShotPresenter, shot_visual_start, surface_effect_material)
+from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
+from gui.mods.offline_lan_0922.rust_tank import _vector
+
+
+def _microseconds(seconds):
+    return int(round(float(seconds) * 1000000.0))
+
+
+def gun_definition(descriptor):
+    """Project one mounted bare gun, or None when its burst is unsupported.
+
+    Reload is the descriptor value, matching the identity crew multiplier of
+    the bare-module targeting publication. The detached development selection
+    has no garage shell layout, so ammunition uses GunState's maxAmmo split.
+    """
+    gun = descriptor.gun
+    if descriptor_burst(gun)[0] != 1:
+        return None
+    shots = tuple(gun.shots)
+    ammunition = GunState._distribute_ammo(int(gun.maxAmmo), len(shots))
+    shells = [dict(id=int(_field(_field(shot, 'shell'), 'compactDescr')),
+                   ammunition=count, speed=float(_field(shot, 'speed')),
+                   gravity=float(_field(shot, 'gravity')),
+                   max_distance=float(_field(shot, 'maxDistance')))
+              for shot, count in zip(shots, ammunition)]
+    selected = int(descriptor.activeGunShotIndex)
+    if not 0 <= selected < len(shells):
+        raise ValueError('mounted gun has no active shell')
+    return dict(shells=shells, selected=selected, clip_size=int(gun.clip[0]),
+                reload_us=_microseconds(gun.reloadTime),
+                clip_reload_us=_microseconds(gun.clip[1]))
+
+
+class OwnGun(object):
+    """One generation of native gun presentation for one own Vehicle.
+
+    armed becomes true only after the server's first gun state reached the
+    stock HUD. Until then the presentation keeps its fire gate installed.
+    """
+    def __init__(self, runtime, avatar, presenter_type=_RemoteShotPresenter):
+        self.runtime, self.avatar = runtime, avatar
+        self.settings = runtime.constants.VEHICLE_SETTING
+        self._presenter_type = presenter_type
+        self.session = self.entity = self.presenter = None
+        self.definition = self._shots = None
+        self.armed = self.closed = False
+        self._state = self._ammo = self._cycle = None
+        self._reload = (0., 0.)
+        self._trigger = None  # The one request awaiting its server answer.
+        self._flights = {}
+
+    def configure(self, session, entity, selection):
+        if self.session is not None or self.closed:
+            raise RuntimeError('Rust own gun is already configured')
+        self.session, self.entity = session, entity
+        self.definition = gun_definition(entity.typeDescriptor)
+        if self.definition is None:
+            print('[Offline Rust] firing stays locked: burst guns are not supported')
+            return False
+        self._shots = tuple(entity.typeDescriptor.gun.shots)
+        self.presenter = self._presenter_type(
+            self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
+        session.configure_gun(selection, self.definition)
+        return True
+
+    # HUD: #1513 interpolates one reload from its start and completion edges.
+
+    def present(self, state, force=False):
+        """Publish one newer server state; older coalesced ones are ignored."""
+        if (self.closed or self.presenter is None or state is None or
+                (self._state is not None and
+                 state['revision'] < self._state['revision'])):
+            return
+        self._state = state
+        started = state['reload_cycle'] != self._cycle
+        remaining = state['remaining_us'] / 1000000.0
+        if started and self._reload[0] > 0.:
+            # ReloadingTimeState keeps the old start time until this edge.
+            self._publish_reload(0., self._reload[1])
+        ammo = (state['selected'], state['clip'], tuple(state['ammunition']))
+        if force or ammo != self._ammo:
+            self._publish_ammo(*ammo)
+        # The clip interval lookup reads the current shell published above.
+        if force or started or (remaining == 0. and self._reload[0] > 0.):
+            self._publish_reload(remaining, state['reload_us'] / 1000000.0)
+        self._cycle = state['reload_cycle']
+        if not self.armed:
+            self.armed = True
+            print('[Offline Rust] native gun armed: shells=%s reload=%.3f' % (
+                list(state['ammunition']), state['reload_us'] / 1000000.0))
+
+    def _publish_ammo(self, selected, clip, ammunition):
+        for index, shell in enumerate(self.definition['shells']):
+            self.avatar.updateVehicleAmmo(
+                self.entity.id, shell['id'], min(ammunition[index], 65535),
+                min(clip, 255) if index == selected else 0, 0)
+        self.avatar.updateVehicleSetting(
+            self.entity.id, self.settings.CURRENT_SHELLS,
+            self.definition['shells'][selected]['id'])
+        self._ammo = (selected, clip, ammunition)
+
+    def _publish_reload(self, remaining, duration):
+        self.avatar.updateVehicleGunReloadTime(self.entity.id, remaining, duration)
+        self._reload = (remaining, duration)
+
+    # Native commands.
+
+    def change_setting(self, code, value):
+        """Forward a stock shell key; return False for unrelated settings."""
+        settings = self.settings
+        if code == settings.RELOAD_PARTIAL_CLIP:
+            setting = dict(kind='reload_clip')
+        elif code in (settings.CURRENT_SHELLS, settings.NEXT_SHELLS):
+            selected = [index for index, shell in enumerate(
+                self.definition['shells'] if self.armed else ())
+                        if shell['id'] == value]
+            if not selected:
+                raise ValueError('native shell is not in the mounted Rust gun')
+            setting = dict(selected=selected[0], kind=(
+                'next_shell' if code == settings.NEXT_SHELLS else 'current_shell'))
+        else:
+            return False
+        if self.armed:
+            self.session.change_gun_setting(setting)
+        return True
+
+    def shoot(self):
+        """Freeze the native gun ray; False makes the mailbox cancel its wait."""
+        if not self.armed or self.closed or self._trigger is not None:
+            return False
+        rotator = self.avatar.gunRotator
+        origin, direction = [tuple(float(vector[axis]) for axis in range(3))
+                             for vector in rotator.getCurShotPosition()]
+        angle = float(rotator.dispersionAngle)
+        if not _vector(origin) or not _vector(direction) or not _vector((angle,), 1):
+            raise ValueError('invalid native gun ray')
+        self._trigger = self.session.fire(self._state['selected'], dict(
+            origin=origin, direction=direction, dispersion_angle=angle))
+        return self._trigger is not None
+
+    def reject_native_shot_wait(self):
+        # Stock starts waiting only after its rejected mailbox returned.
+        def cancel():
+            if not self.closed and self._trigger is None:
+                self._release_trigger()
+        self.runtime.bigworld.callback(0., cancel)
+
+    def _release_trigger(self):
+        self.avatar.cancelWaitingForShot()
+        if self.armed:
+            # The reload edge also clears stock's two-second refire guard.
+            self._publish_reload(self._state['remaining_us'] / 1000000.0,
+                                 self._state['reload_us'] / 1000000.0)
+
+    def replied(self, kind, message):
+        """Settle one command. Only a failed configuration is a session error."""
+        if self.closed:
+            return True
+        accepted = message.get('ok') is True
+        if kind == 'tank_fire' and message.get('request_id') == self._trigger:
+            self._trigger = None
+            if not accepted:
+                self._release_trigger()
+        if accepted:
+            self.present(message.get('gun_state'))
+        elif kind != 'tank_gun':
+            print('[Offline Rust] %s rejected: %s' % (kind, message.get('code')))
+            if kind == 'tank_gun_setting' and self._state is not None:
+                # Stock already selected the refused shell in its own HUD.
+                self.present(self._state, force=True)
+        return accepted or kind != 'tank_gun'
+
+    # Admitted projectile presentation. Rust keeps every collision verdict.
+
+    def launched(self, message):
+        if self.closed or self.presenter is None:
+            return
+        flight = message['projectile']
+        index = [shell['id'] for shell in self.definition['shells']].index(
+            message['shell_id'])
+        self._flights[flight['id']] = (index, flight)
+        self.presenter.play_canonical(
+            self.entity.typeDescriptor, index, flight['position'],
+            flight['velocity'], -flight['acceleration'][1],
+            self.definition['shells'][index]['max_distance'], self.entity.id,
+            flight['id'], visual_start=shot_visual_start(
+                getattr(self.runtime, 'cameras', None), self.runtime.math,
+                self.entity, flight['position']))
+        try:
+            # Owns muzzle flash, sound, recoil, bloom and the shot-wait end.
+            self.entity.showShooting(1, False)
+        except Exception as error:
+            print('[Offline Rust] muzzle presentation failed: %s' % error)
+            self.avatar.cancelWaitingForShot()
+
+    def ended(self, terminal):
+        admitted = self._flights.pop(terminal['id'], None)
+        if self.closed or admitted is None:
+            return
+        self.presenter.stop_canonical(
+            terminal['id'], terminal['position'],
+            explosion=(self._explosion(terminal, *admitted)
+                       if terminal['outcome'] == 'hit' else None),
+            missed=terminal['outcome'] in ('hit', 'expired'))
+
+    def _explosion(self, terminal, index, flight):
+        vector = self.runtime.math.Vector3
+        effects = _field(_field(self._shots[index], 'shell'), 'effectsIndex')
+        material = surface_effect_material(
+            getattr(self.runtime, 'effect_material_calculation', None),
+            getattr(self.runtime, 'material_kinds', None),
+            vector, terminal['position'], self.avatar.spaceID)
+        if effects is None or material is None:
+            return None
+        seconds = terminal['age_us'] / 1000000.0
+        return (self.runtime.vehicles.g_cache.shotEffects[effects], material,
+                [flight['velocity'][axis] + flight['acceleration'][axis] * seconds
+                 for axis in range(3)])
+
+    def close(self):
+        """Retire native visuals before their Avatar and space disappear."""
+        if self.closed:
+            return
+        self.closed, self.armed = True, False
+        self._trigger = None
+        self._flights = {}
+        if self.presenter is not None:
+            try:
+                self.presenter.destroy()
+            except Exception as error:
+                print('[Offline Rust] shot visual cleanup failed: %s' % error)

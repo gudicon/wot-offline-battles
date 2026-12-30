@@ -26,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v1'], map_identity=MAP)
     closed = False
 
     def __init__(self):
