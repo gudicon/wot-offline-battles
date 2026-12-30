@@ -14,3 +14,8 @@ serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Room tests step real physics against wall-clock deadlines. Overflow and debug
+# assertions stay enabled.
+[profile.dev]
+opt-level = 1

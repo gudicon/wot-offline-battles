@@ -286,7 +286,9 @@ temporary output and diff it before replacing tracked catalogs.
   ports the ram law and contact-armour probe: `Episode::observe` sees every
   pair step before the response and arms once per contact; the server broadcasts
   `vehicle_ram` and the client presents it with attack reason 2. Never guess
-  armour when the probe finds no plate. Not joined: modules/crew/fire/equipment, own hull impulse and tactical movement. `scenery_contact` adds
+  armour when the probe finds no plate. A 2026-12-31 installed-client session
+  rammed the parked target at 7 m/s: 10 health lost by each once, both damage-log
+  ram rows and the marker shown, no further loss while pushing on. Not joined: modules/crew/fire/equipment, own hull impulse and tactical movement. `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.
