@@ -10,7 +10,7 @@
 use crate::{
     collision::{CollisionScene, stops_vehicle},
     environment::TerrainTrace,
-    geometry::Vec3,
+    geometry::{Bounds, Triangle, Vec3},
     hull_contact::Response,
     vehicle_modes::DescriptorGeometry,
 };
@@ -74,6 +74,12 @@ pub struct Body {
     pub extents: Extents,
 }
 
+impl Body {
+    fn point(&self, x: f64, y: f64, z: f64) -> Vec3 {
+        self.origin + self.basis[0] * x + self.basis[1] * y + self.basis[2] * z
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Contact {
     /// Horizontal unit normal away from the obstacle.
@@ -102,40 +108,75 @@ fn lanes([first, last]: [f64; 2]) -> impl Iterator<Item = f64> {
     (0..=gaps).map(move |lane| first + (last - first) * f64::from(lane) / f64::from(gaps))
 }
 
-/// First obstructing hit as a ray fraction and a normal facing the ray start.
-/// A failed or missing query is no evidence of a wall; wheel contacts own the
-/// terminal report for uncovered terrain.
-fn obstruction(scene: &CollisionScene, start: Vec3, end: Vec3) -> Option<(f64, Vec3)> {
-    let delta = end - start;
-    let authored = scene
-        .world()
-        .ballistic_filtered(start, delta, Vec3::default(), 1., |face| {
-            let [a, b, c] = face.vertices;
-            let normal = (b - a).cross(c - a);
-            let normal = normal * (1. / normal.length());
-            let facing = if normal.dot(delta) > 0. { -1. } else { 1. };
-            stops_vehicle(face.material_flags) && !drivable(normal * facing, delta)
-        })
-        .ok()
-        .flatten()
-        .map(|(_, hit)| (hit.fraction, hit.normal));
-    let terrain =
-        scene
-            .environment()
-            .and_then(|environment| match environment.raycast(start, end) {
-                Ok(TerrainTrace::Hit { hit }) => Some((hit.fraction, hit.normal)),
-                _ => None,
-            });
-    match terrain {
-        // Geometry behind the ground surface is buried, not in front of a hull.
-        Some((fraction, normal)) if authored.is_none_or(|(first, _)| fraction < first) => {
-            (!drivable(normal, delta)).then_some((fraction, normal))
+/// What can reach the probe volume at all.
+#[derive(Clone, Copy)]
+struct Near {
+    authored: bool,
+    terrain: bool,
+}
+
+/// Open ground is the usual case and needs no ray.
+fn near(scene: &CollisionScene, body: &Body) -> Near {
+    let Extents {
+        half_width,
+        back,
+        front,
+    } = body.extents;
+    let [low, high] = [PROBE_HEIGHTS[0], PROBE_HEIGHTS[PROBE_HEIGHTS.len() - 1]];
+    let mut volume = Bounds::empty();
+    for x in [-half_width, half_width] {
+        for z in [-back, front] {
+            for height in [low, high] {
+                volume.include(body.point(x, height, z));
+            }
         }
-        _ => authored,
+    }
+    Near {
+        authored: scene
+            .world()
+            .reaches(volume, |face| stops_vehicle(face.material_flags)),
+        terrain: scene.environment().is_some_and(|environment| {
+            !environment.lies_below(volume, body.point(0., low, 0.), body.basis[1])
+        }),
     }
 }
 
-fn contacts(scene: &CollisionScene, body: &Body) -> Vec<Contact> {
+/// First obstructing hit as a ray fraction and a normal facing the ray start.
+/// A failed or missing query is no evidence of a wall; wheel contacts own the
+/// terminal report for uncovered terrain.
+fn obstruction(scene: &CollisionScene, near: Near, start: Vec3, end: Vec3) -> Option<(f64, Vec3)> {
+    let delta = end - start;
+    let blocks = |face: &Triangle| {
+        let [a, b, c] = face.vertices;
+        let normal = (b - a).cross(c - a);
+        let normal = normal * (1. / normal.length());
+        let facing = if normal.dot(delta) > 0. { -1. } else { 1. };
+        stops_vehicle(face.material_flags) && !drivable(normal * facing, delta)
+    };
+    let mut authored = None;
+    if near.authored {
+        authored = scene
+            .world()
+            .ballistic_filtered(start, delta, Vec3::default(), 1., blocks)
+            .ok()
+            .flatten()
+            .map(|(_, hit)| (hit.fraction, hit.normal));
+    }
+    if let Some(environment) = scene.environment().filter(|_| near.terrain) {
+        if let Ok(TerrainTrace::Hit { hit }) = environment.raycast(start, end) {
+            // Geometry behind the ground surface is buried, not in front of a hull.
+            if authored.is_none_or(|(first, _)| hit.fraction < first) {
+                return (!drivable(hit.normal, delta)).then_some((hit.fraction, hit.normal));
+            }
+        }
+    }
+    authored
+}
+
+fn contacts(scene: &CollisionScene, body: &Body, near: Near) -> Vec<Contact> {
+    if !near.authored && !near.terrain {
+        return Vec::new();
+    }
     let Extents {
         half_width,
         back,
@@ -143,13 +184,11 @@ fn contacts(scene: &CollisionScene, body: &Body) -> Vec<Contact> {
     } = body.extents;
     let mut found = Vec::new();
     for height in PROBE_HEIGHTS {
-        let point = |x: f64, z: f64| {
-            body.origin + body.basis[0] * x + body.basis[1] * height + body.basis[2] * z
-        };
+        let point = |x: f64, z: f64| body.point(x, height, z);
         // Returns the free part of the lane, from its start to its hull edge.
         let mut probe = |from: [f64; 2], to: [f64; 2]| {
             let (start, end) = (point(from[0], from[1]), point(to[0], to[1]));
-            let Some((fraction, normal)) = obstruction(scene, start, end) else {
+            let Some((fraction, normal)) = obstruction(scene, near, start, end) else {
                 return 1.;
             };
             let past = (end - start) * (1. - fraction);
@@ -186,7 +225,7 @@ fn contacts(scene: &CollisionScene, body: &Body) -> Vec<Contact> {
 
 /// Separation from the scenery after one step of `seconds`, or None when clear.
 pub fn resolve(scene: &CollisionScene, body: &Body, seconds: f64) -> Option<Response> {
-    let mut contacts = contacts(scene, body);
+    let mut contacts = contacts(scene, body, near(scene, body));
     if contacts.is_empty() {
         return None;
     }
@@ -216,4 +255,62 @@ pub fn resolve(scene: &CollisionScene, body: &Body, seconds: f64) -> Option<Resp
         response.correction = response.correction.map(|axis| axis * limit / length);
     }
     Some(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shot_geometry::Pose;
+
+    #[test]
+    fn the_open_ground_shortcut_never_changes_a_contact() {
+        // One large authored face at Y = 1.5 and flat terrain at Y = 0.
+        let scene = crate::collision::tests::flat_scene(1.5);
+        let everything = Near {
+            authored: true,
+            terrain: true,
+        };
+        let mut seed = 7_u64;
+        let mut random = |low: f64, high: f64| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            low + (high - low) * (seed >> 40) as f64 / (1_u64 << 24) as f64
+        };
+        let (mut skipped, mut touched) = (0, 0);
+        for _ in 0..2_000 {
+            let pose = Pose {
+                position: Vec3([random(20., 80.), random(-1.5, 3.), random(20., 80.)]),
+                yaw: random(-3., 3.),
+                pitch: random(-1.2, 1.2),
+                roll: random(-1.2, 1.2),
+                turret_yaw: 0.,
+                gun_pitch: 0.,
+            };
+            let body = Body {
+                origin: pose.position,
+                basis: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+                    .map(|axis| pose.vector(Vec3(axis))),
+                velocity: [0.; 2],
+                yaw_rate: 0.,
+                extents: Extents {
+                    half_width: 0.9,
+                    back: 1.6,
+                    front: 1.9,
+                },
+            };
+            let near = near(&scene, &body);
+            let summary = |near| {
+                contacts(&scene, &body, near)
+                    .into_iter()
+                    .map(|contact| (contact.normal, contact.depth))
+                    .collect::<Vec<_>>()
+            };
+            let full = summary(everything);
+            assert_eq!(summary(near), full, "{pose:?}");
+            skipped += usize::from(!near.authored || !near.terrain);
+            touched += usize::from(!full.is_empty());
+        }
+        assert!(skipped > 200 && touched > 200, "{skipped} {touched}");
+    }
 }

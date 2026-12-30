@@ -116,6 +116,11 @@ impl Bounds {
         Some(lo)
     }
 
+    /// Lower and upper edge along one axis.
+    pub(crate) fn range(self, axis: usize) -> [f64; 2] {
+        [self.min.0[axis], self.max.0[axis]]
+    }
+
     fn overlaps(self, other: Self) -> bool {
         (0..3).all(|i| self.min.0[i] <= other.max.0[i] && other.min.0[i] <= self.max.0[i])
     }
@@ -335,6 +340,37 @@ impl World {
             }
         }
         Ok(best)
+    }
+
+    /// Whether an accepted face's box reaches `bounds`. Never misses a face, so
+    /// a false answer makes any ray inside `bounds` unnecessary.
+    pub(crate) fn reaches(&self, bounds: Bounds, accepts: impl Fn(&Triangle) -> bool) -> bool {
+        let mut stack = Vec::new();
+        if !self.nodes.is_empty() {
+            stack.push(0);
+        }
+        while let Some(index) = stack.pop() {
+            let node = &self.nodes[index];
+            if !node.bounds.overlaps(bounds) {
+                continue;
+            }
+            match &node.contents {
+                Contents::Branch(a, b) => stack.extend([*a, *b]),
+                Contents::Leaf(range) => {
+                    for &id in &self.order[range.clone()] {
+                        let face = &self.triangles[id];
+                        let mut extent = Bounds::empty();
+                        face.vertices
+                            .into_iter()
+                            .for_each(|vertex| extent.include(vertex));
+                        if extent.overlaps(bounds) && accepts(face) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
     }
 
     fn build(&mut self, start: usize, end: usize) -> usize {

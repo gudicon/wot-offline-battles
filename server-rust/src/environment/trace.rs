@@ -1,7 +1,7 @@
 //! Continuous point traces over generated base-LOD faces. This is the standalone
 //! collision model, not a claim of parity with native BigWorld collision traversal.
 use super::{Environment, HeightChunk, HoleMask};
-use crate::geometry::{Vec3, roots, triangle_crossings_range};
+use crate::geometry::{Bounds, Vec3, roots, triangle_crossings_range};
 use serde::Serialize;
 
 const MAX_VISITS: usize = 65_536;
@@ -174,6 +174,41 @@ impl Environment {
             return Err("ray must have a finite nonzero length");
         }
         self.trace(start, end - start, Vec3::default(), 1.0, 1.0)
+    }
+
+    /// Whether all terrain under the X/Z rectangle of `area` lies below the plane
+    /// through `point` with normal `up`. Holes are ignored and missing chunks are
+    /// not below, so a true answer rules out any contact above that plane.
+    pub(crate) fn lies_below(&self, area: Bounds, point: Vec3, up: Vec3) -> bool {
+        let tiles = [0, 2].map(|axis| {
+            area.range(axis)
+                .map(|edge| (edge / self.chunk_size).floor() as i32)
+        });
+        (tiles[0][0]..=tiles[0][1]).all(|x| {
+            (tiles[1][0]..=tiles[1][1]).all(|z| {
+                let Some(chunk) = self.chunks.get(&[x, z]) else {
+                    return false;
+                };
+                let counts = [chunk.width - 5, chunk.height - 5];
+                let [columns, rows] = [(0, x), (1, z)].map(|(index, tile)| {
+                    let spacing = self.chunk_size / counts[index] as f64;
+                    let origin = f64::from(tile) * self.chunk_size;
+                    let [low, high] = area
+                        .range(index * 2)
+                        .map(|edge| ((edge - origin) / spacing).floor().max(0.) as usize);
+                    low..=high.min(counts[index] - 1)
+                });
+                columns.into_iter().all(|column| {
+                    rows.clone().all(|row| {
+                        chunk
+                            .faces([column, row], self.chunk_size)
+                            .into_iter()
+                            .flatten()
+                            .all(|vertex| (vertex - point).dot(up) < 0.)
+                    })
+                })
+            })
+        })
     }
 
     pub(crate) fn trace(
