@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v3` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v4` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -376,7 +376,7 @@ round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
 or garage layout. Guns with a multi-round burst stay locked.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v3`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v5`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
@@ -441,14 +441,34 @@ older profiles must be regenerated. A broken object never slows the tank and
 leaves only rubble that is solid in the client. Trees fall when the hull comes
 within 0.5 m of their origin; bushes are ignored. A shell breaks the first intact
 box on its path. AP, APCR and APHE pass an object of up to 19 health for 25 mm of
-penetration; every other shell or object ends the flight. Trees are not in the
-collision export, so shells and sight lines still ignore them, and bot-style
-camouflage is absent. `destructibles_broken` events carry each item once, in
+penetration; every other shell or object ends the flight. Shells fly through
+trees, standing or felled, as native rays do. `destructibles_broken` events carry each item once, in
 order, to every client; a late client receives the whole list. `take_tank`
 restores the map. The client's `rust_scenery.py` replays the events through the
 working native controller adapter. Regenerate the reference with Python 2.7:
 `python tools/audit_rust_destructibles.py --client "$env:WOT_0922_CLIENT"
-server-rust/tests/fixtures/destructible-reference.json`.
+server-rust/tests/fixtures/destructible-reference.json`. Version 2 exports add
+each tree's axes and fall parameters; rebuild older files.
+
+`spotting` decides whether the player sees the target and the target's crew sees
+the player. It ports the working `spotting.py` and `foliage.py`: both sides look
+twice a second, always see within 50 m and never beyond 445 m, need a clear line
+between, and remember for ten seconds. Movement, a shot and leaves on the line
+change the distance. `--foliage foliage/<map>.json` supplies the leaves:
+
+- bushes hide what is behind them, 15% each and 60% at most;
+- a standing tree hides nothing; its crown does once the tree is felled;
+- leaves within 15 m of the observer are transparent, and within 15 m of a
+  vehicle that has just fired they stop hiding it.
+
+`tank_gun` carries `spotting`: the vision range and camouflage of the live
+descriptor with the default crew. A target requires it. Snapshots mark the target
+`spotted`; the client hides an unseen target with its marker and muzzle flash, but
+draws its tracers. Its wreck is always drawn. The crew fires only at a spotted
+player. A falling crown follows the stock `_DestructiblesAnimator` and the native
+lean limit. Regenerate the reference with Python 2.7:
+`python tools/audit_rust_spotting.py --client "$env:WOT_0922_CLIENT"
+server-rust/tests/fixtures/spotting-reference.json`.
 
 An `orders` object in the target file gives it a crew: X/Z `route` waypoints
 driven in a loop and `halt_seconds` at each. `development_target` writes a short

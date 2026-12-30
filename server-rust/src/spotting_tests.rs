@@ -317,5 +317,7 @@ fn fall_limits_match_the_native_client() {
         at(0.9),
         at(1.)
     );
-    assert!(at(0.9).0 < 0.05);
+    let close = errors.iter().filter(|error| error.0 < 0.001).count();
+    println!("{close} within 0.001");
+    assert!(close as f64 > 0.95 * errors.len() as f64);
 }

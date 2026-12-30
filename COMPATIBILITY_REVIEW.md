@@ -2314,7 +2314,18 @@ scaled by `(mass / unitVehicleMass) ^ kineticDamageCorrection` for everything bu
 structure modules, must exceed `ceil(scale^2 * health)`. The audit runs that code
 object and `scaledDestructibleHealth` on 240 synthetic cases. Contact, reachable
 speed, tree and shell rules come from the working `destructibles_sensor.py`, not
-from a native capture. A compiled destructible names its replacement model in
+from a native capture. Trees stop no native ray: on 06_ensk, mask-128 segments
+across every trunk at four heights hit none of 66 apple, 44 birch, 77 dry, 11
+horse-chestnut and 108 maple trees, and only 11 of 289 lindens, oaks and spruces,
+probably on other geometry beside them. `StaticTreeFeature` tests a BSP which its
+constructor clears and for which no writer was found. So the Rust server lets
+shells and sight through trees, and only a felled crown conceals, as in the
+working `foliage.py`. Its fall runs the original encoder and
+`_DestructiblesAnimator` bytecode law on 24 synthetic trees. The lean limit ports
+`wg_getDestructibleFallPitchConstr` (`0x6b4ad0`): two probe rays, then a bisection
+for the lowest free angle. With the no-destructible face filter 2301 of 2380
+answers captured on 06_ensk agree within 0.001 rad; the rest are unexplained. A
+compiled destructible names its replacement model in
 `fragile_model_info_items.destroyed_model_index`; rubble faces with normal
 destructible kinds `71..86` are dropped, because the client controller reports
 the item broken. On `06_ensk`, 2,284 material rows of intact fragile objects carry
@@ -2528,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v3`. Owner, generation and selected module identity are checked before
+`tank_gun_v4`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python

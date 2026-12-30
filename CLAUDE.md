@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v3. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v4. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -261,7 +261,7 @@ temporary output and diff it before replacing tracked catalogs.
   must release the native wait and its two-second guard, never end the session.
   Not joined: multi-round bursts, crew/equipment reload effects and garage shell
   layout.
-  `--target` (tank_target_v3) adds one physical damageable vehicle. `armor`
+  `--target` (tank_target_v5) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
@@ -301,7 +301,16 @@ temporary output and diff it before replacing tracked catalogs.
   `0x80` and native shell rays pass them. Ids with bit 31 are rubble, present only
   once their instance is broken; `World` hides broken faces for every query.
   `rust_scenery.DestructibleScenery` replays the ordered one-shot events. Objects
-  without an exported identity stay solid. Trees do not block shells or sight.
+  without an exported identity stay solid. Trees do not block shells or sight, standing or felled: a native
+  capture over every standing tree of 06_ensk hit no trunk. Do not add trunk collision
+  without an explicit product decision. `spotting` ports spotting.py/foliage.py
+  for both vehicles: bushes conceal, and so does a felled crown, never a standing
+  tree. `tank_gun` carries each side's vision/camouflage; the crew fires only when
+  the player is spotted, and `rust_target` hides an unseen target completely.
+  A 2026-12-31 installed-client session on 38_mannerheim_line lost the patrolling
+  target behind bushes at 135 m ten seconds after its last sighting, silenced its
+  gun and showed it again on return; the minimap used the stock last-seen mark.
+  No session has yet hidden a vehicle behind a felled crown.
   Start that owner before the map loads: its tree guard needs the installed
   catalog, otherwise a felled tree stays upright. A 2026-12-31 installed-client
   session on 06_ensk shot out one fence tile, drove through the next and an apple
