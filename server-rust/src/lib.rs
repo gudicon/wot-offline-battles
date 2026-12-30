@@ -34,6 +34,7 @@ pub mod orientation;
 pub mod physics;
 pub mod physics_runtime;
 pub mod projectile;
+pub mod ram;
 pub mod roller_friction;
 pub mod room;
 pub mod scenery_contact;

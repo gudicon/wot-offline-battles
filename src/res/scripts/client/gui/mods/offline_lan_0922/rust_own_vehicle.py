@@ -10,8 +10,8 @@ import math
 import struct
 
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER,
-    integer_types, _vector)
+    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER, OWN_ID,
+    checked_ram, integer_types, _vector)
 
 
 def _native_vector(values):
@@ -159,6 +159,19 @@ class OwnVehiclePresentation(BindingPresentation):
             self._check_entity()
             self.condition.struck(event['impact'], shot, self.target.engine_id or 0,
                                   self.target.position, self._current_pose[0])
+
+    def vehicles_rammed(self, ram):
+        """Present one ordered ram on both sides."""
+        losses = checked_ram(ram)
+        if not self.live or self.target is None or self.condition is None:
+            return
+        self._check_entity()
+        target = self.target.server_id
+        if set(losses) != set((OWN_ID, target)):
+            raise ValueError('Rust ram names another vehicle')
+        self.target.rammed(losses[target], ram['position'], ram['closing_speed'],
+                           self.entity_id)
+        self.condition.rammed(losses[OWN_ID], self.target.engine_id or 0)
 
     def target_updated(self, state, interval, now):
         if self.target is not None:

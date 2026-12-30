@@ -82,7 +82,7 @@ def await_server(server, scenario, port, timeout=30., target=False):
                         'tank_control_v1' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
                         'tank_gun_v3' not in welcome.get('capabilities', ()) or
-                        (target and 'tank_target_v3' not in welcome.get('capabilities', ()))):
+                        (target and 'tank_target_v4' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
             time.sleep(.01)

@@ -237,7 +237,7 @@ class GunTests(own.OwnVehicleTests):
         runtime.math.Vector3 = Vector
         runtime.constants.SHELL_TYPES_INDICES = {'ARMOR_PIERCING': 3}
         runtime.battle_feedback_common = Object(BATTLE_EVENT_TYPE=Object(
-            TANKING=4, RECEIVED_DAMAGE=5, packDamage=lambda *args: args[0]))
+            TANKING=4, RECEIVED_DAMAGE=5, packDamage=lambda *args: args[0]), NONE_SHELL_TYPE=0)
         avatar, log = self.avatar, self.log
         avatar.terrainEffects = Object(addNew=lambda position, group, *args, **kw: log.append(
             ('own_effect', group, kw['attackerID'], kw['entity_id'], kw['isPlayerVehicle'])))
@@ -247,6 +247,7 @@ class GunTests(own.OwnVehicleTests):
 
         def update_health(vehicle, health, reason, crew, respawn):
             log.append(('own_health', health, crew))
+            self.health_reason = reason
             if health <= 0:
                 # Stock stops the rotator, whose last command still reaches the cell,
                 # and enters postmortem before returning.
@@ -261,7 +262,8 @@ class GunTests(own.OwnVehicleTests):
             id=vehicle_id, showShooting=lambda *args: log.append(('enemy_muzzle',) + args))
         self.presenter.target = Object(
             vehicle=self.shooter, engine_id=vehicle_id, position=[0., 0., 50.],
-            struck=lambda *args: self.fail('own round expected'), update=lambda *args: None,
+            struck=lambda *args: self.fail('own round expected'), server_id=2,
+            rammed=lambda *args: log.append(('target_rammed',) + args), update=lambda *args: None,
             poll=lambda now: None, close=lambda: None)
         self.presenter.condition = OwnCondition(runtime, avatar, self.binding)
         original = self.binding.create_vehicle
@@ -314,6 +316,27 @@ class GunTests(own.OwnVehicleTests):
         # A snapshot older than the impact cannot heal the tank.
         self.frame(4, 100, 1)
         self.assertEqual(self.presenter.entity.health, 70)
+
+    def test_ram_reports_both_losses_with_the_ram_reason(self):
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        del self.log[:]
+        losses = [dict(vehicle_id=identity, armor=16., damage=damage, health=100 - damage,
+                       revision=2) for identity, damage in ((1, 20), (2, 17))]
+        ram = dict(closing_speed=8., position=[1., 2., 3.], vehicles=losses)
+        self.frame(3, 80, 2, [dict(type='vehicle_ram', generation=99, ram=None),
+                              dict(type='vehicle_ram', generation=1, ram=ram)])
+        rows = [row for row in self.log if row[0] in (
+            'target_rammed', 'events', 'vehicle_health', 'own_health')]
+        self.assertEqual(rows, [
+            ('target_rammed', losses[1], [1., 2., 3.], 8., 91), ('events', [(5, 92, 20)]),
+            ('vehicle_health', 80, 92, 2), ('own_health', 80, True)])
+        self.assertEqual(self.health_reason, 2)
+        for broken in (None, dict(ram, vehicles=losses[:1]), dict(ram, position=[1.]),
+                       dict(ram, vehicles=[losses[0], dict(losses[1], vehicle_id=3)])):
+            with self.assertRaises(ValueError):
+                self.presenter.vehicles_rammed(broken)
 
     def test_blocked_round_shows_published_damage_and_keeps_health(self):
         self.opponent()

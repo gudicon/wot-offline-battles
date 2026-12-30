@@ -8,6 +8,7 @@ use crate::{
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
     physics_runtime::RuntimeParameters,
+    ram::Touch,
     scenery_contact::{self, Extents},
     selected_machine::{Input, SelectedMachine, WorldSettings},
     selected_mode::{ConstructionInput, DynamicsInput, SelectedConstruction, WheelPhaseSettings},
@@ -581,12 +582,14 @@ impl Session {
 /// Advance two vehicles in lockstep and resolve their hull contact after every
 /// physical step, so a contact never depends on room tick cadence. A faulted
 /// vehicle keeps its last pose and becomes an immovable obstacle. Returns each
-/// vehicle's new terminal fault.
+/// vehicle's new terminal fault. `contact` sees every step's touching hulls
+/// before their response, or None while they are apart.
 pub fn advance_pair(
     pair: [&mut Session; 2],
     shapes: [Shape; 2],
     scene: &CollisionScene,
     elapsed_us: u64,
+    mut contact: impl FnMut(Option<Touch>),
 ) -> [Option<String>; 2] {
     let mut faults = [None, None];
     let [first, second] = pair;
@@ -609,8 +612,13 @@ pub fn advance_pair(
         if !moved {
             break;
         }
-        if let Some([a, b]) = hull_contact::resolve(&first.hull(shapes[0]), &second.hull(shapes[1]))
-        {
+        let bodies = [first.hull(shapes[0]), second.hull(shapes[1])];
+        let response = hull_contact::resolve(&bodies[0], &bodies[1]);
+        contact(response.map(|_| Touch {
+            bodies,
+            poses: [first.pose(), second.pose()],
+        }));
+        if let Some([a, b]) = response {
             first.respond(a);
             second.respond(b);
         }

@@ -473,7 +473,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v3"))
+            .contains(&json!("tank_target_v4"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -536,6 +536,44 @@ fn the_controlled_tank_pushes_the_target_and_a_new_generation_puts_it_back() {
     host.send(json!({"type":"take_tank","request_id":4}));
     let fresh = host.until(|v| v["type"] == "tank_spawn");
     assert!((depth(&fresh["target"]) - 15.).abs() < 1e-3);
+}
+
+#[test]
+fn ramming_the_target_hurts_both_vehicles_once_for_one_contact() {
+    // Thin plates let a short debug-build run-up do measurable damage.
+    let mut target = box_target::definition(1.);
+    target["pose"]["position"] = json!([10., 0., 17.]);
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Rammer");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let generation = spawn["vehicle"]["generation"].clone();
+    host.send(
+        json!({"type":"tank_input","request_id":2,"generation":generation,
+        "sequence":1,"signals":1,"engine_enabled":true}),
+    );
+    let event = host.until(|v| v["type"] == "vehicle_ram");
+    assert_eq!(event["generation"], generation);
+    let ram = &event["ram"];
+    assert!(ram["closing_speed"].as_f64().unwrap() > 1.9);
+    for (loss, id) in ram["vehicles"].as_array().unwrap().iter().zip([1, 2]) {
+        assert_eq!(loss["vehicle_id"], id);
+        assert_eq!(loss["armor"], 1.);
+        let damage = loss["damage"].as_u64().unwrap();
+        assert!(damage > 0);
+        assert_eq!(loss["health"].as_u64().unwrap(), 100 - damage);
+    }
+    // Pushing on is the same contact: nobody loses health again.
+    let tick = event["server_tick"].as_u64().unwrap() + 30;
+    let later = host.until(|v| {
+        assert_ne!(v["type"], "vehicle_ram");
+        v["type"] == "snapshot" && v["server_tick"].as_u64().unwrap() >= tick
+    });
+    assert_eq!(later["target"]["health"], ram["vehicles"][1]["health"]);
+    assert_eq!(
+        later["vehicle"]["condition"]["health"],
+        ram["vehicles"][0]["health"]
+    );
 }
 
 #[test]

@@ -51,6 +51,7 @@ class TargetTests(unittest.TestCase):
         vehicle.update_tracks = lambda *args: log.append(('tracks',) + args)
         vehicle.onHealthChanged = lambda *args: log.append(('health', vehicle.health) + args)
         vehicle.set_isCrewActive = lambda old: log.append(('crew', vehicle.isCrewActive, old))
+        vehicle.showVehicleCollisionEffect = lambda *args: log.append(('collision',) + args)
         vehicle.appearance = Object(boundEffects=Object(
             addNewToNode=lambda *args, **kw: log.append(('splash', kw['damageFactor']))))
         self.is_ready, self.destroy_error = False, None
@@ -92,7 +93,8 @@ class TargetTests(unittest.TestCase):
             vehicles=Object(g_cache=Object(shotEffects={1: effects})),
             constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3}),
             battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
-                DAMAGE=1, KILL=2, packDamage=lambda *args: args[0])))
+                DAMAGE=1, KILL=2, packDamage=lambda damage, reason, burst, shell, gold: (
+                    damage + 1000 * reason + (10000 * shell if reason else 0))), NONE_SHELL_TYPE=7))
         avatar = Object(
             spaceID=7, terrainEffects=Object(addNew=lambda position, group, *args, **kw: log.append(
                 ('effect', group, kw['attackerID'], kw['damageFactor']))),
@@ -190,6 +192,25 @@ class TargetTests(unittest.TestCase):
         del self.log[:]
         self.target.struck(impact(damage=0, health=0, wreck=True), SHOT, 91)
         self.assertEqual(self.names(), ['effect'])
+
+    def test_ram_shows_the_collision_and_packs_no_shell(self):
+        self.ready(health=30)
+        loss = dict(vehicle_id=2, damage=12, health=18, revision=1)
+        self.target.rammed(loss, [1., 2., 3.], 8., 91)
+        self.assertEqual(self.log, [
+            ('collision', (1., 2., 3.), 8.), ('health', 18, 18, 91, 2),
+            ('marker', False, 92, 18, 91, 2), ('ribbons', [(1, 72012)])])
+        del self.log[:]
+        # The other side alone was hurt: the contact is still seen.
+        self.target.rammed(dict(loss, damage=0), [1., 2., 3.], 4., 91)
+        self.assertEqual(self.names(), ['collision'])
+        del self.log[:]
+        self.target.rammed(dict(loss, damage=18, health=0, revision=2), [1., 2., 3.], 9., 91)
+        self.assertIn(('killed', 92, 91, 2), self.log)
+        self.assertEqual(self.log[-1], ('ribbons', [(1, 72018), (2, 0)]))
+        # An older snapshot cannot heal the wreck.
+        self.target.update(state(health=18, revision=1))
+        self.assertEqual(self.vehicle.health, 0)
 
     def test_splash_uses_the_hull_effect_and_quarter_impulse(self):
         self.ready()

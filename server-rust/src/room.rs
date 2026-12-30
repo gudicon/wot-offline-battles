@@ -176,6 +176,8 @@ pub struct Room {
     target_template: Option<crate::tank::Template>,
     /// Physical body of the target, alive with the controlled generation.
     target_tank: Option<crate::tank::Session>,
+    /// Damaging contact of the two hulls.
+    ramming: crate::ram::Episode,
     /// Collision pose, armour and health of the controlled tank.
     own: Option<Target>,
     /// Target crew; it starts once the controlled gun is configured.
@@ -208,6 +210,7 @@ impl Room {
             target: None,
             target_template: None,
             target_tank: None,
+            ramming: Default::default(),
             own: None,
             opponent: None,
             random: crate::dispersion::Random::default(),
@@ -343,7 +346,7 @@ impl Room {
                 capabilities.push("tank_aim_v1");
                 capabilities.push("tank_gun_v3");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v3");
+                    capabilities.push("tank_target_v4");
                 }
             }
             if self.scene.environment().is_some() {
@@ -772,13 +775,19 @@ impl Room {
             player.commands_this_tick = 0;
         }
         let mut faults = [None, None];
+        let mut rams = Vec::new();
         if let Some(tank) = &mut self.tank {
             let generation = tank.generation;
-            let reasons = match (&mut self.target_tank, &mut self.target) {
-                (Some(body), Some(target)) => {
+            let reasons = match (&mut self.target_tank, &mut self.target, &mut self.own) {
+                (Some(body), Some(target), Some(own)) => {
                     let shape = target.shape();
-                    let reasons =
-                        crate::tank::advance_pair([tank, body], [shape, shape], &self.scene, dt_us);
+                    let reasons = crate::tank::advance_pair(
+                        [tank, body],
+                        [shape, shape],
+                        &self.scene,
+                        dt_us,
+                        |touch| rams.extend(self.ramming.observe(touch, [own, target])),
+                    );
                     target.place(body.pose());
                     reasons
                 }
@@ -791,6 +800,12 @@ impl Room {
                 self.broadcast(json!({"type":kind,"generation":generation,"reason":reason}));
             }
         }
+        for ram in rams {
+            let generation = self.tank.as_ref().map(|tank| tank.generation);
+            self.broadcast(json!({"type":"vehicle_ram", "server_tick":self.tick,
+                "generation":generation, "ram":ram}));
+        }
+        self.disable_wrecks();
         self.advance_opponent(dt_us as f64 / 1e6);
         let mut vehicles: Vec<_> = self
             .target
@@ -809,16 +824,7 @@ impl Room {
                     "server_tick":self.tick, "terminal":terminal}),
             });
         }
-        for (vehicle, body) in [
-            (&self.target, &mut self.target_tank),
-            (&self.own, &mut self.tank),
-        ] {
-            if let (Some(vehicle), Some(body)) = (vehicle, body) {
-                if !vehicle.alive() {
-                    body.disable();
-                }
-            }
-        }
+        self.disable_wrecks();
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
                 "projectiles":self.projectiles.snapshot(),"vehicle":self.vehicle_snapshot(),
@@ -834,6 +840,19 @@ impl Room {
             .collect();
         for id in closed {
             self.disconnect(id);
+        }
+    }
+
+    fn disable_wrecks(&mut self) {
+        for (vehicle, body) in [
+            (&self.target, &mut self.target_tank),
+            (&self.own, &mut self.tank),
+        ] {
+            if let (Some(vehicle), Some(body)) = (vehicle, body) {
+                if !vehicle.alive() {
+                    body.disable();
+                }
+            }
         }
     }
 
@@ -872,6 +891,7 @@ impl Room {
 
     fn remove_tank(&mut self) {
         self.target_tank = None;
+        self.ramming = Default::default();
         self.own = None;
         self.opponent = None;
         if let Some(tank) = self.tank.take() {

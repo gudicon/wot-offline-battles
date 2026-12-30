@@ -44,7 +44,7 @@ fn pair(second: Pose) -> ([Session; 2], CollisionScene) {
 fn run(tanks: &mut [Session; 2], scene: &CollisionScene, frames: usize) {
     let [a, b] = tanks;
     for frame in 0..frames {
-        let faults = advance_pair([a, b], [ms1(); 2], scene, 10_000);
+        let faults = advance_pair([a, b], [ms1(); 2], scene, 10_000, |_| ());
         assert_eq!(faults, [None, None], "frame {frame}");
     }
 }

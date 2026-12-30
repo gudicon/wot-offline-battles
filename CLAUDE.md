@@ -282,8 +282,11 @@ temporary output and diff it before replacing tracked catalogs.
   `rust_target.OwnCondition` presents received damage. After own death never
   republish targeting (it restarts the stopped rotator) or rebind pose providers
   (it ends stock's killer view). A 2026-12-30 installed-client session showed
-  the patrol, incoming fire, own damage, wreck and observer mode. Not joined: ram damage, modules/crew/fire/
-  equipment, own hull impulse and tactical movement. `scenery_contact` adds
+  the patrol, incoming fire, own damage, wreck and observer mode. `ram`
+  ports the ram law and contact-armour probe: `Episode::observe` sees every
+  pair step before the response and arms once per contact; the server broadcasts
+  `vehicle_ram` and the client presents it with attack reason 2. Never guess
+  armour when the probe finds no plate. Not joined: modules/crew/fire/equipment, own hull impulse and tactical movement. `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.

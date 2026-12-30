@@ -1,8 +1,8 @@
 //! Hull-to-hull response ported from the working adapter's tank_collision.py.
 //! Bodies are yaw-aware horizontal boxes with a vertical interval. A contact
 //! separates by inverse mass and cancels the closing normal velocity (e = 0).
-//! As in that source there is no tangential friction, contact torque or lift;
-//! ram damage and contact armour are not implemented here.
+//! As in that source there is no tangential friction, contact torque or lift.
+//! `ram` owns the damage of the same contact.
 
 const POSITION_SLOP: f64 = 0.01;
 const POSITION_PERCENT: f64 = 0.95;
@@ -50,12 +50,12 @@ pub struct Response {
     pub delta_velocity: [f64; 2],
 }
 
-fn axes(yaw: f64) -> [[f64; 2]; 2] {
+pub(crate) fn axes(yaw: f64) -> [[f64; 2]; 2] {
     let (sine, cosine) = yaw.sin_cos();
     [[cosine, -sine], [sine, cosine]]
 }
 
-fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub(crate) fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 

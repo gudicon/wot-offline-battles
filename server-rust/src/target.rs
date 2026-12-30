@@ -498,6 +498,47 @@ impl Target {
         self.model.hits(chord).first().map(|hit| hit.distance)
     }
 
+    /// Nominal structural armour behind `point` along the horizontal `inward`
+    /// normal, from outside the hull to its centre plane. Tracks and screens do
+    /// not absorb a ram.
+    pub fn contact_armor(&self, hull: Pose, point: Vec3, inward: [f64; 2]) -> Option<f64> {
+        let mut placed = self.model.clone();
+        placed.pose = Pose {
+            turret_yaw: placed.pose.turret_yaw,
+            gun_pitch: placed.pose.gun_pitch,
+            ..hull
+        };
+        let direction = Vec3([inward[0], 0., inward[1]]);
+        let depth = (hull.position - point).dot(direction);
+        if depth < -1e-6 {
+            return None;
+        }
+        let reach = self.shape.half_width.hypot(self.shape.half_length) + 1.;
+        let hits = placed.hits(Chord {
+            start: point - direction * reach,
+            direction,
+            length: reach + depth.max(0.),
+        });
+        for hit in hits {
+            let material = hit.material?;
+            if material.armor > 0. && material.vehicle_damage_factor > 0. {
+                return Some(material.armor);
+            }
+        }
+        None
+    }
+
+    pub(crate) fn rammed(&mut self, amount: u32, armor: f64) -> crate::ram::Loss {
+        let damage = if amount > 0 { self.damage(amount) } else { 0 };
+        crate::ram::Loss {
+            vehicle_id: self.id,
+            armor,
+            damage,
+            health: self.health,
+            revision: self.revision,
+        }
+    }
+
     fn damage(&mut self, amount: u32) -> u32 {
         let dealt = amount.min(self.health);
         self.health -= dealt;

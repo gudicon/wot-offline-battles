@@ -34,8 +34,24 @@ def checked_gun_state(value):
     return value
 
 
+OWN_ID = 1  # Server identity of the controlled tank.
 # Server crews own rounds under this id; player ids start at one.
 OPPONENT_OWNER = 0
+
+
+def checked_ram(value):
+    """Return one ram's losses by server vehicle identity."""
+    vehicles = value.get('vehicles') if isinstance(value, dict) else None
+    if (not isinstance(vehicles, list) or len(vehicles) != 2 or
+            not _vector(value.get('position')) or
+            not _vector([value.get('closing_speed')], 1)):
+        raise ValueError('invalid Rust ram')
+    for loss in vehicles:
+        if not isinstance(loss, dict) or any(
+                not _integer(loss.get(name)) or loss[name] < 0
+                for name in ('vehicle_id', 'damage', 'health', 'revision')):
+            raise ValueError('invalid Rust ram loss')
+    return dict((loss['vehicle_id'], loss) for loss in vehicles)
 
 
 def checked_condition(value):
@@ -232,6 +248,10 @@ class TankSession(object):
                 elif kind == 'projectile_terminal':
                     if self._shown_round(message.get('terminal')):
                         self.presentation.projectile_ended(message['terminal'])
+                elif kind == 'vehicle_ram':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.presentation.vehicles_rammed(message.get('ram'))
                 elif (kind == 'reply' and message.get('request_id') in self._gun_requests and
                         self._gun_reply(message)):
                     pass
@@ -420,6 +440,9 @@ class BindingPresentation(object):
 
     def projectile_ended(self, terminal):
         """See projectile_launched."""
+
+    def vehicles_rammed(self, ram):
+        """Both sides of a ram belong to the native own presentation."""
 
     def target_updated(self, state, interval, now):
         """The damageable target belongs to the native own presentation."""

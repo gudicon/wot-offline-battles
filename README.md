@@ -414,9 +414,15 @@ $env:WOT_0922_EXPORT_ROOT = (Resolve-Path server-rust/target).Path
 cargo test --manifest-path server-rust/Cargo.toml --release --test scenery_map -- --ignored --nocapture
 ```
 
-Ramming deals no damage yet; modules, crew damage, equipment and fire are absent. Regenerate the contact reference with `python -B
-tools/audit_rust_hull_contact.py
-server-rust/tests/fixtures/hull-contact-reference.json`.
+`ram` adds the damage of that contact. It ports `ram_damage` and the
+contact-armour probe: closing speed along the first-impact face, the structural
+plate behind the contact point, and the working server's 25% scale. One contact
+hurts once, until the hulls part; without a plate at the contact there is no
+damage. Buildings and rocks do not hurt a tank. Crew skills, spall liners,
+modules, crew damage, equipment and fire are absent. Regenerate the references
+with `python -B tools/audit_rust_hull_contact.py
+server-rust/tests/fixtures/hull-contact-reference.json` and `python -B
+tools/audit_rust_ram.py server-rust/tests/fixtures/ram-reference.json`.
 
 An `orders` object in the target file gives it a crew: X/Z `route` waypoints
 driven in a loop and `halt_seconds` at each. `development_target` writes a short

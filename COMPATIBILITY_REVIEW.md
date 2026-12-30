@@ -2552,7 +2552,14 @@ adapter, not a native or retail capture. Collision uses the authored client BSP
 triangles with their material kinds, and the armour table reproduces
 `_readArmor`: declared kinds only, common defaults plus local overrides. Gun
 armour comes from the turret's own gun section. Internal modules, crew, spall
-liners, fire and ram damage are not joined.
+liners and fire are not joined.
+
+`ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
+`_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not
+a native or retail capture. `rust_target` presents one ordered `vehicle_ram` with
+#1513 attack reason 2 (`ATTACK_REASONS`: shot, fire, ramming) and
+`NONE_SHELL_TYPE`, and calls the target's stock `showVehicleCollisionEffect`, as
+`PlayerAvatar.handleVehicleCollidedVehicle` does for a native collision.
 
 `rust_target.TargetVehicle` creates the enemy through the existing native remote
 factory only after the own Vehicle is live, so its asynchronous entry cannot be
