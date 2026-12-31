@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v6. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v7. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -275,7 +275,7 @@ temporary output and diff it before replacing tracked catalogs.
   together and applies `hull_contact`, the port of tank_collision.py, after each
   physical step. Translate core, wheels and helper together, never the motor
   body. `Target::place` follows that session; do not give the target another
-  pose owner. A target with `orders` has a crew: `opponent` drives a fixed route
+  pose owner. A target with `orders` has a crew: `opponent` drives a fixed route or a lane
   through ordinary Session input and fires that session's `gun::State`; `gunnery`
   ports the Bot gunner laws. The room keeps the player's armour/health as a
   `Target::twin` (id 1); `advance_against` skips a shooter's own vehicle.
@@ -288,7 +288,18 @@ temporary output and diff it before replacing tracked catalogs.
   `vehicle_ram` and the client presents it with attack reason 2. Never guess
   armour when the probe finds no plate. A 2026-12-31 installed-client session
   rammed the parked target at 7 m/s: 10 health lost by each once, both damage-log
-  ram rows and the marker shown, no further loss while pushing on. Not joined: own hull impulse and tactical movement.
+  ram rows and the marker shown, no further loss while pushing on.
+  `rust_own_vehicle.BodySwinging` feeds the own hull impulse to the stock swinging
+  animator; captured frames do not establish visible rocking.
+  Target orders `{team, lane}` select tactics instead of the patrol route: `tactics`
+  decides once a second, `navigation` follows the baked graph (`--navigation`) and
+  `driver` steers; `crew_profile` in tank_gun carries the planner's vehicle traits.
+  These port server_bot_ai.py, ai/navigation.py and ai/driver.py for one vehicle
+  against one enemy. Shootable means a clear line AND a pitch inside the gun limits.
+  Turning in place inside the turning circle is the one law without a source.
+  A 2026-12-31 installed-client session drove a lane for about 850 m; another
+  met the player, halted at 141 m and won. Withdrawal has no native run. Not
+  joined: cover, base capture, artillery, team rules and partial throttle.
   `critical` ports critical_damage.py/device_damage.py over the decoded interior
   surfaces (`interior`, exported by the v2 armour format): device and crew
   rolls, ammunition detonation, fire and field repair. `Target` owns it for both

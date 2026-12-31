@@ -171,6 +171,30 @@ fn a_crew_closes_on_a_spotted_player_and_halts_at_its_engagement_range() {
 }
 
 #[test]
+fn a_hit_makes_the_engaged_crew_drive_back_out_of_range() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    let player = Vec3([136., 0., 136.]);
+    let mut stand = trial.tick(player, true);
+    for _ in 0..1200 {
+        stand = trial.tick(player, true);
+    }
+    let mut furthest = 0_f64;
+    for tick in 0..1200 {
+        // Whether one hit is answered by a withdrawal is a roll.
+        if tick % 100 == 0 {
+            trial.crew.wounded(0.25, &mut trial.random);
+        }
+        let position = trial.tick(player, true);
+        if trial.crew.order().unwrap().mode == crate::tactics::Mode::UnderFire {
+            furthest = furthest.max(distance(position, player) - distance(stand, player));
+        }
+    }
+    assert!(furthest > 10., "{furthest}");
+}
+
+#[test]
 fn an_enemy_beyond_the_gun_elevation_is_no_reason_to_stop() {
     let profile = profile();
     let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();

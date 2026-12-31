@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v6`. Owner, generation and selected module identity are checked before
+`tank_gun_v7`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2639,13 +2639,26 @@ published again: `VehicleGunRotator.update` would restart it. It also enters
 `PostMortemControlMode`, which takes the attached live matrix and may start its
 killer view; rebinding the pose providers would fire
 `onVehicleMatrixBindingChanged` and end that view. After death the own presenter
-therefore follows only the wreck model and tracks, and sends no input. The hull
-impulse of a received hit stays absent because the own swinging animator is not
-rebound to the Rust pose. A launcher-installed #1513 session on 2026-12-30 left
+therefore follows only the wreck model and tracks, and sends no input. A
+received hit also feeds the stock hull impulse, a quarter of it for a splash:
+`rust_own_vehicle.BodySwinging` binds the own `swingingAnimator` to an identity
+compensation matrix and the drawn model matrix. A launcher-installed #1513 session on 2026-12-30 left
 the MS-1 parked: the crew drove its patrol and fired eleven rounds, and six hits
 took the tank from 100 to 0. Screenshots show the hit direction, health panel,
 damage log with blocked rounds, burning wreck, 0:1 score and observer mode. The
 client raised no session error and kept running after death.
+
+A crew with a lane was driven on 38_mannerheim_line by the same installed client
+on 2026-12-31. It followed `east_ridge` for about 850 m without a stop. In a second
+session it met the player's MS-1, continued past a crest until its gun could be
+laid, halted at 141 m and destroyed the player with four of seven rounds. An
+earlier run had exposed a missing rule: the working solver refuses a pitch
+outside the gun limits, while the port halted nose-up and shot over its target.
+The driver has one law without a source: it turns in place when its next point
+lies inside the turning circle, because the native machine keeps its pace
+through a turn and orbited such points. Withdrawal has local tests only. The hull
+impulse raised no client error, but the captured frames moved by at most one
+pixel under the red hit flash, so visible rocking is not established.
 
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
