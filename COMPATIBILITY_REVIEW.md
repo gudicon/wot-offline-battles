@@ -2580,6 +2580,22 @@ reconstruction, because the client strips `healthRegenPerSec`. In installed-clie
 sessions of 2027-01-01 an MS-1 with a toolbox and two repairmen repaired its track in
 5.25 s (5.36 expected, sampled each 0.25 s), a bare one 12.0 s after its last hit.
 
+Device weight is `descriptor.physics['weight']`, which
+`VehicleDescriptor.__computeWeight` sums over the modules and then over
+`weightOnVehicle` of each device: a share of the vehicle plus kilograms.
+`EnhancedSuspension` weighs nothing; its `chassisMaxLoadFactor` raises only the
+limit which `_isWeightAllowedToChange` checks at mounting. Module health follows the
+working adapter's `device_max_hp`: the descriptor's value times `chassisHealthFactor`,
+`ammoBayHealthFactor`, `engineHealthFactor` or `fuelTankHealthFactor`, rounded.
+`EnhancedSuspension` also halves `vehicleByChassisDamageFactor`. Only
+`items.vehicles` and `items.artefacts` name that key, and nothing reads it, so its
+server law is unknown and not joined.
+`Definition::loaded` sets `fullMass`, `chassisMass`, `stiffness0` and `damping`; with 500 kg
+added its complete modes equal those which the profile generator produces from the
+heavier resource, for three tanks, up to one unit in the last place. Resting height
+and pivot rates stay the same. On flat ground 600 kg take a T-46 from 7.15 to
+7.00 m/s after two seconds and from 13.67 to 13.33 m/s after ten.
+
 The room joins explicit `gun::Definition` data to `gun::State` under
 `tank_gun_v12`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can

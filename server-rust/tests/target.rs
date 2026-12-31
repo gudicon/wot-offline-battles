@@ -529,6 +529,26 @@ fn a_toolbox_and_conscious_repairmen_shorten_a_repair_and_its_bar() {
 }
 
 #[test]
+fn a_reinforced_module_outlives_the_same_hit_on_the_own_vehicle_only() {
+    use wot_offline_server::critical::Extra;
+    let radio = zone("radioHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.8]);
+    let mut value = definition(16.);
+    value["armor"]["max_health"] = json!(5000);
+    value["armor"]["internals"]["zones"] = json!([radio]);
+    value["armor"]["internals"]["devices"]["radioHealth"] =
+        json!({"max_health":10,"regen_health":5});
+    let bytes = serde_json::to_vec(&value).unwrap();
+    let target = Definition::read(bytes.as_slice()).unwrap().build().unwrap();
+    let mut own = target.twin(1, 7);
+    own.reinforce(&[(Extra::Radio, 10.)].into());
+    for (mut vehicle, broken) in [(target, true), (own, false)] {
+        shoot(&mut vehicle, [0., 2., 0.], "ARMOR_PIERCING");
+        let repairs = &vehicle.condition()["critical"]["repairs"];
+        assert_eq!(repairs["radioHealth"].is_array(), broken, "{repairs}");
+    }
+}
+
+#[test]
 fn a_first_aid_kit_returns_the_chosen_crewman_once() {
     let man = zone("driverHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.7]);
     let mut target = target_with(16., &[man]);

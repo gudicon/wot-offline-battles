@@ -299,8 +299,10 @@ temporary output and diff it before replacing tracked catalogs.
   of the repair skill with the kit's passive; 12 and 21.6 s are the untrained crew's.
   Two 2027-01-01 installed-client sessions repaired an MS-1 track in 5.25 and 12.0 s
   with and without both. A new hit on a broken track restarts its repair.
-  Not joined: device weight,
-  suspension devices, engine consumables, signal effects, grousers and
+  `take_tank.build` (tank_control_v2) carries the own tank's mass with its devices and
+  the health factors of reinforced modules; `Template::with_build` starts the machine
+  with that mass, inertia and springs. The profile's `compression` law is required for it.
+  Not joined: vehicleByChassisDamageFactor (no known law), engine consumables, signal effects, grousers and
   driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
@@ -405,7 +407,7 @@ temporary output and diff it before replacing tracked catalogs.
   and gun bbox maximum Z. Neither is a guessed muzzle node.
   `tank::{Definition,Template,Session}` now loads an explicit
   controlled-development profile and owns one selected machine in protocol 6.
-  `--tank-profile` enables `tank_control_v1`; `take_tank`, `tank_input` and
+  `--tank-profile` enables `tank_control_v2`; `take_tank`, `tank_input` and
   `release_tank` enforce host/owner/generation/sequence identity. Snapshots
   carry core basis/center, velocities, physics time and applied input sequence.
   Fixed physical steps retain elapsed-time debt and held input; disconnect

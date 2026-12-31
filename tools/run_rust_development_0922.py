@@ -91,7 +91,7 @@ def await_server(server, scenario, port, timeout=30., target=False):
             welcome = connection.welcome
             if welcome is not None:
                 if (welcome.get('map_identity') != scenario['map_identity'] or
-                        'tank_control_v1' not in welcome.get('capabilities', ()) or
+                        'tank_control_v2' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
                         'tank_gun_v12' not in welcome.get('capabilities', ()) or
                         (target and 'tank_target_v7' not in welcome.get('capabilities', ()))):

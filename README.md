@@ -388,7 +388,8 @@ default both tanks have the client's default full crew and no devices. `--loadou
 
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
-coated optics, `stereoscope`, `camouflageNet` and toolboxes. Accepted skills are `brotherhood`,
+coated optics, `stereoscope`, `camouflageNet`, toolboxes, reinforced suspensions,
+wet ammunition racks, `carbonDioxide` and `filterCyclone`. Accepted skills are `brotherhood`,
 `camouflage`, `loader_intuition`, `loader_desperado`, `gunner_smoothTurret`,
 `driver_smoothDriving`, `driver_virtuoso`, `commander_eagleEye`,
 `radioman_finder` and `repair`. Anything else, and a device the vehicle cannot mount, stops the start with an error. The stereoscope
@@ -397,7 +398,15 @@ rolling resistance, and `driver_virtuoso` raises the traverse until the driver i
 knocked out. Grousers and `driver_badRoadsKing` are refused: they only change medium
 and soft ground, which the map data never reports. A toolbox and the `repair` skill
 shorten the repair of destroyed modules; each crewman's share of the skill counts
-while he is conscious. Device weight and the reinforced suspension do not count yet.
+while he is conscious.
+
+Mounted devices also change the body of the own tank. `take_tank` may carry
+`build`: the complete `mass_kg` and the `health` factors of reinforced modules. The
+server then starts a machine with that mass, its inertia and its springs, so a
+loaded tank accelerates more slowly and rams harder. A profile made before this
+change has no `compression` entry and refuses another mass; export it again. The
+client checks the load limit when it mounts each device, so name a reinforced
+suspension first on a tank which is near its limit.
 
 A gun with a burst fires all its rounds on one trigger. `burst` in the definition
 is the descriptor's round count and interval. Each round debits, scatters and
@@ -1464,7 +1473,7 @@ vehicle query with the Rust executable; that does not prove BigWorld
 presentation or gameplay.
 
 An optional `--tank-profile <JSON>` now connects one explicit selected machine
-to that room. The welcome advertises `tank_control_v1` only when the matching
+to that room. The welcome advertises `tank_control_v2` only when the matching
 profile and map are loaded. `take_tank`, `tank_input` and `release_tank` enforce
 host/owner, generation and monotonic input identity; held input survives polls.
 Snapshots include the accepted basis/center, velocities, physical time and

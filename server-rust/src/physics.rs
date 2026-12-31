@@ -113,6 +113,22 @@ fn interpolate(arg: f64, min: f64, max: f64, val_min: f64, val_max: f64) -> f64 
     normalized * (val_max - val_min) + val_min
 }
 
+/// Clearance over the unloaded spring length, between two masses in tonnes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompressionLaw {
+    weight_scale: f64,
+    mass: [f64; 2],
+    ratio: [f64; 2],
+}
+
+impl CompressionLaw {
+    pub fn ratio(&self, mass_kg: f64) -> f64 {
+        let ([light, heavy], [low, high]) = (self.mass, self.ratio);
+        interpolate(mass_kg * self.weight_scale, light, heavy, low, high)
+    }
+}
+
 impl Parameters {
     pub fn read(reader: impl Read) -> io::Result<Self> {
         let mut bytes = Vec::new();
@@ -181,6 +197,15 @@ impl Parameters {
         &self.default_tank
     }
 
+    pub fn compression_law(&self) -> CompressionLaw {
+        let c = &self.constants;
+        CompressionLaw {
+            weight_scale: c.weight_scale,
+            mass: [c.susp_compression_min_mass, c.susp_compression_max_mass],
+            ratio: [c.susp_compression_min, c.susp_compression_max],
+        }
+    }
+
     pub fn scalar_layout(
         &self,
         mass_kg: f64,
@@ -195,13 +220,7 @@ impl Parameters {
         }
         let c = &self.constants;
         let mass_tonnes = mass_kg * c.weight_scale;
-        let compression = interpolate(
-            mass_tonnes,
-            c.susp_compression_min_mass,
-            c.susp_compression_max_mass,
-            c.susp_compression_min,
-            c.susp_compression_max,
-        );
+        let compression = self.compression_law().ratio(mass_kg);
         let ratio = clearance / length;
         let track_length = interpolate(
             ratio,

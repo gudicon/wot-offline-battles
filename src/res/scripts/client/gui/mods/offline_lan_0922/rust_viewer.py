@@ -181,7 +181,7 @@ class RustViewer(NativeBattleLifecycle):
     def _open_map(self):
         welcome = self.connection.welcome
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
-                'tank_control_v1' not in welcome.get('capabilities', ()) or
+                'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v1' not in welcome.get('capabilities', ()) or
                 'tank_gun_v12' not in welcome.get('capabilities', ()) or
                 self._lobby.get('host_player_id') != welcome.get('player_id')):
@@ -252,7 +252,8 @@ class RustViewer(NativeBattleLifecycle):
             on_account_int_command=compatibility.dispatch_account_int_command,
             radio_player_getter=self._runtime.bigworld.player)
         self.presentation.attach(self._server, self.session, dict(properties=properties))
-        self.session.take()
+        print('[Offline Rust] own body: %s' % (loadout['build'],))
+        self.session.take(loadout['build'])
         self.state = 'loading'
 
     def _request_leave(self, *unused):

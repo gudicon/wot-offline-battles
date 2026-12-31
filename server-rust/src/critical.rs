@@ -145,6 +145,17 @@ pub struct Internals {
 }
 
 impl Internals {
+    /// Scale module health like the working adapter's `device_max_hp`.
+    pub fn reinforce(&mut self, factors: &BTreeMap<Extra, f64>) {
+        for (extra, factor) in factors {
+            if let Some(health) = self.devices.get_mut(extra) {
+                for value in [&mut health.max_health, &mut health.regen_health] {
+                    *value = (f64::from(*value) * factor).round() as u32;
+                }
+            }
+        }
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         let known = |extra: Extra| {
             if extra.is_crew() {

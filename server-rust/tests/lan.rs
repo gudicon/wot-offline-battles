@@ -39,6 +39,9 @@ impl Server {
         ] {
             motion.center = [10., 0.65, 10.];
         }
+        let physics = include_bytes!("fixtures/physics.json");
+        let parameters = wot_offline_server::physics::Parameters::read(physics.as_slice());
+        definition.compression = Some(parameters.unwrap().compression_law());
         let template = definition.build().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -158,7 +161,7 @@ fn tank_inputs_drive_rust_snapshots_and_fence_owner_generation_and_retries() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_control_v1"))
+            .contains(&json!("tank_control_v2"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let taken = host.until(|v| v["type"] == "reply" && v["request_id"] == 1);
@@ -478,6 +481,24 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         host.until(|v| v["type"] == "reply" && v["request_id"] == 32)["ok"],
         true
     );
+}
+
+#[test]
+fn a_tank_is_taken_with_the_body_of_its_devices_or_not_at_all() {
+    let server = Server::start_tank();
+    let (mut host, _) = Client::connect(&server, "Fitter");
+    let mut take = |id: u64, build: Value| {
+        host.send(json!({"type":"take_tank","request_id":id,"build":build}));
+        host.until(|v| v["type"] == "reply" && v["request_id"] == id)
+    };
+    let refused = take(1, json!({"mass_kg":-1.}));
+    assert_eq!(refused["code"], "invalid_tank_build");
+    let refused = take(2, json!({"mass_kg":5000.,"health":{"driverHealth":2.}}));
+    assert_eq!(refused["code"], "invalid_tank_build");
+    let taken = take(3, json!({"mass_kg":5059.,"health":{"leftTrackHealth":1.2}}));
+    assert_eq!(taken["ok"], true);
+    let again = take(4, json!({"mass_kg":5059.}));
+    assert_eq!(again["code"], "tank_already_owned");
 }
 
 #[test]

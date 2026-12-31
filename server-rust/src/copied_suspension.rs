@@ -24,6 +24,20 @@ pub struct Projection {
     pub hull_inertia_factors: [f64; 3],
 }
 
+/// Stiffness and damping of one wheel, in the tonne-based units of the native
+/// solver. Both follow the vehicle's mass.
+pub fn springs(mass_kg: f64, clearance: f64, compression_ratio: f64) -> [f64; 2] {
+    let rest_length = clearance / compression_ratio.max(0.01);
+    let compression = (rest_length - clearance).max(0.01);
+    let sprung_mass = mass_kg / 10.;
+    let stiffness = sprung_mass * GRAVITY / compression;
+    // Existing source: base damping ratio .75, scale .25 and absent
+    // shipped-client damping refinement zero. The .55..1.25 bounds leave
+    // that existing .75 value unchanged.
+    let damping = 2. * 0.75 * (stiffness * sprung_mass).sqrt();
+    [stiffness * 0.001, damping * 0.001]
+}
+
 impl Projection {
     /// Match derive_suspension_params for the shipped client's ordinary
     /// chassis (no server-only detailed suspension refinements).
@@ -53,14 +67,7 @@ impl Projection {
                 hull_position_y: f64::from(geometry.hull_position[1]),
             },
         )?;
-        let rest_length = layout.clearance / layout.compression.max(0.01);
-        let compression = (rest_length - layout.clearance).max(0.01);
-        let sprung_mass = mass_kg / 10.;
-        let stiffness = sprung_mass * GRAVITY / compression;
-        // Existing source: base damping ratio .75, scale .25 and absent
-        // shipped-client damping refinement zero. The .55..1.25 bounds leave
-        // that existing .75 value unchanged.
-        let damping = 2. * 0.75 * (stiffness * sprung_mass).sqrt();
+        let [stiffness, damping] = springs(mass_kg, layout.clearance, layout.compression);
         let step = layout.track_length / 4.;
         let result = Self {
             body_height,
@@ -69,11 +76,10 @@ impl Projection {
                 -layout.track_length * 0.5 + step * i as f64
             }),
             track_gauge_factor: 2. * 0.45,
-            // The working spring law is linear. Convert N/m and N*s/m to
-            // the selected native solver's tonne-based fields exactly once.
-            stiffness0: stiffness * 0.001,
+            // The working spring law is linear.
+            stiffness0: stiffness,
             stiffness1: 0.,
-            damping: damping * 0.001,
+            damping,
             hull_inertia_factors: [1., 1., 1.8],
         };
         if ![result.stiffness0, result.damping]

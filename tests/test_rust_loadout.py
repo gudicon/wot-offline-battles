@@ -22,8 +22,19 @@ DEVICES = {1: device('mediumCaliberTankRammer', 'rammer', 11, gunReloadTimeFacto
            6: device('enhancedAimDrives', 'enhancedAimDrives', 16, gunAimingTimeFactor=.91),
            7: device('stereoscope', None, 17),
            8: device('camouflageNet', None, 18),
-           9: device('toolbox', 'toolbox', 19, repairSpeedFactor=1.25)}
-for still in (DEVICES[7], DEVICES[8]):
+           9: device('toolbox', 'toolbox', 19, repairSpeedFactor=1.25),
+           10: device('wetCombatPack_class1', None, 20, ammoBayHealthFactor=1.5)}
+
+
+class EnhancedSuspension(Object):
+    pass
+
+
+DEVICES[11] = EnhancedSuspension(
+    name='enhancedTorsions1t', compactDescr=21,
+    misc=dict(chassisHealthFactor=1.2, vehicleByChassisDamageFactor=.5))
+WEIGHTS = {11: 200., 12: 150., 19: 100.}
+for still in (DEVICES[7], DEVICES[8], DEVICES[10], DEVICES[11]):
     still.tags, still.activateWhenStillSec = frozenset(), 3.
 DEVICES[7].circularVisionRadiusFactor = 1.25
 
@@ -34,6 +45,7 @@ class Descriptor:
             ('commander',), ('gunner',), ('driver',), ('radioman', 'loader'), ('loader',)),
             invisibilityDeltas=dict(camouflageNetBonus=.1))
         self.miscAttrs = dict(circularVisionRadiusFactor=1.)
+        self.physics = dict(weight=8000.)
         self.optionalDevices = [None, None, None]
         self.turret = Object(circularVisionRadius=300.)
         self.gun = Object(invisibilityFactorAtShot=.25)
@@ -48,6 +60,7 @@ class Descriptor:
         self.optionalDevices[slot] = mounted = [
             value for value in DEVICES.values() if value.compactDescr == compact][0]
         self.miscAttrs.update(mounted.misc)
+        self.physics['weight'] += WEIGHTS.get(compact, 0.)
 
 
 class Tankmen:
@@ -148,6 +161,15 @@ class LoadoutTests(unittest.TestCase):
             'mediumCaliberTankRammer', 'improvedVentilation_class2', 'enhancedAimDrives'])
         self.assertEqual(self.tankmen.made[3], (
             (0, False, False, 0, 0, 0), 4, 'radioman', 100, ['brotherhood'], 100))
+
+    def test_the_own_body_carries_its_devices_and_stronger_modules(self):
+        bare = mounted_loadout(self.vehicles, self.tankmen, {})['build']
+        self.assertEqual(bare, dict(mass_kg=8000., health={}))
+        body = self.load(('toolbox', 'improvedVentilation_class2', 'mediumCaliberTankRammer'))
+        self.assertEqual(body['build'], dict(mass_kg=8450., health={}))
+        body = self.load(('enhancedTorsions1t', 'wetCombatPack_class1'))
+        self.assertEqual(body['build'], dict(mass_kg=8000., health=dict(
+            leftTrackHealth=1.2, rightTrackHealth=1.2, ammoBayHealth=1.5)))
 
     def test_still_devices_keep_their_own_delayed_values(self):
         value = self.load(('coatedOptics', 'stereoscope', 'camouflageNet'))

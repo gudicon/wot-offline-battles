@@ -26,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v12'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v12'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -133,6 +133,11 @@ class TankTests(unittest.TestCase):
     def spawn(self, **changes):
         self.connection.messages.append(dict(type='tank_spawn', vehicle=vehicle(**changes)))
         self.session.poll(10.)
+
+    def test_a_tank_is_taken_once_with_the_body_of_its_devices(self):
+        body = dict(mass_kg=5059., health=dict(leftTrackHealth=1.2))
+        self.assertEqual(self.session.take(body), self.session.take(body))
+        self.assertEqual([request['build'] for request in self.connection.requests], [body])
 
     def test_latest_keyboard_state_is_sent_once_and_focus_loss_sends_neutral(self):
         self.session.take()

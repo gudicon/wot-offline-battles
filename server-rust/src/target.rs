@@ -599,6 +599,11 @@ impl Target {
         twin
     }
 
+    /// Mount devices which strengthen modules, on a fresh vehicle only.
+    pub fn reinforce(&mut self, factors: &BTreeMap<critical::Extra, f64>) {
+        Arc::make_mut(&mut self.model.internals).reinforce(factors);
+    }
+
     /// Set the relative turret yaw and gun pitch.
     pub fn lay(&mut self, [turret_yaw, gun_pitch]: [f64; 2]) {
         self.model.pose.turret_yaw = turret_yaw;

@@ -21,7 +21,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v12'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v12'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1)]
         self.closed = False
@@ -77,8 +77,8 @@ class Session:
         self.vehicle = None
         self.taken = False
 
-    def take(self):
-        self.taken = True
+    def take(self, build):
+        self.taken = build
 
     def poll(self, now):
         pass
@@ -115,6 +115,7 @@ class ViewerTests(unittest.TestCase):
             session_type=Session, binding_type=Binding)
         self.runtime.tankmen = object()
         mounting = mock.patch.object(rust_viewer, 'mounted_loadout', return_value=dict(
+            build=dict(mass_kg=4759., health={}),
             descriptor=Object(makeCompactDescr=lambda: b'exact')))
         self.mounted_loadout = mounting.start()
         self.addCleanup(mounting.stop)
@@ -129,7 +130,7 @@ class ViewerTests(unittest.TestCase):
 
     def test_map_joins_existing_retirement_mapping_and_own_vehicle_readiness(self):
         self.open_map()
-        self.assertTrue(self.viewer.session.taken)
+        self.assertEqual(self.viewer.session.taken, dict(mass_kg=4759., health={}))
         self.assertIs(self.viewer.presentation.gun.avatar, self.viewer.presentation.avatar)
         self.assertEqual(self.runtime.offline_map_creator.viewer_camera_calls, 0)
         self.assertEqual(self.runtime.bigworld.mapped_visibility_masks, [1])

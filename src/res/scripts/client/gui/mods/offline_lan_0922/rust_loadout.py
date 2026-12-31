@@ -2,7 +2,8 @@
 
 The exact client computes every factor on a detached descriptor. Only devices
 and skills with an effect joined here are accepted; what the same crew changes
-in signal range, and the weight of devices, stay out of the battle.
+in signal range stays out of the battle. So does a reinforced suspension's
+vehicleByChassisDamageFactor, which nothing in the client reads.
 Grousers and driver_badRoadsKing help on medium and soft ground only, which the
 server's map collision never reports.
 """
@@ -12,11 +13,14 @@ import copy
 
 from gui.mods.offline_lan_0922 import loadout, spotting
 from gui.mods.offline_lan_0922.critical_damage import _crew_roster
+from gui.mods.offline_lan_0922.device_damage import _DEVICE_HP_SPEC, _misc_factor
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 
-# Two devices have no tag of their own in #1513.
+# A tag, a name or a class: #1513 leaves many devices without a tag of their own.
 DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
-           'coatedOptics', 'stereoscope', 'camouflageNet', 'toolbox')
+           'coatedOptics', 'stereoscope', 'camouflageNet', 'toolbox',
+           'EnhancedSuspension', 'wetCombatPack_class1', 'wetCombatPack_class2',
+           'carbonDioxide', 'filterCyclone')
 SKILLS = {  # The role which learns a skill, or None for everybody.
     'brotherhood': None, 'camouflage': None, 'repair': None, 'loader_intuition': 'loader',
     'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
@@ -36,7 +40,7 @@ def _mount(vehicles, descriptor, names):
     for slot, name in enumerate(names):
         device = named.get(name)
         if device is None or not set(DEVICES).intersection(
-                set(device.tags) | set((name,))):
+                set(device.tags) | set((name, type(device).__name__))):
             raise ValueError('Rust server has no effect for device %s' % name)
         allowed, reason = descriptor.mayInstallOptionalDevice(device.compactDescr, slot)
         if not allowed:
@@ -136,6 +140,14 @@ def _repair(descriptor, members=(), alone=None):
     return result
 
 
+def _build(descriptor):
+    """The body which the server moves: complete mass and stronger modules."""
+    health = ((name, _misc_factor(descriptor, spec[2]))
+              for name, spec in _DEVICE_HP_SPEC.items())
+    return dict(mass_kg=float(descriptor.physics['weight']),
+                health=dict((name, factor) for name, factor in health if factor != 1.))
+
+
 def _add_spotting_skills(descriptor, members, factors, result, alone):
     """Split off what each carrier adds, so that it leaves with this crewman."""
 
@@ -206,7 +218,8 @@ def bare_loadout(descriptor):
     driving = _mobility(descriptor, factors)
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
-                mobility=driving, crew_mobility=driving, repair=_repair(descriptor))
+                mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
+                build=_build(descriptor))
 
 
 def mounted_loadout(vehicles, tankmen, selection, value=None):
@@ -225,5 +238,6 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   perks=_perks(tankmen, descriptor, value['crew']),
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
                   mobility=_mobility(descriptor, factors, value['crew']),
-                  repair=_repair(descriptor, value['crew'], alone))
+                  repair=_repair(descriptor, value['crew'], alone),
+                  build=_build(descriptor))
     return result

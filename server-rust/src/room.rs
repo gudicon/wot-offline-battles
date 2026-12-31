@@ -82,6 +82,9 @@ pub enum Command {
     },
     TakeTank {
         request_id: u64,
+        /// Absent for the bare vehicle of the profile.
+        #[serde(default)]
+        build: Option<crate::tank::Build>,
     },
     TankGun {
         request_id: u64,
@@ -179,7 +182,7 @@ impl Command {
             | Self::VehicleChassisQuery { request_id, .. }
             | Self::ChassisProbeQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
-            | Self::TakeTank { request_id }
+            | Self::TakeTank { request_id, .. }
             | Self::TankGun { request_id, .. }
             | Self::TankFire { request_id, .. }
             | Self::TankEquipment { request_id, .. }
@@ -500,7 +503,7 @@ impl Room {
             let mut capabilities =
                 vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
             if self.tank_template.is_some() {
-                capabilities.push("tank_control_v1");
+                capabilities.push("tank_control_v2");
                 capabilities.push("tank_aim_v1");
                 capabilities.push("tank_gun_v12");
                 if self.target.is_some() {
@@ -672,13 +675,21 @@ impl Room {
                     }
                 }
             }
-            Command::TakeTank { .. } => {
+            Command::TakeTank { build, .. } => {
                 if self.host_id != Some(id) {
                     error(request_id, "host_required")
                 } else if self.tank.is_some() {
                     error(request_id, "tank_already_owned")
                 } else if let Some(template) = &self.tank_template {
-                    if let Some(generation) = self.tank_generation.checked_add(1) {
+                    let template = match build {
+                        Some(build) => template.with_build(build),
+                        None => Ok(template.clone()),
+                    };
+                    if let Err(code) = template {
+                        error(request_id, code)
+                    } else if let (Ok(template), Some(generation)) =
+                        (template, self.tank_generation.checked_add(1))
+                    {
                         let tank = template.start(id, generation);
                         self.tank_generation = generation;
                         self.scene.restore();
@@ -695,6 +706,9 @@ impl Room {
                             let mut own = target.twin(OWN_ID, id);
                             own.place(pose);
                             own.lay([0.; 2]);
+                            if let Some(build) = build {
+                                own.reinforce(&build.health);
+                            }
                             self.own = Some(own);
                             self.target_tank = Some(body);
                         }

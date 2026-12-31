@@ -3,12 +3,13 @@ use crate::{
     assets::MapIdentity,
     chassis::NormalPolicy,
     collision::CollisionScene,
-    critical, destructibles,
+    copied_suspension, critical, destructibles,
     geometry::Vec3,
     hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
     mobility::{Mobility, Traverse},
+    physics::CompressionLaw,
     physics_runtime::RuntimeParameters,
     ram::Touch,
     scenery_contact::{self, Extents},
@@ -20,7 +21,11 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::io::{self, Read};
+use std::{
+    collections::BTreeMap,
+    io::{self, Read},
+    sync::Arc,
+};
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +66,10 @@ pub struct Definition {
     /// speed can, never what it leans on from rest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<Limits>,
+    /// How far springs compress at a given mass. A profile without it carries
+    /// its bare vehicle only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<CompressionLaw>,
     pub initial: Initial,
     pub step_us: u64,
     pub max_steps_per_tick: u32,
@@ -76,8 +85,21 @@ pub struct Limits {
     pub traverse: f64,
 }
 
+/// What the devices of one tank change in its body, joined when it is taken.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Build {
+    /// Complete mass with every mounted device.
+    pub mass_kg: f64,
+    /// Health factors of reinforced modules.
+    #[serde(default)]
+    pub health: BTreeMap<critical::Extra, f64>,
+}
+
 #[derive(Clone)]
 pub struct Template {
+    /// Source of a heavier body.
+    definition: Arc<Definition>,
     pub map_identity: MapIdentity,
     pub selection: Selection,
     model_origin_from_core: [f32; 3],
@@ -121,6 +143,26 @@ impl Definition {
             motion.center = (pose.position - offset).0.map(|value| value as f32);
         }
         Ok(self)
+    }
+
+    /// The same vehicle at another mass: core and wheel bodies with their
+    /// inertia, and the springs which the profile derived from its mass.
+    fn loaded(&self, mass_kg: f64) -> Result<Self, String> {
+        let law = self.compression.ok_or("profile has no compression law")?;
+        let mut result = self.clone();
+        for mode in [&mut result.mode, &mut result.normal_mode] {
+            let number = |value: &Value| value.as_f64().ok_or("missing chassis setting");
+            let mass = mass_kg * 0.001;
+            let clearance = number(&mode["chassis"]["clearance"])?;
+            let share = number(&mode["chassis"]["chassisMassFraction"])?;
+            let [stiffness, damping] =
+                copied_suspension::springs(mass_kg, clearance, law.ratio(mass_kg));
+            mode["fullMass"] = json!(mass);
+            mode["chassis"]["chassisMass"] = json!(mass * share);
+            mode["chassis"]["stiffness0"] = json!(stiffness);
+            mode["chassis"]["damping"] = json!(damping);
+        }
+        Ok(result)
     }
 
     pub fn build(&self) -> Result<Template, String> {
@@ -201,6 +243,7 @@ impl Definition {
             .time_steps(self.step_us as f32 / 1_000_000.)
             .map_err(|e| format!("tank timestep: {e:?}"))?;
         Ok(Template {
+            definition: Arc::new(self.clone()),
             map_identity: self.map_identity.clone(),
             selection: self.selection.clone(),
             model_origin_from_core: crate::model_origin::from_configured_modes(&normal, &mode)
@@ -226,6 +269,25 @@ impl Definition {
 }
 
 impl Template {
+    /// This vehicle with the body of its mounted devices.
+    pub fn with_build(&self, build: &Build) -> Result<Self, &'static str> {
+        let mass_kg = build.mass_kg;
+        let sound = mass_kg > 0.
+            && mass_kg <= 1_000_000.
+            && build
+                .health
+                .iter()
+                .all(|(name, factor)| !name.is_crew() && (1. ..=10.).contains(factor));
+        sound.then_some(()).ok_or("invalid_tank_build")?;
+        if (mass_kg - self.mass_kg).abs() < 1e-6 {
+            return Ok(self.clone());
+        }
+        self.definition
+            .loaded(mass_kg)
+            .and_then(|definition| definition.build())
+            .map_err(|_| "tank_profile_cannot_carry_devices")
+    }
+
     pub fn start(&self, owner: u64, generation: u64) -> Session {
         let mut template = self.clone();
         // Admission starts with an explicit neutral command; a resource's

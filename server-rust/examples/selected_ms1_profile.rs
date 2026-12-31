@@ -170,6 +170,7 @@ fn prepare(
             backward: drive.speed_m_s[1],
             traverse: drive.rotation_rad_s,
         }),
+        compression: Some(parameters.compression_law()),
         step_us: 10_000,
         max_steps_per_tick: 8,
         budgets: wot_offline_server::machine::Budgets {

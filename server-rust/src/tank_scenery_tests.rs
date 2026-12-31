@@ -310,6 +310,85 @@ fn traverse_scaling_matches_a_mode_configured_with_that_factor() {
     assert!(scaled.close_to(native), "{scaled:?} {native:?}");
 }
 
+/// The checked-in profile with the law of tests/fixtures/physics.json.
+fn loadable() -> Definition {
+    let physics = include_bytes!("../tests/fixtures/physics.json");
+    let parameters = crate::physics::Parameters::read(physics.as_slice()).unwrap();
+    Definition {
+        compression: Some(parameters.compression_law()),
+        ..profile()
+    }
+}
+
+#[test]
+fn mounted_devices_make_the_body_heavier_and_its_springs_follow() {
+    let own = loadable();
+    let bare = own.mode["fullMass"].as_f64().unwrap() * 1000.;
+    // The law rebuilds the generator's own springs at the bare mass.
+    for (name, expected) in own.loaded(bare).unwrap().mode["chassis"]
+        .as_object()
+        .unwrap()
+    {
+        match (expected.as_f64(), own.mode["chassis"][name].as_f64()) {
+            (Some(a), Some(b)) => assert!((a - b).abs() <= b.abs() * 1e-12, "{name}"),
+            _ => assert_eq!(expected, &own.mode["chassis"][name], "{name}"),
+        }
+    }
+    let run = |mass_kg: f64| {
+        let build = Build {
+            mass_kg,
+            health: Default::default(),
+        };
+        let place = own.clone().placed(start(0.).pose()).unwrap();
+        let mut tank = place
+            .build()
+            .unwrap()
+            .with_build(&build)
+            .unwrap()
+            .start(1, 1);
+        assert!((tank.template.mass_kg - mass_kg).abs() < 1e-6);
+        let inverse = tank.template.machine.state.bodies[0].inverse_mass;
+        let mut scene = flat_scene(&own);
+        let poses = drive(&mut tank, &mut scene, 1, 200);
+        (inverse, poses[0].position.0[1], tank.motion_rates()[0])
+    };
+    let ([light, height, quick], [heavy, laden, slow]) = {
+        let ((a, b, c), (d, e, f)) = (run(bare), run(bare * 1.2));
+        ([f64::from(a), b, c], [f64::from(d), e, f])
+    };
+    assert!((light / heavy - 1.2).abs() < 1e-5);
+    assert!((height - laden).abs() < 0.01, "{height} {laden}");
+    assert!(slow < quick * 0.95, "{slow} {quick}");
+}
+
+#[test]
+fn a_body_outside_the_profile_is_refused() {
+    let template = loadable().build().unwrap();
+    let build = |mass_kg, name, factor| Build {
+        mass_kg,
+        health: [(name, factor)].into(),
+    };
+    let track = critical::Extra::LeftTrack;
+    for wrong in [
+        build(0., track, 1.2),
+        build(f64::NAN, track, 1.2),
+        build(5000., track, 0.5),
+        build(5000., track, f64::NAN),
+        build(5000., critical::Extra::Driver, 1.2),
+    ] {
+        assert_eq!(
+            template.with_build(&wrong).err(),
+            Some("invalid_tank_build")
+        );
+    }
+    let old = profile().build().unwrap();
+    assert!(old.with_build(&build(old.mass_kg, track, 1.2)).is_ok());
+    assert_eq!(
+        old.with_build(&build(old.mass_kg + 100., track, 1.2)).err(),
+        Some("tank_profile_cannot_carry_devices")
+    );
+}
+
 #[test]
 fn held_keys_reach_the_authored_limits_and_cruise_control_only_a_share() {
     // MS-1: 32 km/h ahead, 8 km/h back. Cruise bits follow PlayerAvatar's flags.
