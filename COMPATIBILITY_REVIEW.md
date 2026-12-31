@@ -2557,14 +2557,16 @@ profile fills the server-only `smplFwMaxSpeed`, `smplBkMaxSpeed`,
 `angVelocityFactor(0)` and `gimletGoalWOnSpot/OnMove` from the same vehicle's
 authored limits, and `isRotationAroundCenter` from its chassis; that mapping follows
 the names and the measured result, not a captured server configuration. On flat
-ground the MS-1, T-46 and BT-7 then reach their authored limits. One gap stays: a
-light tank which holds one track turns on the spot faster than authored (T-46 1.4
-instead of 0.96 rad/s, BT-7 1.8 instead of 0.94), because its hull centre passes the
-shared default `centerRotationFwdSpeed` of 1 m/s and the planner leaves the pivot
-gear. No client resource gives that key. A 2027-01-01 installed-client session on a
+ground the MS-1, T-46 and BT-7 then reach their authored limits. No client resource
+gives `centerRotationFwdSpeed`, and its shared default of 1 m/s let the hull centre of
+a light tank with one track held pass it, so the planner left the pivot gear: the T-46
+turned at 1.4 instead of 0.96 rad/s, the BT-7 at 1.8 instead of 0.94. By the user's
+decision of 2027-01-01 the profile uses `smplRotSpeed` instead, hull width times
+traverse, which is the outer track's speed in such a pivot. This is a rule of our own,
+not game data; with it all three tanks keep the authored traverse. A 2027-01-01 installed-client session on a
 T-46 drove, reversed at 5.5 m/s and used stock cruise control (1.5 m/s, then half
-speed, released by S). The virtuoso factor reached the server there; its effect on
-the traverse was measured only in local tests.
+speed, released by S). A second session with this threshold and `driver_virtuoso`
+turned the T-46 on the spot at 1.013 rad/s, its authored 0.96 with the skill's 1.055.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
 `tank_gun_v11`. Owner, generation and selected module identity are checked before

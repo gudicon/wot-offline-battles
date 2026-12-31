@@ -335,3 +335,32 @@ fn held_keys_reach_the_authored_limits_and_cruise_control_only_a_share() {
         Err("unsupported_tank_controls")
     );
 }
+
+#[test]
+fn a_pivot_keeps_the_authored_traverse_of_a_tank_whose_centre_moves_quickly() {
+    // With one track held the hull centre moves at half of the outer track's
+    // speed. Beyond the threshold the planner leaves the pivot gear.
+    let own = profile();
+    let traverse = own.mode["angVelocityFactor"].as_f64().unwrap();
+    assert_eq!(own.mode["centerRotationFwdSpeed"], own.mode["smplRotSpeed"]);
+    let yaw_rate = |threshold: f64| {
+        let mut definition = own.clone();
+        definition.mode["centerRotationFwdSpeed"] = serde_json::json!(threshold);
+        let mut scene = flat_scene(&definition);
+        let middle = Pose {
+            position: Vec3([0.; 3]),
+            yaw: 0.,
+            pitch: 0.,
+            roll: 0.,
+            turret_yaw: 0.,
+            gun_pitch: 0.,
+        };
+        let placed = definition.placed(middle).unwrap();
+        let mut tank = placed.build().unwrap().start(1, 1);
+        drive(&mut tank, &mut scene, 8, 400);
+        tank.motion_rates()[1]
+    };
+    let kept = yaw_rate(own.mode["smplRotSpeed"].as_f64().unwrap());
+    assert!((kept - traverse).abs() < 0.01, "{kept} {traverse}");
+    assert!(yaw_rate(0.5) > traverse * 1.05);
+}

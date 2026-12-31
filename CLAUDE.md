@@ -292,9 +292,10 @@ temporary output and diff it before replacing tracked catalogs.
   never feed it the held keys, which halves every speed; wheel resistance multiplies
   by the ground factor at Chassis +0x14, never by dt. Profiles take speed limits,
   traverse and pivot kind from the vehicle. A 2027-01-01 installed-client session
-  drove a T-46 this way with stock cruise control. One-track pivots of the T-46 and
-  BT-7 exceed the authored traverse, because `centerRotationFwdSpeed` is a shared
-  default; do not tune it without the user's approval. Not joined: device weight,
+  drove a T-46 this way with stock cruise control and turned it on the spot at the
+  authored traverse with the skill. `centerRotationFwdSpeed` is server-only: the
+  user approved `smplRotSpeed` in its place on 2027-01-01, a rule of our own and not
+  game data. Not joined: device weight,
   suspension devices, engine consumables, repair and signal effects, grousers and
   driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.

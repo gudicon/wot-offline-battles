@@ -108,7 +108,12 @@ fn prepare(
         copied_suspension::GRAVITY_FACTOR,
     )
     .map_err(|e| format!("configured mode: {e:?}"))?;
-    let mode = &configured["modes"]["normal"];
+    let mut mode = configured["modes"]["normal"].clone();
+    // No client resource gives this server key, and its shared 1 m/s ends the
+    // pivot gear of a light tank too early. The user approved a rule of our own
+    // on 2027-01-01: width times traverse, the outer track's speed in a pivot.
+    mode["centerRotationFwdSpeed"] = mode["smplRotSpeed"].clone();
+    mode["chassis"]["centerRotationFwdSpeed"] = mode["smplRotSpeed"].clone();
     let runtime: Value = serde_json::from_reader(File::open(capture)?)?;
     let (_, globals) =
         RuntimeParameters::read_live_dynamics(serde_json::to_vec(&runtime)?.as_slice())?;
