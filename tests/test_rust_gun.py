@@ -123,7 +123,8 @@ class GunTests(own.OwnVehicleTests):
             'reload', 'turret_speed', 'gun_speed', 'dispersion', 'aiming_time'))
         self.loadout = dict(own=dict(bare), crew=dict(bare), perks={}, smoothing={},
                             spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.),
-                            mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95))
+                            mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95),
+                            repair=dict(device=1.25))
         self.presenter.loadout = self.loadout
         self.world.callback = lambda delay, call: self.callbacks.append(call)
         runtime = Object(
@@ -228,7 +229,7 @@ class GunTests(own.OwnVehicleTests):
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0,
             burst=dict(count=1, interval_us=0)))
         self.assertEqual(request[0][1]['gunnery'], GUNNERY)
-        own_and_crew = ('spotting', 'crew_spotting', 'mobility', 'crew_mobility')
+        own_and_crew = ('spotting', 'crew_spotting', 'mobility', 'crew_mobility', 'repair')
         self.assertEqual([request[0][1][name] for name in own_and_crew],
                          [self.loadout[name] for name in own_and_crew])
         self.assertIs(self.avatar.shoot(), False)

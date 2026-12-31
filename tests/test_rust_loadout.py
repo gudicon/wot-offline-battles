@@ -21,7 +21,8 @@ DEVICES = {1: device('mediumCaliberTankRammer', 'rammer', 11, gunReloadTimeFacto
            5: device('grousers', 'grousers', 15),
            6: device('enhancedAimDrives', 'enhancedAimDrives', 16, gunAimingTimeFactor=.91),
            7: device('stereoscope', None, 17),
-           8: device('camouflageNet', None, 18)}
+           8: device('camouflageNet', None, 18),
+           9: device('toolbox', 'toolbox', 19, repairSpeedFactor=1.25)}
 for still in (DEVICES[7], DEVICES[8]):
     still.tags, still.activateWhenStillSec = frozenset(), 3.
 DEVICES[7].circularVisionRadiusFactor = 1.25
@@ -101,8 +102,12 @@ class LoadoutTests(unittest.TestCase):
         if 'stereoscope' in names:
             vision *= 1.25 / descriptor.miscAttrs['circularVisionRadiusFactor']
         hidden = sum('camouflage' in names for names in skills)
+        # Averaged over the whole crew; the commander gets no bonus of his own.
+        repair = sum((100. + added) * (1. if index == 0 else 1.1) for index, names in
+                     enumerate(skills) if 'repair' in names) / 500.
         turning = 1. + (.0005 * (100. + added) if carried('driver_virtuoso') else 0.)
         return {'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
+                'repairSpeed': .57 + .43 * repair,
                 'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
                 'turret/rotationSpeed': role, 'gun/rotationSpeed': role,
                 'shotDispersion': [1. / role, 0.], 'circularVisionRadius': vision,
@@ -184,6 +189,17 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(turning['carriers'], ['driverHealth'])
         self.assertAlmostEqual(turning['factor'], 1.0525)
         self.assertNotIn('turning', value['crew_mobility'])
+
+    def test_every_repairman_owns_a_share_and_a_toolbox_multiplies(self):
+        crew = [member('repair'), member('repair'), member(), member(), member('repair')]
+        value = self.load(('toolbox',), crew)['repair']
+        self.assertEqual((value['device'], sorted(value['skill'])),
+                         (1.25, ['commanderHealth', 'gunner1Health', 'loader1Health']))
+        self.assertAlmostEqual(value['skill']['commanderHealth'], .43 / 5. / .57)
+        self.assertAlmostEqual(value['skill']['loader1Health'], .43 * 1.1 / 5. / .57)
+        self.assertEqual(self.load()['repair'], dict(device=1.))
+        self.assertEqual(mounted_loadout(self.vehicles, self.tankmen, {})['repair'],
+                         dict(device=1.))
 
     def test_perks_name_the_loaders_who_carry_them_with_client_numbers(self):
         crew = [member(), member(), member(), member('loader_intuition'),

@@ -491,7 +491,7 @@ impl State {
     }
 
     /// The crew returns destroyed devices to a working but damaged level.
-    /// `speed` is the passive of an unused repair kit.
+    /// `speed` joins the toolbox, the repair skill and an unused repair kit.
     pub fn repair(&mut self, data: &Internals, elapsed_us: u64, speed: f64) {
         let seconds = elapsed_us as f64 / 1e6;
         for name in self.destroyed.clone() {
@@ -581,6 +581,47 @@ impl State {
     /// Device health as (name, value) pairs for the source comparison.
     pub fn device_health(&self) -> &BTreeMap<Extra, f64> {
         &self.devices
+    }
+}
+
+/// Repair speed of a mounted toolbox and of the crew's repair skill, relative
+/// to the untrained crew which the two base times describe.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Repair {
+    pub device: f64,
+    /// What each conscious carrier of the skill adds.
+    #[serde(default)]
+    pub skill: BTreeMap<Extra, f64>,
+}
+
+impl Default for Repair {
+    fn default() -> Self {
+        Self {
+            device: 1.,
+            skill: BTreeMap::new(),
+        }
+    }
+}
+
+impl Repair {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let sound = (1. ..=10.).contains(&self.device)
+            && self
+                .skill
+                .iter()
+                .all(|(name, share)| name.is_crew() && (0. ..=1.).contains(share));
+        sound.then_some(()).ok_or("invalid_repair")
+    }
+
+    pub fn speed(&self, state: &State) -> f64 {
+        let skill: f64 = self
+            .skill
+            .iter()
+            .filter(|&(&name, _)| !state.is_out(name))
+            .map(|(_, share)| share)
+            .sum();
+        self.device * (1. + skill)
     }
 }
 

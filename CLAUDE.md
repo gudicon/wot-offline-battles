@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v11. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v12. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire

@@ -132,11 +132,12 @@ class OwnGun(object):
                               _microseconds(
                                   descriptor.gun.reloadTime * loadout['crew']['reload']),
                               loadout['crew_spotting'], loadout['mobility'],
-                              loadout['crew_mobility'])
+                              loadout['crew_mobility'], loadout['repair'])
         print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
             self.definition['reload_us'] / 1000000.0, loadout['own']['reload'],
             sorted(loadout['perks'])))
         print('[Offline Rust] own driving: %s' % (loadout['mobility'],))
+        print('[Offline Rust] own repair: %s' % (loadout['repair'],))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.

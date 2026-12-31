@@ -193,9 +193,9 @@ class TankSession(object):
     def configure_gun(self, selection, definition, gunnery, spotting, equipment=(),
                       crew_equipment=(), crew_profile=None, loader=None,
                       crew_reload_us=None, crew_spotting=None, mobility=None,
-                      crew_mobility=None):
+                      crew_mobility=None, repair=None):
         self._ready()
-        if 'tank_gun_v11' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v12' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition,
                                  gunnery=gunnery, spotting=spotting,
@@ -205,7 +205,8 @@ class TankSession(object):
                                  crew_reload_us=crew_reload_us,
                                  crew_spotting=crew_spotting,
                                  mobility=mobility or dict(resistance=1.),
-                                 crew_mobility=crew_mobility or dict(resistance=1.))
+                                 crew_mobility=crew_mobility or dict(resistance=1.),
+                                 repair=repair or dict(device=1.))
 
     def use_equipment(self, equipment_id, selected):
         return self._gun_request('tank_equipment', id=equipment_id, selected=selected)

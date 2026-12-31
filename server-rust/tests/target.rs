@@ -475,6 +475,60 @@ fn kit(id: u32, kind: Kind) -> Kit {
 }
 
 #[test]
+fn a_toolbox_and_conscious_repairmen_shorten_a_repair_and_its_bar() {
+    use wot_offline_server::critical::{Extra, Repair};
+    let radio = zone("radioHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.8]);
+    let man = zone("driverHealth", "hull", [-0.5, 0.5, -1.8], [0.5, 1.5, -1.7]);
+    let wounded = |zones: &[serde_json::Value], repair: Repair| {
+        let mut value = definition(16.);
+        value["armor"]["max_health"] = json!(5000);
+        value["armor"]["internals"]["zones"] = json!(zones);
+        value["armor"]["internals"]["devices"]["radioHealth"] =
+            json!({"max_health":10,"regen_health":5});
+        let mut target = Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+            .unwrap()
+            .build()
+            .unwrap();
+        target.repair_with(repair);
+        shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+        target
+    };
+    let skilled = Repair {
+        device: 1.25,
+        skill: [(Extra::Driver, 0.2), (Extra::Commander, 0.4)].into(),
+    };
+    skilled.validate().unwrap();
+    let radio_only = [radio.clone()];
+    let both = [radio, man];
+    // A knocked out driver takes only his own share of the skill along.
+    for (zones, repair, speed) in [
+        (&radio_only[..], Repair::default(), 1.),
+        (&radio_only[..], skilled.clone(), 1.25 * 1.6),
+        (&both[..], skilled, 1.25 * 1.4),
+    ] {
+        let mut target = wounded(zones, repair);
+        let left = |target: &Target| {
+            target.condition()["critical"]["repairs"]["radioHealth"][1]
+                .as_f64()
+                .unwrap()
+        };
+        assert!((left(&target) - 21.6 / speed).abs() < 1e-9);
+        assert!(target.recover(5_000_000).is_empty());
+        assert!((left(&target) - (21.6 / speed - 5.)).abs() < 1e-9);
+        let rest = ((21.6 / speed - 5.) * 1e6) as u64;
+        assert!(target.recover(rest - 1_000).is_empty());
+        assert_eq!(target.recover(2_000)[0].cause, "repair");
+    }
+    for (device, share) in [(0.5, 0.1), (1., 1.5), (f64::NAN, 0.1)] {
+        let repair = Repair {
+            device,
+            skill: [(Extra::Driver, share)].into(),
+        };
+        assert_eq!(repair.validate(), Err("invalid_repair"));
+    }
+}
+
+#[test]
 fn a_first_aid_kit_returns_the_chosen_crewman_once() {
     let man = zone("driverHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.7]);
     let mut target = target_with(16., &[man]);

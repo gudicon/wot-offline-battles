@@ -127,6 +127,7 @@ pub struct Target {
     health: u32,
     critical: critical::State,
     equipment: Equipment,
+    repair: critical::Repair,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
 }
@@ -285,6 +286,7 @@ impl Definition {
             health: armor.max_health,
             critical: Default::default(),
             equipment: Default::default(),
+            repair: Default::default(),
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
@@ -593,6 +595,7 @@ impl Target {
         twin.health = twin.model.max_health;
         twin.critical = Default::default();
         twin.equipment = Default::default();
+        twin.repair = Default::default();
         twin
     }
 
@@ -619,8 +622,17 @@ impl Target {
     }
 
     fn critical_snapshot(&self) -> Value {
-        let speed = self.equipment.passives().repair;
+        let speed = self.repair_speed();
         self.critical.snapshot(&self.model.internals, speed)
+    }
+
+    fn repair_speed(&self) -> f64 {
+        self.repair.speed(&self.critical) * self.equipment.passives().repair
+    }
+
+    /// Mount the toolbox and repair skills for the rest of this generation.
+    pub fn repair_with(&mut self, repair: critical::Repair) {
+        self.repair = repair;
     }
 
     /// Mount consumables for the rest of this generation.
@@ -685,7 +697,7 @@ impl Target {
                     amount = self.critical.burn(&internals, elapsed_us, health);
                 }
                 _ => {
-                    let speed = self.equipment.passives().repair;
+                    let speed = self.repair_speed();
                     self.critical.repair(&internals, elapsed_us, speed);
                 }
             }
@@ -716,6 +728,7 @@ impl Target {
         self.health = self.model.max_health;
         self.critical = Default::default();
         self.equipment = Default::default();
+        self.repair = Default::default();
         self.revision += 1;
         self.lay(self.rest);
     }

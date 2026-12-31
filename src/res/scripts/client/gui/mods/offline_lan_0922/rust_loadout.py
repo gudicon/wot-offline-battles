@@ -1,8 +1,8 @@
-"""Mounted devices and crew of the own Rust tank: reload, laying, vision, driving.
+"""Mounted devices and crew of the own Rust tank: reload, laying, vision, driving, repair.
 
 The exact client computes every factor on a detached descriptor. Only devices
 and skills with an effect joined here are accepted; what the same crew changes
-in repairs and signal range, and the weight of devices, stay out of the battle.
+in signal range, and the weight of devices, stay out of the battle.
 Grousers and driver_badRoadsKing help on medium and soft ground only, which the
 server's map collision never reports.
 """
@@ -16,9 +16,9 @@ from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 
 # Two devices have no tag of their own in #1513.
 DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
-           'coatedOptics', 'stereoscope', 'camouflageNet')
+           'coatedOptics', 'stereoscope', 'camouflageNet', 'toolbox')
 SKILLS = {  # The role which learns a skill, or None for everybody.
-    'brotherhood': None, 'camouflage': None, 'loader_intuition': 'loader',
+    'brotherhood': None, 'camouflage': None, 'repair': None, 'loader_intuition': 'loader',
     'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
     'driver_smoothDriving': 'driver', 'driver_virtuoso': 'driver',
     'commander_eagleEye': 'commander', 'radioman_finder': 'radioman'}
@@ -112,13 +112,32 @@ def _carriers(descriptor, members, skill):
             if skill in member['skills']]
 
 
-def _add_spotting_skills(tankmen, descriptor, members, factors, result):
-    """Split off what each carrier adds, so that it leaves with this crewman."""
-    def alone(skill, index):
+def _alone(tankmen, descriptor, members):
+    """The crew's factors when at most one member keeps a skill."""
+    def factors(skill, index):
         crew = [dict(member, skills=[name for name in member['skills']
                                      if name != skill or position == index])
                 for position, member in enumerate(members)]
         return _factors(descriptor, _train(tankmen, descriptor.type, crew))
+    return factors
+
+
+def _repair(descriptor, members=(), alone=None):
+    """The working adapter's repair speed over that of a crew without the skill.
+
+    The skill is averaged over the whole crew, so every carrier owns a share.
+    """
+    result = dict(device=float(descriptor.miscAttrs.get('repairSpeedFactor', 1.)))
+    carriers = _carriers(descriptor, members, 'repair')
+    if carriers:
+        nobody = alone('repair', None)['repairSpeed']
+        result['skill'] = dict((name, alone('repair', index)['repairSpeed'] / nobody - 1.)
+                               for index, name in carriers)
+    return result
+
+
+def _add_spotting_skills(descriptor, members, factors, result, alone):
+    """Split off what each carrier adds, so that it leaves with this crewman."""
 
     for skill in VIEW_SKILLS:
         carriers = _carriers(descriptor, members, skill)
@@ -187,7 +206,7 @@ def bare_loadout(descriptor):
     driving = _mobility(descriptor, factors)
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
-                mobility=driving, crew_mobility=driving)
+                mobility=driving, crew_mobility=driving, repair=_repair(descriptor))
 
 
 def mounted_loadout(vehicles, tankmen, selection, value=None):
@@ -200,9 +219,11 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
     _mount(vehicles, descriptor, value['devices'])
     factors = _factors(descriptor, _train(tankmen, descriptor.type, value['crew']))
     sight = spotting_definition(descriptor, factors)
-    _add_spotting_skills(tankmen, descriptor, value['crew'], factors, sight)
+    alone = _alone(tankmen, descriptor, value['crew'])
+    _add_spotting_skills(descriptor, value['crew'], factors, sight, alone)
     result.update(descriptor=descriptor, own=_side(descriptor, factors), spotting=sight,
                   perks=_perks(tankmen, descriptor, value['crew']),
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
-                  mobility=_mobility(descriptor, factors, value['crew']))
+                  mobility=_mobility(descriptor, factors, value['crew']),
+                  repair=_repair(descriptor, value['crew'], alone))
     return result

@@ -116,6 +116,9 @@ pub enum Command {
         mobility: crate::mobility::Mobility,
         #[serde(default)]
         crew_mobility: crate::mobility::Mobility,
+        /// Toolbox and repair skills of the controlled tank.
+        #[serde(default)]
+        repair: crate::critical::Repair,
     },
     TankEquipment {
         request_id: u64,
@@ -389,12 +392,14 @@ impl Room {
         loader: &crate::loader::Perks,
         crew_reload_us: Option<u64>,
         [mobility, crew_mobility]: [&crate::mobility::Mobility; 2],
+        repair: &crate::critical::Repair,
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
         loader.validate()?;
         mobility.validate()?;
         crew_mobility.validate()?;
+        repair.validate()?;
         let crew_gun = crate::gun::Definition {
             reload_us: crew_reload_us.unwrap_or(definition.reload_us),
             ..definition.clone()
@@ -437,6 +442,7 @@ impl Room {
         }
         if let Some(own) = &mut self.own {
             own.equip(own_kits);
+            own.repair_with(repair.clone());
         }
         self.vision = own_spotting.map(|own| [own, crew_spotting.unwrap_or(own)].map(Clone::clone));
         self.loader = loader.clone();
@@ -496,7 +502,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v11");
+                capabilities.push("tank_gun_v12");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -583,6 +589,7 @@ impl Room {
                 crew_spotting,
                 mobility,
                 crew_mobility,
+                repair,
                 ..
             } => {
                 match self.configure_gun(
@@ -597,6 +604,7 @@ impl Room {
                     loader,
                     *crew_reload_us,
                     [mobility, crew_mobility],
+                    repair,
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),

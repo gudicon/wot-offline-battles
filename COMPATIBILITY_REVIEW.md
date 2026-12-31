@@ -2569,7 +2569,7 @@ speed, released by S). A second session with this threshold and `driver_virtuoso
 turned the T-46 on the spot at 1.013 rad/s, its authored 0.96 with the skill's 1.055.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v11`. Owner, generation and selected module identity are checked before
+`tank_gun_v12`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python

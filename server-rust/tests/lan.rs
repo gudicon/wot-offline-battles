@@ -318,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v11"))
+            .contains(&json!("tank_gun_v12"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -927,6 +927,7 @@ fn a_settled_stereoscope_of_the_controlled_tank_reveals_the_target() {
     host.send(gun.clone());
     let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
     assert_eq!(refused["code"], "invalid_mobility");
+    gun["repair"] = json!({"device":1.25,"skill":{"driverHealth":0.2}});
     gun["request_id"] = json!(4);
     gun["mobility"] = json!({"resistance":0.95,
         "turning":{"carriers":["driverHealth"],"factor":1.05}});
