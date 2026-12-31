@@ -302,6 +302,8 @@ temporary output and diff it before replacing tracked catalogs.
   `take_tank.build` (tank_control_v2) carries the own tank's mass with its devices and
   the health factors of reinforced modules; `Template::with_build` starts the machine
   with that mass, inertia and springs. The profile's `compression` law is required for it.
+  A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
+  hit on a reinforced module has no native run.
   Not joined: vehicleByChassisDamageFactor (no known law), engine consumables, signal effects, grousers and
   driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.

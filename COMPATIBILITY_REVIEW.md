@@ -2594,7 +2594,10 @@ server law is unknown and not joined.
 added its complete modes equal those which the profile generator produces from the
 heavier resource, for three tanks, up to one unit in the last place. Resting height
 and pivot rates stay the same. On flat ground 600 kg take a T-46 from 7.15 to
-7.00 m/s after two seconds and from 13.67 to 13.33 m/s after ten.
+7.00 m/s after two seconds and from 13.67 to 13.33 m/s after ten. In an
+installed-client session of 2027-01-01 a BT-7 with a Christie suspension, ventilation
+and a toolbox was taken at 14,381 kg instead of 14,181 kg with both tracks at 1.2,
+drove, reversed and turned at its authored 0.942 rad/s. No track was hit in it.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
 `tank_gun_v12`. Owner, generation and selected module identity are checked before
