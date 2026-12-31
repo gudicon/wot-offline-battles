@@ -1,4 +1,4 @@
-"""Devices and crew change the Rust reload through the client's own factors."""
+"""Devices and crew change the Rust tank through the client's own factors."""
 from pathlib import Path
 import sys
 from types import SimpleNamespace as Object
@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
 from gui.mods.offline_lan_0922 import loadout, rust_loadout
-from gui.mods.offline_lan_0922.rust_loadout import reload_loadout
+from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 
 
 def device(name, tag, compact, **misc):
@@ -16,15 +16,29 @@ def device(name, tag, compact, **misc):
 
 DEVICES = {1: device('mediumCaliberTankRammer', 'rammer', 11, gunReloadTimeFactor=.9),
            2: device('improvedVentilation_class2', 'ventilation', 12, crewLevelIncrease=5.),
-           3: device('coatedOptics', 'opticDevice', 13),
-           4: device('largeCaliberTankRammer', 'rammer', 14)}
+           3: device('coatedOptics', 'coatedOptics', 13, circularVisionRadiusFactor=1.1),
+           4: device('largeCaliberTankRammer', 'rammer', 14),
+           5: device('grousers', 'grousers', 15),
+           6: device('enhancedAimDrives', 'enhancedAimDrives', 16, gunAimingTimeFactor=.91),
+           7: device('stereoscope', None, 17),
+           8: device('camouflageNet', None, 18)}
+for still in (DEVICES[7], DEVICES[8]):
+    still.tags, still.activateWhenStillSec = frozenset(), 3.
+DEVICES[7].circularVisionRadiusFactor = 1.25
 
 
 class Descriptor:
     def __init__(self):
         self.type = Object(id=(0, 4), crewRoles=(
-            ('commander',), ('gunner',), ('driver',), ('radioman', 'loader'), ('loader',)))
-        self.miscAttrs, self.optionalDevices = {}, [None, None, None]
+            ('commander',), ('gunner',), ('driver',), ('radioman', 'loader'), ('loader',)),
+            invisibilityDeltas=dict(camouflageNetBonus=.1))
+        self.miscAttrs = dict(circularVisionRadiusFactor=1.)
+        self.optionalDevices = [None, None, None]
+        self.turret = Object(circularVisionRadius=300.)
+        self.gun = Object(invisibilityFactorAtShot=.25)
+
+    def computeBaseInvisibility(self, crew, camouflage):
+        return (.2 * crew, .3 * crew)
 
     def mayInstallOptionalDevice(self, compact, slot):
         return (compact != 14, 'not for current vehicle')
@@ -51,6 +65,8 @@ class Tankmen:
     def getSkillsConfig(self):
         return Object(getSkill=lambda name: dict(
             loader_intuition=Object(chance=.17),
+            gunner_smoothTurret=Object(shotDispersionFactorPerLevel=.00075),
+            driver_smoothDriving=Object(shotDispersionFactorPerLevel=.0004),
             loader_desperado=Object(vehicleHealthFraction=.1, gunReloadTimeFactor=.909))[name])
 
 
@@ -70,30 +86,91 @@ class LoadoutTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def factors(self, descriptor, crew=None):
-        """VehicleDescrCrew's loader law for a uniform crew."""
+        """VehicleDescrCrew's laws for a crew at 100% and #1513's still devices."""
         self.crews.append(crew)
-        level = 100. + descriptor.miscAttrs.get('crewLevelIncrease', 0.)
-        if crew is not None and all('brotherhood' in man.strCD[4] for man in crew):
-            level += 5.
-        return {'gun/reloadTime': 1. / (.57 + .0043 * level * 1.1)}
+        added = descriptor.miscAttrs.get('crewLevelIncrease', 0.)
+        skills = [man.strCD[4] for man in crew] if crew is not None else []
+        if skills and all('brotherhood' in names for names in skills):
+            added += 5.
+        role = .57 + .0043 * (100. + added) * 1.1
+        carried = lambda name: any(name in names for names in skills)
+        names = [value.name for value in descriptor.optionalDevices if value is not None]
+        vision = .57 + .0043 * (100. + added)
+        vision *= 1. + (.02 if carried('commander_eagleEye') else 0.)
+        vision *= 1. + (.03 if carried('radioman_finder') else 0.)
+        if 'stereoscope' in names:
+            vision *= 1.25 / descriptor.miscAttrs['circularVisionRadiusFactor']
+        hidden = sum('camouflage' in names for names in skills)
+        return {'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
+                'turret/rotationSpeed': role, 'gun/rotationSpeed': role,
+                'shotDispersion': [1. / role, 0.], 'circularVisionRadius': vision,
+                'camouflage': .57 + .43 * hidden / 5., '_aspects': (0, 1),
+                'invisibility': {0: [0., 1.],
+                                 1: [.1 if 'camouflageNet' in names else 0., 1.]}}
 
     def load(self, devices=(), crew=None):
         value = dict(devices=list(devices), crew=crew or [member() for _ in range(5)])
-        return reload_loadout(self.vehicles, self.tankmen, {}, value)
+        return mounted_loadout(self.vehicles, self.tankmen, {}, value)
 
     def test_without_a_loadout_both_tanks_have_the_default_full_crew(self):
-        value = reload_loadout(self.vehicles, self.tankmen, {})
-        self.assertAlmostEqual(value['factor'], 1. / 1.043)
-        self.assertEqual(value['crew_factor'], value['factor'])
-        self.assertEqual((value['perks'], self.crews), ({}, [None]))
+        value = mounted_loadout(self.vehicles, self.tankmen, {})
+        for name in ('reload', 'dispersion', 'aiming_time'):
+            self.assertAlmostEqual(value['own'][name], 1. / 1.043)
+        for name in ('turret_speed', 'gun_speed'):
+            self.assertAlmostEqual(value['own'][name], 1.043)
+        self.assertEqual((value['own'], value['spotting']),
+                         (value['crew'], value['crew_spotting']))
+        self.assertEqual((value['perks'], value['smoothing'], self.crews), ({}, {}, [None]))
+        self.assertAlmostEqual(value['spotting']['view_range'], 300.)
+        for actual, base in zip(value['spotting']['camouflage'], (.2, .3)):
+            self.assertAlmostEqual(actual, base * .57)
+        self.assertEqual(sorted(value['spotting']), ['camouflage', 'shot_factor', 'view_range'])
 
-    def test_devices_and_brotherhood_shorten_only_the_own_reload(self):
-        value = self.load(('mediumCaliberTankRammer', 'improvedVentilation_class2'),
-                          [member('brotherhood') for _ in range(5)])
-        self.assertAlmostEqual(value['factor'], .9 / (.57 + .0043 * 110. * 1.1))
-        self.assertAlmostEqual(value['crew_factor'], 1. / 1.043)
+    def test_devices_and_brotherhood_change_only_the_own_tank(self):
+        value = self.load(('mediumCaliberTankRammer', 'improvedVentilation_class2',
+                           'enhancedAimDrives'), [member('brotherhood') for _ in range(5)])
+        role = .57 + .0043 * 110. * 1.1
+        self.assertAlmostEqual(value['own']['reload'], .9 / role)
+        self.assertAlmostEqual(value['own']['aiming_time'], .91 / role)
+        self.assertAlmostEqual(value['own']['dispersion'], 1. / role)
+        self.assertAlmostEqual(value['own']['turret_speed'], role)
+        self.assertAlmostEqual(value['crew']['reload'], 1. / 1.043)
+        self.assertEqual([device.name for device in value['descriptor'].optionalDevices], [
+            'mediumCaliberTankRammer', 'improvedVentilation_class2', 'enhancedAimDrives'])
         self.assertEqual(self.tankmen.made[3], (
             (0, False, False, 0, 0, 0), 4, 'radioman', 100, ['brotherhood'], 100))
+
+    def test_still_devices_keep_their_own_delayed_values(self):
+        value = self.load(('coatedOptics', 'stereoscope', 'camouflageNet'))
+        sight = value['spotting']
+        self.assertAlmostEqual(sight['view_range'], 330.)
+        self.assertAlmostEqual(sight['stereoscope']['value'], 375.)  # Replaces the optics.
+        self.assertAlmostEqual(sight['camouflage'][1], .3 * .57)
+        self.assertAlmostEqual(sight['net']['value'], .1)
+        self.assertEqual([sight[name]['delay_seconds'] for name in ('stereoscope', 'net')], [3., 3.])
+        self.assertNotIn('stereoscope', value['crew_spotting'])
+
+    def test_every_carrier_owns_a_share_of_the_spotting_skills(self):
+        crew = [member('commander_eagleEye', 'camouflage'), member('camouflage'), member(),
+                member('radioman_finder'), member()]
+        sight = self.load(crew=crew)['spotting']
+        self.assertAlmostEqual(sight['view_range'], 300. * 1.02 * 1.03)
+        (eagle, finder), shares = sight['view_skills'], sight['camouflage_skill']
+        self.assertEqual((list(eagle), list(finder)), (['commanderHealth'], ['radioman1Health']))
+        self.assertAlmostEqual(eagle['commanderHealth'], 1.02)
+        self.assertAlmostEqual(finder['radioman1Health'], 1.03)
+        self.assertEqual(sorted(shares), ['commanderHealth', 'gunner1Health'])
+        self.assertAlmostEqual((1. - sum(shares.values())) * sight['camouflage'][0], .2 * .57)
+
+    def test_bloom_skills_use_client_numbers(self):
+        crew = [member(), member('gunner_smoothTurret'), member('driver_smoothDriving'),
+                member(), member()]
+        smoothing = self.load(crew=crew)['smoothing']
+        self.assertEqual([smoothing[name]['carriers'] for name in ('turret', 'movement')],
+                         [['gunner1Health'], ['driverHealth']])
+        # The working adapter's own two constants.
+        self.assertAlmostEqual(smoothing['turret']['factor'], loadout.SNAP_SHOT_TURRET_FACTOR)
+        self.assertAlmostEqual(smoothing['movement']['factor'], loadout.SMOOTH_RIDE_MOVE_FACTOR)
 
     def test_perks_name_the_loaders_who_carry_them_with_client_numbers(self):
         crew = [member(), member(), member(), member('loader_intuition'),
@@ -105,9 +182,10 @@ class LoadoutTests(unittest.TestCase):
     def test_what_has_no_effect_or_does_not_fit_is_refused(self):
         crew = [member() for _ in range(5)]
         for devices, members in (
-                (('coatedOptics',), crew), (('unknown',), crew),
+                (('grousers',), crew), (('unknown',), crew),
                 (('largeCaliberTankRammer',), crew), ((), crew[:4]),
                 ((), [member('loader_intuition')] + crew[1:]),
+                ((), [member('gunner_smoothTurret')] + crew[1:]),
                 ((), crew[:4] + [member('loader_pedant')]),
                 ((), crew[:4] + [member('brotherhood', level=90)])):
             with self.subTest(devices=devices, members=members), self.assertRaises(ValueError):

@@ -109,7 +109,7 @@ fn cover_and_detection_match_the_working_adapter() {
         }
     }
     for case in reference.ranges {
-        let vehicle = Definition {
+        let vehicle = Sight {
             view_range: case.view_range,
             camouflage: case.camouflage,
             shot_factor: case.shot_factor,
@@ -155,7 +155,7 @@ fn trees_fall_as_the_original_animator_moves_them() {
     }
 }
 
-const TANK: Definition = Definition {
+const TANK: Sight = Sight {
     view_range: 300.,
     camouflage: [0.2, 0.3],
     shot_factor: 0.5,
@@ -320,4 +320,58 @@ fn fall_limits_match_the_native_client() {
     let close = errors.iter().filter(|error| error.0 < 0.001).count();
     println!("{close} within 0.001");
     assert!(close as f64 > 0.95 * errors.len() as f64);
+}
+
+#[test]
+fn still_devices_wait_and_skills_leave_with_their_carriers() {
+    let carriers = |rows: &[(Extra, f64)]| rows.iter().copied().collect();
+    let vehicle = Definition {
+        view_range: 400.,
+        camouflage: [0.2, 0.3],
+        shot_factor: 0.5,
+        stereoscope: Some(StillDevice {
+            value: 480.,
+            delay_seconds: 3.,
+        }),
+        net: Some(StillDevice {
+            value: 0.1,
+            delay_seconds: 3.,
+        }),
+        view_skills: vec![
+            carriers(&[(Extra::Commander, 1.02)]),
+            carriers(&[(Extra::Radioman1, 1.03), (Extra::Radioman2, 1.01)]),
+        ],
+        camouflage_skill: carriers(&[(Extra::Commander, 0.1), (Extra::Driver, 0.2)]),
+    };
+    vehicle.validate().unwrap();
+    let near = |sight: Sight, view: f64, camouflage: [f64; 2]| {
+        assert!((sight.view_range - view).abs() < 1e-9, "{sight:?}");
+        for (actual, expected) in sight.camouflage.into_iter().zip(camouflage) {
+            assert!((actual - expected).abs() < 1e-12, "{sight:?}");
+        }
+    };
+    let mut still = Stillness::default();
+    still.observe(10., 0.4);
+    still.observe(12., 0.);
+    assert_eq!(vehicle.still_devices(still.seconds(12.9)), [Some(false); 2]);
+    near(vehicle.sight(2.9, 1., |_| false), 400., [0.2, 0.3]);
+    assert_eq!(vehicle.still_devices(still.seconds(13.)), [Some(true); 2]);
+    near(vehicle.sight(3., 0.5, |_| false), 240., [0.2, 0.4]);
+    still.observe(14., 0.6);
+    assert_eq!(still.seconds(14.), 0.);
+    let out = |name| matches!(name, Extra::Commander | Extra::Radioman1);
+    near(
+        vehicle.sight(3., 1., out),
+        480. / 1.02 * 1.01 / 1.03,
+        [0.18, 0.37],
+    );
+    let device = Definition {
+        view_skills: vec![carriers(&[(Extra::Gun, 1.1)])],
+        ..vehicle.clone()
+    };
+    let weaker = Definition {
+        view_skills: vec![carriers(&[(Extra::Commander, 0.9)])],
+        ..vehicle
+    };
+    assert!(device.validate().is_err() && weaker.validate().is_err());
 }

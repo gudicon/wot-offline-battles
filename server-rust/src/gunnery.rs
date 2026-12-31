@@ -1,8 +1,8 @@
 //! Gun-laying laws ported from the working adapter's Bot gunner: the ballistic
 //! intercept of ballistics.py, turret and gun slew limits, the dispersion clock
 //! of _BotGunState and the regular tier of bot_gunnery.py. The tier numbers are
-//! that project's product choice, not retail data. Equipment factors are the
-//! identity; module damage and crew losses come from critical.rs.
+//! that project's product choice, not retail data. The client sends the values
+//! of the default full crew; module damage and crew losses come from critical.rs.
 use crate::critical::Factors;
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};

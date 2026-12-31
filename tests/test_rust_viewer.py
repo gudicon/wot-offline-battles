@@ -21,7 +21,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v9'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v10'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1)]
         self.closed = False
@@ -45,10 +45,10 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition, scenery):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition, scenery, loadout):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
-        self.target = target
+        self.target, self.loadout = target, loadout
         self.entity_id = None
         self.ready = self.live = self.active = False
         self.retired = False
@@ -113,17 +113,14 @@ class ViewerTests(unittest.TestCase):
             SCENARIO, runtime=self.runtime, clock=lambda: self.runtime.bigworld.now,
             connect=lambda *args: self.connection, presentation_type=Presentation,
             session_type=Session, binding_type=Binding)
-        self.descriptor = mock.patch.object(rust_viewer, 'selected_descriptor',
-                                           return_value=Object(makeCompactDescr=lambda: b'exact'))
-        self.descriptor.start()
         self.runtime.tankmen = object()
-        self.reloading = mock.patch.object(rust_viewer, 'reload_loadout')
-        self.reload_loadout = self.reloading.start()
+        mounting = mock.patch.object(rust_viewer, 'mounted_loadout', return_value=dict(
+            descriptor=Object(makeCompactDescr=lambda: b'exact')))
+        self.mounted_loadout = mounting.start()
+        self.addCleanup(mounting.stop)
 
     def tearDown(self):
         self.viewer.stop(restore_account=False)
-        self.descriptor.stop()
-        self.reloading.stop()
 
     def open_map(self):
         self.viewer.start()
@@ -152,16 +149,17 @@ class ViewerTests(unittest.TestCase):
 
     def test_loadout_reaches_the_gun_and_a_refused_one_keeps_the_lobby(self):
         self.viewer.scenario['loadout'] = 'mounted'
-        self.reload_loadout.side_effect = ValueError('client refuses device')
+        self.mounted_loadout.side_effect = ValueError('client refuses device')
         self.viewer.start()
         with self.assertRaises(ValueError):
             self.viewer.poll()
         self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
-        self.reload_loadout.side_effect = None
+        self.mounted_loadout.side_effect = None
         self.viewer.poll()
-        self.reload_loadout.assert_called_with(
+        self.mounted_loadout.assert_called_with(
             self.runtime.vehicles, self.runtime.tankmen, SCENARIO['selection'], 'mounted')
-        self.assertIs(self.viewer.presentation.gun.reloading, self.reload_loadout.return_value)
+        for owner in (self.viewer.presentation, self.viewer.presentation.gun):
+            self.assertIs(owner.loadout, self.mounted_loadout.return_value)
 
     def test_host_lobby_is_required_before_destructive_native_startup(self):
         self.connection.messages = []
@@ -187,7 +185,7 @@ class ViewerTests(unittest.TestCase):
         self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
 
     def test_fitting_failure_precedes_configuration_and_lobby_retirement(self):
-        rust_viewer.selected_descriptor.side_effect = ValueError('invalid mounted modules')
+        self.mounted_loadout.side_effect = ValueError('invalid mounted modules')
         self.viewer.start()
         with self.assertRaisesRegex(ValueError, 'mounted modules'):
             self.viewer.poll()

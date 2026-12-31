@@ -318,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v9"))
+            .contains(&json!("tank_gun_v10"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -898,6 +898,45 @@ fn loader_perks_ready_a_changed_shell_and_hurry_a_dying_tank() {
     assert!(own["health"].as_f64().unwrap() < 0.95 * own["max_health"].as_f64().unwrap());
     assert_eq!(gun["clip"], 0);
     assert!(gun["remaining_us"].as_u64().unwrap() < 30_000_000);
+}
+
+#[test]
+fn a_settled_stereoscope_of_the_controlled_tank_reveals_the_target() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([52., 0., 68.]);
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Lookout");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    assert_eq!(spawn["vehicle"]["sight"], Value::Null);
+    let shell = json!({"id":101,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":1.,"devices":20.,"piercing":[60.,60.]}});
+    let mut gun = json!({"type":"tank_gun","request_id":2,
+        "generation":spawn["vehicle"]["generation"],"selection":spawn["vehicle"]["selection"],
+        "spotting":{"view_range":60.,"camouflage":[0.,0.],"shot_factor":0.5,
+            "stereoscope":{"value":200.,"delay_seconds":1.}},
+        "crew_spotting":{"view_range":60.,"camouflage":[0.2,0.3],"shot_factor":1.5},
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
+            "clip_reload_us":1,"burst":{"count":1,"interval_us":0}}});
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(refused["code"], "invalid target spotting");
+    gun["request_id"] = json!(3);
+    gun["crew_spotting"]["shot_factor"] = json!(0.5);
+    host.send(gun);
+    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(reply["ok"], true, "{reply}");
+    let before = host.until(|v| v["type"] == "snapshot" && !v["vehicle"]["sight"].is_null());
+    assert_eq!(
+        before["vehicle"]["sight"],
+        json!({"view_range":60.,"stereoscope":false,"net":null})
+    );
+    assert_eq!(before["target"]["spotted"], false);
+    let after = host.until(|v| v["type"] == "snapshot" && v["target"]["spotted"] == true);
+    assert_eq!(
+        after["vehicle"]["sight"],
+        json!({"view_range":200.,"stereoscope":true,"net":null})
+    );
 }
 
 #[test]

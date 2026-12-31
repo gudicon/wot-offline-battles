@@ -91,7 +91,7 @@ pub enum Command {
         /// Laying data for a target crew, which mounts this same gun.
         #[serde(default)]
         gunnery: Option<Box<crate::gunnery::Gunnery>>,
-        /// Vision and camouflage of this same vehicle; a target requires them.
+        /// Vision and camouflage of the controlled tank; a target requires them.
         #[serde(default)]
         spotting: Option<Box<crate::spotting::Definition>>,
         /// Consumables of the controlled tank and of a target crew.
@@ -108,6 +108,9 @@ pub enum Command {
         /// Full reload of a target crew, whose devices and skills can differ.
         #[serde(default)]
         crew_reload_us: Option<u64>,
+        /// Vision and camouflage of a target, whose crew and devices differ too.
+        #[serde(default)]
+        crew_spotting: Option<Box<crate::spotting::Definition>>,
     },
     TankEquipment {
         request_id: u64,
@@ -215,9 +218,9 @@ pub struct Room {
     opponent: Option<Opponent>,
     /// Ways of the target crew over this map.
     navigation: Option<std::sync::Arc<crate::navigation::Graph>>,
-    /// Known once the controlled vehicle is configured; one selection
-    /// describes both vehicles.
-    vision: Option<crate::spotting::Definition>,
+    /// The controlled tank and the target, known once the gun is configured.
+    vision: Option<[crate::spotting::Definition; 2]>,
+    still: [crate::spotting::Stillness; 2],
     loader: crate::loader::Perks,
     target_contact: crate::spotting::Contact,
     own_contact: crate::spotting::Contact,
@@ -254,6 +257,7 @@ impl Room {
             opponent: None,
             navigation: None,
             vision: None,
+            still: Default::default(),
             loader: Default::default(),
             target_contact: Default::default(),
             own_contact: Default::default(),
@@ -343,8 +347,27 @@ impl Room {
         self.tank.as_ref().map(|tank| {
             let mut value = tank.snapshot();
             value["condition"] = json!(self.own.as_ref().map(Target::condition));
+            value["sight"] = json!(self.vision.as_ref().map(|[own, _]| {
+                let still = self.still[0].seconds(self.seconds());
+                let [stereoscope, net] = own.still_devices(still);
+                json!({"view_range":self.sight(own, still, self.own.as_ref()).view_range,
+                    "stereoscope":stereoscope, "net":net})
+            }));
             value
         })
+    }
+
+    fn sight(
+        &self,
+        vehicle: &crate::spotting::Definition,
+        still: f64,
+        condition: Option<&Target>,
+    ) -> crate::spotting::Sight {
+        vehicle.sight(
+            still,
+            condition.map_or(1., |v| v.factors().vision),
+            |name| condition.is_some_and(|v| v.critical().is_out(name)),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -355,7 +378,7 @@ impl Room {
         selection: &Selection,
         definition: &crate::gun::Definition,
         gunnery: Option<&crate::gunnery::Gunnery>,
-        spotting: Option<crate::spotting::Definition>,
+        spotting: [Option<&crate::spotting::Definition>; 2],
         equipment: [&[crate::equipment::Kit]; 2],
         profile: Option<&crate::tactics::Profile>,
         loader: &crate::loader::Perks,
@@ -370,8 +393,12 @@ impl Room {
         };
         crew_gun.build()?;
         let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
-        if self.target.is_some() {
-            spotting.ok_or("target_spotting_required")?.validate()?;
+        let [own_spotting, crew_spotting] = spotting;
+        for vehicle in spotting.into_iter().flatten() {
+            vehicle.validate()?;
+        }
+        if self.target.is_some() && own_spotting.is_none() {
+            return Err("target_spotting_required");
         }
         let orders = self.target.as_ref().and_then(|v| v.orders.clone());
         let crew = match (orders, &mut self.target_tank) {
@@ -401,7 +428,7 @@ impl Room {
         if let Some(own) = &mut self.own {
             own.equip(own_kits);
         }
-        self.vision = spotting;
+        self.vision = own_spotting.map(|own| [own, crew_spotting.unwrap_or(own)].map(Clone::clone));
         self.loader = loader.clone();
         Ok(())
     }
@@ -459,7 +486,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v9");
+                capabilities.push("tank_gun_v10");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -543,6 +570,7 @@ impl Room {
                 crew_profile,
                 loader,
                 crew_reload_us,
+                crew_spotting,
                 ..
             } => {
                 match self.configure_gun(
@@ -551,7 +579,7 @@ impl Room {
                     selection,
                     definition,
                     gunnery.as_deref(),
-                    spotting.as_deref().copied(),
+                    [spotting.as_deref(), crew_spotting.as_deref()],
                     [equipment, crew_equipment],
                     crew_profile.as_deref(),
                     loader,
@@ -1115,6 +1143,7 @@ impl Room {
 
     fn forget(&mut self) {
         self.vision = None;
+        self.still = Default::default();
         self.loader = Default::default();
         self.target_contact = Default::default();
         self.own_contact = Default::default();
@@ -1123,7 +1152,12 @@ impl Room {
     /// Each crew looks for the other vehicle at the source's two samples a second.
     fn advance_spotting(&mut self) {
         let now = self.seconds();
-        let (Some(vision), Some(tank), Some(body), Some(own), Some(target)) = (
+        for (still, body) in self.still.iter_mut().zip([&self.tank, &self.target_tank]) {
+            if let Some(body) = body {
+                still.observe(now, body.motion_rates()[0]);
+            }
+        }
+        let (Some([own_vision, crew_vision]), Some(tank), Some(body), Some(own), Some(target)) = (
             &self.vision,
             &self.tank,
             &self.target_tank,
@@ -1136,8 +1170,12 @@ impl Room {
             return;
         }
         let scene = &self.scene;
-        let look = |observer: &crate::tank::Session, crew: &Target, seen: &crate::tank::Session| {
-            let view = vision.impaired(crew.factors().vision);
+        let sights = [
+            self.sight(own_vision, self.still[0].seconds(now), Some(own)),
+            self.sight(crew_vision, self.still[1].seconds(now), Some(target)),
+        ];
+        let look = |observer: &crate::tank::Session, from: usize, seen: &crate::tank::Session| {
+            let (view, hidden) = (sights[from], sights[1 - from]);
             let (eye, position) = (observer.pose().position, seen.pose().position);
             let speed = seen.motion_rates()[0];
             move |fired| {
@@ -1146,11 +1184,11 @@ impl Room {
                     speed,
                     fired,
                 };
-                crate::spotting::detects(scene, (&view, eye), (vision, seen))
+                crate::spotting::detects(scene, (&view, eye), (&hidden, seen))
             }
         };
-        self.target_contact.observe(now, look(tank, own, body));
-        self.own_contact.observe(now, look(body, target, tank));
+        self.target_contact.observe(now, look(tank, 0, body));
+        self.own_contact.observe(now, look(body, 1, tank));
     }
 
     fn advance_opponent(&mut self, seconds: f64) {

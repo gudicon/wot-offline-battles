@@ -87,7 +87,7 @@ class OwnVehiclePresentation(BindingPresentation):
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
-                 target=None, condition=None, scenery=None):
+                 target=None, condition=None, scenery=None, loadout=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -109,6 +109,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.target = gun, target
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        self.loadout = loadout  # Devices and crew; None aims like a bare gun.
         self.swinging = BodySwinging(math_module)
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
@@ -117,7 +118,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self._engine_mode = None
         self._aim_echo = None
         self._rotation_locked = None
-        self._targeting = None  # Last (turret, dispersion, aiming) factors.
+        self._targeting = None  # The last published factors.
         self._snapshot = self._token = self._deadline = None
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
@@ -412,6 +413,7 @@ class OwnVehiclePresentation(BindingPresentation):
                     self._publish_targeting()
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
+                self.gun.present_sight(snapshot.get('sight'))
                 if snapshot.get('condition') is not None:
                     self.gun.present_equipment(snapshot['condition'].get('equipment'))
 
@@ -463,30 +465,42 @@ class OwnVehiclePresentation(BindingPresentation):
             self.fire_lock.locked = not (self.live and self.gun is not None and self.gun.armed)
 
     def _targeting_factors(self):
-        """Server factors of this tank's own module and crew losses."""
+        """Turret speed, dispersion, aiming time, turret and movement bloom.
+
+        Devices and crew come from the loadout, losses from the server. A
+        smoothing skill works while one of its carriers is conscious.
+        """
+        names = ('turret_speed', 'dispersion', 'aiming_time')
         critical = None if self.condition is None else self.condition.critical
-        if critical is None:
-            return (1., 1., 1.)
-        return tuple(critical['factors'][name]
-                     for name in ('turret_speed', 'dispersion', 'aiming_time'))
+        lost, out = ((1., 1., 1.), ()) if critical is None else (
+            [critical['factors'][name] for name in names], critical['crew_out'])
+        if self.loadout is None:
+            return tuple(lost) + (1., 1.)
+        own, smoothing = self.loadout['own'], self.loadout['smoothing']
+        return tuple(own[name] * factor for name, factor in zip(names, lost)) + tuple(
+            smoothing[name]['factor']
+            if name in smoothing and set(smoothing[name]['carriers']) - set(out) else 1.
+            for name in ('turret', 'movement'))
 
     def _publish_targeting(self):
         """Start the stock rotator through Avatar's reviewed cell boundary.
 
-        This development selection contains bare modules, without a projected
-        crew/equipment loadout. Reuse the working adapter's descriptor fields
-        with the server's module and crew factors, not fitted speeds.
+        Reuse the working adapter's descriptor fields with the loadout's and
+        the server's factors, not fitted speeds. Stock itself applies the
+        stabiliser of the mounted descriptor to every kind of bloom.
         """
-        turning, dispersion, aiming = self._targeting = self._targeting_factors()
+        self._targeting = self._targeting_factors()
+        turning, dispersion, aiming, turret_bloom, movement_bloom = self._targeting
+        elevation = 1. if self.loadout is None else self.loadout['own']['gun_speed']
         descriptor = self.entity.typeDescriptor
         gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
         factors = chassis.shotDispersionFactors
         values = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch,
-                  turret.rotationSpeed * turning, gun.rotationSpeed, dispersion,
-                  gun.shotDispersionFactors['turretRotation'],
-                  factors[0], factors[1], gun.aimingTime * aiming)
+                  turret.rotationSpeed * turning, gun.rotationSpeed * elevation, dispersion,
+                  gun.shotDispersionFactors['turretRotation'] * turret_bloom,
+                  factors[0] * movement_bloom, factors[1], gun.aimingTime * aiming)
         if not _vector(values, 9) or any(values[i] < 0. for i in range(2, 8)) or values[8] <= 0.:
-            raise ValueError('invalid selected bare-module targeting parameters')
+            raise ValueError('invalid own targeting parameters')
         self.avatar.updateTargetingInfo(*values)
 
     def _bind_swinging(self, model):

@@ -5,6 +5,7 @@
 //! so does a crown once its tree lies on the ground, exactly as in that source.
 use crate::{
     collision::{CollisionScene, Trace},
+    critical::Extra,
     destructibles::OrientedBox,
     geometry::Vec3,
 };
@@ -31,12 +32,39 @@ const CHECK_HEIGHT: f64 = 1.5;
 const END_TOLERANCE: f64 = 1.5;
 const MAX_BYTES: u64 = 64 << 20;
 
-/// Effective values of one mounted vehicle, projected by its own client.
+/// A device which works only after its vehicle stood still for a while.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StillDevice {
+    /// View range through a stereoscope, or what a net adds to camouflage.
+    pub value: f64,
+    pub delay_seconds: f64,
+}
+
+/// One mounted vehicle, projected by its own client with a conscious crew.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     pub view_range: f64,
     /// Moving and stationary camouflage.
+    pub camouflage: [f64; 2],
+    pub shot_factor: f64,
+    #[serde(default)]
+    pub stereoscope: Option<StillDevice>,
+    #[serde(default)]
+    pub net: Option<StillDevice>,
+    /// View-range factor of every carrier of each skill; the best one counts.
+    #[serde(default)]
+    pub view_skills: Vec<BTreeMap<Extra, f64>>,
+    /// Share of `camouflage` which each carrier of that skill contributes.
+    #[serde(default)]
+    pub camouflage_skill: BTreeMap<Extra, f64>,
+}
+
+/// What one vehicle sees and shows at this moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sight {
+    pub view_range: f64,
     pub camouflage: [f64; 2],
     pub shot_factor: f64,
 }
@@ -48,19 +76,84 @@ impl Definition {
             && self.view_range > 0.
             && [moving, still, self.shot_factor]
                 .iter()
-                .all(|value| (0. ..=1.).contains(value));
+                .all(|value| (0. ..=1.).contains(value))
+            && [&self.stereoscope, &self.net]
+                .into_iter()
+                .flatten()
+                .flat_map(|device| [device.value, device.delay_seconds])
+                .all(|value| value.is_finite() && value >= 0.)
+            && self
+                .view_skills
+                .iter()
+                .flatten()
+                .all(|(name, factor)| name.is_crew() && factor.is_finite() && *factor >= 1.)
+            && self
+                .camouflage_skill
+                .iter()
+                .all(|(name, share)| name.is_crew() && (0. ..=1.).contains(share))
+            && self.camouflage_skill.values().sum::<f64>() <= 1.;
         sound.then_some(()).ok_or("invalid target spotting")
     }
 
-    /// The same crew with damaged sights or without its lookouts.
-    pub fn impaired(self, factor: f64) -> Self {
-        Self {
-            view_range: self.view_range * factor,
-            ..self
+    /// `vision` holds the losses of modules and crew roles; a crewman who is out
+    /// also takes his skills along.
+    pub fn sight(&self, still_seconds: f64, vision: f64, out: impl Fn(Extra) -> bool) -> Sight {
+        let works = |device: &Option<StillDevice>| {
+            device.and_then(|d| (still_seconds >= d.delay_seconds).then_some(d.value))
+        };
+        let skills: f64 = self
+            .view_skills
+            .iter()
+            .map(|carriers| {
+                let best = |awake: bool| {
+                    carriers
+                        .iter()
+                        .filter(|&(&name, _)| !(awake && out(name)))
+                        .fold(1., |best: f64, (_, &factor)| best.max(factor))
+                };
+                best(true) / best(false)
+            })
+            .product();
+        let lost: f64 = self
+            .camouflage_skill
+            .iter()
+            .filter(|&(&name, _)| out(name))
+            .map(|(_, share)| share)
+            .sum();
+        let [moving, still] = self.camouflage.map(|value| value * (1. - lost));
+        Sight {
+            view_range: works(&self.stereoscope).unwrap_or(self.view_range) * vision * skills,
+            camouflage: [moving, still + works(&self.net).unwrap_or(0.)],
+            shot_factor: self.shot_factor,
         }
     }
 
-    fn detection_distance(&self, target: &Definition, state: &Seen, foliage: f64) -> f64 {
+    /// Whether each mounted still-only device works, for the client's panel.
+    pub fn still_devices(&self, still_seconds: f64) -> [Option<bool>; 2] {
+        [self.stereoscope, self.net].map(|d| d.map(|d| still_seconds >= d.delay_seconds))
+    }
+}
+
+/// How long one vehicle has not moved; turning in place does not count.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Stillness(Option<f64>);
+
+impl Stillness {
+    pub fn observe(&mut self, now: f64, speed: f64) {
+        if speed > MOVING_SPEED {
+            self.0 = None;
+        } else {
+            self.0.get_or_insert(now);
+        }
+    }
+
+    pub fn seconds(&self, now: f64) -> f64 {
+        self.0.map_or(0., |since| (now - since).max(0.))
+    }
+}
+
+impl Sight {
+    fn detection_distance(&self, target: &Sight, state: &Seen, foliage: f64) -> f64 {
         let mut camouflage = target.camouflage[usize::from(!state.moving())];
         if state.fired {
             camouflage *= target.shot_factor;
@@ -86,11 +179,7 @@ impl Seen {
 }
 
 /// Whether one observer detects one target at this moment.
-pub fn detects(
-    scene: &CollisionScene,
-    observer: (&Definition, Vec3),
-    target: (&Definition, Seen),
-) -> bool {
+pub fn detects(scene: &CollisionScene, observer: (&Sight, Vec3), target: (&Sight, Seen)) -> bool {
     let (view, eye) = observer;
     let (hidden, seen) = target;
     let offset = seen.position - eye;

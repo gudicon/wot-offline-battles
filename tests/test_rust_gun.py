@@ -4,8 +4,9 @@ import unittest
 
 import test_rust_own_vehicle as own
 from test_rust_tank import vehicle
+from gui.mods.offline_lan_0922.rust_sight import OwnSight
 from gui.mods.offline_lan_0922.rust_gun import (
-    OwnGun, gun_definition, gunnery_definition, spotting_definition)
+    OwnGun, gun_definition, gunnery_definition)
 from gui.mods.offline_lan_0922.rust_target import OwnCondition
 from test_rust_critical import crew, modules
 from test_rust_target import Vector, impact
@@ -118,7 +119,11 @@ class GunTests(own.OwnVehicleTests):
         finally:
             own.Avatar = StockAvatar
         self.callbacks, self.muzzles = [], []
-        self.reloading = dict(factor=1., crew_factor=1., perks={})
+        bare = dict((name, 1.) for name in (
+            'reload', 'turret_speed', 'gun_speed', 'dispersion', 'aiming_time'))
+        self.loadout = dict(own=dict(bare), crew=dict(bare), perks={}, smoothing={},
+                            spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.))
+        self.presenter.loadout = self.loadout
         self.world.callback = lambda delay, call: self.callbacks.append(call)
         runtime = Object(
             constants=Object(VEHICLE_MISC_STATUS=Object(LOADER_INTUITION_WAS_USED=9), EQUIPMENT_STAGES=Object(**STAGES), VEHICLE_SETTING=Object(
@@ -131,7 +136,7 @@ class GunTests(own.OwnVehicleTests):
                 shotEffects={1: 'ap', 2: 'he'}, equipments=lambda: ARTEFACTS,
                 equipmentIDs=lambda: dict((v.name, k) for k, v in ARTEFACTS.items()))))
         self.gun = self.presenter.gun = OwnGun(
-            runtime, self.avatar, self.reloading, Presenter)
+            runtime, self.avatar, self.loadout, Presenter)
         self.burst = (1, 0.)
 
     def live(self):
@@ -143,11 +148,8 @@ class GunTests(own.OwnVehicleTests):
         gun.turretYawLimits, gun.shotDispersionAngle = None, .006
         gun.shotDispersionFactors.update(afterShot=3., afterShotInBurst=.5)
         gun.pitchLimits = dict(minPitch=((0., -.4), (6.28, -.4)), maxPitch=((0., .1), (6.28, .1)))
-        gun.invisibilityFactorAtShot = .25
         described = entity.typeDescriptor
-        described.miscAttrs = dict(getattr(described, 'miscAttrs', {}), circularVisionRadiusFactor=1.)
-        described.turret.circularVisionRadius = 310.
-        described.computeBaseInvisibility = lambda crew, camouflage: (.2 * crew, .3 * crew)
+        described.optionalDevices = [None, None, None]
         gun.reloadTime, gun.clip, gun.burst = 2., (1, 0.), self.burst
         self.presenter.start_controls(True)
         return entity
@@ -188,7 +190,8 @@ class GunTests(own.OwnVehicleTests):
                          round=dict(generation=generation, shell_id=101)), **changes)
 
     def test_devices_and_crew_scale_full_reloads_and_perks_reach_the_server(self):
-        self.reloading.update(factor=.75, crew_factor=.95, perks=dict(intuition=1))
+        self.loadout['own']['reload'], self.loadout['crew']['reload'] = .75, .95
+        self.loadout['perks'] = dict(intuition=1)
         self.live()
         sent = self.requests('tank_gun')[0][1]
         self.assertEqual(sent['definition']['reload_us'], 1500000)
@@ -224,7 +227,8 @@ class GunTests(own.OwnVehicleTests):
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0,
             burst=dict(count=1, interval_us=0)))
         self.assertEqual(request[0][1]['gunnery'], GUNNERY)
-        self.assertEqual(sorted(request[0][1]['spotting']), ['camouflage', 'shot_factor', 'view_range'])
+        self.assertEqual([request[0][1][name] for name in ('spotting', 'crew_spotting')],
+                         [self.loadout[name] for name in ('spotting', 'crew_spotting')])
         self.assertIs(self.avatar.shoot(), False)
         self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
         self.assertEqual(self.avatar.ammo, {101: (27, 0), 102: (13, 0)})
@@ -546,19 +550,50 @@ class GunTests(own.OwnVehicleTests):
         descriptor = self.live().typeDescriptor
         del descriptor.gun.shotDispersionFactors['afterShot']
         with self.assertRaises(KeyError):
-            gunnery_definition(descriptor)
+            gunnery_definition(descriptor, self.loadout['crew'])
 
-    def test_vision_and_camouflage_follow_the_default_crew(self):
-        descriptor = self.live().typeDescriptor
-        # The engine-free crew chain: a trained commander and no camouflage skill.
-        value = spotting_definition(descriptor)
-        self.assertAlmostEqual(value['view_range'], 310.)
-        self.assertAlmostEqual(value['camouflage'][0], .2 * .57)
-        self.assertAlmostEqual(value['camouflage'][1], .3 * .57)
-        self.assertEqual(value['shot_factor'], .25)
-        del descriptor.gun.invisibilityFactorAtShot
-        with self.assertRaises(AttributeError):
-            spotting_definition(descriptor)
+    def test_devices_and_crew_lay_each_gun_with_its_own_factors(self):
+        self.loadout['own'].update(turret_speed=1.1, gun_speed=1.2, dispersion=.9, aiming_time=.8)
+        self.loadout['crew'].update(turret_speed=1.5, dispersion=.5)
+        self.loadout['smoothing'] = dict(
+            turret=dict(carriers=['gunner1Health'], factor=.9),
+            movement=dict(carriers=['driverHealth', 'commanderHealth'], factor=.8))
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        sent = self.requests('tank_gun')[0][1]['gunnery']
+        self.assertAlmostEqual(sent['turret_speed'], .7 * 1.5)
+        self.assertAlmostEqual(sent['dispersion_angle'], .006 * .5)
+        self.assertEqual(sent['turret_factor'], .11)
+
+        def published():
+            return [row[1] for row in self.log if row[0] == 'targeting'][-1][2:]
+        whole = (.7 * 1.1, .6 * 1.2, .9, .11 * .9, .12 * .8, .13, 2.3 * .8)
+        for actual, expected in zip(published(), whole):
+            self.assertAlmostEqual(actual, expected)
+        # The gunner takes his skill along; one conscious carrier keeps the other.
+        self.frame(3, 90, 2, critical=modules(crew_out=['commanderHealth', 'gunner1Health']))
+        self.assertAlmostEqual(published()[3], .11)
+        self.assertAlmostEqual(published()[4], .12 * .8)
+
+    def test_the_view_circle_and_still_devices_follow_the_server(self):
+        entity = self.live()
+        entity.typeDescriptor.optionalDevices = [
+            Object(name='stereoscope', id=(15, 4)), None, Object(name='deluxRammer', id=(15, 9))]
+        calls = []
+        self.avatar.syncVehicleAttrs = lambda attrs: calls.append(attrs['circularVisionRadius'])
+        self.avatar.updateVehicleOptionalDeviceStatus = lambda *args: calls.append(args)
+        self.gun.sight = OwnSight(self.avatar, entity)
+        value = dict(view_range=310., stereoscope=False, net=None)
+        self.gun.present_sight(value)
+        self.assertEqual(calls, [])  # The stock panels fill with the armed gun.
+        self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
+        for changes in ({}, dict(view_range=310.4), dict(view_range=387.5, stereoscope=True)):
+            self.gun.present_sight(dict(value, **changes))
+        self.assertEqual(calls, [310., (91, 4, False), 387.5, (91, 4, True)])
+        for broken in (dict(view_range=None), dict(net=1), dict(view_range=-1.)):
+            with self.assertRaises(ValueError):
+                self.gun.present_sight(dict(value, **broken))
 
     def test_an_unseen_shooter_leaves_only_its_tracer(self):
         self.armed()

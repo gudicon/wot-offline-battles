@@ -1,19 +1,26 @@
-"""Mounted devices and crew of the own Rust tank, as far as they change reloading.
+"""Mounted devices and crew of the own Rust tank: reload, laying and vision.
 
 The exact client computes every factor on a detached descriptor. Only devices
-and skills whose reload effect the Rust server implements are accepted; the
-other effects of the same devices and skills stay out of the battle.
+and skills with an effect joined here are accepted; what the same crew changes
+in mobility, repairs and signal range stays out of the battle.
 """
 from __future__ import print_function
 
 import copy
 
-from gui.mods.offline_lan_0922 import loadout
+from gui.mods.offline_lan_0922 import loadout, spotting
 from gui.mods.offline_lan_0922.critical_damage import _crew_roster
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 
-DEVICES = ('rammer', 'ventilation')
-SKILLS = ('brotherhood', 'loader_intuition', 'loader_desperado')
+# Two devices have no tag of their own in #1513.
+DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
+           'coatedOptics', 'stereoscope', 'camouflageNet')
+SKILLS = {  # The role which learns a skill, or None for everybody.
+    'brotherhood': None, 'camouflage': None, 'loader_intuition': 'loader',
+    'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
+    'driver_smoothDriving': 'driver', 'commander_eagleEye': 'commander',
+    'radioman_finder': 'radioman'}
+VIEW_SKILLS = ('commander_eagleEye', 'radioman_finder')
 
 
 class _Member(object):
@@ -26,8 +33,9 @@ def _mount(vehicles, descriptor, names):
                  for device in vehicles.g_cache.optionalDevices().values())
     for slot, name in enumerate(names):
         device = named.get(name)
-        if device is None or not set(DEVICES).intersection(device.tags):
-            raise ValueError('Rust server has no reload effect for device %s' % name)
+        if device is None or not set(DEVICES).intersection(
+                set(device.tags) | set((name,))):
+            raise ValueError('Rust server has no effect for device %s' % name)
         allowed, reason = descriptor.mayInstallOptionalDevice(device.compactDescr, slot)
         if not allowed:
             raise ValueError('client refuses device %s: %s' % (name, reason))
@@ -43,9 +51,9 @@ def _train(tankmen, vehicle_type, members):
     for member, roles in zip(members, vehicle_type.crewRoles):
         for skill in member['skills']:
             if skill not in SKILLS:
-                raise ValueError('Rust server has no reload effect for skill %s' % skill)
-            if skill.startswith('loader_') and 'loader' not in roles:
-                raise ValueError('%s needs a loader' % skill)
+                raise ValueError('Rust server has no effect for skill %s' % skill)
+            if SKILLS[skill] is not None and SKILLS[skill] not in roles:
+                raise ValueError('%s needs a %s' % (skill, SKILLS[skill]))
         if member['skills'] and member['level'] != tankmen.MAX_SKILL_LEVEL:
             raise ValueError('only a fully trained tankman learns skills')
         crew.append(_Member(tankmen.stripNonBattle(tankmen.generateCompactDescr(
@@ -54,18 +62,96 @@ def _train(tankmen, vehicle_type, members):
     return crew
 
 
-def _reload_factor(descriptor, crew=None):
-    """The working adapter's complete multiplier on gun.reloadTime."""
+def _factors(descriptor, crew=None):
     factors = loadout.attribute_factors(descriptor, crew)
     if factors is None:
         raise ValueError('client rejected the Rust crew or devices')
-    return loadout.modifiers(descriptor, factors=factors)['reload_factor']
+    return factors
+
+
+def _side(descriptor, factors):
+    """The working adapter's complete multipliers of one vehicle's gun.
+
+    A stabiliser is not among them: stock reads it from the mounted descriptor.
+    """
+    bundle = loadout.modifiers(descriptor, factors=factors)
+    return dict(
+        reload=bundle['reload_factor'], turret_speed=bundle['crew_factor'],
+        gun_speed=bundle['gun_rotation_factor'], dispersion=bundle['dispersion_factor'],
+        aiming_time=bundle['aim_time_factor'])
+
+
+def spotting_definition(descriptor, factors):
+    """Project the vision and camouflage of one vehicle with a conscious crew."""
+    misc = descriptor.miscAttrs
+    profile = loadout.spotting_profile(descriptor, None, factors=factors)
+    view = lambda active: spotting.effective_view_range(
+        descriptor.turret.circularVisionRadius, misc['circularVisionRadiusFactor'],
+        profile['vision_factor'], profile['binocular_factor'], active)
+    moving, still = descriptor.computeBaseInvisibility(profile['camouflage_factor'], None)
+    (added, scale), (settled, settled_scale) = (
+        profile['invisibility_moving'], profile['invisibility_still'])
+    result = dict(
+        view_range=view(False), shot_factor=float(descriptor.gun.invisibilityFactorAtShot),
+        # A net leaves the moving aspect in force until it has settled.
+        camouflage=[(moving + added) * scale, (still + added) * scale])
+    if profile['has_binoculars']:
+        result['stereoscope'] = dict(value=view(True), delay_seconds=profile['binocular_delay'])
+    if profile['has_camouflage_net']:
+        result['net'] = dict(
+            value=(still + settled) * settled_scale - result['camouflage'][1],
+            delay_seconds=profile['camouflage_net_delay'])
+    return result
+
+
+def _carriers(descriptor, members, skill):
+    return [(index, name + 'Health')
+            for index, (name, member) in enumerate(zip(_crew_roster(descriptor), members))
+            if skill in member['skills']]
+
+
+def _add_spotting_skills(tankmen, descriptor, members, factors, result):
+    """Split off what each carrier adds, so that it leaves with this crewman."""
+    def alone(skill, index):
+        crew = [dict(member, skills=[name for name in member['skills']
+                                     if name != skill or position == index])
+                for position, member in enumerate(members)]
+        return _factors(descriptor, _train(tankmen, descriptor.type, crew))
+
+    for skill in VIEW_SKILLS:
+        carriers = _carriers(descriptor, members, skill)
+        if carriers:
+            nobody = alone(skill, None)['circularVisionRadius']
+            result.setdefault('view_skills', []).append(dict(
+                (name, alone(skill, index)['circularVisionRadius'] / nobody)
+                for index, name in carriers))
+    carriers = _carriers(descriptor, members, 'camouflage')
+    if carriers:
+        nobody = alone('camouflage', None)['camouflage']
+        result['camouflage_skill'] = dict(
+            (name, (alone('camouflage', index)['camouflage'] - nobody) / factors['camouflage'])
+            for index, name in carriers)
+
+
+def _smoothing(tankmen, descriptor, members):
+    """Bloom skills which #1513's crew chain leaves to the server.
+
+    The working adapter applies them at full level without any crew bonus.
+    """
+    config, result = tankmen.getSkillsConfig(), {}
+    for name, skill in (('turret', 'gunner_smoothTurret'), ('movement', 'driver_smoothDriving')):
+        carriers = _carriers(descriptor, members, skill)
+        if carriers:
+            result[name] = dict(
+                carriers=[carrier for unused, carrier in carriers],
+                factor=1. - tankmen.MAX_SKILL_LEVEL * float(
+                    config.getSkill(skill).shotDispersionFactorPerLevel))
+    return result
 
 
 def _perks(tankmen, descriptor, members):
-    names, config, result = _crew_roster(descriptor), tankmen.getSkillsConfig(), {}
-    carriers = lambda skill: [name + 'Health' for name, member in zip(names, members)
-                              if skill in member['skills']]
+    config, result = tankmen.getSkillsConfig(), {}
+    carriers = lambda skill: [name for unused, name in _carriers(descriptor, members, skill)]
     if carriers('loader_intuition'):
         result['intuition'] = dict(
             carriers=carriers('loader_intuition'),
@@ -79,19 +165,29 @@ def _perks(tankmen, descriptor, members):
     return result
 
 
-def reload_loadout(vehicles, tankmen, selection, value=None):
-    """Return the reload of the own tank and of a target crew.
+def bare_loadout(descriptor):
+    """A vehicle with the client's default full crew and no device.
 
-    Without an explicit loadout both have the client's default full crew and
-    no device, which is also the working adapter's Bot.
+    The working adapter's Bot is the same vehicle.
     """
-    bare = selected_descriptor(vehicles, selection)
-    crew_factor = _reload_factor(bare)
+    factors = _factors(descriptor)
+    side, sight = _side(descriptor, factors), spotting_definition(descriptor, factors)
+    return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
+                spotting=sight, crew_spotting=sight)
+
+
+def mounted_loadout(vehicles, tankmen, selection, value=None):
+    """Return the own tank with its devices and crew, and a bare target crew."""
+    result = bare_loadout(selected_descriptor(vehicles, selection))
     if value is None:
-        return dict(factor=crew_factor, crew_factor=crew_factor, perks={})
+        return result
     value = copy.deepcopy(value)
     descriptor = selected_descriptor(vehicles, selection)
     _mount(vehicles, descriptor, value['devices'])
-    crew = _train(tankmen, descriptor.type, value['crew'])
-    return dict(factor=_reload_factor(descriptor, crew), crew_factor=crew_factor,
-                perks=_perks(tankmen, descriptor, value['crew']))
+    factors = _factors(descriptor, _train(tankmen, descriptor.type, value['crew']))
+    sight = spotting_definition(descriptor, factors)
+    _add_spotting_skills(tankmen, descriptor, value['crew'], factors, sight)
+    result.update(descriptor=descriptor, own=_side(descriptor, factors), spotting=sight,
+                  perks=_perks(tankmen, descriptor, value['crew']),
+                  smoothing=_smoothing(tankmen, descriptor, value['crew']))
+    return result

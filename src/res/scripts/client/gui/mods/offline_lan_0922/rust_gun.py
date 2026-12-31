@@ -6,7 +6,7 @@ ProjectileMover only present its answers. Hit vehicles belong to rust_target.
 """
 from __future__ import print_function
 
-from gui.mods.offline_lan_0922 import combat_rules, loadout, spotting
+from gui.mods.offline_lan_0922 import combat_rules
 from gui.mods.offline_lan_0922.ai.planner import build_vehicle_profile
 from gui.mods.offline_lan_0922.burst_mechanics import (
     after_shot_factor, descriptor_burst)
@@ -14,6 +14,7 @@ from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
 from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
 from gui.mods.offline_lan_0922.rust_equipment import OwnEquipment, crew_kits
+from gui.mods.offline_lan_0922.rust_sight import OwnSight, checked_sight
 from gui.mods.offline_lan_0922.rust_tank import _vector
 
 
@@ -60,11 +61,12 @@ def gun_definition(descriptor, reload_factor):
                 burst=dict(count=count, interval_us=_microseconds(interval)))
 
 
-def gunnery_definition(descriptor):
+def gunnery_definition(descriptor, crew):
     """Project the mounted laying data a server crew of this vehicle needs.
 
-    These are the fields of the bare-module targeting publication plus the
-    gun's angular limits; a missing one is an error, never a default.
+    These are the fields of the own targeting publication plus the gun's
+    angular limits; a missing one is an error, never a default. crew holds
+    this crew's own factors; a target mounts no stabiliser.
     """
     gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
     limits, rest = gun.turretYawLimits, _field(gun, 'staticPitch')
@@ -72,35 +74,16 @@ def gunnery_definition(descriptor):
     curves = [[[float(node[0]), float(node[1])] for node in gun.pitchLimits[name]]
               for name in ('minPitch', 'maxPitch')]
     return dict(
-        turret_speed=float(turret.rotationSpeed), gun_speed=float(gun.rotationSpeed),
+        turret_speed=turret.rotationSpeed * crew['turret_speed'],
+        gun_speed=gun.rotationSpeed * crew['gun_speed'],
         yaw_limits=None if limits is None else [float(value) for value in tuple(limits)[:2]],
         minimum_pitch=curves[0], maximum_pitch=curves[1],
         static_pitch=None if rest is None else float(rest),
-        dispersion_angle=float(gun.shotDispersionAngle), after_shot=float(factors['afterShot']),
+        dispersion_angle=gun.shotDispersionAngle * crew['dispersion'],
+        after_shot=float(factors['afterShot']),
         after_shot_in_burst=after_shot_factor(gun, False),
         turret_factor=float(factors['turretRotation']), movement_factor=float(movement[0]),
-        rotation_factor=float(movement[1]), aiming_time=float(gun.aimingTime))
-
-
-def spotting_definition(descriptor):
-    """Project the vision and camouflage of this vehicle with its default crew.
-
-    Both development vehicles are bare, so no still-only device is involved.
-    """
-    turret, misc = descriptor.turret, descriptor.miscAttrs
-    profile = loadout.spotting_profile(
-        descriptor, None, level_increase=loadout.crew_level_increase(descriptor),
-        factors=loadout.attribute_factors(descriptor))
-    if profile['has_binoculars'] or profile['has_camouflage_net']:
-        raise ValueError('Rust spotting does not support still-only devices')
-    base = descriptor.computeBaseInvisibility(profile['camouflage_factor'], None)
-    pairs = zip(base, (profile['invisibility_moving'], profile['invisibility_still']))
-    return dict(
-        view_range=spotting.effective_view_range(
-            turret.circularVisionRadius, misc['circularVisionRadiusFactor'],
-            profile['vision_factor']),
-        camouflage=[(float(value) + bonus) * factor for value, (bonus, factor) in pairs],
-        shot_factor=float(descriptor.gun.invisibilityFactorAtShot))
+        rotation_factor=float(movement[1]), aiming_time=gun.aimingTime * crew['aiming_time'])
 
 
 def crew_profile(descriptor):
@@ -116,12 +99,13 @@ class OwnGun(object):
     armed becomes true only after the server's first gun state reached the
     stock HUD. Until then the presentation keeps its fire gate installed.
     """
-    def __init__(self, runtime, avatar, reloading, presenter_type=_RemoteShotPresenter):
+    def __init__(self, runtime, avatar, loadout, presenter_type=_RemoteShotPresenter):
         self.runtime, self.avatar = runtime, avatar
-        self.reloading = reloading  # See rust_loadout.reload_loadout.
+        self.loadout = loadout  # See rust_loadout.mounted_loadout.
         self.settings = runtime.constants.VEHICLE_SETTING
         self._presenter_type = presenter_type
         self.session = self.entity = self.presenter = self.equipment = None
+        self.sight = None
         self.definition = self._shots = None
         self.armed = self.closed = False
         self._state = self._ammo = self._cycle = None
@@ -133,21 +117,24 @@ class OwnGun(object):
         if self.session is not None or self.closed:
             raise RuntimeError('Rust own gun is already configured')
         self.session, self.entity = session, entity
-        descriptor, reloading = entity.typeDescriptor, self.reloading
-        self.definition = gun_definition(descriptor, reloading['factor'])
+        descriptor, loadout = entity.typeDescriptor, self.loadout
+        self.definition = gun_definition(descriptor, loadout['own']['reload'])
         self._shots = tuple(descriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
         self.equipment = OwnEquipment(self.runtime, self.avatar, entity, session)
+        self.sight = OwnSight(self.avatar, entity)
         session.configure_gun(selection, self.definition,
-                              gunnery_definition(descriptor),
-                              spotting_definition(descriptor),
+                              gunnery_definition(descriptor, loadout['crew']),
+                              loadout['spotting'],
                               self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache),
-                              crew_profile(descriptor), reloading['perks'],
-                              _microseconds(descriptor.gun.reloadTime * reloading['crew_factor']))
+                              crew_profile(descriptor), loadout['perks'],
+                              _microseconds(
+                                  descriptor.gun.reloadTime * loadout['crew']['reload']),
+                              loadout['crew_spotting'])
         print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
-            self.definition['reload_us'] / 1000000.0, reloading['factor'],
-            sorted(reloading['perks'])))
+            self.definition['reload_us'] / 1000000.0, loadout['own']['reload'],
+            sorted(loadout['perks'])))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.
@@ -179,6 +166,10 @@ class OwnGun(object):
     def present_equipment(self, rows):
         if self.armed and not self.closed:
             self.equipment.present(rows)
+
+    def present_sight(self, value):
+        if self.armed and not self.closed and value is not None:
+            self.sight.present(checked_sight(value))
 
     def _publish_ammo(self, selected, clip, ammunition):
         for index, shell in enumerate(self.definition['shells']):
