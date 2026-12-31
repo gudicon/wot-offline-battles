@@ -2734,6 +2734,19 @@ crew's automatic extinguisher and large kits worked after one hit and stayed on
 cooldown after the next. Large kits and an automatic extinguisher on the own tank
 have local tests only.
 
+Fuel and the RPM limiter follow `passive_effects`. #1513's `Fuel` scales `engine/power`
+and `turret/rotationSpeed`; the server multiplies the native motor power factor, which a
+local test compares with the configured `smplEnginePower`. `RemovedRpmLimiter` would
+scale the same key whenever it is passed to the client, so it stays out of the factors.
+A `_TriggerItem` in the READY stage sends extra index 1. In the PREPARING stage
+`EquipmentsController.__doChangeSetting` calls its `deactivate`, which sends the bare
+equipment ID, and every activated consumable first deactivates items in that stage.
+While on, the limiter takes `engineHpLossPerSecond` without a saving throw or a fire, as
+in `damage_device_over_time`; #1513 has the ENGINE_CRITICAL_AT_UNLIMITED_RPM and
+ENGINE_DESTROYED_AT_UNLIMITED_RPM damage codes for it. In an installed-client session of
+2027-01-01 a BT-7 with `lendLeaseOil` switched its limiter on, off and on by key 5. The
+105-health engine turned damaged after 35.0 s at 1.5 health each second.
+
 `ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
 `_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not
 a native or retail capture. `rust_target` presents one ordered `vehicle_ram` with

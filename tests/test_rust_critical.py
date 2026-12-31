@@ -139,6 +139,12 @@ class CriticalTests(unittest.TestCase):
         self.assertEqual(critical.hit_mask(changes), 1 << 16 | 1 << 28)
         treated = [crew('loader2Health', False), device('radioHealth', 'normal', 'critical')]
         self.assertEqual(critical.new_losses(treated), [])
+        self.assertEqual([critical.damage_code(change, True) for change in (
+            device('engineHealth', 'critical', 'normal'),
+            device('engineHealth', 'destroyed', 'critical'),
+            device('engineHealth', 'critical', 'destroyed'))],
+            ['ENGINE_CRITICAL_AT_UNLIMITED_RPM', 'ENGINE_DESTROYED_AT_UNLIMITED_RPM',
+             'DEVICE_REPAIRED_TO_CRITICAL'])
         self.assertEqual([critical.damage_code(change) for change in treated],
                          ['TANKMAN_RESTORED', 'DEVICE_REPAIRED'])
         names = ('DEVICE_PIERCED_BY_PROJECTILE', 'DEVICE_DAMAGED_BY_PROJECTILE',

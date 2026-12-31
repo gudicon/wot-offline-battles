@@ -248,7 +248,8 @@ class OwnCondition(object):
         if self.closed or self._state is None:
             return
         if self._health > 0 and aftermath['critical']:
-            self.modules.changed(self.entity, aftermath['critical'], attacker_id)
+            self.modules.changed(self.entity, aftermath['critical'], attacker_id,
+                                 aftermath['cause'] == 'equipment')
         self._lose('%s %s' % (aftermath['cause'], aftermath['critical']),
                    aftermath, attacker_id, FIRE_REASON)
 

@@ -140,8 +140,11 @@ def extra_index(descriptor, name):
     raise RuntimeError('mounted descriptor has no extra %s' % name)
 
 
-def damage_code(change):
-    """Stock DAMAGE_INFO code of one change of the own tank."""
+def damage_code(change, worn=False):
+    """Stock DAMAGE_INFO code of one change of the own tank.
+
+    ``worn`` marks a consumable's work: only an RPM limiter can do harm there.
+    """
     kind = change['kind']
     if kind == 'crew':
         return 'TANKMAN_HIT_AT_SHOT' if change['out'] else 'TANKMAN_RESTORED'
@@ -151,6 +154,8 @@ def damage_code(change):
         return 'DEVICE_REPAIRED'
     if change['old_state'] == 'destroyed':
         return 'DEVICE_REPAIRED_TO_CRITICAL'
+    if worn:
+        return 'ENGINE_%s_AT_UNLIMITED_RPM' % change['state'].upper()
     return ('DEVICE_DESTROYED_AT_SHOT' if change['state'] == 'destroyed' else
             'DEVICE_CRITICAL_AT_SHOT')
 
@@ -210,22 +215,22 @@ class OwnModules(ModuleVisuals):
         self.constants, self.avatar = runtime.constants, avatar
         self._repairs = {}
 
-    def changed(self, vehicle, changes, attacker_id):
+    def changed(self, vehicle, changes, attacker_id, worn=False):
         """Publish ordered changes while the stock damage panel is alive."""
         for change in changes:
             if change['kind'] == 'ammo_rack':
                 self.rack(self.constants, vehicle)
             else:
-                self._attempt(damage_code(change),
-                              lambda: self._publish(vehicle, change, attacker_id))
+                code = damage_code(change, worn)
+                self._attempt(code, lambda: self._publish(vehicle, change, code, attacker_id))
 
-    def _publish(self, vehicle, change, attacker_id):
+    def _publish(self, vehicle, change, code, attacker_id):
         name = change.get('name')
         if name in self._repairs:
             self._close_repair(vehicle, name)
         index = 0 if name is None else extra_index(vehicle.typeDescriptor, name)
         self.avatar.showVehicleDamageInfo(
-            vehicle.id, int(self.constants.DAMAGE_INFO_INDICES[damage_code(change)]),
+            vehicle.id, int(self.constants.DAMAGE_INFO_INDICES[code]),
             index, attacker_id, 0)
 
     def _status(self, vehicle, name, progress, seconds):
