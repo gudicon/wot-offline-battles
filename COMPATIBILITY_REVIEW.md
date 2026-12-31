@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v5`. Owner, generation and selected module identity are checked before
+`tank_gun_v6`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2590,8 +2590,23 @@ knocked-out driver, a thrown and repaired track with its countdown, a broken
 engine, gun and turret ring, critical rows in the damage log, and a burning target
 with fire damage. The exact MS-1 data produced the driver hit with all chances set
 to one; the other sessions used probe data which moved devices into reach.
-Rack detonation, fire on the own tank and driving with a thrown track have local
-tests only.
+Rack detonation and driving with a thrown track have local tests only.
+
+`equipment` joins the consumables. The same fixture replays charges, cooldowns,
+passives, commands and automatic use from `equipment_mechanics.py`. The #1513
+descriptors give all six mounted kits `reuseCount` -1, so they are unlimited with
+a 90 second cooldown; the server keeps finite charges for descriptors which have
+them. `rust_equipment` publishes `(quantity, stage, seconds)` through
+`PlayerAvatar.updateVehicleAmmo` on transitions only, because every stock update
+resets the open device selector. `_EquipmentItem.activate` answers with
+`ACTIVATE_EQUIPMENT`: equipment ID in the low 16 bits, extra index above them. The
+extra matters only for a kit without `repairAll`.
+Launcher-installed sessions of build d6a88640 on 2026-12-31 used all three by their
+stock keys on a burning own tank with probe data: the fire stopped, the driver
+returned, the engine was repaired and each slot counted down from 90. The target
+crew's automatic extinguisher and large kits worked after one hit and stayed on
+cooldown after the next. Large kits and an automatic extinguisher on the own tank
+have local tests only.
 
 `ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
 `_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not

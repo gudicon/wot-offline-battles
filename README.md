@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v5` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v6` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -376,7 +376,7 @@ round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
 or garage layout. Guns with a multi-round burst stay locked.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v6`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v7`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
@@ -496,15 +496,24 @@ carries the needed data, so older files must be regenerated.
 - A broken engine or track stops the tank; a damaged engine or a lost driver
   slows it. Gun, turret ring, optics, ammunition rack and crew losses act on
   reload, traverse, aiming, dispersion and view range.
-- Devices repair themselves to a damaged state. Crew members do not recover.
+- Devices repair themselves to a damaged state. Crew members need a first aid kit.
 - Fire takes health every second until it dies out. A destroyed ammunition rack
   destroys the tank.
 
 Each `impact` lists its `critical` changes, `vehicle_critical` events carry fire
 damage and repairs, and snapshots carry the state of both tanks. The client's
 `rust_critical.py` shows them through the stock damage panel, voices and effects.
-There are no repair kits, first aid kits or extinguishers yet. Regenerate the
-reference with `python -B tools/audit_rust_critical.py
+
+`equipment` adds repair kits, first aid kits and fire extinguishers with the
+working `equipment_mechanics.py` laws. `tank_gun` mounts them from the client's
+own descriptors: a small repair kit, a small first aid kit and a hand
+extinguisher for the player, the two large kits and an automatic extinguisher for
+the target crew. `tank_equipment` uses one, on one chosen device or crewman where
+the kit treats only one. The snapshot's `condition.equipment` carries remaining
+uses (`null` is unlimited) and the cooldown. `rust_equipment.py` fills the stock
+slots and forwards the stock keys. A tank without `--target` has no consumables.
+
+Regenerate the module, fire and consumable reference with `python -B tools/audit_rust_critical.py
 server-rust/tests/fixtures/critical-reference.json`.
 
 To export all supported maps and run the optional local resource audit:
