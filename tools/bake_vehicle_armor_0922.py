@@ -40,15 +40,23 @@ FLAGS = dict(useHitAngle='use_hit_angle', mayRicochet='may_ricochet',
 DRIVING_WHEEL_SCALE = 2.2
 
 
-def word(element, name):
-    """One identifier; the packer stores base64-shaped words as raw bytes."""
-    values = [v for k, v in element.children if k == name.encode('ascii')]
-    if len(values) != 1:
-        raise ValueError('missing or ambiguous word: ' + name)
-    value = values[0]
+def text(value):
+    """One string; the packer stores base64-shaped words as raw bytes."""
     if value.value_type == TYPE_COMPRESSED_STRING:
         return base64.b64encode(value.value).decode('ascii')
     return value.value.decode('ascii').strip()
+
+
+def crew_roles(crew):
+    """Each crewman's own role first, then the other roles he covers."""
+    return tuple((name,) + tuple(text(value).split()) for name, value in entries(crew))
+
+
+def word(element, name):
+    values = [v for k, v in element.children if k == name.encode('ascii')]
+    if len(values) != 1:
+        raise ValueError('missing or ambiguous word: ' + name)
+    return text(values[0])
 
 
 def has(element, name):
@@ -257,9 +265,7 @@ def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun,
         gunHealth=device_health(installed(selected_turret, 'guns', gun)),
         turretRotatorHealth=device_health(section(selected_turret, 'turretRotatorHealth')),
         surveyingDeviceHealth=device_health(section(selected_turret, 'surveyingDeviceHealth')))
-    # A crewman's own role first, then the other roles he covers.
-    roles = tuple((name,) + tuple(value.value.decode('ascii').split())
-                  for name, value in entries(section(root, 'crew')))
+    roles = crew_roles(section(root, 'crew'))
     names, zones, unavailable, rejections = interior(
         vehicle, roles, components, models, frames)
     if unavailable:

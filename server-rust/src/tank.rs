@@ -331,19 +331,40 @@ impl Session {
         trigger: crate::gun::Trigger,
         sample: crate::dispersion::Sample,
         projectiles: &mut crate::projectile::Projectiles,
-    ) -> Result<(crate::projectile::Flight, u32), &'static str> {
+    ) -> Result<crate::gun::Shot, &'static str> {
         self.check_owner(player, generation)?;
         let range_origin = self.model_position();
-        self.gun.as_mut().ok_or("gun_not_configured")?.fire(
-            projectiles,
-            player,
+        let issuer = crate::gun::Issuer {
+            owner: player,
             generation,
             request_id,
+        };
+        self.gun.as_mut().ok_or("gun_not_configured")?.fire(
+            projectiles,
+            issuer,
             selected,
             trigger,
             sample,
             range_origin,
         )
+    }
+
+    /// Lay the rest of a running burst along the present gun ray.
+    pub fn follow_burst(&mut self, trigger: crate::gun::Trigger) {
+        if let Some(gun) = &mut self.gun {
+            gun.follow(trigger);
+        }
+    }
+
+    /// Launch the next due round of a running burst from the present pose.
+    pub fn continue_burst(
+        &mut self,
+        random: &mut crate::dispersion::Random,
+        projectiles: &mut crate::projectile::Projectiles,
+    ) -> Option<crate::gun::Shot> {
+        let range_origin = self.model_position();
+        let gun = self.gun.as_mut().filter(|gun| gun.burst_due())?;
+        gun.fire_due(projectiles, random.sample(), range_origin)
     }
 
     /// The presented Vehicle position: the model origin of the current core.
@@ -651,6 +672,9 @@ impl Session {
     /// Stop driving after destruction. The wreck remains a physical body.
     pub fn disable(&mut self) {
         self.destroyed = true;
+        if let Some(gun) = &mut self.gun {
+            gun.cancel_burst();
+        }
         self.template.machine.dynamics.input.requested = 0;
         if self.fault.is_none() {
             if let Err(error) = self.template.machine.set_engine_enabled(false) {

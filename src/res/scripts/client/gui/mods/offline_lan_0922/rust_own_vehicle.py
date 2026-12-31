@@ -181,6 +181,10 @@ class OwnVehiclePresentation(BindingPresentation):
     def reject_native_shot_wait(self):
         self.gun.reject_native_shot_wait()
 
+    def burst_ray(self):
+        if self.live and self.gun is not None and not self.destroyed:
+            return self.gun.burst_ray()
+
     def projectile_launched(self, message):
         if self.live and self.gun is not None:
             self._check_entity()

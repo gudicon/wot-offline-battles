@@ -1,4 +1,4 @@
-"""Capture gun transitions and scatter from the working Python GunState.
+"""Capture gun transitions, bursts and scatter from the working Python GunState.
 
 The explicit synthetic gun inputs exercise bookkeeping and cone geometry only,
 not native firing or real shell ballistics. No coefficients are exported as
@@ -14,6 +14,7 @@ from types import SimpleNamespace as Object
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src/res/scripts/client'))
+from gui.mods.offline_lan_0922.burst_mechanics import BurstClock, planned_count
 from gui.mods.offline_lan_0922.gun_mechanics import GunState
 
 # Admission never reads armour data; the contract still requires it.
@@ -29,9 +30,9 @@ class Vector:
         self.x, self.y, self.z = self.x / length, self.y / length, self.z / length
 
 
-def gun_state(clip_size, ids, ammunition):
+def gun_state(clip_size, ids, ammunition, burst=(1, 0.)):
     gun = Object(shots=[{'shell': {'compactDescr': key}} for key in ids],
-                 reloadTime=2., clip=(clip_size, .5), burst=(1, 0.),
+                 reloadTime=2., clip=(clip_size, .5), burst=burst,
                  shotDispersionAngle=.1, aimingTime=2.,
                  shotDispersionFactors={'afterShot': 1.5, 'turretRotation': 0.})
     descriptor = Object(gun=gun, maxAmmo=5, activeGunShotIndex=0,
@@ -54,40 +55,105 @@ def scripts():
            ('reload_clip', 0), ('tick', 2000000), ('fire', 0)]
 
 
+def burst_scripts():
+    """Actions on a gun of three rounds per trigger every 0.2 seconds."""
+    frames = [('tick', 33333)] * 14
+    # Ordinary cadence, a queued shell inside a group, a short last group.
+    yield [('tick', 2000000), ('fire', 0), ('fire', 0)] + frames + [
+        ('tick', 500000), ('fire', 0), ('next_shell', 1)] + frames + [
+        ('tick', 2000000), ('fire', 0)] + frames + [
+        ('tick', 500000), ('fire', 0), ('tick', 2000000), ('fire', 0)] + frames
+    # One late tick owes several rounds and part of the following reload.
+    yield [('tick', 2000000), ('fire', 0), ('tick', 250000), ('tick', 300000),
+           ('tick', 351000), ('fire', 0), ('tick', 450000), ('tick', 1950000),
+           ('fire', 0), ('tick', 1000000)]
+    # A gun broken inside the group keeps its remaining rounds.
+    yield [('tick', 2000000), ('fire', 0), ('tick', 200000), ('broken', 1),
+           ('tick', 100000), ('tick', 100000), ('broken', 0), ('tick', 500000),
+           ('fire', 0), ('tick', 200000), ('tick', 200000), ('tick', 2000000)]
+
+
+class Burst(object):
+    """Join GunState and BurstClock as bot_runtime does, edge by edge."""
+    def __init__(self, state, descriptor):
+        self.state, self.descriptor = state, descriptor
+        self.clock, self.sequence, self.broken = BurstClock(), 0, False
+
+    def _launch(self, edges):
+        rounds = 0
+        for edge in edges:
+            if self.broken or not self.state.commit_burst_round(edge['final']):
+                self.state.cancel_burst()
+                self.clock.cancel(edge['burst_index'])
+                break
+            self.sequence += 1
+            rounds += 1
+        return rounds
+
+    def fire(self):
+        if self.broken or not self.state.can_fire():
+            return 0
+        count, interval = planned_count(
+            self.descriptor.gun, self.state.ammo[self.state.shot_index], self.state.clip)
+        started = (self.state.begin_burst(count) and
+                   self.clock.start(self.sequence + 1, count, interval, self.state.shot_index))
+        assert started
+        return self._launch(self.clock.advance(0.))
+
+    def tick(self, seconds):
+        rounds = 0
+        while seconds > 1e-9:
+            # BotRuntime._bounded_burst_step ends a slice at the next round.
+            step = min(seconds, self.clock.time_left) if self.clock.active else seconds
+            self.state.tick(step, True, 0., 0., 0., self.descriptor)
+            rounds += self._launch(self.clock.advance(step))
+            seconds -= step
+        return rounds
+
+
 def capture():
     cases = []
-    for clip_size in (1, 3):
-        for actions in scripts():
-            ids, ammunition = [101, 102], [2, 3]
-            state, descriptor = gun_state(clip_size, ids, ammunition)
-            definition = dict(
-                shells=[dict(id=key, ammunition=count, speed=100., gravity=9.81,
-                             max_distance=1., impact=IMPACT) for key, count in zip(ids, ammunition)],
-                selected=0, clip_size=clip_size,
-                reload_us=round(state.reload * 1000000),
-                clip_reload_us=round(state.clip_reload * 1000000))
-            trace = []
-            for kind, value in actions:
-                fired = None
-                if kind == 'tick':
-                    state.tick(value / 1000000., True, 0., 0., 0., descriptor)
-                elif kind == 'fire':
-                    fired = state.commit_fire()
-                elif kind == 'reload_clip':
-                    state.reload_partial_clip()
-                elif state.ammo[value] <= 0:
-                    continue  # The stock ammo panel never requests these.
-                elif kind == 'next_shell':
-                    state.request_shell_index(value)
-                else:
-                    state.sync_shell_index(value)
-                trace.append(dict(
-                    kind=kind, value=value, fired=fired, ammunition=list(state.ammo),
-                    selected=state.shot_index, pending=state.pending_index, clip=state.clip,
-                    remaining_us=round(state.reload_time * 1000000),
-                    reload_us=round(state.reload_duration * 1000000)))
-            cases.append(dict(definition=definition, trace=trace))
-    return dict(source='existing Python GunState; synthetic inputs', cases=cases,
+    single = [(clip, [2, 3], (1, 0.), actions) for clip in (1, 3) for actions in scripts()]
+    # A gun of one round has no clip: its loaded round is the whole group.
+    groups = [(clip, [8, 4], (3, .2), actions)
+              for clip in (5, 1) for actions in burst_scripts()]
+    for clip_size, ammunition, burst, actions in single + groups:
+        ids = [101, 102]
+        state, descriptor = gun_state(clip_size, ids, ammunition, burst)
+        group = Burst(state, descriptor)
+        definition = dict(
+            shells=[dict(id=key, ammunition=count, speed=100., gravity=9.81,
+                         max_distance=1., impact=IMPACT) for key, count in zip(ids, ammunition)],
+            selected=0, clip_size=clip_size,
+            reload_us=round(state.reload * 1000000),
+            clip_reload_us=round(state.clip_reload * 1000000),
+            burst=dict(count=burst[0], interval_us=round(burst[1] * 1000000)))
+        trace = []
+        for kind, value in actions:
+            rounds = 0
+            if kind == 'tick':
+                rounds = group.tick(value / 1000000.)
+            elif kind == 'fire':
+                rounds = group.fire()
+            elif kind == 'broken':
+                group.broken = bool(value)
+            elif kind == 'reload_clip':
+                state.reload_partial_clip()
+            elif state.ammo[value] <= 0:
+                continue  # The stock ammo panel never requests these.
+            elif kind == 'next_shell':
+                state.request_shell_index(value)
+            else:
+                state.sync_shell_index(value)
+            trace.append(dict(
+                kind=kind, value=value, rounds=rounds,
+                burst=[group.clock.next_index, group.clock.count] if group.clock.active else None,
+                ammunition=list(state.ammo),
+                selected=state.shot_index, pending=state.pending_index, clip=state.clip,
+                remaining_us=round(state.reload_time * 1000000),
+                reload_us=round(state.reload_duration * 1000000)))
+        cases.append(dict(definition=definition, trace=trace))
+    return dict(source='existing Python GunState and BurstClock; synthetic inputs', cases=cases,
                 scatter=scatter())
 
 

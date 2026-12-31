@@ -3,8 +3,8 @@ use wot_offline_server::{
     collision::CollisionScene,
     dispersion::{Sample, scatter},
     geometry::{Vec3, World},
-    gun::{Definition, Setting, State, Trigger},
-    projectile::{Flight, Launch, MAX_ACTIVE_PROJECTILES, Projectiles},
+    gun::{Burst, Definition, Issuer, Setting, Shot, State, Trigger},
+    projectile::{Launch, MAX_ACTIVE_PROJECTILES, Projectiles},
 };
 
 const CENTRE: Sample = Sample {
@@ -30,12 +30,14 @@ fn fire(
     request: u64,
     selected: usize,
     trigger: Trigger,
-) -> Result<(Flight, u32), &'static str> {
+) -> Result<Shot, &'static str> {
     state.fire(
         flights,
-        7,
-        1,
-        request,
+        Issuer {
+            owner: 7,
+            generation: 1,
+            request_id: request,
+        },
         selected,
         trigger,
         CENTRE,
@@ -47,7 +49,9 @@ fn fire(
 struct Step {
     kind: String,
     value: u64,
-    fired: Option<bool>,
+    rounds: usize,
+    /// Next round and size of a running burst.
+    burst: Option<[u32; 2]>,
     ammunition: Vec<u32>,
     selected: usize,
     pending: Option<usize>,
@@ -80,14 +84,24 @@ fn corpus() -> Corpus {
 }
 
 #[test]
-fn reload_clips_shell_changes_and_exhaustion_match_working_python_source() {
+fn reload_clips_bursts_shell_changes_and_exhaustion_match_working_python_source() {
     for case in corpus().cases {
         let mut state = case.definition.build().unwrap();
         let mut flights = Projectiles::default();
         for (request, step) in case.trace.into_iter().enumerate() {
             let selected = step.value as usize;
+            let mut rounds = 0;
             match step.kind.as_str() {
-                "tick" => state.advance(step.value),
+                "tick" => {
+                    state.advance(step.value);
+                    while state
+                        .fire_due(&mut flights, CENTRE, Vec3::default())
+                        .is_some()
+                    {
+                        rounds += 1;
+                    }
+                }
+                "broken" => state.impair(1., step.value == 1),
                 "next_shell" => state.apply(Setting::NextShell { selected }).unwrap(),
                 "current_shell" => state.apply(Setting::CurrentShell { selected }).unwrap(),
                 // GunState reports a refused partial reload as False.
@@ -101,15 +115,24 @@ fn reload_clips_shell_changes_and_exhaustion_match_working_python_source() {
                         selected,
                         trigger(),
                     );
-                    assert_eq!(result.is_ok(), step.fired.unwrap());
-                    if let Ok((flight, shell)) = result {
-                        assert_eq!(shell, case.definition.shells[selected].id);
-                        assert_eq!(flight.request_id, request as u64 + 1);
+                    if let Ok(shot) = result {
+                        rounds += 1;
+                        assert_eq!(shot.shell_id, case.definition.shells[selected].id);
+                        assert_eq!(shot.flight.request_id, request as u64 + 1);
                     }
                 }
                 other => panic!("{other}"),
             }
+            assert_eq!(
+                rounds, step.rounds,
+                "{} {request} {}",
+                case.definition.clip_size, step.kind
+            );
             let snapshot = serde_json::to_value(&state).unwrap();
+            let burst = step
+                .burst
+                .map(|[next, count]| serde_json::json!({"next":next,"count":count}));
+            assert_eq!(snapshot["burst"], serde_json::json!(burst));
             assert_eq!(snapshot["ammunition"], serde_json::json!(step.ammunition));
             assert_eq!(snapshot["selected"], step.selected);
             assert_eq!(snapshot["pending"], serde_json::json!(step.pending));
@@ -201,7 +224,9 @@ fn rejected_triggers_and_capacity_leave_ammo_unchanged_while_terminal_retains_de
     assert_eq!(serde_json::to_value(&state).unwrap(), before);
     let mut scene = CollisionScene::new(World::new(vec![]).unwrap(), None).unwrap();
     flights.advance(1000, &mut scene);
-    let (accepted, _) = fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
+    let accepted = fire(&mut state, &mut flights, 1, 0, trigger())
+        .unwrap()
+        .flight;
     assert_eq!(accepted.velocity, Vec3([0., 0., 100.]));
     assert_eq!(accepted.acceleration, Vec3([0., -9.81, 0.]));
     // One metre at 100 m/s, not the shared time limit.
@@ -221,7 +246,7 @@ fn rejected_triggers_and_capacity_leave_ammo_unchanged_while_terminal_retains_de
 #[test]
 fn malformed_explicit_gun_data_is_not_replaced_with_defaults() {
     let original = corpus().cases.remove(0).definition;
-    for mutate in 0..9 {
+    for mutate in 0..12 {
         let mut definition = original.clone();
         match mutate {
             0 => definition.clip_size = 0,
@@ -232,6 +257,9 @@ fn malformed_explicit_gun_data_is_not_replaced_with_defaults() {
             5 => definition.shells[0].speed = 0.,
             6 => definition.shells[1].gravity = f64::NAN,
             7 => definition.shells[1].max_distance = -1.,
+            8 => definition.burst.count = 0,
+            9 => definition.burst.count = 65,
+            10 => definition.burst.count = 2,
             _ => definition.shells.clear(),
         }
         assert!(definition.build().is_err());
@@ -265,4 +293,93 @@ fn module_and_crew_losses_rescale_a_running_reload_and_silence_a_broken_gun() {
     state.impair(2., false);
     fire(&mut state, &mut flights, 2, selected, trigger()).unwrap();
     assert_eq!(read(&state)[..2], [8_000_000, 8_000_000]);
+}
+
+/// Three rounds per trigger from a loaded clip of five.
+fn burst_gun() -> State {
+    let mut definition = corpus().cases.remove(0).definition;
+    definition.shells[0].ammunition = 20;
+    definition.clip_size = 5;
+    definition.burst = Burst {
+        count: 3,
+        interval_us: 200_000,
+    };
+    let mut state = definition.build().unwrap();
+    state.advance(definition.reload_us);
+    state
+}
+
+#[test]
+fn every_burst_round_is_a_projectile_along_the_present_ray_and_keeps_its_group() {
+    let (mut state, mut flights) = (burst_gun(), Projectiles::default());
+    let first = fire(&mut state, &mut flights, 9, 0, trigger()).unwrap();
+    assert_eq!((first.burst_index, first.burst_count), (0, 3));
+    assert!(!state.ready());
+    let refused = fire(&mut state, &mut flights, 10, 0, trigger());
+    assert_eq!(refused.unwrap_err(), "gun_burst_active");
+    state.advance(199_999);
+    assert!(!state.burst_due());
+    let mut turned = trigger();
+    turned.origin = Vec3([3., 10., 0.]);
+    turned.direction = Vec3([1., 0., 0.]);
+    state.follow(turned);
+    state.advance(1);
+    let muzzle = Vec3([3., 9., 0.]);
+    let second = state.fire_due(&mut flights, CENTRE, muzzle).unwrap();
+    assert_eq!(second.flight.position, turned.origin);
+    assert_eq!(second.flight.velocity, Vec3([100., 0., 0.]));
+    assert!(state.fire_due(&mut flights, CENTRE, muzzle).is_none());
+    // A queued shell waits for the whole clip, not for the end of the group.
+    state.apply(Setting::NextShell { selected: 1 }).unwrap();
+    state.advance(200_000);
+    let third = state.fire_due(&mut flights, CENTRE, muzzle).unwrap();
+    assert!(third.last() && !second.last());
+    let rounds = [&first, &second, &third];
+    assert!(rounds.iter().all(|shot| shot.shell_id == first.shell_id
+        && shot.flight.request_id == 9
+        && shot.flight.owner_id == 7));
+    assert_eq!(flights.snapshot().len(), 3);
+    assert!(!state.burst_due() && !state.ready());
+}
+
+#[test]
+fn a_burst_ends_with_its_reload_when_the_tail_cannot_leave() {
+    let read = |state: &State| {
+        let value = serde_json::to_value(state).unwrap();
+        assert!(value["burst"].is_null());
+        ["clip", "remaining_us"].map(|name| value[name].as_u64().unwrap())
+    };
+    let started = || {
+        let (mut state, mut flights) = (burst_gun(), Projectiles::default());
+        fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
+        (state, flights)
+    };
+    let (mut state, _) = started();
+    let interval = corpus().cases[0].definition.clip_reload_us;
+    state.cancel_burst();
+    assert_eq!(read(&state), [4, interval]);
+    state.cancel_burst();
+    assert_eq!(read(&state), [4, interval]);
+
+    // Another shell or a clip change empties the gun with its tail.
+    let full = corpus().cases[0].definition.reload_us;
+    for setting in [Setting::CurrentShell { selected: 1 }, Setting::ReloadClip] {
+        let (mut state, _) = started();
+        state.apply(setting).unwrap();
+        assert_eq!(read(&state), [0, full]);
+    }
+
+    // A launch which the projectile owner refuses cannot retry forever.
+    let (mut state, mut flights) = started();
+    let mut invalid = trigger();
+    invalid.direction = Vec3::default();
+    state.follow(invalid);
+    state.advance(400_000);
+    assert!(
+        state
+            .fire_due(&mut flights, CENTRE, Vec3::default())
+            .is_none()
+    );
+    assert_eq!(read(&state), [4, interval]);
+    assert_eq!(flights.snapshot().len(), 1);
 }

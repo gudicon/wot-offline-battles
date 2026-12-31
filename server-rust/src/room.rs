@@ -138,6 +138,9 @@ pub enum Command {
         generation: u64,
         sequence: u64,
         gun_angles: [f64; 2],
+        /// The present gun ray, sent while a burst is running.
+        #[serde(default)]
+        trigger: Option<crate::gun::Trigger>,
     },
     Leave {
         request_id: u64,
@@ -439,7 +442,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v7");
+                capabilities.push("tank_gun_v8");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -587,15 +590,11 @@ impl Room {
                                 &mut self.projectiles,
                             )
                         }) {
-                        Ok((flight, shell_id)) => {
+                        Ok(shot) => {
                             self.own_contact.fired(self.seconds());
-                            self.broadcast(
-                                json!({"type":"projectile_launch","time_us":self.time_us,
-                                "generation":generation,"shell_id":shell_id,
-                                "collision_scope":self.scene.scope(),"projectile":flight}),
-                            );
+                            self.publish_shot(*generation, &shot);
                             json!({"type":"reply","request_id":request_id,"ok":true,
-                                "projectile_id":flight.id,"shell_id":shell_id,
+                                "projectile_id":shot.flight.id,"shell_id":shot.shell_id,
                                 "gun_state":self.tank.as_ref().and_then(|tank| tank.gun_state())})
                         }
                         Err(code) => error(request_id, code),
@@ -661,11 +660,15 @@ impl Room {
                 generation,
                 sequence,
                 gun_angles,
+                trigger,
                 ..
             } => match self.tank.as_mut() {
                 None => error(request_id, "tank_not_spawned"),
                 Some(tank) => match tank.aim(id, *generation, *sequence, *gun_angles) {
                     Ok(()) => {
+                        if let Some(trigger) = trigger {
+                            tank.follow_burst(*trigger);
+                        }
                         json!({"type":"reply","request_id":request_id,"ok":true,"aim_sequence":sequence})
                     }
                     Err(code) => error(request_id, code),
@@ -936,6 +939,7 @@ impl Room {
         self.disable_wrecks();
         self.scene.advance_foliage(dt_us as f64 / 1e6);
         self.advance_spotting();
+        self.continue_burst();
         self.advance_opponent(dt_us as f64 / 1e6);
         let mut vehicles: Vec<_> = self
             .target
@@ -1121,7 +1125,7 @@ impl Room {
         else {
             return;
         };
-        let shot = opponent.advance(
+        let shots = opponent.advance(
             seconds,
             body,
             target,
@@ -1135,12 +1139,28 @@ impl Room {
             &mut self.projectiles,
         );
         let generation = body.generation;
-        if let Some((flight, shell_id)) = shot {
+        for shot in shots {
             self.target_contact.fired(self.seconds());
-            self.broadcast(json!({"type":"projectile_launch","time_us":self.time_us,
-                "generation":generation,"shell_id":shell_id,
-                "collision_scope":self.scene.scope(),"projectile":flight}));
+            self.publish_shot(generation, &shot);
         }
+    }
+
+    /// Launch the player's burst rounds which this tick owes.
+    fn continue_burst(&mut self) {
+        while let Some((generation, shot)) = self.tank.as_mut().and_then(|tank| {
+            let shot = tank.continue_burst(&mut self.random, &mut self.projectiles)?;
+            Some((tank.generation, shot))
+        }) {
+            self.own_contact.fired(self.seconds());
+            self.publish_shot(generation, &shot);
+        }
+    }
+
+    fn publish_shot(&self, generation: u64, shot: &crate::gun::Shot) {
+        self.broadcast(json!({"type":"projectile_launch","time_us":self.time_us,
+            "generation":generation,"shell_id":shot.shell_id,
+            "burst_index":shot.burst_index,"burst_count":shot.burst_count,
+            "collision_scope":self.scene.scope(),"projectile":shot.flight}));
     }
 
     fn remove_tank(&mut self) {

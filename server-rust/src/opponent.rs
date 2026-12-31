@@ -5,12 +5,12 @@ use crate::collision::{CollisionScene, Trace};
 use crate::dispersion::Random;
 use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
 use crate::geometry::Vec3;
-use crate::gun::Trigger;
+use crate::gun::{Shot, Trigger};
 use crate::gunnery::{self, AimError, Bloom, Gunnery, LEAD_ERROR, wrap};
 use crate::navigation::{
     self, DEEP_WATER, Follower, Graph, MOTION_HAZARDS, Request, SHALLOW, distance,
 };
-use crate::projectile::{Flight, Projectiles};
+use crate::projectile::Projectiles;
 use crate::shot_geometry::Pose;
 use crate::tactics::{Commander, DECISION_SECONDS, Order, Profile, Sighting, Situation};
 use crate::tank::Session;
@@ -425,7 +425,8 @@ impl Opponent {
         self.gunnery.reaches(angles).then_some(angles)
     }
 
-    /// One room tick after physics: steer, lay the gun and perhaps fire once.
+    /// One room tick after physics: steer, lay the gun and perhaps fire. Several
+    /// rounds leave only when a running burst owes them.
     /// A refused round stays a local hold; the next tick decides again.
     #[allow(clippy::too_many_arguments)]
     pub fn advance(
@@ -437,9 +438,10 @@ impl Opponent {
         scene: &CollisionScene,
         random: &mut Random,
         projectiles: &mut Projectiles,
-    ) -> Option<(Flight, u32)> {
+    ) -> Vec<Shot> {
+        let mut shots = Vec::new();
         if !own.alive() {
-            return None;
+            return shots;
         }
         let factors = own.factors();
         let gunnery = self.gunnery.impaired(&factors);
@@ -489,37 +491,57 @@ impl Opponent {
                 wrap(angles[0] - current[0]).abs() / seconds,
             ],
         );
-        let wanted = wanted?;
+        // An admitted burst goes on along the present barrel, seen target or not.
+        while body.gun_state().is_some_and(|gun| gun.burst_due()) {
+            if let Ok(trigger) = self.trigger(own) {
+                body.follow_burst(trigger);
+            }
+            if let Some(shot) = body.continue_burst(random, projectiles) {
+                self.bloom.shot(&gunnery, factors.dispersion, shot.last());
+                shots.push(shot);
+            }
+        }
+        let Some(wanted) = wanted else {
+            return shots;
+        };
         if wrap(wanted[0] - angles[0]).abs() > ALIGNED[0]
             || (wanted[1] - angles[1]).abs() > ALIGNED[1]
             || !gunnery::may_fire(self.held, self.laying, self.bloom.factor, self.opening)
             || !body.gun_state().is_some_and(|gun| gun.ready())
             || self.order().is_some_and(|order| !order.fire)
         {
-            return None;
+            return shots;
         }
-        let (origin, direction) = own.muzzle_ray().ok()?;
+        let (Ok(trigger), Some(gun)) = (self.trigger(own), body.gun_state()) else {
+            return shots;
+        };
         self.shots += 1;
-        let selected = body.gun_state()?.selected();
-        let shot = body
-            .fire(
-                OWNER,
-                body.generation,
-                self.shots,
-                selected,
-                Trigger {
-                    origin,
-                    direction,
-                    dispersion_angle: self.gunnery.dispersion_angle * self.bloom.factor,
-                },
-                random.sample(),
-                projectiles,
-            )
-            .ok()?;
-        self.bloom.shot(&gunnery, factors.dispersion);
-        self.opening = false;
-        self.laying = 0.;
-        Some(shot)
+        let selected = gun.selected();
+        if let Ok(shot) = body.fire(
+            OWNER,
+            body.generation,
+            self.shots,
+            selected,
+            trigger,
+            random.sample(),
+            projectiles,
+        ) {
+            self.bloom.shot(&gunnery, factors.dispersion, shot.last());
+            self.opening = false;
+            self.laying = 0.;
+            shots.push(shot);
+        }
+        shots
+    }
+
+    /// The present barrel and circle of this crew's gun.
+    fn trigger(&self, own: &Target) -> Result<Trigger, &'static str> {
+        let (origin, direction) = own.muzzle_ray()?;
+        Ok(Trigger {
+            origin,
+            direction,
+            dispersion_angle: self.gunnery.dispersion_angle * self.bloom.factor,
+        })
     }
 }
 

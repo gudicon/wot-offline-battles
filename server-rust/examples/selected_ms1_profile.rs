@@ -1,4 +1,5 @@
-//! Prepare an explicit controlled MS-1 profile from exact locally exported data.
+//! Prepare an explicit controlled vehicle profile from exact locally exported
+//! data: the stock MS-1, or another selection whose exports are present.
 //! This is a development scenario, not a retail creation-state capture.
 mod support {
     pub mod selected_scenario;
@@ -18,9 +19,9 @@ use wot_offline_server::{
     vehicle_modes::{self, DescriptorGeometry, ModeDescriptor, SelectedModules},
 };
 
-fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error::Error>> {
-    let catalogue = Catalogue::read(File::open(root.join("vehicles.json"))?)?;
-    let selection = Selection {
+/// The stock MS-1 modules; another single-turret vehicle comes as a file.
+fn ms1() -> Selection {
+    Selection {
         vehicle: "ussr:R11_MS-1".into(),
         chassis: "T-18Bis".into(),
         engine: "GAZ-M1".into(),
@@ -30,13 +31,23 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
             turret: "T-18_mod".into(),
             gun: "_37mm_Gochkins".into(),
         }],
-    };
+    }
+}
+
+/// `name` prefixes the vehicle's own geometry and hull-aiming exports.
+fn prepare(
+    root: &Path,
+    capture: &Path,
+    selection: Selection,
+    name: &str,
+) -> Result<Definition, Box<dyn std::error::Error>> {
+    let catalogue = Catalogue::read(File::open(root.join("vehicles.json"))?)?;
     let model = DevelopmentGrounds::read(include_bytes!("../development-ground-model.json"))
         .map_err(|e| format!("ground model: {e:?}"))?;
     let client = catalogue.resolve_client_physics(&selection)?;
     let drive = catalogue.resolve(&selection)?;
-    let base = json!({"engines":{"GAZ-M1":{"smplEnginePower":client.smpl_engine_power}},
-        "chassis":{"T-18Bis":{"grounds":selected_grounds(&catalogue,&selection,&model)?}}});
+    let base = json!({"engines":{&selection.engine:{"smplEnginePower":client.smpl_engine_power}},
+        "chassis":{&selection.chassis:{"grounds":selected_grounds(&catalogue,&selection,&model)?}}});
     let material_map: Value = EFFECT_MATERIALS
         .iter()
         .enumerate()
@@ -50,16 +61,17 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
         &SelectedModules {
             base: &base,
             detailed: &base,
-            engine: "GAZ-M1",
-            chassis: "T-18Bis",
+            engine: &selection.engine,
+            chassis: &selection.chassis,
         },
         None,
         false,
         &material_map,
     )
     .map_err(|e| format!("selected resources: {e:?}"))?;
-    let geometry: DescriptorGeometry =
-        serde_json::from_reader(File::open(root.join("ms1-descriptor-geometry.json"))?)?;
+    let geometry: DescriptorGeometry = serde_json::from_reader(File::open(
+        root.join(format!("{name}-descriptor-geometry.json")),
+    )?)?;
     let parameters =
         wot_offline_server::physics::Parameters::read(File::open(root.join("physics.json"))?)?;
     let suspension =
@@ -72,7 +84,7 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
         &selection.vehicle,
         drive.mass_kg,
         false,
-        File::open(root.join("ms1-hull-aiming.json"))?,
+        File::open(root.join(format!("{name}-hull-aiming.json")))?,
     )
     .map_err(|e| format!("hull aiming: {e:?}"))?;
     let configured = vehicle_modes::configure_modes_from_bounds(
@@ -181,16 +193,24 @@ fn prepare(root: &Path, capture: &Path) -> Result<Definition, Box<dyn std::error
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() != 3 {
-        return Err("usage: selected_ms1_profile <export directory> <observed globals JSON> <new output JSON>".into());
-    }
-    let definition = prepare(Path::new(&args[0]), Path::new(&args[1]))?;
+    let (selection, name) = match args.as_slice() {
+        [_, _, _] => (ms1(), "ms1"),
+        [_, _, _, selection, name] => (
+            serde_json::from_reader(File::open(selection)?)?,
+            name.as_str(),
+        ),
+        _ => return Err("usage: selected_ms1_profile <export directory> <observed globals JSON> <new output JSON> [<selection JSON> <export name prefix>]".into()),
+    };
+    let definition = prepare(Path::new(&args[0]), Path::new(&args[1]), selection, name)?;
     definition.build().map_err(std::io::Error::other)?;
     let output = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&args[2])?;
     serde_json::to_writer_pretty(output, &definition)?;
-    println!("Prepared controlled development MS-1 profile: {}", args[2]);
+    println!(
+        "Prepared controlled development {} profile: {}",
+        definition.selection.vehicle, args[2]
+    );
     Ok(())
 }

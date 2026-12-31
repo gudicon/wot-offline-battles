@@ -39,7 +39,7 @@ impl Trial {
         let gunnery = serde_json::from_value(json!({"turret_speed":4.,"gun_speed":2.,
             "yaw_limits":null,"minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],
             "maximum_pitch":[[0.,0.2],[6.2831855,0.2]],"static_pitch":null,
-            "dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+            "dispersion_angle":0.002,"after_shot":1.5,"after_shot_in_burst":0.5,"turret_factor":0.05,
             "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.}));
         let traits = serde_json::from_value(json!({"class_tag":"mediumTank",
             "dominant_role":"brawler","roles":{"brawler":0.46,"flanker":0.4},
@@ -48,7 +48,7 @@ impl Trial {
         let gun = json!({"shells":[{"id":101,"ammunition":60,"speed":400.,"gravity":9.81,
             "max_distance":720.,"impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,
                 "devices":30.,"piercing":[60.,60.]}}],
-            "selected":0,"clip_size":1,"reload_us":2_500_000,"clip_reload_us":1});
+            "selected":0,"clip_size":1,"reload_us":2_500_000,"clip_reload_us":1,"burst":{"count":1,"interval_us":0}});
         let gun = serde_json::from_value(gun).unwrap();
         body.configure_gun(OWNER, 1, &profile.selection, &gun)
             .unwrap();

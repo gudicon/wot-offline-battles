@@ -34,9 +34,11 @@ def charge(key, uses=1, cooldown_us=0):
 GUNNERY = dict(
     turret_speed=.7, gun_speed=.6, yaw_limits=None, static_pitch=None,
     minimum_pitch=[[0., -.4], [6.28, -.4]], maximum_pitch=[[0., .1], [6.28, .1]],
-    dispersion_angle=.006, after_shot=3., turret_factor=.11, movement_factor=.12,
+    dispersion_angle=.006, after_shot=3., after_shot_in_burst=.5, turret_factor=.11, movement_factor=.12,
     rotation_factor=.13, aiming_time=2.3)
 IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., devices=36., piercing=[46., 39.])
+
+LAUNCH = dict(type='projectile_launch', burst_index=0, burst_count=1)
 
 
 def shot(key, distance=720.):
@@ -45,8 +47,8 @@ def shot(key, distance=720.):
                   piercingPower=(46., 39.), speed=400., gravity=9.81, maxDistance=distance)
 
 
-def gun_state(revision, cycle, remaining=0, ammunition=(27, 13), selected=0, clip=1):
-    return dict(selected=selected, clip=clip, remaining_us=remaining, reload_us=2000000,
+def gun_state(revision, cycle, remaining=0, ammunition=(27, 13), selected=0, clip=1, burst=None):
+    return dict(burst=burst, selected=selected, clip=clip, remaining_us=remaining, reload_us=2000000,
                 revision=revision, reload_cycle=cycle, ammunition=list(ammunition), pending=None)
 
 
@@ -137,7 +139,7 @@ class GunTests(own.OwnVehicleTests):
         gun = entity.typeDescriptor.gun
         gun.shots, gun.maxAmmo = (shot(101), shot(102, 500.)), 45
         gun.turretYawLimits, gun.shotDispersionAngle = None, .006
-        gun.shotDispersionFactors['afterShot'] = 3.
+        gun.shotDispersionFactors.update(afterShot=3., afterShotInBurst=.5)
         gun.pitchLimits = dict(minPitch=((0., -.4), (6.28, -.4)), maxPitch=((0., .1), (6.28, .1)))
         gun.invisibilityFactorAtShot = .25
         described = entity.typeDescriptor
@@ -192,7 +194,8 @@ class GunTests(own.OwnVehicleTests):
                          impact=IMPACT),
                     dict(id=102, ammunition=13, speed=400., gravity=9.81, max_distance=500.,
                          impact=IMPACT)],
-            selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0))
+            selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0,
+            burst=dict(count=1, interval_us=0)))
         self.assertEqual(request[0][1]['gunnery'], GUNNERY)
         self.assertEqual(sorted(request[0][1]['spotting']), ['camouflage', 'shot_factor', 'view_range'])
         self.assertIs(self.avatar.shoot(), False)
@@ -214,8 +217,8 @@ class GunTests(own.OwnVehicleTests):
         self.avatar.shoot()
         self.assertEqual(len(self.requests('tank_fire')), 1)
         self.connection.messages = [
-            dict(type='projectile_launch', shell_id=101, projectile=self.flight(4, 9)),
-            dict(type='projectile_launch', shell_id=101, projectile=self.flight())]
+            dict(LAUNCH, shell_id=101, projectile=self.flight(4, 9)),
+            dict(LAUNCH, shell_id=101, projectile=self.flight())]
         self.answer('tank_fire', gun_state=gun_state(3, 2, 2000000, (26, 13), clip=0))
         presenter = self.gun.presenter
         self.assertEqual(len(presenter.started), 1)
@@ -246,7 +249,7 @@ class GunTests(own.OwnVehicleTests):
         terminal = dict(self.flight(), outcome='vehicle', age_us=1500000,
                         position=hit['position'], impact=hit)
         self.connection.messages = [
-            dict(type='projectile_launch', shell_id=101, projectile=self.flight()),
+            dict(LAUNCH, shell_id=101, projectile=self.flight()),
             dict(type='projectile_ricochet', ricochet=dict(projectile=reflected, impact=bounce)),
             dict(type='projectile_terminal', terminal=terminal)]
         self.session.poll(21.)
@@ -332,7 +335,7 @@ class GunTests(own.OwnVehicleTests):
     def enemy_hit(self, identity, **changes):
         flight = self.flight(identity, owner_id=0)
         hit = impact(vehicle_id=1, **changes)
-        return [dict(type='projectile_launch', shell_id=101, projectile=flight),
+        return [dict(LAUNCH, shell_id=101, projectile=flight),
                 dict(type='projectile_terminal', terminal=dict(
                     flight, outcome='vehicle', age_us=500000, position=hit['position'],
                     impact=hit))]
@@ -535,7 +538,7 @@ class GunTests(own.OwnVehicleTests):
         muzzles = []
         enemy = Object(id=92, _spot_visible=False,
                        showShooting=lambda *args: muzzles.append(args))
-        round_ = dict(shell_id=101, projectile=self.flight(8))
+        round_ = dict(LAUNCH, shell_id=101, projectile=self.flight(8))
         self.gun.launched(round_, enemy)
         self.assertEqual((len(self.gun.presenter.started), muzzles), (1, []))
         enemy._spot_visible = True
@@ -586,12 +589,34 @@ class GunTests(own.OwnVehicleTests):
         with self.assertRaisesRegex(ValueError, 'mounted Rust gun'):
             self.bridge.vehicle_changeSetting(NEXT, 999)
 
-    def test_burst_guns_and_refused_configuration_stay_locked(self):
-        self.burst = (3, 0.1)
-        self.live()
-        self.assertEqual(self.requests('tank_gun'), [])
+    def test_one_trigger_of_a_burst_gun_shows_one_muzzle_and_every_tracer(self):
+        self.burst = (3, 0.2)
+        self.armed()
+        definition = self.requests('tank_gun')[0][1]['definition']
+        self.assertEqual(definition['burst'], dict(count=3, interval_us=200000))
         self.session.poll(12.)
-        self.assertIs(self.avatar.shoot(), False)
+        self.assertIsNone(self.presenter.burst_ray())
+        self.avatar.shoot()
+        self.connection.messages = [dict(LAUNCH, shell_id=101, burst_count=3,
+                                         projectile=self.flight(5))]
+        self.answer('tank_fire', gun_state=gun_state(
+            3, 1, ammunition=(26, 13), clip=8, burst=dict(next=1, count=3)))
+        # The later rounds follow the native ray; a new trigger waits for them.
+        ray = dict(origin=(1., 2., 3.), direction=(0., 0., 400.), dispersion_angle=0.02)
+        self.assertEqual(self.requests('tank_aim')[-1][1]['trigger'], ray)
+        self.assertFalse(self.avatar.waiting)
+        self.assertIs(self.gun.shoot(), False)
+        self.assertEqual(len(self.requests('tank_fire')), 1)
+        self.connection.messages = [
+            dict(LAUNCH, shell_id=101, burst_index=index, burst_count=3,
+                 projectile=self.flight(5 + index)) for index in (1, 2)]
+        self.snapshot(2, gun_state(5, 2, 2000000, (24, 13), clip=6))
+        self.assertEqual(len(self.gun.presenter.started), 3)
+        self.assertEqual(self.muzzles, [(3, False)])
+        self.assertEqual(self.avatar.ammo[101], (24, 6))
+        self.assertEqual(self.reloads()[-1], (2., 2.))
+        self.assertIsNone(self.presenter.burst_ray())
+        self.assertNotIn('trigger', self.requests('tank_aim')[-1][1])
 
     def test_refused_configuration_is_a_session_error(self):
         self.live()

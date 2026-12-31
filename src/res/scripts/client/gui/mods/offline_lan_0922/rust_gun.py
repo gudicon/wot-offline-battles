@@ -8,7 +8,8 @@ from __future__ import print_function
 
 from gui.mods.offline_lan_0922 import combat_rules, loadout, spotting
 from gui.mods.offline_lan_0922.ai.planner import build_vehicle_profile
-from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
+from gui.mods.offline_lan_0922.burst_mechanics import (
+    after_shot_factor, descriptor_burst)
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
 from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
@@ -35,15 +36,13 @@ def _impact(shot):
 
 
 def gun_definition(descriptor):
-    """Project one mounted bare gun, or None when its burst is unsupported.
+    """Project one mounted bare gun.
 
     Reload is the descriptor value, matching the identity crew multiplier of
     the bare-module targeting publication. The detached development selection
     has no garage shell layout, so ammunition uses GunState's maxAmmo split.
     """
     gun = descriptor.gun
-    if descriptor_burst(gun)[0] != 1:
-        return None
     shots = tuple(gun.shots)
     ammunition = GunState._distribute_ammo(int(gun.maxAmmo), len(shots))
     shells = [dict(id=int(_field(_field(shot, 'shell'), 'compactDescr')),
@@ -54,9 +53,11 @@ def gun_definition(descriptor):
     selected = int(descriptor.activeGunShotIndex)
     if not 0 <= selected < len(shells):
         raise ValueError('mounted gun has no active shell')
+    count, interval = descriptor_burst(gun)
     return dict(shells=shells, selected=selected, clip_size=int(gun.clip[0]),
                 reload_us=_microseconds(gun.reloadTime),
-                clip_reload_us=_microseconds(gun.clip[1]))
+                clip_reload_us=_microseconds(gun.clip[1]),
+                burst=dict(count=count, interval_us=_microseconds(interval)))
 
 
 def gunnery_definition(descriptor):
@@ -76,6 +77,7 @@ def gunnery_definition(descriptor):
         minimum_pitch=curves[0], maximum_pitch=curves[1],
         static_pitch=None if rest is None else float(rest),
         dispersion_angle=float(gun.shotDispersionAngle), after_shot=float(factors['afterShot']),
+        after_shot_in_burst=after_shot_factor(gun, False),
         turret_factor=float(factors['turretRotation']), movement_factor=float(movement[0]),
         rotation_factor=float(movement[1]), aiming_time=float(gun.aimingTime))
 
@@ -131,9 +133,6 @@ class OwnGun(object):
             raise RuntimeError('Rust own gun is already configured')
         self.session, self.entity = session, entity
         self.definition = gun_definition(entity.typeDescriptor)
-        if self.definition is None:
-            print('[Offline Rust] firing stays locked: burst guns are not supported')
-            return False
         self._shots = tuple(entity.typeDescriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
@@ -215,17 +214,26 @@ class OwnGun(object):
 
     def shoot(self):
         """Freeze the native gun ray; False makes the mailbox cancel its wait."""
-        if not self.armed or self.closed or self._trigger is not None:
+        if (not self.armed or self.closed or self._trigger is not None or
+                self._state.get('burst') is not None):
             return False
+        self._trigger = self.session.fire(self._state['selected'], self._ray())
+        return self._trigger is not None
+
+    def burst_ray(self):
+        """Return the present gun ray while rounds of one trigger remain."""
+        if not self.armed or self.closed or self._state.get('burst') is None:
+            return None
+        return self._ray()
+
+    def _ray(self):
         rotator = self.avatar.gunRotator
         origin, direction = [tuple(float(vector[axis]) for axis in range(3))
                              for vector in rotator.getCurShotPosition()]
         angle = float(rotator.dispersionAngle)
         if not _vector(origin) or not _vector(direction) or not _vector((angle,), 1):
             raise ValueError('invalid native gun ray')
-        self._trigger = self.session.fire(self._state['selected'], dict(
-            origin=origin, direction=direction, dispersion_angle=angle))
-        return self._trigger is not None
+        return dict(origin=origin, direction=direction, dispersion_angle=angle)
 
     def reject_native_shot_wait(self):
         # Stock starts waiting only after its rejected mailbox returned.
@@ -282,11 +290,12 @@ class OwnGun(object):
             flight['id'], visual_start=shot_visual_start(
                 getattr(self.runtime, 'cameras', None), self.runtime.math,
                 entity, flight['position']))
-        if not getattr(entity, '_spot_visible', True):
+        # One native call presents the muzzle of the whole group.
+        if message['burst_index'] or not getattr(entity, '_spot_visible', True):
             return
         try:
             # Owns muzzle flash, sound, recoil, bloom and the shot-wait end.
-            entity.showShooting(1, False)
+            entity.showShooting(message['burst_count'], False)
         except Exception as error:
             print('[Offline Rust] muzzle presentation failed: %s' % error)
             if shooter is None:

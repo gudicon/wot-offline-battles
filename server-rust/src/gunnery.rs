@@ -31,6 +31,8 @@ pub struct Gunnery {
     pub static_pitch: Option<f64>,
     pub dispersion_angle: f64,
     pub after_shot: f64,
+    /// Bloom of a burst round which is not the last one.
+    pub after_shot_in_burst: f64,
     pub turret_factor: f64,
     pub movement_factor: f64,
     pub rotation_factor: f64,
@@ -43,6 +45,7 @@ impl Gunnery {
             self.turret_speed,
             self.gun_speed,
             self.after_shot,
+            self.after_shot_in_burst,
             self.turret_factor,
             self.movement_factor,
             self.rotation_factor,
@@ -243,9 +246,14 @@ impl Bloom {
         }
     }
 
-    pub fn shot(&mut self, gunnery: &Gunnery, dispersion: f64) {
-        let ideal =
-            dispersion * (1. + self.motion + gunnery.after_shot * gunnery.after_shot).sqrt();
+    /// `last` tells the final round of a trigger from an earlier burst round.
+    pub fn shot(&mut self, gunnery: &Gunnery, dispersion: f64, last: bool) {
+        let bloom = if last {
+            gunnery.after_shot
+        } else {
+            gunnery.after_shot_in_burst
+        };
+        let ideal = dispersion * (1. + self.motion + bloom * bloom).sqrt();
         if self.factor < ideal {
             self.open(ideal);
         }

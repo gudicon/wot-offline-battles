@@ -23,13 +23,22 @@ def _vector(value, width=3):
                 and not math.isnan(v) and not math.isinf(v) for v in value))
 
 
+def _burst_place(index, count):
+    """Whether index lies inside a group of count rounds of one trigger."""
+    return _integer(index) and _integer(count) and index < count
+
+
 def checked_gun_state(value):
+    burst = value.get('burst') if isinstance(value, dict) else None
     counters = ('selected', 'clip', 'remaining_us', 'reload_us', 'revision', 'reload_cycle')
     if (not isinstance(value, dict) or
             not all(_integer(value.get(name)) for name in counters) or
             not isinstance(value.get('ammunition'), list) or
             not all(_integer(count) for count in value['ammunition']) or
-            value['selected'] >= len(value['ammunition'])):
+            value['selected'] >= len(value['ammunition']) or
+            (burst is not None and (
+                not isinstance(burst, dict) or
+                not _burst_place(burst.get('next'), burst.get('count'))))):
         raise ValueError('invalid authoritative gun state')
     return value
 
@@ -184,7 +193,7 @@ class TankSession(object):
     def configure_gun(self, selection, definition, gunnery, spotting, equipment=(),
                       crew_equipment=(), crew_profile=None):
         self._ready()
-        if 'tank_gun_v7' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v8' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition,
                                  gunnery=gunnery, spotting=spotting,
@@ -264,6 +273,9 @@ class TankSession(object):
                     self._aim_desired = self._aim_sent = None
                 elif kind == 'projectile_launch':
                     if self._shown_round(message.get('projectile')):
+                        if not _burst_place(message.get('burst_index'),
+                                            message.get('burst_count')):
+                            raise ValueError('invalid Rust burst round')
                         self.presentation.projectile_launched(message)
                 elif kind == 'projectile_ricochet':
                     ricochet = message.get('ricochet')
@@ -314,12 +326,15 @@ class TankSession(object):
                                             sequence=self._sequence, signals=signals,
                                             engine_enabled=engine)
                     self._sent = state
-                if self._aim_desired is not None and self._aim_desired != self._aim_sent:
+                # Later rounds of a burst leave along the client's present ray.
+                aim = (self._aim_desired, self.presentation.burst_ray())
+                if self._aim_desired is not None and aim != self._aim_sent:
                     self._aim_sequence += 1
+                    fields = {} if aim[1] is None else dict(trigger=aim[1])
                     self.connection.request('tank_aim', generation=self._generation,
                                             sequence=self._aim_sequence,
-                                            gun_angles=self._aim_desired)
-                    self._aim_sent = self._aim_desired
+                                            gun_angles=self._aim_desired, **fields)
+                    self._aim_sent = aim
             return messages
         except Exception:
             self.close()
@@ -463,6 +478,9 @@ class BindingPresentation(object):
             self.origin[row] * basis[row][axis] for row in range(3))
                          for axis in range(3))
         return position, rotation
+
+    def burst_ray(self):
+        return None
 
     def projectile_launched(self, message):
         """Shot visuals belong to a presentation with a native gun owner."""

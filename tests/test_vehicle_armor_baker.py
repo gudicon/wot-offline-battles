@@ -1,12 +1,14 @@
 """Armour export contracts that must not depend on an installed client."""
+import base64
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from bake_vehicle_armor_0922 import (
-    FLAGS, component_materials, material_kind_ids, track_zones)
-from packed_xml import PackedElement, PackedValue, TYPE_ELEMENT, TYPE_STRING
+    FLAGS, component_materials, crew_roles, material_kind_ids, track_zones)
+from packed_xml import (
+    PackedElement, PackedValue, TYPE_COMPRESSED_STRING, TYPE_ELEMENT, TYPE_STRING)
 
 
 def text(value):
@@ -46,6 +48,13 @@ class VehicleArmorBakerTests(unittest.TestCase):
         self.assertEqual((rows['70']['armor'], rows['70']['vehicle_damage_factor'],
                           rows['70']['may_ricochet'], rows['70']['use_hit_angle']),
                          (10., 1., False, False))
+
+    def test_crew_roles_read_words_which_the_packer_stored_as_base64(self):
+        crew = element(('commander', 'gunner loader'), ('driver', ''))
+        crew.children.append((b'gunner', PackedValue(
+            TYPE_COMPRESSED_STRING, base64.b64decode('radioman'))))
+        self.assertEqual(crew_roles(crew), (
+            ('commander', 'gunner', 'loader'), ('driver',), ('gunner', 'radioman')))
 
     def test_a_material_names_its_device_and_damage_channel(self):
         extras = [('extra', 'gunHealth'), ('damageKind', 'auto'),

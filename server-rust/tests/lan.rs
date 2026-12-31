@@ -318,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v7"))
+            .contains(&json!("tank_gun_v8"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -330,7 +330,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         "caliber":37.,"damage":30.,"devices":20.,"piercing":[34.,27.]}})
     };
     let definition = json!({"shells":[shell(101,2),shell(102,3)],"selected":0,
-        "clip_size":3,"reload_us":50000,"clip_reload_us":500000});
+        "clip_size":3,"reload_us":50000,"clip_reload_us":500000,"burst":{"count":1,"interval_us":0}});
     let selection =
         serde_json::from_slice::<Value>(include_bytes!("fixtures/controlled-ms1-profile.json"))
             .unwrap()["selection"]
@@ -481,6 +481,66 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
 }
 
 #[test]
+fn one_trigger_of_a_burst_gun_launches_its_group_and_reloads_afterwards() {
+    let server = Server::start_tank();
+    let (mut host, _) = Client::connect(&server, "Gunner");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let generation = spawn["vehicle"]["generation"].clone();
+    let shell = json!({"id":101,"ammunition":20,"speed":100.,"gravity":9.81,"max_distance":0.1,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":23.,"damage":20.,"devices":10.,"piercing":[30.,25.]}});
+    host.send(
+        json!({"type":"tank_gun","request_id":2,"generation":generation,
+        "selection":spawn["vehicle"]["selection"],
+        "definition":{"shells":[shell],"selected":0,"clip_size":9,"reload_us":1,
+            "clip_reload_us":300000,"burst":{"count":3,"interval_us":200000}}}),
+    );
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["clip"] == 9);
+    let ray = |x: f64| json!({"origin":[x,10.,1.],"direction":[0.,0.,1.],"dispersion_angle":0.});
+    host.send(
+        json!({"type":"tank_fire","request_id":3,"generation":generation,"selected":0,
+        "trigger":ray(1.)}),
+    );
+    let first = host.until(|v| v["type"] == "projectile_launch");
+    assert_eq!(first["burst_index"], 0);
+    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(reply["gun_state"]["burst"], json!({"next":1,"count":3}));
+    assert_eq!(reply["gun_state"]["remaining_us"], 0);
+    host.send(
+        json!({"type":"tank_fire","request_id":4,"generation":generation,"selected":0,
+        "trigger":ray(1.)}),
+    );
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    assert_eq!(refused["code"], "gun_burst_active");
+    // The client's present ray moves with its tank and gun.
+    host.send(
+        json!({"type":"tank_aim","request_id":5,"generation":generation,"sequence":1,
+        "gun_angles":[0.,0.],"trigger":ray(2.)}),
+    );
+    let mut time = first["time_us"].as_u64().unwrap();
+    for index in 1..3 {
+        let round = host.until(|v| v["type"] == "projectile_launch");
+        assert_eq!(round["burst_index"], index);
+        assert_eq!(round["burst_count"], 3);
+        assert_eq!(round["projectile"]["request_id"], 3);
+        assert_eq!(round["projectile"]["position"], json!([2., 10., 1.]));
+        let now = round["time_us"].as_u64().unwrap();
+        assert!(
+            (166_000..=234_000).contains(&(now - time)),
+            "{}",
+            now - time
+        );
+        time = now;
+    }
+    let state = host.until(|v| v["type"] == "snapshot" && v["time_us"].as_u64().unwrap() >= time);
+    let gun = &state["vehicle"]["gun_state"];
+    assert_eq!(gun["ammunition"], json!([17]));
+    assert_eq!(gun["clip"], 6);
+    assert!(gun["burst"].is_null());
+    assert!(gun["remaining_us"].as_u64().unwrap() > 200_000);
+}
+
+#[test]
 fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     let mut target = box_target::definition(16.);
     target["pose"]["position"] = json!([30., 0., 50.]);
@@ -503,7 +563,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     host.send(
         json!({"type":"tank_gun","request_id":2,"generation":generation,"selection":selection,
             "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
-        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":1,"clip_reload_us":1}}),
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":1,"clip_reload_us":1,"burst":{"count":1,"interval_us":0}}}),
     );
     host.until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["clip"] == 1);
     host.send(
@@ -663,8 +723,8 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
         "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":40.,"devices":20.,"piercing":[60.,60.]}});
     let mut gun = json!({"type":"tank_gun","request_id":2,"generation":generation,
         "selection":spawn["vehicle"]["selection"],
-        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
-            "clip_reload_us":1}});
+        "definition":{"shells":[shell],"selected":0,"clip_size":4,"reload_us":50000,
+            "clip_reload_us":1,"burst":{"count":2,"interval_us":100000}}});
     host.send(gun.clone());
     let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
     assert_eq!(refused["code"], "target_spotting_required");
@@ -678,12 +738,19 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
     gun["request_id"] = json!(4);
     gun["gunnery"] = json!({"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
         "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
-        "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+        "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"after_shot_in_burst":0.5,"turret_factor":0.05,
         "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.});
     host.send(gun);
     let launch = host.until(|v| v["type"] == "projectile_launch");
     assert_eq!(launch["projectile"]["owner_id"], 0);
     assert_eq!(launch["shell_id"], 101);
+    assert_eq!(launch["burst_index"], 0);
+    let second = host.until(|v| v["type"] == "projectile_launch");
+    assert_eq!(second["burst_index"], 1);
+    assert_eq!(
+        second["projectile"]["request_id"],
+        launch["projectile"]["request_id"]
+    );
     // Both crews look with the same eyes.
     host.until(|v| v["type"] == "snapshot" && v["target"]["spotted"] == true);
     let mut health = 100;
@@ -742,10 +809,10 @@ fn a_target_crew_with_a_lane_needs_its_traits_and_then_drives_that_lane() {
         "spotting":{"view_range":60.,"camouflage":[0.2,0.3],"shot_factor":0.5},
         "gunnery":{"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
             "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
-            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"after_shot_in_burst":0.5,"turret_factor":0.05,
             "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.},
-        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
-            "clip_reload_us":1}});
+        "definition":{"shells":[shell],"selected":0,"clip_size":4,"reload_us":50000,
+            "clip_reload_us":1,"burst":{"count":2,"interval_us":100000}}});
     host.send(gun.clone());
     let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
     assert_eq!(refused["code"], "target_profile_required");
@@ -797,10 +864,10 @@ fn a_consumable_of_the_controlled_tank_returns_its_wounded_driver() {
         "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
         "gunnery":{"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
             "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
-            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"after_shot_in_burst":0.5,"turret_factor":0.05,
             "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.},
-        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
-            "clip_reload_us":1}});
+        "definition":{"shells":[shell],"selected":0,"clip_size":4,"reload_us":50000,
+            "clip_reload_us":1,"burst":{"count":2,"interval_us":100000}}});
     host.send(gun.clone());
     let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
     assert_eq!(refused["code"], "invalid_equipment");

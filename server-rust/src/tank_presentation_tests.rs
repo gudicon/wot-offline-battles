@@ -31,6 +31,10 @@ fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation()
         clip_size: 1,
         reload_us: 1000000,
         clip_reload_us: 0,
+        burst: crate::gun::Burst {
+            count: 1,
+            interval_us: 0,
+        },
     };
     assert_eq!(
         session.configure_gun(8, 3, &selection, &gun),

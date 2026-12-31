@@ -1,7 +1,8 @@
 //! Physical-round admission ported from the working adapter's GunState.
 //! The client supplies its explicit descriptor data once and a trigger ray per
-//! round; dispersion, range and ammunition are owned here. Multi-round burst
-//! triggers and crew skills such as loader intuition are not implemented.
+//! trigger; dispersion, range and ammunition are owned here. One trigger of a
+//! burst gun launches several rounds on burst_mechanics.BurstClock's cadence.
+//! Crew skills such as loader intuition are not implemented.
 use crate::dispersion::{Sample, scatter};
 use crate::geometry::Vec3;
 use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity, Warhead};
@@ -10,6 +11,9 @@ use std::collections::BTreeSet;
 
 /// The working adapter's PROJECTILE_MAX_TIME_MS.
 const MAX_FLIGHT_US: u64 = 20_000_000;
+/// The working adapter's bounds for `gun.burst`.
+const MAX_BURST_COUNT: u32 = 64;
+const MAX_BURST_INTERVAL_US: u64 = 10_000_000;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +35,15 @@ pub struct Definition {
     pub clip_size: u32,
     pub reload_us: u64,
     pub clip_reload_us: u64,
+    pub burst: Burst,
+}
+
+/// The descriptor's `gun.burst`: rounds of one trigger and their interval.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Burst {
+    pub count: u32,
+    pub interval_us: u64,
 }
 
 /// The exact client's gun ray and displayed dispersion at the trigger edge.
@@ -51,6 +64,44 @@ pub enum Setting {
     ReloadClip,
 }
 
+/// One admitted round and its place in the group of its trigger.
+#[derive(Clone, Debug)]
+pub struct Shot {
+    pub flight: Flight,
+    pub shell_id: u32,
+    pub burst_index: u32,
+    pub burst_count: u32,
+}
+
+impl Shot {
+    pub fn last(&self) -> bool {
+        self.burst_index + 1 == self.burst_count
+    }
+}
+
+/// Rounds of one admitted trigger which have not left the barrel yet.
+#[derive(Clone, Debug, Serialize)]
+struct Tail {
+    next: u32,
+    count: u32,
+    /// Time to the next round; negative when a late tick already passed it.
+    #[serde(skip)]
+    wait_us: i64,
+    /// The gun ray and circle which the next round takes.
+    #[serde(skip)]
+    trigger: Trigger,
+    #[serde(skip)]
+    issuer: Issuer,
+}
+
+/// Who fired, repeated on every round of the group.
+#[derive(Clone, Copy, Debug)]
+pub struct Issuer {
+    pub owner: u64,
+    pub generation: u64,
+    pub request_id: u64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct State {
     #[serde(skip)]
@@ -65,6 +116,8 @@ pub struct State {
     selected: usize,
     pending: Option<usize>,
     clip: u32,
+    /// Reload starts only after the last round of a burst.
+    burst: Option<Tail>,
     remaining_us: u64,
     /// Full duration of the current or last completed reload.
     reload_us: u64,
@@ -85,6 +138,9 @@ impl Definition {
             || ids.len() != self.shells.len()
             || self.clip_size == 0
             || self.reload_us == 0
+            || !(1..=MAX_BURST_COUNT).contains(&self.burst.count)
+            || self.burst.interval_us > MAX_BURST_INTERVAL_US
+            || (self.burst.count > 1 && self.burst.interval_us == 0)
             || self.shells.iter().any(|shell| {
                 !shell.speed.is_finite()
                     || shell.speed <= 0.
@@ -103,6 +159,7 @@ impl Definition {
             selected: self.selected,
             pending: None,
             clip: 0,
+            burst: None,
             remaining_us: self.reload_us,
             reload_us: self.reload_us,
             revision: 1,
@@ -125,12 +182,16 @@ impl State {
 
     pub fn ready(&self) -> bool {
         !self.broken
+            && self.burst.is_none()
             && self.remaining_us == 0
             && self.clip > 0
             && self.ammunition[self.selected] > 0
     }
 
     pub fn advance(&mut self, elapsed_us: u64) {
+        if let Some(tail) = &mut self.burst {
+            tail.wait_us = tail.wait_us.saturating_sub_unsigned(elapsed_us);
+        }
         if self.remaining_us == 0 {
             return;
         }
@@ -178,9 +239,15 @@ impl State {
         self.pending = None;
         if selected != self.selected {
             self.selected = selected;
-            self.clip = 0;
-            self.start_reload(self.full_reload());
+            self.unload();
         }
+    }
+
+    /// Empty the clip, drop the rest of a burst and start a full reload.
+    fn unload(&mut self) {
+        self.burst = None;
+        self.clip = 0;
+        self.start_reload(self.full_reload());
     }
 
     /// Apply one ordered shell key. A next shell waits for the loaded clip;
@@ -215,8 +282,7 @@ impl State {
                     return Err("gun_clip_not_reloadable");
                 }
                 self.selected = pending.unwrap_or(self.selected);
-                self.clip = 0;
-                self.start_reload(self.full_reload());
+                self.unload();
             }
         }
         self.revision += 1;
@@ -226,23 +292,24 @@ impl State {
     /// Freeze the selected shell, admit the projectile, then debit ammunition.
     /// A rejected trigger leaves all gun state unchanged. Terminal flight faults
     /// retain the debit/reload: admission already created a real projectile.
-    #[allow(clippy::too_many_arguments)]
+    /// Later rounds of a burst leave through `fire_due`.
     pub fn fire(
         &mut self,
         projectiles: &mut Projectiles,
-        owner: u64,
-        generation: u64,
-        request_id: u64,
+        issuer: Issuer,
         selected: usize,
         trigger: Trigger,
         sample: Sample,
         range_origin: Vec3,
-    ) -> Result<(Flight, u32), &'static str> {
+    ) -> Result<Shot, &'static str> {
         if selected != self.selected {
             return Err("gun_shell_changed");
         }
         if self.broken {
             return Err("gun_destroyed");
+        }
+        if self.burst.is_some() {
+            return Err("gun_burst_active");
         }
         if self.remaining_us > 0 {
             return Err("gun_reloading");
@@ -250,6 +317,74 @@ impl State {
         if self.clip == 0 || self.ammunition[selected] == 0 {
             return Err("gun_empty");
         }
+        let tail = Tail {
+            next: 0,
+            count: self
+                .definition
+                .burst
+                .count
+                .min(self.clip)
+                .min(self.ammunition[selected]),
+            wait_us: 0,
+            trigger,
+            issuer,
+        };
+        self.launch(projectiles, tail, sample, range_origin)
+    }
+
+    /// Whether another round of the running burst has to leave now.
+    pub fn burst_due(&self) -> bool {
+        self.burst.as_ref().is_some_and(|tail| tail.wait_us <= 0)
+    }
+
+    /// Lay the remaining rounds of a running burst along the present gun ray.
+    pub fn follow(&mut self, trigger: Trigger) {
+        if let Some(tail) = &mut self.burst {
+            tail.trigger = trigger;
+        }
+    }
+
+    /// Launch one due round. A late tick owes several, so call it until None.
+    /// A broken gun or a refused launch ends the burst with ordinary recovery.
+    pub fn fire_due(
+        &mut self,
+        projectiles: &mut Projectiles,
+        sample: Sample,
+        range_origin: Vec3,
+    ) -> Option<Shot> {
+        let tail = self.burst.take_if(|tail| tail.wait_us <= 0)?;
+        let shot = if self.broken {
+            Err("gun_destroyed")
+        } else {
+            self.launch(projectiles, tail.clone(), sample, range_origin)
+        };
+        if shot.is_err() {
+            self.burst = Some(tail);
+            self.cancel_burst();
+        }
+        shot.ok()
+    }
+
+    /// Drop the rounds which have not left yet and start the usual reload.
+    pub fn cancel_burst(&mut self) {
+        if self.burst.take().is_some() {
+            self.start_reload(if self.clip > 0 {
+                self.definition.clip_reload_us
+            } else {
+                self.full_reload()
+            });
+            self.revision += 1;
+        }
+    }
+
+    fn launch(
+        &mut self,
+        projectiles: &mut Projectiles,
+        mut tail: Tail,
+        sample: Sample,
+        range_origin: Vec3,
+    ) -> Result<Shot, &'static str> {
+        let (selected, trigger, issuer) = (self.selected, tail.trigger, tail.issuer);
         let shell = self.definition.shells[selected];
         let direction = scatter(trigger.direction, trigger.dispersion_angle, sample)?;
         let launch = Launch {
@@ -260,11 +395,11 @@ impl State {
         }
         .limit_distance(shell.max_distance)?;
         let flight = projectiles.launch_round(
-            owner,
-            request_id,
+            issuer.owner,
+            issuer.request_id,
             launch,
             RoundIdentity {
-                generation,
+                generation: issuer.generation,
                 shell_id: shell.id,
             },
             Warhead {
@@ -280,6 +415,20 @@ impl State {
         self.revision += 1;
         self.ammunition[selected] -= 1;
         self.clip -= 1;
+        let shot = Shot {
+            flight,
+            shell_id: shell.id,
+            burst_index: tail.next,
+            burst_count: tail.count,
+        };
+        if !shot.last() {
+            tail.next += 1;
+            tail.wait_us = tail
+                .wait_us
+                .saturating_add_unsigned(self.definition.burst.interval_us);
+            self.burst = Some(tail);
+            return Ok(shot);
+        }
         if self.clip > 0 && self.ammunition[selected] > 0 {
             self.start_reload(self.definition.clip_reload_us);
         } else {
@@ -296,9 +445,14 @@ impl State {
                     }
                 }
             }
-            self.clip = 0;
-            self.start_reload(self.full_reload());
+            self.unload();
         }
-        Ok((flight, shell.id))
+        // The reload began when a late round was due, not when a tick saw it.
+        // At least one microsecond: only `advance` completes a reload.
+        if self.remaining_us > 0 {
+            let late = tail.wait_us.min(0).unsigned_abs();
+            self.remaining_us = self.remaining_us.saturating_sub(late).max(1);
+        }
+        Ok(shot)
     }
 }

@@ -56,11 +56,13 @@ def capture():
             maximum_pitch=[[0., .1], [2.8, .02], [6.2831855, .1]],
             static_pitch=-.05 if index % 3 == 0 else None,
             dispersion_angle=rng.uniform(.003, .01), after_shot=rng.uniform(1.5, 4.),
+            after_shot_in_burst=rng.uniform(.5, 1.5),
             turret_factor=rng.uniform(.03, .2), movement_factor=rng.uniform(.1, .4),
             rotation_factor=rng.uniform(.1, .4), aiming_time=rng.uniform(1., 3.))
         gun = _BotGunState.__new__(_BotGunState)
         gun.fully_aimed_dispersion = definition['dispersion_angle']
         gun.after_shot, gun.aiming_time = definition['after_shot'], definition['aiming_time']
+        gun.after_shot_in_burst = definition['after_shot_in_burst']
         gun.turret_dispersion_factor = definition['turret_factor']
         gun.movement_dispersion_factor = definition['movement_factor']
         gun.rotation_dispersion_factor = definition['rotation_factor']
@@ -74,9 +76,10 @@ def capture():
                          rng.choice([0., rng.uniform(0, 1)])]
             angles = slew(definition, angles, wanted, 1 / 30.)
             gun.tick_dispersion(1 / 30., *rates)
-            shot = tick % 23 == 22
+            # Every second group ends with its last round four ticks later.
+            shot = {22: 'last', 41: 'burst', 45: 'last'}.get(tick)
             if shot:
-                gun.commit_shot_bloom()
+                gun.commit_shot_bloom(final_round=shot == 'last')
             steps.append(dict(wanted=wanted, rates=rates, shot=shot, angles=angles,
                               factor=gun.current_dispersion_factor))
         result['guns'].append(dict(definition=definition, steps=steps))

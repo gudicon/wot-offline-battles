@@ -26,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v7'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v8'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -64,6 +64,11 @@ class Presentation:
 
     def scenery_broken(self, items):
         self.broken += items
+
+    ray = None
+
+    def burst_ray(self):
+        return self.ray
 
     def remove(self):
         self.removed += 1
@@ -170,6 +175,33 @@ class TankTests(unittest.TestCase):
         self.session.poll(15.)
         self.assertEqual(self.connection.requests[-1]['generation'], 2)
         self.assertEqual(self.connection.requests[-1]['sequence'], 1)
+
+    def test_running_burst_adds_the_present_gun_ray_until_it_ends(self):
+        self.spawn()
+        self.session.set_aim(0.1, -0.2)
+        self.session.poll(11.)
+        rays = [dict(origin=(0., 1., value)) for value in (1., 1., 2.)] + [None, None]
+        for ray in rays:
+            self.presentation.ray = ray
+            self.session.poll(12.)
+        aims = [value for value in self.connection.requests if value['type'] == 'tank_aim']
+        self.assertEqual([value.get('trigger') for value in aims], [None, rays[0], rays[2], None])
+        self.assertEqual([value['sequence'] for value in aims], [1, 2, 3, 4])
+        self.assertEqual([value['gun_angles'] for value in aims], [(0.1, -0.2)] * 4)
+
+    def test_gun_state_and_launch_name_a_place_inside_the_burst(self):
+        state = dict(selected=0, clip=2, remaining_us=0, reload_us=5, revision=1,
+                     reload_cycle=1, ammunition=[2])
+        for burst in (None, dict(next=1, count=3)):
+            self.assertIs(tank.checked_gun_state(dict(state, burst=burst))['burst'], burst)
+        for burst in (3, dict(next=3, count=3), dict(next=1), dict(next=-1, count=3)):
+            with self.assertRaises(ValueError):
+                tank.checked_gun_state(dict(state, burst=burst))
+        self.spawn()
+        self.connection.messages = [dict(type='projectile_launch', projectile=dict(
+            owner_id=7, round=dict(generation=1)), burst_index=2, burst_count=2)]
+        with self.assertRaisesRegex(ValueError, 'burst'):
+            self.session.poll(12.)
 
     def test_aim_snapshot_requires_a_finite_sample_for_a_nonzero_sequence(self):
         for changes in [dict(aim_sequence=1), dict(gun_angles=[0., 0.]),
