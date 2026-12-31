@@ -370,7 +370,9 @@ temporary output and diff it before replacing tracked catalogs.
   are chosen by `consumables` of the loadout: `Passives::power` scales the native motor
   power factor in `Room::impair`, fuel turret speed comes from the client's factors, and
   an active limiter wears the engine through `critical::State::wear`. Never feed the
-  limiter into attribute_factors, which treats it as always on. Stimulators are not joined. `scenery_contact` adds
+  limiter into attribute_factors, which treats it as always on. A 2027-01-01 installed-client
+  session switched it by its key on a BT-7 and wore the engine to damaged after 35 s and
+  destroyed after 70 s. Stimulators are not joined. `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.

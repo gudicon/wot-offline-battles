@@ -2745,7 +2745,10 @@ While on, the limiter takes `engineHpLossPerSecond` without a saving throw or a 
 in `damage_device_over_time`; #1513 has the ENGINE_CRITICAL_AT_UNLIMITED_RPM and
 ENGINE_DESTROYED_AT_UNLIMITED_RPM damage codes for it. In an installed-client session of
 2027-01-01 a BT-7 with `lendLeaseOil` switched its limiter on, off and on by key 5. The
-105-health engine turned damaged after 35.0 s at 1.5 health each second.
+105-health engine turned damaged after 35.0 s at 1.5 health each second. A second session
+left it on: damaged after 35 s, destroyed after 70 s, both with the stock limiter messages.
+The slot of an active limiter looked the same as an idle one in the captured frames.
+Fuel with a turret speed factor has local tests only.
 
 `ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
 `_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not
