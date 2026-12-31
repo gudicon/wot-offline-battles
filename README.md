@@ -350,9 +350,9 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v4` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v5` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
-and `impact`: kind, caliber, damage, penetration and any HE blast)
+and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
 it cannot refill a live generation. `tank_fire` carries the selected shell and a
 trigger: gun origin, direction and displayed dispersion angle. The server
@@ -376,12 +376,12 @@ round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
 or garage layout. Guns with a multi-round burst stay locked.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v5`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v6`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
 ```powershell
-python -B tools/bake_vehicle_armor_0922.py --client "$env:WOT_0922_CLIENT" --vehicle ussr:R11_MS-1 --chassis T-18Bis --turret T-18_mod --gun _37mm_Gochkins --output server-rust/target/ms1-armor.json
+python -B tools/bake_vehicle_armor_0922.py --client "$env:WOT_0922_CLIENT" --vehicle ussr:R11_MS-1 --chassis T-18Bis --turret T-18_mod --gun _37mm_Gochkins --engine GAZ-M1 --fuel-tank Small --radio _71-TK-1 --output server-rust/target/ms1-armor.json
 cargo run --manifest-path server-rust/Cargo.toml --release --example development_target -- server-rust/target/selected-ms1-lan-profile.json server-rust/target/ms1-armor.json server-rust/target/38_mannerheim_line.wotcoll server-rust/target/environment/38_mannerheim_line.json server-rust/target/ms1-target.json
 ```
 
@@ -419,8 +419,8 @@ cargo test --manifest-path server-rust/Cargo.toml --release --test scenery_map -
 contact-armour probe: closing speed along the first-impact face, the structural
 plate behind the contact point, and the working server's 25% scale. One contact
 hurts once, until the hulls part; without a plate at the contact there is no
-damage. Buildings and rocks do not hurt a tank. Crew skills, spall liners,
-modules, crew damage, equipment and fire are absent. Regenerate the references
+damage. Buildings and rocks do not hurt a tank. Crew skills, spall liners and
+equipment are absent, and a ram breaks no module. Regenerate the references
 with `python -B tools/audit_rust_hull_contact.py
 server-rust/tests/fixtures/hull-contact-reference.json` and `python -B
 tools/audit_rust_ram.py server-rust/tests/fixtures/ram-reference.json`.
@@ -487,6 +487,25 @@ The controlled tank uses the target's armour table and full health for incoming
 rounds, reported as `condition` in its snapshot. At zero health its engine, gun
 and input stop with `tank_destroyed`; the client enters stock postmortem. A new
 `take_tank` restores both vehicles.
+
+`critical` adds modules, crew and fire to both tanks. It ports the working
+`critical_damage.py`: a shell that gets through reaches what lies within ten
+calibres of the first plate, an HE burst what lies in its cone. The armour export
+carries the needed data, so older files must be regenerated.
+
+- A broken engine or track stops the tank; a damaged engine or a lost driver
+  slows it. Gun, turret ring, optics, ammunition rack and crew losses act on
+  reload, traverse, aiming, dispersion and view range.
+- Devices repair themselves to a damaged state. Crew members do not recover.
+- Fire takes health every second until it dies out. A destroyed ammunition rack
+  destroys the tank.
+
+Each `impact` lists its `critical` changes, `vehicle_critical` events carry fire
+damage and repairs, and snapshots carry the state of both tanks. The client's
+`rust_critical.py` shows them through the stock damage panel, voices and effects.
+There are no repair kits, first aid kits or extinguishers yet. Regenerate the
+reference with `python -B tools/audit_rust_critical.py
+server-rust/tests/fixtures/critical-reference.json`.
 
 To export all supported maps and run the optional local resource audit:
 

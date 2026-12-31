@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v4. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v5. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -259,9 +259,9 @@ temporary output and diff it before replacing tracked catalogs.
   `_RemoteShotPresenter`. AvatarFireLock opens only once that owner is armed;
   keep it as the gate for no gun, burst guns and teardown. A trigger refusal
   must release the native wait and its two-second guard, never end the session.
-  Not joined: multi-round bursts, crew/equipment reload effects and garage shell
+  Not joined: multi-round bursts, equipment and crew-skill reload effects and garage shell
   layout.
-  `--target` (tank_target_v5) adds one physical damageable vehicle. `armor`
+  `--target` (tank_target_v6) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
@@ -288,7 +288,19 @@ temporary output and diff it before replacing tracked catalogs.
   `vehicle_ram` and the client presents it with attack reason 2. Never guess
   armour when the probe finds no plate. A 2026-12-31 installed-client session
   rammed the parked target at 7 m/s: 10 health lost by each once, both damage-log
-  ram rows and the marker shown, no further loss while pushing on. Not joined: modules/crew/fire/equipment, own hull impulse and tactical movement. `scenery_contact` adds
+  ram rows and the marker shown, no further loss while pushing on. Not joined: equipment/consumables, own hull impulse and tactical movement.
+  `critical` ports critical_damage.py/device_damage.py over the decoded interior
+  surfaces (`interior`, exported by the v2 armour format): device and crew
+  rolls, ammunition detonation, fire and field repair. `Target` owns it for both
+  tanks; `recover` runs at the start of a tick and broadcasts `vehicle_critical`,
+  then `impair` feeds the factors to `gun`, `gunnery`, `spotting` and
+  `Session::impair`. Crew loss alone never kills. `rust_critical` presents ordered
+  changes once and takes fire, thrown tracks and repair bars from snapshots;
+  changed factors republish targeting only while the tank lives. Installed-client
+  sessions on 2026-12-31 showed the driver knocked out, a track thrown and
+  repaired, a broken engine, gun and turret ring, and a burning target. The last
+  two used probe data which moved devices into reach. A detonated rack, a burning
+  own tank and driving with a thrown track have no native run. `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.

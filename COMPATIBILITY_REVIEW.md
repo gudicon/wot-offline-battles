@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v4`. Owner, generation and selected module identity are checked before
+`tank_gun_v5`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2561,7 +2561,7 @@ interrupted reload before starting another, and defers a refused trigger's
 cancellation past the stock call. Older coalesced snapshots cannot rewind a
 newer reply. The fire gate opens after the first acknowledged state, and shot
 visuals are retired before the native map. Fake-engine tests cover this order.
-Multi-round burst scheduling and crew effects are not joined.
+Multi-round burst scheduling is not joined.
 A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
 connection observed six native triggers producing six one-round debits, full
 reloads, two shell changes, and terminals on terrain, static geometry and range
@@ -2574,8 +2574,24 @@ and 160 HE blasts produced by that source; this is parity with the existing
 adapter, not a native or retail capture. Collision uses the authored client BSP
 triangles with their material kinds, and the armour table reproduces
 `_readArmor`: declared kinds only, common defaults plus local overrides. Gun
-armour comes from the turret's own gun section. Internal modules, crew, spall
-liners and fire are not joined.
+armour comes from the turret's own gun section. Spall liners are not joined.
+
+`critical` and `interior` join modules, crew and fire. Their fixture replays
+interior rays, burst cones and complete strike, fire and repair sequences of the
+working `critical_damage.py` with its explicit random draws; this is parity with
+that source, not a native or retail capture. Material rows keep the `_readArmor`
+extra, damage channel and hit chances, and interior surfaces are the decoded ones
+already used by that adapter. `rust_critical` resolves each extra by its index in
+the mounted descriptor and calls `PlayerAvatar.showVehicleDamageInfo`,
+`updateVehicleMiscStatus` with `DESTROYED_DEVICE_IS_REPAIRING`, the `fire`
+extra, `addCrashedTrack`/`delCrashedTrack` and `showAmmoBayEffect`.
+Launcher-installed #1513 sessions on 2026-12-31 showed, without a script error, a
+knocked-out driver, a thrown and repaired track with its countdown, a broken
+engine, gun and turret ring, critical rows in the damage log, and a burning target
+with fire damage. The exact MS-1 data produced the driver hit with all chances set
+to one; the other sessions used probe data which moved devices into reach.
+Rack detonation, fire on the own tank and driving with a thrown track have local
+tests only.
 
 `ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
 `_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not
