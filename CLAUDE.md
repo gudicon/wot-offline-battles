@@ -295,8 +295,12 @@ temporary output and diff it before replacing tracked catalogs.
   drove a T-46 this way with stock cruise control and turned it on the spot at the
   authored traverse with the skill. `centerRotationFwdSpeed` is server-only: the
   user approved `smplRotSpeed` in its place on 2027-01-01, a rule of our own and not
-  game data. Not joined: device weight,
-  suspension devices, engine consumables, repair and signal effects, grousers and
+  game data. `critical::Repair` joins the toolbox and each conscious carrier's share
+  of the repair skill with the kit's passive; 12 and 21.6 s are the untrained crew's.
+  Two 2027-01-01 installed-client sessions repaired an MS-1 track in 5.25 and 12.0 s
+  with and without both. A new hit on a broken track restarts its repair.
+  Not joined: device weight,
+  suspension devices, engine consumables, signal effects, grousers and
   driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`

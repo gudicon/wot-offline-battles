@@ -388,16 +388,16 @@ default both tanks have the client's default full crew and no devices. `--loadou
 
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
-coated optics, `stereoscope` and `camouflageNet`. Accepted skills are `brotherhood`,
+coated optics, `stereoscope`, `camouflageNet` and toolboxes. Accepted skills are `brotherhood`,
 `camouflage`, `loader_intuition`, `loader_desperado`, `gunner_smoothTurret`,
-`driver_smoothDriving`, `driver_virtuoso`, `commander_eagleEye` and
-`radioman_finder`. Anything else,
-and a device the vehicle cannot mount, stops the start with an error. The stereoscope
+`driver_smoothDriving`, `driver_virtuoso`, `commander_eagleEye`,
+`radioman_finder` and `repair`. Anything else, and a device the vehicle cannot mount, stops the start with an error. The stereoscope
 and the net work after three seconds without movement. A trained driver lowers
 rolling resistance, and `driver_virtuoso` raises the traverse until the driver is
 knocked out. Grousers and `driver_badRoadsKing` are refused: they only change medium
-and soft ground, which the map data never reports. Device weight, the reinforced
-suspension and repair speed do not count yet.
+and soft ground, which the map data never reports. A toolbox and the `repair` skill
+shorten the repair of destroyed modules; each crewman's share of the skill counts
+while he is conscious. Device weight and the reinforced suspension do not count yet.
 
 A gun with a burst fires all its rounds on one trigger. `burst` in the definition
 is the descriptor's round count and interval. Each round debits, scatters and

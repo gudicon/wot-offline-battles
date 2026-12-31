@@ -2568,6 +2568,18 @@ T-46 drove, reversed at 5.5 m/s and used stock cruise control (1.5 m/s, then hal
 speed, released by S). A second session with this threshold and `driver_virtuoso`
 turned the T-46 on the spot at 1.013 rad/s, its authored 0.96 with the skill's 1.055.
 
+Repair speed is `factors['repairSpeed']` over 0.57, times
+`miscAttrs['repairSpeedFactor']` of a toolbox, times an unused kit's passive, as in
+`device_damage.repair_seconds`. `VehicleDescrCrew._calculateSkillEfficiencies` sums
+the active carriers' levels over the whole crew, so every carrier owns an additive
+share; the client computes each share with only that carrier trained. A knocked out
+commander does not take his bonus on the others' levels along. The same method
+returns zero for this skill when its `isFire` flag is set. The working adapter never
+sets it, so the room does not either. The base times stay the adapter's own
+reconstruction, because the client strips `healthRegenPerSec`. In installed-client
+sessions of 2027-01-01 an MS-1 with a toolbox and two repairmen repaired its track in
+5.25 s (5.36 expected, sampled each 0.25 s), a bare one 12.0 s after its last hit.
+
 The room joins explicit `gun::Definition` data to `gun::State` under
 `tank_gun_v12`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
