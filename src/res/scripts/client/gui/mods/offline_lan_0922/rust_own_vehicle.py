@@ -9,6 +9,7 @@ import copy
 import math
 import struct
 
+from gui.mods.offline_lan_0922.entities.native_remote_vehicle import present_shot_impulse
 from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
 from gui.mods.offline_lan_0922.rust_tank import (
     AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER, OWN_ID,
@@ -28,6 +29,51 @@ def _stock_projection(velocity, axis):
         return struct.unpack('<f', struct.pack('<f', value))[0]
     products = [f32(f32(velocity[i]) * f32(axis[i])) for i in range(3)]
     return f32(f32(products[1] + products[0]) + products[2])
+
+
+class BodySwinging(object):
+    """Bind the stock SwingingAnimator of the own hull to its drawn pose.
+
+    #1513 CompoundAppearance.activate linked it to the native filter and the
+    first compound provider; the own model follows neither. The drawn pose
+    already carries terrain, so the compensation is identity.
+    """
+    def __init__(self, math_module):
+        self.math = math_module
+        self._stock = None
+
+    def bind(self, entity, model):
+        animator = getattr(entity.appearance, 'swingingAnimator', None)
+        if animator is None:
+            self._stock = None  # Stock drops the animator of a wreck.
+            return
+        if self._stock is not None and self._stock[0] is animator:
+            return
+        stock = (animator, animator.placingCompensationMatrix, animator.worldMatrix)
+        compensation = self.math.Matrix()
+        compensation.setIdentity()
+        self._stock = stock  # Restoration also covers a partial failure.
+        animator.placingCompensationMatrix = compensation
+        animator.worldMatrix = model.matrix
+
+    def _owned(self, entity):
+        return (self._stock is not None and
+                getattr(entity.appearance, 'swingingAnimator', None) is self._stock[0])
+
+    def rock(self, entity, direction, impulse):
+        """Never write through an animator which this owner did not bind."""
+        return self._owned(entity) and present_shot_impulse(
+            self.math, entity.appearance, direction, impulse)
+
+    def restore(self, entity):
+        if self._owned(entity):
+            animator, compensation, world = self._stock
+            try:
+                animator.placingCompensationMatrix = compensation
+                animator.worldMatrix = world
+            except Exception as error:
+                print('[Offline Rust] own body swinging restore failed: %s' % error)
+        self._stock = None
 
 
 class OwnVehiclePresentation(BindingPresentation):
@@ -63,6 +109,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.target = gun, target
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        self.swinging = BodySwinging(math_module)
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
@@ -438,11 +485,19 @@ class OwnVehiclePresentation(BindingPresentation):
             raise ValueError('invalid selected bare-module targeting parameters')
         self.avatar.updateTargetingInfo(*values)
 
+    def _bind_swinging(self, model):
+        """A failed cosmetic binding leaves the hull still, not the battle."""
+        try:
+            self.swinging.bind(self.entity, model)
+        except Exception as error:
+            print('[Offline Rust] own body swinging failed: %s' % error)
+
     def _bind_model(self):
         model = self.entity.model
         if model is None:
             raise RuntimeError('Rust own Vehicle compound is unavailable')
         model.matrix = self.matrix
+        self._bind_swinging(model)
 
     def _subscribe_model(self):
         appearance = self.entity.appearance
@@ -580,7 +635,7 @@ class OwnVehiclePresentation(BindingPresentation):
             self._publish_targeting()
             self._configure_gun_access()
             if self.condition is not None:
-                self.condition.bind(self.entity, self.matrix)
+                self.condition.bind(self.entity, self.matrix, self.swinging)
                 self.condition.update(self._snapshot.get('condition'))
             if self.gun is not None:
                 self.gun.configure(self.session, self.entity, self.selection)
@@ -626,6 +681,8 @@ class OwnVehiclePresentation(BindingPresentation):
         if self._camera_attachment is not None:
             self._camera_attachment.close()
             self._camera_attachment = self.camera = None
+        if self.entity is not None:
+            self.swinging.restore(self.entity)
         if self._overlay:
             self.compatibility.clear_vehicle_pose_overlay(self.entity)
             self._overlay = False

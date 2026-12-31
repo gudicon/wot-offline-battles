@@ -57,6 +57,12 @@ impl Server {
             let objects = wot_offline_server::destructibles::Destructibles::read(bytes.as_slice());
             room = room.with_destructibles(objects.unwrap()).unwrap();
         }
+        if target
+            .as_ref()
+            .is_some_and(|value| value["orders"]["lane"].is_string())
+        {
+            room = room.with_navigation(lane_graph()).unwrap();
+        }
         let room = room.with_tank(template).unwrap();
         let room = match target {
             None => room,
@@ -312,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v6"))
+            .contains(&json!("tank_gun_v7"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -708,6 +714,58 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
     host.send(json!({"type":"take_tank","request_id":7}));
     let fresh = host.until(|v| v["type"] == "tank_spawn");
     assert_eq!(fresh["vehicle"]["condition"]["health"], 100);
+}
+
+/// The synthetic graph of the tactics corpus under this server's map name.
+fn lane_graph() -> wot_offline_server::navigation::Graph {
+    let corpus: Value =
+        serde_json::from_str(include_str!("fixtures/tactics-reference.json")).unwrap();
+    let mut graph = corpus["graph"].clone();
+    graph["map"] = json!("06_ensk");
+    wot_offline_server::navigation::Graph::read(graph.to_string().as_bytes()).unwrap()
+}
+
+#[test]
+fn a_target_crew_with_a_lane_needs_its_traits_and_then_drives_that_lane() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([52., 0., 68.]);
+    target["pose"]["yaw"] = json!(3.);
+    target["orders"] = json!({"team":2,"lane":"lane"});
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Watcher");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let shell = json!({"id":101,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":1.,"devices":20.,"piercing":[60.,60.]}});
+    let mut gun = json!({"type":"tank_gun","request_id":2,
+        "generation":spawn["vehicle"]["generation"],"selection":spawn["vehicle"]["selection"],
+        "spotting":{"view_range":60.,"camouflage":[0.2,0.3],"shot_factor":0.5},
+        "gunnery":{"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
+            "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
+            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+            "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.},
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,
+            "clip_reload_us":1}});
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(refused["code"], "target_profile_required");
+    gun["request_id"] = json!(3);
+    gun["crew_profile"] = json!({"class_tag":"lightTank","dominant_role":"scout",
+        "roles":{"scout":0.96,"flanker":0.56},"desired_range":175.,"fire_range":320.,
+        "armor":16.});
+    host.send(gun);
+    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(reply["ok"], true, "{reply}");
+    // The first gate lies ahead of the crew, across the synthetic map.
+    let place =
+        |v: &Value| [0, 2].map(|axis| v["target"]["pose"]["position"][axis].as_f64().unwrap());
+    let [x, z] = place(&host.until(|v| {
+        v["type"] == "snapshot" && {
+            let [x, z] = place(v);
+            (x - 52.).hypot(z - 68.) > 1.5
+        }
+    }));
+    assert!((x - 60.).hypot(z - 20.) < 48., "{x} {z}");
 }
 
 #[test]

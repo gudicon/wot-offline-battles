@@ -115,6 +115,12 @@ def present_armor_effect(runtime, avatar, vehicle, vehicle_id, impact, effects,
         damageFactor=factor, hitdir=direction)
 
 
+def shot_impulse(impact, effects):
+    """Stock hull impulse of one shot effect group; a splash rocks a quarter."""
+    impulse = float(_field(effects, 'targetImpulse', 0.) or 0.)
+    return impulse / 4. if impact.get('splash') else impulse
+
+
 class OwnCondition(object):
     """Present the controlled tank's server-owned health and received hits.
 
@@ -124,13 +130,13 @@ class OwnCondition(object):
     """
     def __init__(self, runtime, avatar, binding):
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
-        self.entity = self.matrix = self._state = None
+        self.entity = self.matrix = self.swinging = self._state = None
         self.modules = OwnModules(runtime, avatar)
         self._health = None
         self.destroyed = self.closed = False
 
-    def bind(self, entity, matrix):
-        self.entity, self.matrix = entity, matrix
+    def bind(self, entity, matrix, swinging=None):
+        self.entity, self.matrix, self.swinging = entity, matrix, swinging
 
     @property
     def critical(self):
@@ -174,6 +180,7 @@ class OwnCondition(object):
         if alive:
             # Stock drops both of these for a vehicle which is already dead.
             steps[:0] = [
+                ('impulse', lambda: self._present_impulse(impact, effects)),
                 ('hit direction', lambda: self._present_direction(
                     impact, shot, attacker_id, attacker_position, own_position)),
                 ('sticker', lambda: present_sticker(
@@ -191,6 +198,11 @@ class OwnCondition(object):
             self._state = dict(self._state, health=impact['health'],
                                revision=impact['revision'])
             self._publish_health(attacker_id)
+
+    def _present_impulse(self, impact, effects):
+        impulse = shot_impulse(impact, effects)
+        if self.swinging is not None and impulse > 0.:
+            self.swinging.rock(self.entity, impact['direction'], impulse)
 
     def _blocked(self, impact, shot):
         """Published damage of a round the armour stopped, else zero."""
@@ -545,11 +557,11 @@ class TargetVehicle(object):
             self._report('loss feedback failed', error)
 
     def _present_impulse(self, impact, effects, unused_attacker):
-        impulse = float(_field(effects, 'targetImpulse', 0.) or 0.)
+        impulse = shot_impulse(impact, effects)
         if impulse > 0. and self._health > 0:
             self._factory.present_hit_impulse(
                 self.engine_id, self.runtime.math.Vector3(*impact['direction']),
-                impulse / 4. if impact.get('splash') else impulse)
+                impulse)
 
     def _present_sticker(self, impact, effects, unused_attacker):
         if self._health > 0:

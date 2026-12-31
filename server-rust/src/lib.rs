@@ -1,4 +1,8 @@
 //! Standalone server foundations. No Python runtime or BigWorld dependency.
+// Test support shared with tests/ names the crate from outside.
+#[cfg(test)]
+extern crate self as wot_offline_server;
+
 pub mod additional_pose;
 pub mod additional_rows;
 pub mod armor;
@@ -14,6 +18,7 @@ pub mod development_grounds;
 pub mod dispersion;
 pub mod drive_control;
 pub mod drive_frame;
+pub mod driver;
 pub mod engine_settings;
 pub mod environment;
 pub mod equipment;
@@ -33,6 +38,7 @@ pub mod modes;
 pub mod motor;
 pub mod motor_limits;
 pub mod motor_phase;
+pub mod navigation;
 pub mod opponent;
 pub mod orientation;
 pub mod physics;
@@ -59,6 +65,7 @@ pub mod spotting;
 pub mod spring;
 pub mod support;
 pub mod suspension;
+pub mod tactics;
 pub mod tank;
 pub mod target;
 pub mod track;

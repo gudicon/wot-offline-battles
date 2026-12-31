@@ -359,6 +359,23 @@ class GunTests(own.OwnVehicleTests):
         self.frame(4, 100, 1)
         self.assertEqual(self.presenter.entity.health, 70)
 
+    def test_a_received_round_rocks_the_living_hull_and_a_splash_only_a_quarter(self):
+        self.opponent()
+        self.armed()
+        self.gun.runtime.vehicles.g_cache.shotEffects[1]['targetImpulse'] = 8.
+        rocked = []
+        self.presenter.swinging.rock = lambda entity, direction, impulse: rocked.append(
+            (entity, direction, impulse))
+        self.frame(2, 100, 1)
+        self.frame(3, 90, 2, self.enemy_hit(8, revision=2, health=90))
+        self.frame(4, 80, 3, self.enemy_hit(9, revision=3, health=80, splash=True))
+        direction = impact()['direction']
+        self.assertEqual(rocked, [(self.presenter.entity, direction, impulse)
+                                  for impulse in (8., 2.)])
+        self.frame(5, 0, 4, self.enemy_hit(10, revision=4, health=0))
+        self.frame(6, 0, 4, self.enemy_hit(11, revision=4, health=0, damage=0))
+        self.assertEqual(len(rocked), 3)
+
     def test_losses_slow_the_native_gun_and_fire_reports_its_own_reason(self):
         self.opponent()
         self.armed()
@@ -397,6 +414,9 @@ class GunTests(own.OwnVehicleTests):
             (3, 'extinguisher', 1, False, False), (6, 'extinguisher', 1, False, True),
             (5, 'medkit', 1, True, False), (4, 'repairkit', 1, True, False)])
         self.assertEqual(mounted['crew_equipment'][2]['bonus'], .1)
+        self.assertEqual(sorted(mounted['crew_profile']), [
+            'armor', 'class_tag', 'desired_range', 'dominant_role', 'fire_range', 'roles'])
+        self.assertEqual(mounted['crew_profile']['class_tag'], 'mediumTank')
         self.assertEqual(mounted['equipment'][0]['cooldown_us'], 90000000)
         shown = lambda: [row[1:] for row in self.log if row[0] == 'consumable']
         self.charges = [charge(1), charge(2), charge(3)]

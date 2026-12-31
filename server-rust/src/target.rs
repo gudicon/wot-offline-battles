@@ -698,6 +698,15 @@ impl Target {
         results
     }
 
+    pub fn max_health(&self) -> u32 {
+        self.model.max_health
+    }
+
+    /// Remaining part of the full health.
+    pub fn health_share(&self) -> f64 {
+        f64::from(self.health) / f64::from(self.max_health())
+    }
+
     pub fn alive(&self) -> bool {
         self.health > 0
     }

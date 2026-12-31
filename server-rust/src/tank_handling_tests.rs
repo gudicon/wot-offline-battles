@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{fs::File, path::PathBuf};
 
-pub(super) fn flat_scene(profile: &Definition) -> CollisionScene {
+pub(crate) fn flat_scene(profile: &Definition) -> CollisionScene {
     // A remote dummy authored triangle preserves the interchange identity;
     // all support in this test comes from the horizontal terrain heightfield.
     scene(

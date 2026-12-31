@@ -223,6 +223,46 @@ fn contacts(scene: &CollisionScene, body: &Body, near: Near) -> Vec<Contact> {
     found
 }
 
+/// Slope which the source's direction probe still accepts.
+const MAX_PROBE_SLOPE: f64 = 0.55;
+
+/// Whether the hull, turned on the spot by `turn`, could advance by `reach`:
+/// no wall before its front edge and no drop or climb at the end.
+pub fn path_clear(scene: &CollisionScene, body: &Body, turn: f64, reach: f64) -> bool {
+    let (sine, cosine) = turn.sin_cos();
+    let [right, up, forward] = body.basis;
+    let body = Body {
+        basis: [
+            right * cosine - forward * sine,
+            up,
+            right * sine + forward * cosine,
+        ],
+        extents: Extents {
+            back: 0.,
+            front: body.extents.front + reach,
+            ..body.extents
+        },
+        ..*body
+    };
+    let Extents {
+        half_width, front, ..
+    } = body.extents;
+    let near = near(scene, &body);
+    let walled = (near.authored || near.terrain)
+        && PROBE_HEIGHTS.iter().any(|&height| {
+            lanes([-half_width, half_width]).any(|x| {
+                let ends = [0., front].map(|z| body.point(x, height, z));
+                obstruction(scene, near, ends[0], ends[1]).is_some()
+            })
+        });
+    let end = body.point(0., 0., reach);
+    let slope = scene
+        .environment()
+        .and_then(|environment| environment.query(end.0[0], end.0[2]).ok()?.terrain)
+        .map(|ground| (ground.height - body.origin.0[1]) / reach);
+    !walled && slope.is_some_and(|slope| slope.abs() <= MAX_PROBE_SLOPE)
+}
+
 /// Separation from the scenery after one step of `seconds`, or None when clear.
 pub fn resolve(scene: &CollisionScene, body: &Body, seconds: f64) -> Option<Response> {
     let mut contacts = contacts(scene, body, near(scene, body));

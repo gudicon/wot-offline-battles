@@ -1,24 +1,29 @@
-//! Development crew for the physical target: it follows an explicit route with
-//! the same movement signals as a player and fires the same gun owner. This is
-//! a controlled scenario, not the tactical Bot director or navigation.
+//! Development crew for the physical target. It drives with a player's own
+//! movement signals, over an explicit patrol or a lane of the baked navigation
+//! graph under `tactics`, and fires the same gun owner.
 use crate::collision::{CollisionScene, Trace};
 use crate::dispersion::Random;
+use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
 use crate::geometry::Vec3;
 use crate::gun::Trigger;
 use crate::gunnery::{self, AimError, Bloom, Gunnery, LEAD_ERROR, wrap};
+use crate::navigation::{
+    self, DEEP_WATER, Follower, Graph, MOTION_HAZARDS, Request, SHALLOW, distance,
+};
 use crate::projectile::{Flight, Projectiles};
 use crate::shot_geometry::Pose;
+use crate::tactics::{Commander, DECISION_SECONDS, Order, Profile, Sighting, Situation};
 use crate::tank::Session;
 use crate::target::Target;
 use serde::{Deserialize, Serialize};
+use std::{f64::consts::PI, sync::Arc};
 
 /// Trusted player ids start at one, so this never names a connected player.
 pub const OWNER: u64 = 0;
 const FORWARD: u32 = 1;
+const BACKWARD: u32 = 2;
 const LEFT: u32 = 4;
 const RIGHT: u32 = 8;
-/// driver.WAYPOINT_ARRIVAL_RADIUS.
-const ARRIVAL_RADIUS: f64 = 1.5;
 /// Scenario driver limits: pivot first, then steer; give up a blocked leg.
 const PIVOT_ERROR: f64 = 0.5;
 const STEER_ERROR: f64 = 0.05;
@@ -26,24 +31,42 @@ const BLOCKED_SECONDS: f64 = 4.;
 /// bot_runtime's gun_aligned tolerances.
 const ALIGNED: [f64; 2] = [0.06, 0.04];
 
-/// Scenario orders: X/Z waypoints driven in a loop with a halt at each one.
+/// Scenario X/Z waypoints driven in a loop with a halt at each one.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Orders {
+pub struct Patrol {
     pub route: Vec<[f64; 2]>,
     pub halt_seconds: f64,
 }
 
+/// One lane of the navigation graph, fought along by the regular tactics.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Advance {
+    pub team: u8,
+    pub lane: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Orders {
+    Patrol(Patrol),
+    Advance(Advance),
+}
+
 impl Orders {
     pub fn validate(&self) -> Result<(), &'static str> {
-        if self.route.is_empty()
-            || !self.route.iter().flatten().all(|value| value.is_finite())
-            || !self.halt_seconds.is_finite()
-            || self.halt_seconds < 0.
-        {
-            return Err("invalid target orders");
+        match self {
+            Self::Patrol(patrol)
+                if patrol.route.is_empty()
+                    || !patrol.route.iter().flatten().all(|value| value.is_finite())
+                    || !patrol.halt_seconds.is_finite()
+                    || patrol.halt_seconds < 0. =>
+            {
+                Err("invalid target orders")
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 }
 
@@ -55,14 +78,33 @@ pub struct Enemy<'a> {
     pub spotted: bool,
 }
 
-pub struct Opponent {
-    orders: Orders,
-    gunnery: Gunnery,
-    bloom: Bloom,
+struct PatrolDriver {
+    patrol: Patrol,
     waypoint: usize,
     halt: f64,
     closest: f64,
     blocked: f64,
+}
+
+/// Movement of a crew with a lane: decide, find the way, steer.
+struct LaneDriver {
+    graph: Arc<Graph>,
+    commander: Commander,
+    follower: Follower,
+    driver: Driver,
+    clock: f64,
+    decided: Option<(f64, Order)>,
+}
+
+enum Helm {
+    Patrol(PatrolDriver),
+    Lane(Box<LaneDriver>),
+}
+
+pub struct Opponent {
+    helm: Helm,
+    gunnery: Gunnery,
+    bloom: Bloom,
     signals: Option<u32>,
     sequence: u64,
     held: f64,
@@ -72,18 +114,196 @@ pub struct Opponent {
     shots: u64,
 }
 
+/// Side and pace signals; the native drive has no partial throttle.
+fn signals(throttle: f64, turn: f64) -> u32 {
+    let drive = if throttle > 0.01 {
+        FORWARD
+    } else if throttle < -0.01 {
+        BACKWARD
+    } else {
+        0
+    };
+    drive
+        | if turn.abs() <= STEER_ERROR / driver::FULL_TURN {
+            0
+        } else if turn > 0. {
+            RIGHT
+        } else {
+            LEFT
+        }
+}
+
+/// The driver's ground probe: the baked corridor of one graph edge, and the
+/// world itself where that corridor has no answer.
+struct Ground<'a> {
+    graph: &'a Graph,
+    follower: &'a Follower,
+    scene: &'a CollisionScene,
+    body: &'a Session,
+    hull: Obstacle,
+}
+
+impl Surroundings for Ground<'_> {
+    fn clear(&self, yaw: f64, bound: Option<f64>) -> bool {
+        let (graph, position) = (self.graph, self.hull.position);
+        let reach = bound.unwrap_or(f64::INFINITY).min(graph.cell_size());
+        let end = position + Vec3([yaw.sin(), 0., yaw.cos()]) * reach;
+        if graph.supports(position) && !graph.wades(position) {
+            let ford = self.follower.admits_ford(graph, position, yaw);
+            let mask = MOTION_HAZARDS | if ford { 0 } else { SHALLOW };
+            if graph.motion_hazard(position, end, mask) {
+                return false;
+            }
+            if graph.segment_clear(position, end) {
+                return true;
+            }
+        }
+        !graph.motion_hazard(position, end, DEEP_WATER)
+            && self.body.path_clear(self.scene, yaw, reach)
+    }
+
+    fn fits(&self, yaw: f64) -> bool {
+        self.graph
+            .hull_fits(self.hull.position, yaw, self.hull.half)
+    }
+}
+
+impl LaneDriver {
+    fn drive(
+        &mut self,
+        seconds: f64,
+        own: &Target,
+        body: &Session,
+        enemy: &Enemy,
+        shootable: bool,
+        scene: &CollisionScene,
+    ) -> u32 {
+        self.clock += seconds;
+        let pose = own.pose();
+        let position = pose.position;
+        let velocity = body.velocity();
+        let speed = velocity.0[0] * pose.yaw.sin() + velocity.0[2] * pose.yaw.cos();
+        let order = match self.decided {
+            Some((at, order)) if self.clock - at < DECISION_SECONDS => order,
+            _ => {
+                let order = self.commander.decide(
+                    &Situation {
+                        position,
+                        yaw: pose.yaw,
+                        speed,
+                        health: own.health_share(),
+                        weapon_ready: body.gun_state().is_some_and(|gun| gun.ready()),
+                        enemy: Some(Sighting {
+                            position: enemy.vehicle.pose().position,
+                            visible: enemy.spotted,
+                            shootable,
+                        }),
+                    },
+                    self.clock,
+                );
+                self.decided = Some((self.clock, order));
+                order
+            }
+        };
+        let target = self.follower.target(
+            &self.graph,
+            &Request {
+                current: position,
+                goal: order.goal,
+                key: order.key,
+                anchor: order.anchor,
+                speed,
+                moving: !order.hold,
+            },
+            self.clock,
+        );
+        let hull = Obstacle {
+            position,
+            yaw: pose.yaw,
+            half: body.half_extents(),
+        };
+        let waits = distance(position, order.goal) > navigation::DIRECT_METRES
+            && distance(position, target) <= ARRIVAL_RADIUS;
+        let steering = if waits && !order.hold {
+            Steering::default()
+        } else {
+            self.driver.drive(&driver::Situation {
+                hull,
+                target,
+                neighbour: Some(Obstacle {
+                    position: enemy.vehicle.pose().position,
+                    yaw: enemy.vehicle.pose().yaw,
+                    // Both vehicles mount the same selection.
+                    half: hull.half,
+                }),
+                surroundings: &Ground {
+                    graph: &self.graph,
+                    follower: &self.follower,
+                    scene,
+                    body,
+                    hull,
+                },
+                moving: !order.hold,
+                turning: body.turning_radius(),
+                seconds,
+            })
+        };
+        if body.met_scenery() && steering.throttle != 0. {
+            let travel = pose.yaw + if speed < 0. { PI } else { 0. };
+            let ahead = Vec3([travel.sin(), 0., travel.cos()]) * self.graph.cell_size();
+            self.follower
+                .report_blocked(&self.graph, position, position + ahead, self.clock);
+        }
+        // Beside its goal a standing hull has no heading left to take: turning
+        // after the point it stands on only makes it creep around that point.
+        let ahead =
+            Some(order.goal).filter(|&goal| distance(position, goal) > navigation::DIRECT_METRES);
+        let turn = match order.face.or(ahead) {
+            _ if steering.action != Action::Arrived => steering.turn,
+            Some(point) => driver::face(pose.yaw, position, point),
+            None => 0.,
+        };
+        signals(steering.throttle, turn)
+    }
+}
+
 impl Opponent {
-    pub fn new(orders: Orders, gunnery: Gunnery) -> Result<Self, &'static str> {
+    /// `lane` carries what `Orders::Advance` needs besides its own names.
+    pub fn new(
+        orders: Orders,
+        gunnery: Gunnery,
+        lane: Option<(Profile, Arc<Graph>)>,
+        id: u32,
+        random: &mut Random,
+    ) -> Result<Self, &'static str> {
         orders.validate()?;
         gunnery.validate()?;
+        let helm = match orders {
+            Orders::Patrol(patrol) => Helm::Patrol(PatrolDriver {
+                patrol,
+                waypoint: 0,
+                halt: 0.,
+                closest: f64::INFINITY,
+                blocked: 0.,
+            }),
+            Orders::Advance(Advance { team, lane: name }) => {
+                let (profile, graph) = lane.ok_or("target_profile_required")?;
+                profile.validate()?;
+                let lane = graph.lane(team, &name).ok_or("unknown_target_lane")?;
+                Helm::Lane(Box::new(LaneDriver {
+                    commander: Commander::new(id, profile, lane, random),
+                    follower: Follower::new(if id % 2 == 1 { 1. } else { -1. }),
+                    driver: Driver::default(),
+                    graph,
+                    clock: 0.,
+                    decided: None,
+                }))
+            }
+        };
         Ok(Self {
-            orders,
+            helm,
             gunnery,
             bloom: Bloom::default(),
-            waypoint: 0,
-            halt: 0.,
-            closest: f64::INFINITY,
-            blocked: 0.,
             signals: None,
             sequence: 0,
             held: 0.,
@@ -94,8 +314,25 @@ impl Opponent {
         })
     }
 
+    /// A hostile round took this share of the full health.
+    pub fn wounded(&mut self, share: f64, random: &mut Random) {
+        if let Helm::Lane(lane) = &mut self.helm {
+            lane.commander.wounded(share, lane.clock, random);
+        }
+    }
+
+    /// What the tactics want now; absent for a patrol.
+    pub fn order(&self) -> Option<Order> {
+        match &self.helm {
+            Helm::Lane(lane) => lane.decided.map(|(_, order)| order),
+            Helm::Patrol(_) => None,
+        }
+    }
+}
+
+impl PatrolDriver {
     fn next_leg(&mut self, halt: f64) {
-        self.waypoint = (self.waypoint + 1) % self.orders.route.len();
+        self.waypoint = (self.waypoint + 1) % self.patrol.route.len();
         self.halt = halt;
         self.closest = f64::INFINITY;
         self.blocked = 0.;
@@ -106,11 +343,11 @@ impl Opponent {
             self.halt -= seconds;
             return 0;
         }
-        let [x, z] = self.orders.route[self.waypoint];
+        let [x, z] = self.patrol.route[self.waypoint];
         let (dx, dz) = (x - pose.position.0[0], z - pose.position.0[2]);
         let distance = dx.hypot(dz);
         if distance <= ARRIVAL_RADIUS {
-            self.next_leg(self.orders.halt_seconds);
+            self.next_leg(self.patrol.halt_seconds);
             return 0;
         }
         let error = wrap(dx.atan2(dz) - pose.yaw);
@@ -136,7 +373,9 @@ impl Opponent {
         }
         FORWARD | turn
     }
+}
 
+impl Opponent {
     /// Raw local gun angles for a lead shot at a visible enemy.
     fn solve(
         &mut self,
@@ -205,10 +444,18 @@ impl Opponent {
         let gunnery = self.gunnery.impaired(&factors);
         let pose = own.pose();
         let engaged = enemy.vehicle.alive();
-        let signals = if engaged {
-            self.drive(pose, seconds)
-        } else {
-            0
+        let visible = engaged
+            && enemy.spotted
+            && own.muzzle_ray().is_ok_and(|(origin, _)| {
+                matches!(
+                    scene.shell_raycast(origin, enemy.vehicle.center()),
+                    Ok(Trace::Clear)
+                )
+            });
+        let signals = match &mut self.helm {
+            _ if !engaged => 0,
+            Helm::Patrol(patrol) => patrol.drive(pose, seconds),
+            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, visible, scene),
         };
         if self.signals != Some(signals) {
             self.sequence += 1;
@@ -219,14 +466,6 @@ impl Opponent {
                 self.signals = Some(signals);
             }
         }
-        let visible = engaged
-            && enemy.spotted
-            && own.muzzle_ray().is_ok_and(|(origin, _)| {
-                matches!(
-                    scene.shell_raycast(origin, enemy.vehicle.center()),
-                    Ok(Trace::Clear)
-                )
-            });
         let wanted = if visible {
             self.held += seconds;
             self.laying += seconds;
@@ -253,6 +492,7 @@ impl Opponent {
             || (wanted[1] - angles[1]).abs() > ALIGNED[1]
             || !gunnery::may_fire(self.held, self.laying, self.bloom.factor, self.opening)
             || !body.gun_state().is_some_and(|gun| gun.ready())
+            || self.order().is_some_and(|order| !order.fire)
         {
             return None;
         }
@@ -280,3 +520,7 @@ impl Opponent {
         Some(shot)
     }
 }
+
+#[cfg(test)]
+#[path = "opponent_tests.rs"]
+mod tests;

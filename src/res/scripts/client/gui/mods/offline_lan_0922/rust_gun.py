@@ -7,6 +7,7 @@ ProjectileMover only present its answers. Hit vehicles belong to rust_target.
 from __future__ import print_function
 
 from gui.mods.offline_lan_0922 import combat_rules, loadout, spotting
+from gui.mods.offline_lan_0922.ai.planner import build_vehicle_profile
 from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
@@ -100,6 +101,13 @@ def spotting_definition(descriptor):
         shot_factor=float(descriptor.gun.invisibilityFactorAtShot))
 
 
+def crew_profile(descriptor):
+    """Tactical traits which the working Bot planner reads from this vehicle."""
+    profile = build_vehicle_profile(descriptor)
+    return dict((name, profile[name]) for name in (
+        'class_tag', 'dominant_role', 'roles', 'desired_range', 'fire_range', 'armor'))
+
+
 class OwnGun(object):
     """One generation of native gun presentation for one own Vehicle.
 
@@ -133,7 +141,8 @@ class OwnGun(object):
         session.configure_gun(selection, self.definition,
                               gunnery_definition(entity.typeDescriptor),
                               spotting_definition(entity.typeDescriptor),
-                              self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache))
+                              self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache),
+                              crew_profile(entity.typeDescriptor))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.

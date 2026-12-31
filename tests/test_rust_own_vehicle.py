@@ -16,6 +16,9 @@ class Matrix:
     def setRotateYPR(self, angles):
         self.angles = tuple(angles)
 
+    def setIdentity(self):
+        self.identity = True
+
 
 class Event:
     def __init__(self):
@@ -554,6 +557,45 @@ class OwnVehicleTests(unittest.TestCase):
         callback()
         self.assertEqual(len(self.log), count)
         self.assertEqual(entity.appearance.onModelChanged.handlers, [])
+
+    def test_own_hull_rocks_only_through_the_animator_bound_to_its_drawn_pose(self):
+        entity = self.ready()
+        rocked, stock = [], [object(), object()]
+        appearance = entity.appearance
+        appearance.receiveShotImpulse = lambda direction, impulse: rocked.append(
+            (direction, impulse))
+        animator = Object(placingCompensationMatrix=stock[0], worldMatrix=stock[1])
+        swinging = self.presenter.swinging
+        swinging.math = Object(Matrix=Matrix, Vector3=lambda *values: values)
+        self.assertFalse(swinging.rock(entity, [0., 0., 2.], 8.))
+        appearance.swingingAnimator = animator
+        # An animator still linked to the native filter would swing elsewhere.
+        self.assertFalse(swinging.rock(entity, [0., 0., 2.], 8.))
+        entity.model = Object(matrix=entity.matrix)
+        appearance.onModelChanged()
+        self.assertTrue(animator.placingCompensationMatrix.identity)
+        self.assertIs(animator.worldMatrix, self.presenter.matrix)
+        self.assertTrue(swinging.rock(entity, [0., 0., 2.], 8.))
+        self.assertEqual(rocked, [((0., 0., 1.), 8.)])
+        self.session.close()
+        self.assertEqual([animator.placingCompensationMatrix, animator.worldMatrix], stock)
+
+    def test_failed_swinging_binding_keeps_the_battle_and_stock_values(self):
+        class Animator:
+            placingCompensationMatrix = 'stock'
+
+            @property
+            def worldMatrix(self):
+                return 'native'
+
+        entity = self.ready()
+        entity.appearance.swingingAnimator = Animator()
+        entity.model = Object(matrix=entity.matrix)
+        entity.appearance.onModelChanged()
+        self.session.poll(12.)
+        self.assertIs(entity.model.matrix, self.presenter.matrix)
+        self.session.close()
+        self.assertEqual(entity.appearance.swingingAnimator.placingCompensationMatrix, 'stock')
 
     def test_own_gun_rotator_contract_is_retained_and_legacy_commands_rejected(self):
         entity = self.ready()

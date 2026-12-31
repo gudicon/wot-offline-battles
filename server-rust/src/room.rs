@@ -99,6 +99,9 @@ pub enum Command {
         equipment: Vec<crate::equipment::Kit>,
         #[serde(default)]
         crew_equipment: Vec<crate::equipment::Kit>,
+        /// Tactical traits of this same vehicle, for a crew with a lane.
+        #[serde(default)]
+        crew_profile: Option<Box<crate::tactics::Profile>>,
     },
     TankEquipment {
         request_id: u64,
@@ -201,6 +204,8 @@ pub struct Room {
     own: Option<Target>,
     /// Target crew; it starts once the controlled gun is configured.
     opponent: Option<Opponent>,
+    /// Ways of the target crew over this map.
+    navigation: Option<std::sync::Arc<crate::navigation::Graph>>,
     /// Known once the controlled vehicle is configured; one selection
     /// describes both vehicles.
     vision: Option<crate::spotting::Definition>,
@@ -237,6 +242,7 @@ impl Room {
             ramming: Default::default(),
             own: None,
             opponent: None,
+            navigation: None,
             vision: None,
             target_contact: Default::default(),
             own_contact: Default::default(),
@@ -254,6 +260,18 @@ impl Room {
 
     pub fn with_foliage(mut self, value: crate::spotting::Foliage) -> Result<Self, &'static str> {
         self.scene = self.scene.with_foliage(value)?;
+        Ok(self)
+    }
+
+    pub fn with_navigation(
+        mut self,
+        graph: crate::navigation::Graph,
+    ) -> Result<Self, &'static str> {
+        let world = self.scene.world().identity();
+        if world.is_none_or(|identity| identity.map != graph.map()) {
+            return Err("navigation graph belongs to another map");
+        }
+        self.navigation = Some(std::sync::Arc::new(graph));
         Ok(self)
     }
 
@@ -284,6 +302,13 @@ impl Room {
         }
         if &own.selection != target.selection() || &template.selection != target.selection() {
             return Err("target and tank profile select different vehicles");
+        }
+        if let Some(crate::opponent::Orders::Advance(advance)) = &target.orders {
+            let graph = self.navigation.as_ref();
+            let graph = graph.ok_or("target lane requires a navigation graph")?;
+            graph
+                .lane(advance.team, &advance.lane)
+                .ok_or("target lane is not in the navigation graph")?;
         }
         self.target = Some(target);
         self.target_template = Some(template);
@@ -321,6 +346,7 @@ impl Room {
         gunnery: Option<&crate::gunnery::Gunnery>,
         spotting: Option<crate::spotting::Definition>,
         equipment: [&[crate::equipment::Kit]; 2],
+        profile: Option<&crate::tactics::Profile>,
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
@@ -332,7 +358,16 @@ impl Room {
         let crew = match (orders, &mut self.target_tank) {
             (Some(orders), Some(body)) => {
                 let gunnery = gunnery.ok_or("target_gunnery_required")?;
-                Some((Opponent::new(orders, gunnery.clone())?, body))
+                let lane = profile.cloned().zip(self.navigation.clone());
+                let random = &mut self.random;
+                let opponent = Opponent::new(
+                    orders,
+                    gunnery.clone(),
+                    lane,
+                    crate::target::TARGET_ID,
+                    random,
+                )?;
+                Some((opponent, body))
             }
             _ => None,
         };
@@ -404,7 +439,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v6");
+                capabilities.push("tank_gun_v7");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -485,6 +520,7 @@ impl Room {
                 spotting,
                 equipment,
                 crew_equipment,
+                crew_profile,
                 ..
             } => {
                 match self.configure_gun(
@@ -495,6 +531,7 @@ impl Room {
                     gunnery.as_deref(),
                     spotting.as_deref().copied(),
                     [equipment, crew_equipment],
+                    crew_profile.as_deref(),
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
@@ -910,6 +947,13 @@ impl Room {
             .projectiles
             .advance_against(dt_us, &mut self.scene, &mut vehicles);
         self.publish_broken();
+        for event in &events {
+            let impact = match event {
+                Event::Ricochet(ricochet) => Some(&ricochet.impact),
+                Event::Terminal(terminal) => terminal.impact.as_ref(),
+            };
+            self.report_wound(impact);
+        }
         for event in events {
             self.broadcast(match event {
                 Event::Ricochet(ricochet) => json!({"type":"projectile_ricochet",
@@ -935,6 +979,18 @@ impl Room {
             .collect();
         for id in closed {
             self.disconnect(id);
+        }
+    }
+
+    /// A crew reacts to hostile rounds which took health.
+    fn report_wound(&mut self, impact: Option<&crate::target::Impact>) {
+        let (Some(impact), Some(target), Some(crew)) = (impact, &self.target, &mut self.opponent)
+        else {
+            return;
+        };
+        if impact.vehicle_id == target.id && impact.damage > 0 {
+            let share = f64::from(impact.damage) / f64::from(target.max_health());
+            crew.wounded(share, &mut self.random);
         }
     }
 

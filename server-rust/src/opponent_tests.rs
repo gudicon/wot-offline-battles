@@ -1,0 +1,202 @@
+//! A whole crew over the controlled machine: its lane, physics and scenery.
+use super::*;
+use crate::{
+    navigation::tests::corpus,
+    tank::{
+        Definition,
+        handling_tests::{flat_scene, instance_scene},
+    },
+    target,
+};
+use serde_json::{Value, json};
+use std::fs::File;
+
+#[path = "../tests/support/box_target.rs"]
+mod box_target;
+
+struct Trial {
+    crew: Opponent,
+    scene: CollisionScene,
+    body: Session,
+    own: Target,
+    player: Target,
+    random: Random,
+    shells: Projectiles,
+}
+
+impl Trial {
+    fn new(profile: &Definition, scene: CollisionScene, graph: Graph, lane: &str) -> Self {
+        let gates = graph.lane(2, lane).unwrap();
+        let toward = gates[1] - gates[0];
+        let mut definition = box_target::definition(16.);
+        definition["map_identity"] = serde_json::to_value(&profile.map_identity).unwrap();
+        definition["pose"]["position"] = json!((gates[0] + Vec3([0., 0.1, 0.])).0);
+        definition["pose"]["yaw"] = json!(toward.0[0].atan2(toward.0[2]));
+        let definition = serde_json::to_vec(&definition).unwrap();
+        let own = target::Definition::read(definition.as_slice()).unwrap();
+        let own = own.build().unwrap();
+        let body = profile.clone().placed(own.pose()).unwrap().build().unwrap();
+        let gunnery = serde_json::from_value(json!({"turret_speed":4.,"gun_speed":2.,
+            "yaw_limits":null,"minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],
+            "maximum_pitch":[[0.,0.2],[6.2831855,0.2]],"static_pitch":null,
+            "dispersion_angle":0.002,"after_shot":1.5,"turret_factor":0.05,
+            "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.}));
+        let traits = serde_json::from_value(json!({"class_tag":"mediumTank",
+            "dominant_role":"brawler","roles":{"brawler":0.46,"flanker":0.4},
+            "desired_range":72.,"fire_range":160.,"armor":16.}));
+        let mut random = Random::seeded(7);
+        let crew = Opponent::new(
+            Orders::Advance(Advance {
+                team: 2,
+                lane: lane.into(),
+            }),
+            gunnery.unwrap(),
+            Some((traits.unwrap(), Arc::new(graph))),
+            2,
+            &mut random,
+        );
+        Self {
+            crew: crew.unwrap(),
+            scene,
+            body: body.start(OWNER, 1),
+            player: own.twin(1, 1),
+            own,
+            random,
+            shells: Projectiles::default(),
+        }
+    }
+
+    /// One 50 ms room tick; the player's place is known or not.
+    fn tick(&mut self, player: Vec3, spotted: bool) -> Vec3 {
+        assert_eq!(self.body.advance(&mut self.scene, 50_000), None);
+        self.own.place(self.body.pose());
+        let mut pose = self.player.pose();
+        pose.position = player;
+        self.player.place(pose);
+        let enemy = Enemy {
+            vehicle: &self.player,
+            velocity: Vec3::default(),
+            spotted,
+        };
+        self.crew.advance(
+            0.05,
+            &mut self.body,
+            &mut self.own,
+            enemy,
+            &self.scene,
+            &mut self.random,
+            &mut self.shells,
+        );
+        self.own.pose().position
+    }
+}
+
+fn profile() -> Definition {
+    let source = include_bytes!("../tests/fixtures/controlled-ms1-profile.json");
+    let mut profile = Definition::read(source.as_slice()).unwrap();
+    profile.limits = Some(crate::tank::Limits {
+        forward: 8.88896,
+        backward: 2.22224,
+        traverse: 0.8377580409572782,
+    });
+    profile
+}
+
+fn drive_lane(trial: &mut Trial, gates: &[Vec3], seconds: f64) -> Vec<(f64, Vec3)> {
+    let far = gates[0] + Vec3([-4000., 0., -4000.]);
+    let mut passed = 1;
+    let mut track = Vec::new();
+    for tick in 0..(seconds / 0.05) as usize {
+        let position = trial.tick(far, false);
+        if passed < gates.len() && distance(position, gates[passed]) < 14. {
+            eprintln!("gate {passed} after {:.1} s", tick as f64 * 0.05);
+            passed += 1;
+        }
+        if tick % 20 == 0 {
+            track.push((tick as f64 * 0.05, position));
+        }
+    }
+    for (time, position) in track.iter().step_by(10) {
+        eprintln!("{time:.0} s: {:.1} {:.1}", position.0[0], position.0[2]);
+    }
+    assert_eq!(passed, gates.len(), "the crew never finished its lane");
+    track
+}
+
+#[test]
+fn a_crew_drives_its_lane_around_obstacles_and_settles_at_the_last_gate() {
+    let profile = profile();
+    let asset: Value = corpus()["graph"].clone();
+    let read = || Graph::read(asset.to_string().as_bytes()).unwrap();
+    let (graph, gates) = (read(), read().lane(2, "lane").unwrap());
+    // Physics stands on the flat test ground, not on the synthetic heights.
+    let mut trial = Trial::new(&profile, flat_scene(&profile), read(), "lane");
+    let track = drive_lane(&mut trial, &gates, 120.);
+    for (time, position) in &track {
+        // The uneroded synthetic cells leave a corner to a turning hull.
+        let near = [[0., 0.], [2., 0.], [-2., 0.], [0., 2.], [0., -2.]]
+            .iter()
+            .any(|&[x, z]| graph.supports(*position + Vec3([x, 0., z])));
+        assert!(near, "left the ways at {time}: {position:?}");
+    }
+    let (_, last) = track[track.len() - 1];
+    let (_, earlier) = track[track.len() - 6];
+    assert!(distance(last, earlier) < 0.5, "{earlier:?} {last:?}");
+}
+
+#[test]
+fn a_crew_closes_on_a_spotted_player_and_halts_at_its_engagement_range() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    let player = Vec3([136., 0., 136.]);
+    let mut position = trial.tick(player, true);
+    assert_eq!(trial.crew.order().unwrap().mode.name(), "advance_contact");
+    for _ in 0..1200 {
+        position = trial.tick(player, true);
+    }
+    let order = trial.crew.order().unwrap();
+    assert!(order.hold && order.fire, "{position:?} {order:?}");
+    let range = distance(position, player);
+    assert!((40. ..160.).contains(&range), "{range}");
+    assert!(distance(trial.tick(player, true), position) < 0.05);
+}
+
+#[test]
+fn a_heading_into_a_wall_is_refused_and_the_way_beside_it_is_not() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    // A wall across +X, five metres before the crew at (8, 8).
+    let wall = [
+        [13., -1., -4., 13., 4., -4., 13., 4., 20.],
+        [13., -1., -4., 13., 4., 20., 13., -1., 20.],
+    ];
+    let scene = instance_scene(&profile, &wall.map(|face| (face, 1, 0)));
+    let mut trial = Trial::new(&profile, scene, graph, "lane");
+    for _ in 0..40 {
+        assert_eq!(trial.body.advance(&mut trial.scene, 50_000), None);
+    }
+    let clear = |yaw: f64| trial.body.path_clear(&trial.scene, yaw, 4.);
+    assert!(!clear(PI / 2.));
+    assert!(clear(0.) && clear(-PI / 2.));
+}
+
+#[test]
+#[ignore = "requires WOT_0922_TANK_PROFILE, WOT_0922_COLLISION and WOT_0922_ENVIRONMENT"]
+fn a_crew_drives_every_lane_of_an_exported_map() {
+    let open = |name: &str| File::open(std::env::var(name).unwrap()).unwrap();
+    let profile = Definition::read(open("WOT_0922_TANK_PROFILE")).unwrap();
+    let map = format!("../navgraphs/{}.json", profile.map_identity.map);
+    let read = || Graph::read(File::open(&map).unwrap()).unwrap();
+    let lanes = std::env::var("WOT_0922_LANES").unwrap();
+    for lane in lanes.split(',') {
+        eprintln!("lane {lane}");
+        let scene = CollisionScene::new(
+            crate::geometry::World::read(open("WOT_0922_COLLISION")).unwrap(),
+            Some(crate::environment::Environment::read(open("WOT_0922_ENVIRONMENT")).unwrap()),
+        );
+        let gates = read().lane(2, lane).unwrap();
+        let mut trial = Trial::new(&profile, scene.unwrap(), read(), lane);
+        drive_lane(&mut trial, &gates, 400.);
+    }
+}

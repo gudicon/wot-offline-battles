@@ -18,6 +18,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut target = None;
     let mut destructibles = None;
     let mut foliage = None;
+    let mut navigation = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
@@ -27,6 +28,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 destructibles = Some(args.next().ok_or("--destructibles requires a path")?)
             }
             "--foliage" => foliage = Some(args.next().ok_or("--foliage requires a path")?),
+            "--navigation" => navigation = Some(args.next().ok_or("--navigation requires a path")?),
             "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
                 vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
@@ -50,6 +52,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Optional --target <development target JSON> adds one physical damageable vehicle.\n\
                     Optional --destructibles <destructibles JSON> lets tanks and shells break map objects.\n\
                     Optional --foliage <foliage JSON> lets bushes and felled crowns hide vehicles.\n\
+                    Optional --navigation <navgraphs JSON> lets a target crew with a lane find its way.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -68,6 +71,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             || target.is_some()
             || destructibles.is_some()
             || foliage.is_some()
+            || navigation.is_some()
         {
             return Err("--inspect-environment cannot be combined with server resources".into());
         }
@@ -126,6 +130,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(path) = foliage {
         room = room.with_foliage(wot_offline_server::spotting::Foliage::read(File::open(
+            path,
+        )?)?)?;
+    }
+    if let Some(path) = navigation {
+        room = room.with_navigation(wot_offline_server::navigation::Graph::read(File::open(
             path,
         )?)?)?;
     }

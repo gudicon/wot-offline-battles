@@ -243,6 +243,7 @@ impl Template {
             destroyed: false,
             engine_requested: self.machine.dynamics.drive.motor.motor.enabled,
             thrown: [false; 2],
+            met_scenery: false,
         }
     }
 }
@@ -264,6 +265,8 @@ pub struct Session {
     engine_requested: bool,
     /// Broken left and right track.
     thrown: [bool; 2],
+    /// Scenery stopped a closing hull during the last tick.
+    met_scenery: bool,
 }
 
 impl Session {
@@ -431,6 +434,7 @@ impl Session {
     }
 
     fn owe(&mut self, elapsed_us: u64) {
+        self.met_scenery = false;
         if self.fault.is_none() {
             if let Some(gun) = &mut self.gun {
                 gun.advance(elapsed_us);
@@ -505,6 +509,7 @@ impl Session {
         }
         let seconds = self.template.step_us as f64 / 1e6;
         if let Some(response) = scenery_contact::resolve(scene, &self.scenery_body(), seconds) {
+            self.met_scenery |= response.delta_velocity != [0.; 2];
             self.respond(response);
         }
         self.debt_us -= self.template.step_us;
@@ -556,6 +561,31 @@ impl Session {
                 body.linear_velocity[axis] += response.delta_velocity[slot] as f32;
             }
         }
+    }
+
+    pub fn met_scenery(&self) -> bool {
+        self.met_scenery
+    }
+
+    /// Radius of the tightest turn at the present speed, by its descriptor.
+    pub fn turning_radius(&self) -> f64 {
+        let traverse = self.template.limits.map_or(0., |limits| limits.traverse);
+        if traverse > 0. {
+            self.motion_rates()[0].abs() / traverse
+        } else {
+            0.
+        }
+    }
+
+    /// Half length and half width of the driven footprint.
+    pub fn half_extents(&self) -> [f64; 2] {
+        let extents = self.template.extents;
+        [(extents.front + extents.back) / 2., extents.half_width]
+    }
+
+    /// Whether this hull could drive `reach` metres along another heading.
+    pub fn path_clear(&self, scene: &CollisionScene, yaw: f64, reach: f64) -> bool {
+        scenery_contact::path_clear(scene, &self.scenery_body(), yaw - self.pose().yaw, reach)
     }
 
     /// Horizontal speed and yaw rate of the physical core.
