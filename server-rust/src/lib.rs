@@ -16,6 +16,7 @@ pub mod drive_control;
 pub mod drive_frame;
 pub mod engine_settings;
 pub mod environment;
+pub mod equipment;
 pub mod geometry;
 pub mod gun;
 pub mod gunnery;

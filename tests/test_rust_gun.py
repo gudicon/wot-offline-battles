@@ -10,7 +10,27 @@ from gui.mods.offline_lan_0922.rust_target import OwnCondition
 from test_rust_critical import crew, modules
 from test_rust_target import Vector, impact
 
-NEXT, CURRENT, RELOAD_CLIP = 1, 0, 4
+NEXT, CURRENT, RELOAD_CLIP, ACTIVATE = 1, 0, 4, 6
+STAGES = dict(READY=3, COOLDOWN=6, EXHAUSTED=255)
+
+
+def artefact(name, key, **changes):
+    return Object(**dict(dict(
+        name=name, id=(11, key), compactDescr=key * 256 + 11, tags=frozenset(), reuseCount=0,
+        cooldownSeconds=90., repairAll=False, bonusValue=0., autoactivate=False,
+        fireStartingChanceFactor=1.), **changes))
+
+
+ARTEFACTS = dict((value.id[1], value) for value in (
+    artefact('smallRepairkit', 1), artefact('smallMedkit', 2), artefact('handExtinguishers', 3),
+    artefact('largeRepairkit', 4, repairAll=True, bonusValue=.1),
+    artefact('largeMedkit', 5, repairAll=True, bonusValue=.3),
+    artefact('autoExtinguishers', 6, autoactivate=True, fireStartingChanceFactor=.9)))
+
+
+def charge(key, uses=1, cooldown_us=0):
+    return dict(id=key, uses=uses, cooldown_us=cooldown_us)
+
 GUNNERY = dict(
     turret_speed=.7, gun_speed=.6, yaw_limits=None, static_pitch=None,
     minimum_pitch=[[0., -.4], [6.28, -.4]], maximum_pitch=[[0., .1], [6.28, .1]],
@@ -68,8 +88,10 @@ class Avatar(StockAvatar):
     def cancelWaitingForShot(self):
         self.waiting = False
 
-    def updateVehicleAmmo(self, vehicle_id, key, quantity, in_clip, unused):
+    def updateVehicleAmmo(self, vehicle_id, key, quantity, in_clip, seconds):
         self.ammo[key] = (quantity, in_clip)
+        if key % 256 == 11:
+            self.log.append(('consumable', key >> 8, quantity, in_clip, seconds))
 
     def updateVehicleSetting(self, vehicle_id, code, value):
         StockAvatar.updateVehicleSetting(self, vehicle_id, code, value)
@@ -96,13 +118,15 @@ class GunTests(own.OwnVehicleTests):
         self.callbacks, self.muzzles = [], []
         self.world.callback = lambda delay, call: self.callbacks.append(call)
         runtime = Object(
-            constants=Object(VEHICLE_SETTING=Object(
-                CURRENT_SHELLS=CURRENT, NEXT_SHELLS=NEXT, RELOAD_PARTIAL_CLIP=RELOAD_CLIP)),
+            constants=Object(EQUIPMENT_STAGES=Object(**STAGES), VEHICLE_SETTING=Object(
+                ACTIVATE_EQUIPMENT=ACTIVATE, CURRENT_SHELLS=CURRENT, NEXT_SHELLS=NEXT, RELOAD_PARTIAL_CLIP=RELOAD_CLIP)),
             bigworld=self.world, math=Object(Vector3=tuple),
             effect_material_calculation=Object(
                 calcSurfaceMaterialNearPoint=lambda *args: Object(effectIdx=1)),
             material_kinds=Object(EFFECT_MATERIALS=('ground', 'stone')),
-            vehicles=Object(g_cache=Object(shotEffects={1: 'ap', 2: 'he'})))
+            vehicles=Object(g_cache=Object(
+                shotEffects={1: 'ap', 2: 'he'}, equipments=lambda: ARTEFACTS,
+                equipmentIDs=lambda: dict((v.name, k) for k, v in ARTEFACTS.items()))))
         self.gun = self.presenter.gun = OwnGun(runtime, self.avatar, Presenter)
         self.burst = (1, 0.)
 
@@ -265,7 +289,7 @@ class GunTests(own.OwnVehicleTests):
                 avatar.inputHandler._AvatarInputHandler__ctrlModeName = 'postmortem'
                 avatar.inputHandler._AvatarInputHandler__curCtrl = Object()
         avatar.updateVehicleHealth = update_health
-        runtime.constants.DAMAGE_INFO_INDICES = dict(TANKMAN_HIT_AT_SHOT=7)
+        runtime.constants.DAMAGE_INFO_INDICES = dict(TANKMAN_HIT_AT_SHOT=7, TANKMAN_RESTORED=8)
         avatar.showVehicleDamageInfo = lambda *args: log.append(('damage_info',) + args[:-1])
         self.binding.arena_vehicle_killed = lambda *args: log.append(('killed',) + args)
         self.shooter = None if vehicle_id is None else Object(
@@ -292,8 +316,11 @@ class GunTests(own.OwnVehicleTests):
             return result
         self.binding.create_vehicle = create
 
+    charges = ()
+
     def condition(self, health, revision, critical=None):
         return dict(id=1, health=health, max_health=100, revision=revision,
+                    equipment=list(self.charges),
                     critical=critical or modules())
 
     def frame(self, time_us, health, revision, before=(), critical=None):
@@ -359,6 +386,43 @@ class GunTests(own.OwnVehicleTests):
         self.assertEqual([row for row in self.log if row[0] == 'killed'], [('killed', 91, 92, 1)])
         # Targeting data would restart the stopped rotator of a dead tank.
         self.assertFalse([row for row in self.log if row[0] == 'targeting'])
+
+    def test_consumables_fill_their_slots_and_treat_the_chosen_crewman(self):
+        self.opponent()
+        entity = self.armed()
+        mounted = self.requests('tank_gun')[0][1]
+        self.assertEqual([(kit['id'], kit['kind'], kit['uses'], kit['whole'], kit['automatic'])
+                          for kit in mounted['equipment'] + mounted['crew_equipment']], [
+            (1, 'repairkit', 1, False, False), (2, 'medkit', 1, False, False),
+            (3, 'extinguisher', 1, False, False), (6, 'extinguisher', 1, False, True),
+            (5, 'medkit', 1, True, False), (4, 'repairkit', 1, True, False)])
+        self.assertEqual(mounted['crew_equipment'][2]['bonus'], .1)
+        self.assertEqual(mounted['equipment'][0]['cooldown_us'], 90000000)
+        shown = lambda: [row[1:] for row in self.log if row[0] == 'consumable']
+        self.charges = [charge(1), charge(2), charge(3)]
+        self.frame(2, 100, 1)
+        self.frame(3, 100, 1)
+        self.assertEqual(shown(), [(1, 1, 3, 0), (2, 1, 3, 0), (3, 1, 3, 0)])
+        entity.typeDescriptor.extras[0].name = 'commanderHealth'
+        change = self.bridge.vehicle_changeSetting
+        change(ACTIVATE, 2)
+        change(ACTIVATE, 65536 + 3)
+        self.assertEqual([(value['id'], value['selected'], value['generation'])
+                          for unused, value in self.requests('tank_equipment')],
+                         [(2, 'commanderHealth', 1), (3, None, 1)])
+        for bad in (9, 65536 + 2):
+            with self.assertRaises(ValueError):
+                self.gun.change_setting(ACTIVATE, bad)
+        del self.log[:]
+        self.answer('tank_equipment', ok=False, code='equipment_not_needed')
+        self.assertEqual(self.session.errors, [])
+        self.charges = [charge(1, None, 1500000), charge(2, 0, 89000000), charge(3)]
+        treated = dict(vehicle_id=1, cause='equipment', damage=0, health=100, revision=2,
+                       critical=[crew('commanderHealth', False)])
+        self.frame(4, 100, 2, [dict(type='vehicle_critical', generation=1, aftermath=treated)])
+        self.assertIn(('damage_info', 91, 8, 0, 92), self.log)
+        self.assertEqual(shown(), [(1, 1, 6, 2), (2, 0, 255, 0)])
+        self.assertFalse([row for row in self.log if row[0] in ('own_health', 'events')])
 
     def test_ram_reports_both_losses_with_the_ram_reason(self):
         self.opponent()

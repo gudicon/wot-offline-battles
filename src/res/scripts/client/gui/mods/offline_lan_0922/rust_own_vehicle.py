@@ -361,6 +361,8 @@ class OwnVehiclePresentation(BindingPresentation):
                     self._publish_targeting()
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
+                if snapshot.get('condition') is not None:
+                    self.gun.present_equipment(snapshot['condition'].get('equipment'))
 
     def _publish_tracks(self, force=False):
         # Stock own aux-data consumption calls this appearance boundary after

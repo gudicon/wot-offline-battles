@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use wot_offline_server::{
     armor::Shell,
     critical::{Contact, Exposed, Extra, Internals, Reach, Rolls, State},
+    equipment::{Equipment, Kit},
     geometry::Vec3,
     interior::Zone,
 };
@@ -42,6 +43,8 @@ struct Battle {
     internals: Internals,
     devices: f64,
     max_health: u32,
+    kits: Vec<Kit>,
+    crew: bool,
     steps: Vec<Step>,
 }
 
@@ -53,14 +56,26 @@ enum Step {
         contacts: Vec<Row>,
         uniforms: Vec<f64>,
         shells: Vec<f64>,
+        equipment: Vec<Charge>,
+        state: Expected,
+    },
+    Use {
+        kit: u32,
+        selected: Extra,
+        used: bool,
+        equipment: Vec<Charge>,
         state: Expected,
     },
     Time {
         elapsed_us: u64,
         damage: u32,
+        equipment: Vec<Charge>,
         state: Expected,
     },
 }
+
+/// Remaining uses and cooldown.
+type Charge = (Option<u32>, u64);
 
 #[derive(Deserialize)]
 struct Row {
@@ -132,7 +147,7 @@ fn interior_rays_and_burst_cones_match_the_working_adapter() {
 }
 
 fn check(state: &State, internals: &Internals, expected: &Expected) {
-    let actual = state.snapshot(internals);
+    let actual = state.snapshot(internals, 1.);
     assert_eq!(actual["destroyed"], expected.destroyed);
     assert_eq!(actual["critical"], expected.critical);
     assert_eq!(actual["crew_out"], expected.crew_out);
@@ -157,9 +172,20 @@ fn check(state: &State, internals: &Internals, expected: &Expected) {
     }
 }
 
+fn charges(equipment: &Equipment, expected: &[Charge]) {
+    let status = json!(equipment.status());
+    let actual: Vec<_> = status.as_array().unwrap().iter().collect();
+    assert_eq!(actual.len(), expected.len());
+    for (row, (uses, cooldown)) in actual.into_iter().zip(expected) {
+        assert_eq!(row["uses"], json!(uses));
+        assert_eq!(row["cooldown_us"], *cooldown);
+    }
+}
+
 #[test]
-fn strikes_fire_and_repairs_match_the_working_adapter() {
+fn strikes_fire_repairs_and_consumables_match_the_working_adapter() {
     let (mut fires, mut racks, mut losses) = (0, 0, 0);
+    let (mut commanded, mut refused, mut automatic) = (0, 0, 0);
     for battle in corpus().battles {
         let data = battle.internals;
         data.validate().unwrap();
@@ -167,16 +193,45 @@ fn strikes_fire_and_repairs_match_the_working_adapter() {
             "caliber":76.,"damage":110.,"devices":battle.devices,"piercing":[80.,60.]}))
         .unwrap();
         let mut state = State::default();
+        let mut equipment = Equipment::new(&battle.kits).unwrap();
         for step in battle.steps {
             match step {
                 Step::Time {
                     elapsed_us,
                     damage,
+                    equipment: ledger,
                     state: expected,
                 } => {
+                    let before = json!(equipment.status());
+                    equipment.advance(elapsed_us);
+                    equipment.poll(&mut state, &data, battle.crew);
+                    let after = json!(equipment.status());
+                    for (old, new) in before
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .zip(after.as_array().unwrap())
+                    {
+                        automatic += usize::from(old["uses"] != new["uses"]);
+                    }
+                    charges(&equipment, &ledger);
                     assert_eq!(state.burn(&data, elapsed_us, battle.max_health), damage);
-                    state.repair(&data, elapsed_us);
+                    state.repair(&data, elapsed_us, equipment.passives().repair);
                     fires += usize::from(damage > 0);
+                    check(&state, &data, &expected);
+                }
+                Step::Use {
+                    kit,
+                    selected,
+                    used,
+                    equipment: ledger,
+                    state: expected,
+                } => {
+                    let result = equipment.activate(kit, Some(selected), &mut state, &data);
+                    assert_eq!(result.is_ok(), used, "{result:?}");
+                    commanded += usize::from(used);
+                    refused += usize::from(!used);
+                    charges(&equipment, &ledger);
                     check(&state, &data, &expected);
                 }
                 Step::Strike {
@@ -184,6 +239,7 @@ fn strikes_fire_and_repairs_match_the_working_adapter() {
                     contacts,
                     uniforms,
                     shells,
+                    equipment: ledger,
                     state: expected,
                 } => {
                     let contacts = contacts
@@ -204,7 +260,9 @@ fn strikes_fire_and_repairs_match_the_working_adapter() {
                         "stopped" => Reach::Stopped,
                         _ => Reach::Blast,
                     };
-                    state.strike(&data, &shell, reach, contacts, &mut script);
+                    let passives = equipment.passives();
+                    state.strike(&data, &shell, reach, contacts, passives, &mut script);
+                    charges(&equipment, &ledger);
                     assert!(script.uniforms.next().is_none() && script.shells.next().is_none());
                     racks += usize::from(state.ammo_rack());
                     losses += usize::from(!expected.crew_out.as_array().unwrap().is_empty());
@@ -216,5 +274,9 @@ fn strikes_fire_and_repairs_match_the_working_adapter() {
     assert!(
         fires > 20 && racks > 2 && losses > 50,
         "{fires} {racks} {losses}"
+    );
+    assert!(
+        commanded > 25 && refused > 100 && automatic > 15,
+        "{commanded} {refused} {automatic}"
     );
 }

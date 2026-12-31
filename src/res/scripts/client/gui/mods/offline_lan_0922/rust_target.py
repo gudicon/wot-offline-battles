@@ -232,7 +232,7 @@ class OwnCondition(object):
         self._lose('rammed', loss, attacker_id, RAM_REASON)
 
     def suffered(self, aftermath, attacker_id):
-        """Present fire damage or repairs between two rounds."""
+        """Present fire damage, repairs or a used consumable."""
         if self.closed or self._state is None:
             return
         if self._health > 0 and aftermath['critical']:
@@ -497,7 +497,7 @@ class TargetVehicle(object):
             self.modules.rack(self.runtime.constants, self._factory.get(self.engine_id))
 
     def suffered(self, aftermath, attacker_id):
-        """Present fire damage or repairs between two rounds."""
+        """Present fire damage, repairs or a used consumable."""
         if self._accept('%s %s' % (aftermath['cause'], aftermath['critical']), aftermath):
             self._present_loss(aftermath, attacker_id, FIRE_REASON)
 

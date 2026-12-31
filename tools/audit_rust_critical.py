@@ -1,5 +1,5 @@
-"""Export module, crew, fire and interior-surface references from the working
-critical_damage.py and internal_mesh.py.
+"""Export module, crew, fire, consumable and interior-surface references from the
+working critical_damage.py, equipment_mechanics.py and internal_mesh.py.
 
 Synthetic surfaces, vehicles, rolls and strike orders exercise the existing laws
 only. They are neither vehicle resources nor captures of retail damage.
@@ -16,7 +16,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'src/res/scripts/client')]
 from gui.mods.offline_lan_0922 import (  # noqa: E402
-    critical_damage, device_damage, internal_geometry, internal_hit_layouts, internal_mesh)
+    critical_damage, device_damage, equipment_mechanics, internal_geometry, internal_hit_layouts, internal_mesh)
 
 STATS = ('reload', 'dispersion', 'aim_time', 'turret_speed', 'mobility', 'vision')
 INTERIOR = ('ammoBayHealth', 'engineHealth', 'fuelTankHealth', 'radioHealth',
@@ -164,25 +164,111 @@ def state(target):
                  for stat in STATS])
 
 
-def battles():
-    rng, cases = random.Random(922), []
-    for _ in range(80):
+def mount(rng):
+    """One repair kit, one first aid kit and one extinguisher in any order."""
+    states = []
+    for identity, kind in enumerate(rng.sample(('repairkit', 'medkit', 'extinguisher'), 3), 11):
+        state = equipment_mechanics.EquipmentState(equipment_mechanics.project_equipment(dict(
+            name=kind, id=(11, identity), compactDescr=identity * 256 + 11, tags=(kind,),
+            reuseCount=rng.choice((-1, 0, 1)), cooldownSeconds=rng.randrange(0, 12),
+            autoactivate=kind == 'extinguisher' and rng.random() < .5,
+            repairAll=rng.random() < .5, bonusValue=rng.choice((0., .1, .3)),
+            fireStartingChanceFactor=rng.choice((1., .9, .5)))))
+        states.append(state)
+    return states
+
+
+def kit(state):
+    value = state.contract
+    return dict(
+        id=value['id'], kind=value['kind'], uses=None if state.uses_left < 0 else state.uses_left,
+        cooldown_us=int(value['cooldownSeconds'] * 1e6), automatic=value['autoactivate'],
+        whole=value['repairAll'], bonus=value['bonusValue'],
+        fire_chance=value['fireStartingChanceFactor'])
+
+
+def damage(target):
+    """The critical snapshot which the consumable policy reads."""
+    now = critical_damage._state(target)
+    devices = [dict(name=name, state=state) for state in ('critical', 'destroyed')
+               for name in now[state]]
+    return dict(fire=now['fire'], devices=devices, destroyed=now['destroyed'],
+                crew_ko=now['crew_ko'])
+
+
+def treat(target, effect):
+    """player_critical_mechanics.apply_equipment on this same target."""
+    if effect['action'] == 'extinguish_fire':
+        payload = critical_damage.use_extinguisher(target)
+    elif effect['action'] == 'repair_devices':
+        payload = critical_damage.repair_device(target, effect['selected'], effect['repairAll'])
+    else:
+        payload = critical_damage.restore_crew(target, effect['selected'], effect['repairAll'])
+    assert payload is not None
+
+
+def carry(target, states):
+    """Bind the live passives and return the repair factor and the ledger."""
+    passives = equipment_mechanics.passive_effects(states)
+    target._fire_starting_chance_factor = passives['fireStartingChanceFactor']
+    target._medkit_bonus_value = passives['medkitBonusValue']
+    return .57 * (1. + passives['repairkitBonusValue'])
+
+
+def ledger(states, now):
+    return [[None if state.uses_left < 0 else state.uses_left,
+             int(round(max(0., state.ready_at - now) * 1e6))] for state in states]
+
+
+def use(rng, target, states, now):
+    state = rng.choice(states)
+    names = sorted(device_damage._DEVICE_HP_SPEC)
+    selected = rng.choice(CREW_NAMES if state.contract['kind'] == 'medkit' else names)
+    current = damage(target)
+    hurt = sorted(current['crew_ko'] if state.contract['kind'] == 'medkit' else
+                  [row['name'] for row in current['devices']])
+    if hurt and rng.random() < .8:
+        selected = rng.choice(hurt)
+    # The server refuses a command for an automatic extinguisher.
+    effect = (None if state.contract['autoactivate'] else
+              state.activate(now, current, selected=selected))
+    if effect is not None:
+        treat(target, effect)
+    return dict(kit=state.contract['id'], used=effect is not None,
+                selected=selected if selected.endswith('Health') else selected + 'Health')
+
+
+def battles(seed=922, count=80, equipped=False):
+    rng, cases = random.Random(seed), []
+    for _ in range(count):
         internals, target = vehicle(rng)
+        states = mount(rng) if equipped else []
+        kits, crew = [kit(state) for state in states], equipped and rng.random() < .5
         shell = dict(kind='ARMOR_PIERCING', caliber=76., damage=(110., rng.uniform(12., 60.)))
         steps, now = [], 100.
-        for _ in range(16):
+        for _ in range(30 if equipped else 16):
+            if states and not crew and rng.random() < .3:
+                steps.append(dict(use(rng, target, states, now), equipment=ledger(states, now)))
+                steps[-1]['state'] = state(target)
+                continue
             if rng.random() < .45:
                 elapsed = rng.choice((1 / 32., .5, 1.75, 6.))
                 now += elapsed
-                damage, unused = critical_damage.tick_fire(target, elapsed, now=now)
-                critical_damage.tick_repair(target, elapsed, repair_factor=.57)
-                steps.append(dict(elapsed_us=int(elapsed * 1e6), damage=damage,
-                                  state=state(target)))
+                for item in states:
+                    effect = (item.poll_bot if crew else item.poll_auto)(now, damage(target))
+                    if effect is not None:
+                        treat(target, effect)
+                factor = carry(target, states)
+                burned, unused = critical_damage.tick_fire(target, elapsed, now=now)
+                critical_damage.tick_repair(target, elapsed, repair_factor=factor)
+                steps.append(dict(elapsed_us=int(elapsed * 1e6), damage=burned,
+                                  equipment=ledger(states, now), state=state(target)))
                 continue
             external, points, rows = contacts(rng)
             reach = rng.choice(('through', 'stopped', 'blast'))
             inner = [] if reach == 'stopped' else interior(rng)
             blast, rolls = reach == 'blast', Rolls(rng)
+            carry(target, states)
             burning = bool(getattr(target, 'is_on_fire', False))
             with mock.patch.object(random, 'random', rolls.random), \
                     mock.patch.object(random, 'uniform', rolls.uniform), \
@@ -205,10 +291,11 @@ def battles():
                     device_damage.fallback_chance(name, explosion)
                     for explosion in (False, True)])) for distance, name in inner)
             steps.append(dict(reach=reach, contacts=rows, uniforms=rolls.uniforms,
-                              shells=rolls.shells, state=state(target)))
+                              shells=rolls.shells, equipment=ledger(states, now),
+                              state=state(target)))
             if steps[-1]['state']['ammo_rack']:
                 break
-        cases.append(dict(internals=internals, devices=shell['damage'][1],
+        cases.append(dict(internals=internals, kits=kits, crew=crew, devices=shell['damage'][1],
                           max_health=target.maxHealth, steps=steps))
     return cases
 
@@ -218,7 +305,8 @@ def capture():
     world.player, world.time = lambda: None, lambda: 0.
     with mock.patch.dict(sys.modules, BigWorld=world, Math=types.ModuleType('Math')):
         return dict(source='existing Python module damage laws; synthetic inputs',
-                    stats=STATS, surfaces=surfaces(), battles=battles())
+                    stats=STATS, surfaces=surfaces(), battles=battles() +
+                    battles(1231, 45, True))
 
 
 if __name__ == '__main__':

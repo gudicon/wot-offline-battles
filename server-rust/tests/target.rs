@@ -6,6 +6,8 @@ use serde_json::json;
 use wot_offline_server::{
     armor::Verdict,
     collision::CollisionScene,
+    critical::Extra,
+    equipment::{Equipment, Kind, Kit},
     geometry::{Triangle, Vec3, World},
     projectile::{Event, Launch, Projectiles, RoundIdentity, Terminal, Warhead},
     target::{Definition, Target},
@@ -356,7 +358,7 @@ fn only_a_shell_which_got_through_reaches_the_crew_within_ten_calibres() {
     let impact = shoot(&mut open, [0., 2., 0.], "ARMOR_PIERCING");
     assert_eq!(
         json!(impact.critical),
-        json!([{"kind":"crew","name":"driverHealth"}])
+        json!([{"kind":"crew","name":"driverHealth","out":true}])
     );
     let state = open.condition();
     assert_eq!(state["critical"]["crew_out"], json!(["driverHealth"]));
@@ -457,4 +459,122 @@ fn a_burning_tank_loses_health_each_second_until_the_fire_dies() {
         json!([{"kind":"device","name":"fuelTankHealth","old_state":"destroyed",
             "state":"critical"},{"kind":"fire","burning":false}])
     );
+}
+
+fn kit(id: u32, kind: Kind) -> Kit {
+    Kit {
+        id,
+        kind,
+        uses: Some(1),
+        cooldown_us: 90_000_000,
+        automatic: false,
+        whole: false,
+        bonus: 0.,
+        fire_chance: 1.,
+    }
+}
+
+#[test]
+fn a_first_aid_kit_returns_the_chosen_crewman_once() {
+    let man = zone("driverHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.7]);
+    let mut target = target_with(16., &[man]);
+    let driver = Some(Extra::Driver);
+    assert_eq!(
+        target.use_equipment(7, driver).unwrap_err(),
+        "equipment_not_mounted"
+    );
+    target.equip(Equipment::new(&[kit(7, Kind::Medkit)]).unwrap());
+    assert_eq!(
+        target.use_equipment(7, driver).unwrap_err(),
+        "equipment_not_needed"
+    );
+    shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    for missing in [None, Some(Extra::Commander)] {
+        assert_eq!(
+            target.use_equipment(7, missing).unwrap_err(),
+            "equipment_not_needed"
+        );
+    }
+    let used = target.use_equipment(7, driver).unwrap();
+    assert_eq!((used.cause, used.damage), ("equipment", 0));
+    assert_eq!(
+        json!(used.critical),
+        json!([{"kind":"crew","name":"driverHealth","out":false}])
+    );
+    assert_eq!(target.factors().mobility, 1.);
+    assert_eq!(
+        target.condition()["equipment"],
+        json!([{"id":7,"uses":0,"cooldown_us":90_000_000}])
+    );
+    shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    assert_eq!(
+        target.use_equipment(7, driver).unwrap_err(),
+        "equipment_not_ready"
+    );
+    while target.alive() {
+        shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    }
+    assert_eq!(
+        target.use_equipment(7, driver).unwrap_err(),
+        "tank_destroyed"
+    );
+    target.reset();
+    assert_eq!(target.condition()["equipment"], json!([]));
+}
+
+#[test]
+fn an_automatic_extinguisher_stops_a_fire_before_it_costs_health() {
+    let tank = zone(
+        "fuelTankHealth",
+        "hull",
+        [-0.5, 0.5, -1.9],
+        [0.5, 1.5, -1.7],
+    );
+    let mut value = definition(16.);
+    value["armor"]["internals"]["zones"] = json!([tank]);
+    value["armor"]["internals"]["devices"]["fuelTankHealth"] =
+        json!({"max_health":10,"regen_health":5});
+    let mut target = Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+        .unwrap()
+        .build()
+        .unwrap();
+    let extinguisher = Kit {
+        automatic: true,
+        ..kit(9, Kind::Extinguisher)
+    };
+    target.equip(Equipment::new(&[extinguisher]).unwrap());
+    shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    assert_eq!(
+        target.use_equipment(9, None).unwrap_err(),
+        "equipment_automatic_only"
+    );
+    let results = target.recover(2_000_000);
+    assert_eq!(results.len(), 1);
+    assert_eq!((results[0].cause, results[0].damage), ("equipment", 0));
+    assert_eq!(
+        json!(results[0].critical)[1],
+        json!({"kind":"fire","burning":false})
+    );
+    assert_eq!(target.condition()["critical"]["burning"], false);
+}
+
+#[test]
+fn malformed_consumables_are_refused() {
+    let good = kit(1, Kind::Repairkit);
+    assert!(Equipment::new(&[good, kit(2, Kind::Medkit)]).is_ok());
+    for bad in [
+        vec![good, good],
+        vec![Kit {
+            uses: Some(0),
+            ..good
+        }],
+        vec![Kit { bonus: -1., ..good }],
+        vec![Kit {
+            fire_chance: f64::NAN,
+            ..good
+        }],
+        (1..5).map(|id| Kit { id, ..good }).collect(),
+    ] {
+        assert!(Equipment::new(&bad).is_err());
+    }
 }

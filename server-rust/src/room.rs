@@ -94,6 +94,19 @@ pub enum Command {
         /// Vision and camouflage of this same vehicle; a target requires them.
         #[serde(default)]
         spotting: Option<Box<crate::spotting::Definition>>,
+        /// Consumables of the controlled tank and of a target crew.
+        #[serde(default)]
+        equipment: Vec<crate::equipment::Kit>,
+        #[serde(default)]
+        crew_equipment: Vec<crate::equipment::Kit>,
+    },
+    TankEquipment {
+        request_id: u64,
+        generation: u64,
+        id: u32,
+        /// The device or crewman for a kit which treats only one.
+        #[serde(default)]
+        selected: Option<crate::critical::Extra>,
     },
     TankFire {
         request_id: u64,
@@ -146,6 +159,7 @@ impl Command {
             | Self::TakeTank { request_id }
             | Self::TankGun { request_id, .. }
             | Self::TankFire { request_id, .. }
+            | Self::TankEquipment { request_id, .. }
             | Self::TankGunSetting { request_id, .. }
             | Self::TankInput { request_id, .. }
             | Self::TankAim { request_id, .. }
@@ -306,7 +320,10 @@ impl Room {
         definition: &crate::gun::Definition,
         gunnery: Option<&crate::gunnery::Gunnery>,
         spotting: Option<crate::spotting::Definition>,
+        equipment: [&[crate::equipment::Kit]; 2],
     ) -> Result<(), &'static str> {
+        let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
+        let (own_kits, crew_kits) = (own_kits?, crew_kits?);
         let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
         if self.target.is_some() {
             spotting.ok_or("target_spotting_required")?.validate()?;
@@ -323,6 +340,12 @@ impl Room {
         if let Some((opponent, body)) = crew {
             body.configure_gun(body.owner, generation, selection, definition)?;
             self.opponent = Some(opponent);
+            if let Some(target) = &mut self.target {
+                target.equip(crew_kits);
+            }
+        }
+        if let Some(own) = &mut self.own {
+            own.equip(own_kits);
         }
         self.vision = spotting;
         Ok(())
@@ -381,9 +404,9 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v5");
+                capabilities.push("tank_gun_v6");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v6");
+                    capabilities.push("tank_target_v7");
                 }
                 if self.scene.destructibles().is_some() {
                     capabilities.push("destructibles_v1");
@@ -460,6 +483,8 @@ impl Room {
                 definition,
                 gunnery,
                 spotting,
+                equipment,
+                crew_equipment,
                 ..
             } => {
                 match self.configure_gun(
@@ -469,6 +494,7 @@ impl Room {
                     definition,
                     gunnery.as_deref(),
                     spotting.as_deref().copied(),
+                    [equipment, crew_equipment],
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
@@ -484,6 +510,15 @@ impl Room {
                     Ok(()) => gun_reply(request_id, tank),
                     Err(code) => error(request_id, code),
                 },
+            },
+            Command::TankEquipment {
+                generation,
+                id: kit,
+                selected,
+                ..
+            } => match self.use_equipment(id, *generation, *kit, *selected) {
+                Ok(()) => json!({"type":"reply","request_id":request_id,"ok":true}),
+                Err(code) => error(request_id, code),
             },
             Command::TankFire {
                 generation,
@@ -924,9 +959,32 @@ impl Room {
             .flat_map(|vehicle| vehicle.recover(elapsed_us))
             .collect();
         for aftermath in results {
-            self.broadcast(json!({"type":"vehicle_critical", "server_tick":self.tick,
-                "generation":generation, "aftermath":aftermath}));
+            self.publish_aftermath(generation, aftermath);
         }
+    }
+
+    fn publish_aftermath(&self, generation: u64, aftermath: crate::target::Aftermath) {
+        self.broadcast(json!({"type":"vehicle_critical", "server_tick":self.tick,
+            "generation":generation, "aftermath":aftermath}));
+    }
+
+    fn use_equipment(
+        &mut self,
+        player: u64,
+        generation: u64,
+        id: u32,
+        selected: Option<crate::critical::Extra>,
+    ) -> Result<(), &'static str> {
+        match &self.tank {
+            None => return Err("tank_not_spawned"),
+            Some(tank) if tank.owner != player => return Err("tank_not_owned"),
+            Some(tank) if tank.generation != generation => return Err("stale_tank_generation"),
+            Some(_) => {}
+        }
+        let own = self.own.as_mut().ok_or("equipment_not_mounted")?;
+        let aftermath = own.use_equipment(id, selected)?;
+        self.publish_aftermath(generation, aftermath);
+        Ok(())
     }
 
     /// Module and crew losses act on both drives and guns from the next step.

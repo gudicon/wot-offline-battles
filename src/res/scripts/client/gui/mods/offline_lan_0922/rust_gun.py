@@ -11,6 +11,7 @@ from gui.mods.offline_lan_0922.burst_mechanics import descriptor_burst
 from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
 from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
+from gui.mods.offline_lan_0922.rust_equipment import OwnEquipment, crew_kits
 from gui.mods.offline_lan_0922.rust_tank import _vector
 
 
@@ -109,7 +110,7 @@ class OwnGun(object):
         self.runtime, self.avatar = runtime, avatar
         self.settings = runtime.constants.VEHICLE_SETTING
         self._presenter_type = presenter_type
-        self.session = self.entity = self.presenter = None
+        self.session = self.entity = self.presenter = self.equipment = None
         self.definition = self._shots = None
         self.armed = self.closed = False
         self._state = self._ammo = self._cycle = None
@@ -128,9 +129,11 @@ class OwnGun(object):
         self._shots = tuple(entity.typeDescriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
+        self.equipment = OwnEquipment(self.runtime, self.avatar, entity, session)
         session.configure_gun(selection, self.definition,
                               gunnery_definition(entity.typeDescriptor),
-                              spotting_definition(entity.typeDescriptor))
+                              spotting_definition(entity.typeDescriptor),
+                              self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.
@@ -159,6 +162,10 @@ class OwnGun(object):
             print('[Offline Rust] native gun armed: shells=%s reload=%.3f' % (
                 list(state['ammunition']), state['reload_us'] / 1000000.0))
 
+    def present_equipment(self, rows):
+        if self.armed and not self.closed:
+            self.equipment.present(rows)
+
     def _publish_ammo(self, selected, clip, ammunition):
         for index, shell in enumerate(self.definition['shells']):
             self.avatar.updateVehicleAmmo(
@@ -178,6 +185,9 @@ class OwnGun(object):
     def change_setting(self, code, value):
         """Forward a stock shell key; return False for unrelated settings."""
         settings = self.settings
+        if code == settings.ACTIVATE_EQUIPMENT and self.equipment is not None:
+            self.equipment.activate(value)
+            return True
         if code == settings.RELOAD_PARTIAL_CLIP:
             setting = dict(kind='reload_clip')
         elif code in (settings.CURRENT_SHELLS, settings.NEXT_SHELLS):

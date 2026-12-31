@@ -102,7 +102,7 @@ impl Peer {
 }
 
 enum Event {
-    Command(u64, Peer, Command),
+    Command(u64, Peer, Box<Command>),
     Disconnected(u64),
 }
 
@@ -214,7 +214,7 @@ fn read_commands(id: u64, mut socket: TcpStream, peer: &Peer, events: &mpsc::Syn
                     hello_received = true;
                 }
                 if events
-                    .try_send(Event::Command(id, peer.clone(), command))
+                    .try_send(Event::Command(id, peer.clone(), Box::new(command)))
                     .is_err()
                 {
                     return;
@@ -277,7 +277,7 @@ pub fn serve_room(listener: TcpListener, mut room: Room, stop: Arc<AtomicBool>) 
             for _ in 0..256 {
                 match receiver.try_recv() {
                     Ok(Event::Command(id, peer, command)) if !peer.closed() => {
-                        room.command(id, &peer, command)
+                        room.command(id, &peer, *command)
                     }
                     Ok(Event::Disconnected(id)) => room.disconnect(id),
                     Ok(_) => {}

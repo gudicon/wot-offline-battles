@@ -59,7 +59,8 @@ def checked_changes(changes):
     for change in changes:
         kind = change.get('kind') if isinstance(change, dict) else None
         if not (kind == 'ammo_rack' or
-                (kind == 'crew' and _role(change.get('name'))) or
+                (kind == 'crew' and _role(change.get('name')) and
+                 isinstance(change.get('out'), bool)) or
                 (kind == 'fire' and isinstance(change.get('burning'), bool)) or
                 (kind == 'device' and change.get('name') in DEVICES and
                  change.get('old_state') in CONDITIONS and
@@ -69,8 +70,9 @@ def checked_changes(changes):
 
 
 def checked_aftermath(value):
-    """Validate fire damage or repairs which no shell caused."""
-    if (not isinstance(value, dict) or value.get('cause') not in ('fire', 'repair') or
+    """Validate fire damage, repairs or consumables which no shell caused."""
+    if (not isinstance(value, dict) or
+            value.get('cause') not in ('fire', 'repair', 'equipment') or
             any(not _integer(value.get(name))
                 for name in ('vehicle_id', 'damage', 'health', 'revision'))):
         raise ValueError('invalid Rust aftermath')
@@ -85,7 +87,8 @@ def _worsened(change):
 
 def new_losses(changes):
     """Devices and crew which stock counts as critical hits."""
-    return [change for change in changes if change['kind'] == 'crew' or _worsened(change)]
+    return [change for change in changes
+            if _worsened(change) or change['kind'] == 'crew' and change['out']]
 
 
 def hit_mask(changes):
@@ -141,7 +144,7 @@ def damage_code(change):
     """Stock DAMAGE_INFO code of one change of the own tank."""
     kind = change['kind']
     if kind == 'crew':
-        return 'TANKMAN_HIT_AT_SHOT'
+        return 'TANKMAN_HIT_AT_SHOT' if change['out'] else 'TANKMAN_RESTORED'
     if kind == 'fire':
         return 'DEVICE_STARTED_FIRE_AT_SHOT' if change['burning'] else 'FIRE_STOPPED'
     if change['state'] == 'normal':

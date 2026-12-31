@@ -5,6 +5,7 @@
 //! factors keep the source's bare-vehicle values.
 use crate::armor::Shell;
 use crate::dispersion::Random;
+use crate::equipment::Passives;
 use crate::interior::Zone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -228,8 +229,10 @@ pub enum Change {
         old_state: Condition,
         state: Condition,
     },
+    /// Knocked out, or back at work after first aid.
     Crew {
         name: Extra,
+        out: bool,
     },
     Fire {
         burning: bool,
@@ -280,6 +283,52 @@ impl State {
         self.destroyed.contains(&extra)
     }
 
+    pub fn is_damaged(&self, extra: Extra) -> bool {
+        self.condition(extra) != Condition::Normal
+    }
+
+    pub fn any_damaged(&self) -> bool {
+        !self.destroyed.is_empty() || !self.critical.is_empty()
+    }
+
+    pub fn is_out(&self, extra: Extra) -> bool {
+        self.crew_out.contains(&extra)
+    }
+
+    pub fn any_out(&self) -> bool {
+        !self.crew_out.is_empty()
+    }
+
+    pub fn burning(&self) -> bool {
+        self.fire.is_some()
+    }
+
+    /// A server crew saves its kit for a broken device or one it fights with.
+    pub fn worth_a_repair_kit(&self) -> bool {
+        !self.destroyed.is_empty()
+            || [Extra::AmmoBay, Extra::Engine, Extra::Gun]
+                .iter()
+                .any(|name| self.critical.contains(name))
+    }
+
+    /// Bring one device, or all of them, back to full health.
+    pub fn restore_devices(&mut self, data: &Internals, selected: Option<Extra>) {
+        for (name, health) in &mut self.devices {
+            if selected.is_none_or(|selected| selected == *name) {
+                if let Some(device) = data.devices.get(name) {
+                    *health = f64::from(device.max_health);
+                    self.destroyed.remove(name);
+                    self.critical.remove(name);
+                }
+            }
+        }
+    }
+
+    pub fn restore_crew(&mut self, selected: Option<Extra>) {
+        self.crew_out
+            .retain(|name| selected.is_some_and(|selected| selected != *name));
+    }
+
     pub fn ammo_rack(&self) -> bool {
         self.ammo_rack
     }
@@ -300,7 +349,13 @@ impl State {
         changes.extend(
             self.crew_out
                 .difference(&before.crew_out)
-                .map(|&name| Change::Crew { name }),
+                .map(|&name| Change::Crew { name, out: true }),
+        );
+        changes.extend(
+            before
+                .crew_out
+                .difference(&self.crew_out)
+                .map(|&name| Change::Crew { name, out: false }),
         );
         if self.fire.is_some() != before.fire.is_some() {
             changes.push(Change::Fire {
@@ -320,6 +375,7 @@ impl State {
         shell: &Shell,
         reach: Reach,
         mut contacts: Vec<Contact>,
+        passives: Passives,
         rolls: &mut impl Rolls,
     ) {
         let blast = reach == Reach::Blast;
@@ -345,7 +401,12 @@ impl State {
             if contact.distance > limit || !rolled.insert(name) {
                 continue;
             }
-            if rolls.uniform() >= exposed.chances[usize::from(blast)].min(1.) {
+            let protection = if name.is_crew() {
+                passives.crew_hit
+            } else {
+                1.
+            };
+            if rolls.uniform() >= exposed.chances[usize::from(blast)].min(1.) * protection {
                 continue;
             }
             if name.is_crew() {
@@ -390,8 +451,8 @@ impl State {
                     Extra::FuelTank => after <= 0.,
                     Extra::Engine => {
                         device_roll >= data.minimum_fire_damage
-                            && data.fire_chance > 0.
-                            && rolls.uniform() < data.fire_chance
+                            && data.fire_chance * passives.fire_chance > 0.
+                            && rolls.uniform() < data.fire_chance * passives.fire_chance
                     }
                     _ => false,
                 };
@@ -416,7 +477,7 @@ impl State {
     }
 
     /// The source returns a burnt fuel tank to its working level with the fire.
-    fn extinguish(&mut self, data: &Internals) {
+    pub fn extinguish(&mut self, data: &Internals) {
         self.fire = None;
         let name = Extra::FuelTank;
         let level = data.devices.get(&name).map(|h| f64::from(h.regen_health));
@@ -430,7 +491,8 @@ impl State {
     }
 
     /// The crew returns destroyed devices to a working but damaged level.
-    pub fn repair(&mut self, data: &Internals, elapsed_us: u64) {
+    /// `speed` is the passive of an unused repair kit.
+    pub fn repair(&mut self, data: &Internals, elapsed_us: u64, speed: f64) {
         let seconds = elapsed_us as f64 / 1e6;
         for name in self.destroyed.clone() {
             if name == Extra::FuelTank && self.fire.is_some() {
@@ -442,7 +504,7 @@ impl State {
                 continue;
             };
             let level = f64::from(level.regen_health);
-            *health = (*health + level / repair_seconds(name) * seconds).min(level);
+            *health = (*health + level / repair_seconds(name) * speed * seconds).min(level);
             if *health >= level {
                 self.destroyed.remove(&name);
                 self.critical.insert(name);
@@ -494,7 +556,7 @@ impl State {
         }
     }
 
-    pub fn snapshot(&self, data: &Internals) -> Value {
+    pub fn snapshot(&self, data: &Internals, speed: f64) -> Value {
         // The client shows no repair bar for the fuel tank.
         let repairs: BTreeMap<_, _> = self
             .destroyed
@@ -505,7 +567,10 @@ impl State {
                 let progress = self.devices.get(&name)? / level;
                 Some((
                     name,
-                    [progress, repair_seconds(name) * (1. - progress).max(0.)],
+                    [
+                        progress,
+                        repair_seconds(name) / speed * (1. - progress).max(0.),
+                    ],
                 ))
             })
             .collect();

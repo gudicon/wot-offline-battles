@@ -16,8 +16,8 @@ def device(name, state, old_state='normal'):
     return dict(kind='device', name=name, old_state=old_state, state=state)
 
 
-def crew(name):
-    return dict(kind='crew', name=name)
+def crew(name, out=True):
+    return dict(kind='crew', name=name, out=out)
 
 
 class Extra:
@@ -137,6 +137,10 @@ class CriticalTests(unittest.TestCase):
                    device('engineHealth', 'critical', 'destroyed'), crew('loader2Health'),
                    device('radioHealth', 'normal', 'critical'), dict(kind='fire', burning=True)]
         self.assertEqual(critical.hit_mask(changes), 1 << 16 | 1 << 28)
+        treated = [crew('loader2Health', False), device('radioHealth', 'normal', 'critical')]
+        self.assertEqual(critical.new_losses(treated), [])
+        self.assertEqual([critical.damage_code(change) for change in treated],
+                         ['TANKMAN_RESTORED', 'DEVICE_REPAIRED'])
         names = ('DEVICE_PIERCED_BY_PROJECTILE', 'DEVICE_DAMAGED_BY_PROJECTILE',
                  'CHASSIS_DAMAGED_BY_PROJECTILE', 'GUN_DAMAGED_BY_PROJECTILE', 'FIRE_STARTED')
         hits = Object(**dict((name, 1 << bit) for bit, name in enumerate(names)))
@@ -153,12 +157,13 @@ class CriticalTests(unittest.TestCase):
                     modules(repairs={'gunHealth': [1.]})):
             with self.assertRaises(ValueError):
                 critical.checked_critical(bad)
-        for bad in (None, [None], [device('gunHealth', 'gone')], [crew('cook')],
+        for bad in (None, [None], [device('gunHealth', 'gone')], [crew('cook')], [crew('driverHealth', None)],
                     [dict(kind='fire')]):
             with self.assertRaises(ValueError):
                 critical.checked_changes(bad)
         good = dict(vehicle_id=1, cause='fire', damage=5, health=1, revision=2, critical=[])
         critical.checked_aftermath(good)
+        critical.checked_aftermath(dict(good, cause='equipment'))
         for change in (dict(cause='flood'), dict(damage=-1), dict(critical=None)):
             with self.assertRaises(ValueError):
                 critical.checked_aftermath(dict(good, **change))

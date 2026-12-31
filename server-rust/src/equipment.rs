@@ -1,0 +1,203 @@
+//! Repair kits, first aid kits and extinguishers of one vehicle.
+//!
+//! Ports the working `equipment_mechanics.py`. Charges, cooldown and bonuses
+//! come from the exact client descriptors; nothing here has a default.
+use crate::critical::{Extra, Internals, State};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Repairkit,
+    Medkit,
+    Extinguisher,
+}
+
+/// One mounted consumable as the client descriptor defines it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Kit {
+    pub id: u32,
+    pub kind: Kind,
+    /// Charges for the whole battle; None is unlimited.
+    pub uses: Option<u32>,
+    pub cooldown_us: u64,
+    /// Works by itself and never on command.
+    pub automatic: bool,
+    /// Treats everything at once instead of one chosen device or crewman.
+    pub whole: bool,
+    /// Passive of an unused repair or first aid kit.
+    pub bonus: f64,
+    /// Mounted engine-fire factor of an extinguisher.
+    pub fire_chance: f64,
+}
+
+/// What mounted consumables change without being used.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Passives {
+    pub fire_chance: f64,
+    pub crew_hit: f64,
+    pub repair: f64,
+}
+
+impl Default for Passives {
+    fn default() -> Self {
+        Self {
+            fire_chance: 1.,
+            crew_hit: 1.,
+            repair: 1.,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Slot {
+    kit: Kit,
+    uses: Option<u32>,
+    cooldown_us: u64,
+    /// A server crew reacts one tick after it first sees the damage.
+    noticed: bool,
+}
+
+/// Changing charges and cooldowns of at most three consumables.
+#[derive(Clone, Debug, Default)]
+pub struct Equipment(Vec<Slot>);
+
+/// Client view of one consumable.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Status {
+    id: u32,
+    uses: Option<u32>,
+    cooldown_us: u64,
+}
+
+impl Slot {
+    fn ready(&self) -> bool {
+        self.uses != Some(0) && self.cooldown_us == 0
+    }
+
+    fn helps(&self, state: &State, selected: Option<Extra>) -> bool {
+        let fits = |damaged: &dyn Fn(Extra) -> bool, any: bool| match selected {
+            _ if self.kit.whole => any,
+            Some(name) => damaged(name),
+            None => false,
+        };
+        match self.kit.kind {
+            Kind::Extinguisher => state.burning(),
+            Kind::Repairkit => fits(&|name| state.is_damaged(name), state.any_damaged()),
+            Kind::Medkit => fits(&|name| state.is_out(name), state.any_out()),
+        }
+    }
+
+    fn spend(&mut self, state: &mut State, data: &Internals, selected: Option<Extra>) {
+        let selected = selected.filter(|_| !self.kit.whole);
+        match self.kit.kind {
+            Kind::Extinguisher => state.extinguish(data),
+            Kind::Repairkit => state.restore_devices(data, selected),
+            Kind::Medkit => state.restore_crew(selected),
+        }
+        self.uses = self.uses.map(|uses| uses - 1);
+        self.cooldown_us = self.kit.cooldown_us;
+        self.noticed = false;
+    }
+}
+
+impl Equipment {
+    pub fn new(kits: &[Kit]) -> Result<Self, &'static str> {
+        let sound = kits.len() <= 3
+            && kits.iter().enumerate().all(|(index, kit)| {
+                kits[..index].iter().all(|other| other.id != kit.id)
+                    && kit.uses != Some(0)
+                    && kit.bonus.is_finite()
+                    && kit.bonus >= 0.
+                    && kit.fire_chance.is_finite()
+                    && kit.fire_chance >= 0.
+            });
+        if !sound {
+            return Err("invalid_equipment");
+        }
+        Ok(Self(
+            kits.iter()
+                .map(|&kit| Slot {
+                    kit,
+                    uses: kit.uses,
+                    cooldown_us: 0,
+                    noticed: false,
+                })
+                .collect(),
+        ))
+    }
+
+    pub fn passives(&self) -> Passives {
+        let mut result = Passives::default();
+        let (mut repair, mut protection) = (0., 0.);
+        for slot in &self.0 {
+            // An extinguisher works by being mounted, a kit only until spent.
+            match slot.kit.kind {
+                Kind::Extinguisher => result.fire_chance *= slot.kit.fire_chance,
+                Kind::Repairkit if slot.uses != Some(0) => repair += slot.kit.bonus,
+                Kind::Medkit if slot.uses != Some(0) => protection += slot.kit.bonus,
+                _ => {}
+            }
+        }
+        result.repair = 1. + repair;
+        // The descriptor stores 0.30 for the advertised 15 percent.
+        result.crew_hit = (1. - 0.5 * protection).max(0.);
+        result
+    }
+
+    pub fn advance(&mut self, elapsed_us: u64) {
+        for slot in &mut self.0 {
+            slot.cooldown_us = slot.cooldown_us.saturating_sub(elapsed_us);
+        }
+    }
+
+    /// Use one consumable on command. A refusal changes nothing.
+    pub fn activate(
+        &mut self,
+        id: u32,
+        selected: Option<Extra>,
+        state: &mut State,
+        data: &Internals,
+    ) -> Result<(), &'static str> {
+        let slot = self.0.iter_mut().find(|slot| slot.kit.id == id);
+        let slot = slot.ok_or("equipment_not_mounted")?;
+        if slot.kit.automatic {
+            return Err("equipment_automatic_only");
+        }
+        if !slot.ready() {
+            return Err("equipment_not_ready");
+        }
+        if !slot.helps(state, selected) {
+            return Err("equipment_not_needed");
+        }
+        slot.spend(state, data, selected);
+        Ok(())
+    }
+
+    /// Let automatic consumables work, and a server crew use its own kits.
+    pub fn poll(&mut self, state: &mut State, data: &Internals, crew: bool) {
+        for slot in &mut self.0 {
+            let wanted = slot.ready()
+                && slot.helps(state, None)
+                && (slot.kit.kind != Kind::Repairkit || !crew || state.worth_a_repair_kit());
+            let kit = crew && slot.kit.kind != Kind::Extinguisher;
+            if !wanted {
+                slot.noticed = false;
+            } else if kit && !slot.noticed {
+                slot.noticed = true;
+            } else if kit || slot.kit.automatic {
+                slot.spend(state, data, None);
+            }
+        }
+    }
+
+    pub fn status(&self) -> Vec<Status> {
+        let status = |slot: &Slot| Status {
+            id: slot.kit.id,
+            uses: slot.uses,
+            cooldown_us: slot.cooldown_us,
+        };
+        self.0.iter().map(status).collect()
+    }
+}

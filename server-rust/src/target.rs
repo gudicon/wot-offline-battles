@@ -7,6 +7,7 @@ use crate::assets::MapIdentity;
 use crate::collision::{CollisionScene, Trace};
 use crate::critical::{self, Change, Factors, Internals, Reach};
 use crate::dispersion::Random;
+use crate::equipment::Equipment;
 use crate::geometry::{Bounds, Vec3};
 use crate::hull_contact::Shape;
 use crate::opponent::Orders;
@@ -125,6 +126,7 @@ pub struct Target {
     rest: [f64; 2],
     health: u32,
     critical: critical::State,
+    equipment: Equipment,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
 }
@@ -164,7 +166,7 @@ pub struct Chord {
     pub length: f64,
 }
 
-/// Fire damage or repairs of one tick, without a shell behind them.
+/// Used consumables, fire damage or repairs, without a shell behind them.
 #[derive(Clone, Debug, Serialize)]
 pub struct Aftermath {
     pub vehicle_id: u32,
@@ -282,6 +284,7 @@ impl Definition {
             orders: self.orders,
             health: armor.max_health,
             critical: Default::default(),
+            equipment: Default::default(),
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
@@ -589,6 +592,7 @@ impl Target {
         (twin.id, twin.owner, twin.orders) = (id, owner, None);
         twin.health = twin.model.max_health;
         twin.critical = Default::default();
+        twin.equipment = Default::default();
         twin
     }
 
@@ -610,7 +614,46 @@ impl Target {
 
     pub fn condition(&self) -> Value {
         json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
-            "revision":self.revision,"critical":self.critical.snapshot(&self.model.internals)})
+            "revision":self.revision,"critical":self.critical_snapshot(),
+            "equipment":self.equipment.status()})
+    }
+
+    fn critical_snapshot(&self) -> Value {
+        let speed = self.equipment.passives().repair;
+        self.critical.snapshot(&self.model.internals, speed)
+    }
+
+    /// Mount consumables for the rest of this generation.
+    pub fn equip(&mut self, equipment: Equipment) {
+        self.equipment = equipment;
+    }
+
+    /// Use one consumable on command of its owner.
+    pub fn use_equipment(
+        &mut self,
+        id: u32,
+        selected: Option<critical::Extra>,
+    ) -> Result<Aftermath, &'static str> {
+        if !self.alive() {
+            return Err("tank_destroyed");
+        }
+        let before = self.critical.clone();
+        self.equipment
+            .activate(id, selected, &mut self.critical, &self.model.internals)?;
+        let changes = self.critical.changes_since(&before);
+        Ok(self.aftermath("equipment", 0, changes))
+    }
+
+    fn aftermath(&mut self, cause: &'static str, amount: u32, critical: Vec<Change>) -> Aftermath {
+        let damage = self.damage(amount);
+        Aftermath {
+            vehicle_id: self.id,
+            cause,
+            damage,
+            critical,
+            health: self.health,
+            revision: self.revision,
+        }
     }
 
     pub fn critical(&self) -> &critical::State {
@@ -621,35 +664,36 @@ impl Target {
         self.critical.factors(&self.model.internals)
     }
 
-    /// Burn and repair for one tick; None when nothing visible happened.
+    /// Consumables, fire and repairs of one tick, as far as they are visible.
     pub fn recover(&mut self, elapsed_us: u64) -> Vec<Aftermath> {
         let mut results = Vec::new();
-        for cause in ["fire", "repair"] {
+        self.equipment.advance(elapsed_us);
+        for cause in ["equipment", "fire", "repair"] {
             if !self.alive() {
                 break;
             }
             let before = self.critical.clone();
             let internals = self.model.internals.clone();
-            let amount = if cause == "fire" {
-                self.critical
-                    .burn(&internals, elapsed_us, self.model.max_health)
-            } else {
-                self.critical.repair(&internals, elapsed_us);
-                0
-            };
+            let mut amount = 0;
+            match cause {
+                "equipment" => {
+                    let crew = self.orders.is_some();
+                    self.equipment.poll(&mut self.critical, &internals, crew);
+                }
+                "fire" => {
+                    let health = self.model.max_health;
+                    amount = self.critical.burn(&internals, elapsed_us, health);
+                }
+                _ => {
+                    let speed = self.equipment.passives().repair;
+                    self.critical.repair(&internals, elapsed_us, speed);
+                }
+            }
             let critical = self.critical.changes_since(&before);
             if amount == 0 && critical.is_empty() {
                 continue;
             }
-            let damage = self.damage(amount);
-            results.push(Aftermath {
-                vehicle_id: self.id,
-                cause,
-                damage,
-                critical,
-                health: self.health,
-                revision: self.revision,
-            });
+            results.push(self.aftermath(cause, amount, critical));
         }
         results
     }
@@ -662,6 +706,7 @@ impl Target {
     pub fn reset(&mut self) {
         self.health = self.model.max_health;
         self.critical = Default::default();
+        self.equipment = Default::default();
         self.revision += 1;
         self.lay(self.rest);
     }
@@ -734,8 +779,9 @@ impl Target {
     ) -> (u32, Vec<Change>) {
         let before = self.critical.clone();
         let internals = self.model.internals.clone();
+        let passives = self.equipment.passives();
         self.critical
-            .strike(&internals, shell, reach, contacts, random);
+            .strike(&internals, shell, reach, contacts, passives, random);
         let changes = self.critical.changes_since(&before);
         let amount = if self.critical.ammo_rack() {
             self.health
@@ -917,6 +963,6 @@ impl Target {
         json!({"id":self.id,"selection":self.model.selection,"pose":self.model.pose,
             "max_health":self.model.max_health,"health":self.health,
             "alive":self.alive(),"revision":self.revision,
-            "critical":self.critical.snapshot(&self.model.internals)})
+            "critical":self.critical_snapshot()})
     }
 }
