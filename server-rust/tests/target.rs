@@ -312,7 +312,7 @@ fn explosive_shells_damage_by_plate_and_by_reachable_blast() {
 /// A closed box of one interior device in component-local metres.
 fn zone(extra: &str, component: &str, low: [f64; 3], high: [f64; 3]) -> serde_json::Value {
     let corner = |i: usize| -> [f64; 3] {
-        std::array::from_fn(|axis| if i >> axis & 1 == 1 { high } else { low }[axis])
+        std::array::from_fn(|axis| if (i >> axis) & 1 == 1 { high } else { low }[axis])
     };
     json!({"extra":extra,"component":component,"chances":[1.,1.],"pieces":[{
         "vertices":(0..8).map(corner).collect::<Vec<_>>(),
