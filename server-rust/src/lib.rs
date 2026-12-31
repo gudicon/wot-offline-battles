@@ -30,6 +30,7 @@ pub mod hull_aiming;
 pub mod hull_contact;
 pub mod hydro_resistance;
 pub mod interior;
+pub mod loader;
 pub mod machine;
 pub mod material_kinds;
 pub mod material_settings;

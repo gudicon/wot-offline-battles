@@ -55,6 +55,13 @@ def scripts():
            ('reload_clip', 0), ('tick', 2000000), ('fire', 0)]
 
 
+def intuition_scripts():
+    """Shell changes for which the loaders' roll already succeeded."""
+    yield [('tick', 500000), ('intuition', 1), ('fire', 0), ('tick', 2000000),
+           ('intuition', 1), ('intuition', 0), ('fire', 0), ('next_shell', 1),
+           ('tick', 900000), ('intuition', 1), ('fire', 0), ('tick', 2000000)]
+
+
 def burst_scripts():
     """Actions on a gun of three rounds per trigger every 0.2 seconds."""
     frames = [('tick', 33333)] * 14
@@ -114,6 +121,9 @@ class Burst(object):
 def capture():
     cases = []
     single = [(clip, [2, 3], (1, 0.), actions) for clip in (1, 3) for actions in scripts()]
+    single += [(clip, [2, 3], (1, 0.), actions)
+               for clip in (1, 3) for actions in intuition_scripts()]
+    single += [(1, [2, 3], (3, .2), actions) for actions in intuition_scripts()]
     # A gun of one round has no clip: its loaded round is the whole group.
     groups = [(clip, [8, 4], (3, .2), actions)
               for clip in (5, 1) for actions in burst_scripts()]
@@ -130,7 +140,7 @@ def capture():
             burst=dict(count=burst[0], interval_us=round(burst[1] * 1000000)))
         trace = []
         for kind, value in actions:
-            rounds = 0
+            rounds, instant = 0, False
             if kind == 'tick':
                 rounds = group.tick(value / 1000000.)
             elif kind == 'fire':
@@ -143,10 +153,14 @@ def capture():
                 continue  # The stock ammo panel never requests these.
             elif kind == 'next_shell':
                 state.request_shell_index(value)
+            elif kind == 'intuition':
+                # BattleRuntime._switch_current_shell owns the clip exclusion.
+                instant = state.clip_size <= 1 and state.burst_count <= 1
+                instant = state.sync_shell_index(value, instant=instant) and instant
             else:
                 state.sync_shell_index(value)
             trace.append(dict(
-                kind=kind, value=value, rounds=rounds,
+                kind=kind, value=value, rounds=rounds, instant=instant,
                 burst=[group.clock.next_index, group.clock.count] if group.clock.active else None,
                 ammunition=list(state.ammo),
                 selected=state.shot_index, pending=state.pending_index, clip=state.clip,

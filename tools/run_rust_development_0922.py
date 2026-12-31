@@ -45,7 +45,7 @@ def prepare(args):
         if 'res/scripts/client/gui/mods/offline_lan_0922/rust_viewer.pyc' not in archive.namelist():
             raise ValueError('installed client package predates the Rust development entry')
         tank_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_tank.pyc'
-        if tank_module not in archive.namelist() or b'tank_gun_v8' not in archive.read(tank_module):
+        if tank_module not in archive.namelist() or b'tank_gun_v9' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust modules and crew')
         if b'destructibles_broken' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust destructibles')
@@ -53,7 +53,8 @@ def prepare(args):
         raw = stream.read(1048577)
     if len(raw) > 1048576:
         raise ValueError('development profile exceeds resource limit')
-    scenario = scenario_from_profile(json.loads(raw))
+    loadout = None if args.loadout is None else json.loads(Path(args.loadout).read_bytes())
+    scenario = scenario_from_profile(json.loads(raw), loadout)
     if not 1 <= args.port <= 65535:
         raise ValueError('port must be 1..65535')
     server = [str(Path(args.server).resolve()), '--bind', '127.0.0.1:%d' % args.port,
@@ -92,7 +93,7 @@ def await_server(server, scenario, port, timeout=30., target=False):
                 if (welcome.get('map_identity') != scenario['map_identity'] or
                         'tank_control_v1' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                        'tank_gun_v8' not in welcome.get('capabilities', ()) or
+                        'tank_gun_v9' not in welcome.get('capabilities', ()) or
                         (target and 'tank_target_v7' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
@@ -111,6 +112,7 @@ def main(argv=None):
     parser.add_argument('--destructibles', help='destructible objects JSON; omit to keep all objects solid')
     parser.add_argument('--navigation', help='navgraphs/<map>.json; needed by a target crew with a lane')
     parser.add_argument('--foliage', help='foliage/<map>.json; omit for a map without soft cover')
+    parser.add_argument('--loadout', help='optional devices and crew JSON of the own tank')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)

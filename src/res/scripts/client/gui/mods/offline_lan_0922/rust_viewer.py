@@ -9,6 +9,7 @@ from gui.mods.offline_lan_0922.rust_development import checked_scenario, selecte
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.rust_gun import OwnGun
+from gui.mods.offline_lan_0922.rust_loadout import reload_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
 from gui.mods.offline_lan_0922.rust_target import OwnCondition, TargetVehicle
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
@@ -38,7 +39,7 @@ def _runtime():
     from helpers import dependency
     from skeletons.gui.game_control import IBrowserController
     from gui.shared.utils import HangarSpace
-    from items import vehicles
+    from items import tankmen, vehicles
     from vehicle_systems.tankStructure import TankPartNames
     from gui.mods.offline_lan_0922.compat import g_compatibility
     from gui.mods.offline_lan_0922.native_mapping_mask import call_with_standard_gameplay_mask
@@ -63,6 +64,7 @@ def _runtime():
     result.battle_feedback_common = BattleFeedbackCommon
     result.tank_part_names = TankPartNames
     result.vehicles, result.encode_gun_angles = vehicles, encodeGunAngles
+    result.tankmen = tankmen
     result.account_commands, result.arcade_mode = AccountCommands, AvatarInputHandler._CTRL_MODE.ARCADE
     return result
 
@@ -181,11 +183,14 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v1' not in welcome.get('capabilities', ()) or
                 'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                'tank_gun_v8' not in welcome.get('capabilities', ()) or
+                'tank_gun_v9' not in welcome.get('capabilities', ()) or
                 self._lobby.get('host_player_id') != welcome.get('player_id')):
             raise ValueError('Rust development requires matching map, capability and room host')
         selected = self.scenario['selection']
         descriptor = selected_descriptor(self._runtime.vehicles, selected)
+        # A loadout which does not fit must fail before the lobby retires.
+        reloading = reload_loadout(self._runtime.vehicles, self._runtime.tankmen,
+                                   selected, self.scenario.get('loadout'))
         map_name = self.scenario['map_identity']['map']
         candidates = [a for a in self._runtime.arena_cache.values()
                       if a.geometryName.replace('\\', '/').rsplit('/', 1)[-1] == map_name
@@ -230,7 +235,7 @@ class RustViewer(NativeBattleLifecycle):
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),
             self._runtime.arcade_mode, constants.VEHICLE_SETTING.AUTOROTATION_ENABLED,
-            gun=OwnGun(self._runtime, self._avatar),
+            gun=OwnGun(self._runtime, self._avatar, reloading),
             target=TargetVehicle(self._runtime, self._avatar, binding,
                                  float(self._config['startupTimeoutSeconds'])),
             condition=OwnCondition(self._runtime, self._avatar, binding),

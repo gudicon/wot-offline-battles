@@ -50,6 +50,9 @@ struct Step {
     kind: String,
     value: u64,
     rounds: usize,
+    /// Loader intuition had the changed shell ready.
+    #[serde(default)]
+    instant: bool,
     /// Next round and size of a running burst.
     burst: Option<[u32; 2]>,
     ammunition: Vec<u32>,
@@ -102,10 +105,17 @@ fn reload_clips_bursts_shell_changes_and_exhaustion_match_working_python_source(
                     }
                 }
                 "broken" => state.impair(1., step.value == 1),
-                "next_shell" => state.apply(Setting::NextShell { selected }).unwrap(),
-                "current_shell" => state.apply(Setting::CurrentShell { selected }).unwrap(),
+                "next_shell" => drop(state.apply(Setting::NextShell { selected }, true).unwrap()),
+                "current_shell" => {
+                    let used = state.apply(Setting::CurrentShell { selected }, false);
+                    assert!(!used.unwrap());
+                }
+                "intuition" => {
+                    let used = state.apply(Setting::CurrentShell { selected }, true);
+                    assert_eq!(used.unwrap(), step.instant);
+                }
                 // GunState reports a refused partial reload as False.
-                "reload_clip" => drop(state.apply(Setting::ReloadClip)),
+                "reload_clip" => drop(state.apply(Setting::ReloadClip, false)),
                 "fire" => {
                     let selected = state.selected();
                     let result = fire(
@@ -181,16 +191,20 @@ fn revisions_separate_every_reload_even_when_snapshots_are_coalesced() {
     assert_eq!(read(&state), (Some(2), Some(1)));
     fire(&mut state, &mut flights, 1, 0, trigger()).unwrap();
     assert_eq!(read(&state), (Some(3), Some(2)));
-    state.apply(Setting::NextShell { selected: 1 }).unwrap();
+    state
+        .apply(Setting::NextShell { selected: 1 }, false)
+        .unwrap();
     assert_eq!(read(&state), (Some(4), Some(2)));
-    state.apply(Setting::CurrentShell { selected: 1 }).unwrap();
+    state
+        .apply(Setting::CurrentShell { selected: 1 }, false)
+        .unwrap();
     assert_eq!(read(&state), (Some(5), Some(3)));
     for invalid in [
         Setting::NextShell { selected: 2 },
         // A single-round gun has no partial clip.
         Setting::ReloadClip,
     ] {
-        assert!(state.apply(invalid).is_err());
+        assert!(state.apply(invalid, false).is_err());
         assert_eq!(read(&state), (Some(5), Some(3)));
     }
 }
@@ -330,7 +344,9 @@ fn every_burst_round_is_a_projectile_along_the_present_ray_and_keeps_its_group()
     assert_eq!(second.flight.velocity, Vec3([100., 0., 0.]));
     assert!(state.fire_due(&mut flights, CENTRE, muzzle).is_none());
     // A queued shell waits for the whole clip, not for the end of the group.
-    state.apply(Setting::NextShell { selected: 1 }).unwrap();
+    state
+        .apply(Setting::NextShell { selected: 1 }, false)
+        .unwrap();
     state.advance(200_000);
     let third = state.fire_due(&mut flights, CENTRE, muzzle).unwrap();
     assert!(third.last() && !second.last());
@@ -365,7 +381,7 @@ fn a_burst_ends_with_its_reload_when_the_tail_cannot_leave() {
     let full = corpus().cases[0].definition.reload_us;
     for setting in [Setting::CurrentShell { selected: 1 }, Setting::ReloadClip] {
         let (mut state, _) = started();
-        state.apply(setting).unwrap();
+        state.apply(setting, false).unwrap();
         assert_eq!(read(&state), [0, full]);
     }
 

@@ -21,7 +21,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v8'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v9'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1)]
         self.closed = False
@@ -116,10 +116,14 @@ class ViewerTests(unittest.TestCase):
         self.descriptor = mock.patch.object(rust_viewer, 'selected_descriptor',
                                            return_value=Object(makeCompactDescr=lambda: b'exact'))
         self.descriptor.start()
+        self.runtime.tankmen = object()
+        self.reloading = mock.patch.object(rust_viewer, 'reload_loadout')
+        self.reload_loadout = self.reloading.start()
 
     def tearDown(self):
         self.viewer.stop(restore_account=False)
         self.descriptor.stop()
+        self.reloading.stop()
 
     def open_map(self):
         self.viewer.start()
@@ -145,6 +149,19 @@ class ViewerTests(unittest.TestCase):
         self.viewer.poll()
         self.assertTrue(self.viewer.presentation.live)
         self.assertEqual(self.viewer.state, 'live')
+
+    def test_loadout_reaches_the_gun_and_a_refused_one_keeps_the_lobby(self):
+        self.viewer.scenario['loadout'] = 'mounted'
+        self.reload_loadout.side_effect = ValueError('client refuses device')
+        self.viewer.start()
+        with self.assertRaises(ValueError):
+            self.viewer.poll()
+        self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
+        self.reload_loadout.side_effect = None
+        self.viewer.poll()
+        self.reload_loadout.assert_called_with(
+            self.runtime.vehicles, self.runtime.tankmen, SCENARIO['selection'], 'mounted')
+        self.assertIs(self.viewer.presentation.gun.reloading, self.reload_loadout.return_value)
 
     def test_host_lobby_is_required_before_destructive_native_startup(self):
         self.connection.messages = []
@@ -316,6 +333,18 @@ class ScenarioTests(unittest.TestCase):
         invalid['selection'].pop('fuel_tank')
         with self.assertRaises(ValueError):
             development.checked_scenario(invalid)
+
+    def test_loadout_is_optional_and_checked_before_the_client_starts(self):
+        crew = [dict(level=100, skills=['brotherhood']), dict(level=50, skills=[])]
+        value = dict(SCENARIO, loadout=dict(devices=['deluxRammer'], crew=crew))
+        self.assertEqual(development.checked_scenario(value), value)
+        for change in (dict(devices=['a'] * 2), dict(devices=['a', 'b', 'c', 'd']),
+                       dict(devices='a'), dict(crew=[]), dict(crew=[dict(level=100)]),
+                       dict(crew=[dict(level=49, skills=[])]),
+                       dict(crew=[dict(level=True, skills=[])]), dict(extra=1)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                development.checked_scenario(dict(
+                    SCENARIO, loadout=dict(value['loadout'], **change)))
 
     def test_scenario_is_process_local_bounded_and_detached(self):
         value = development.load_scenario({development.SCENARIO_ENV: json.dumps(SCENARIO)})

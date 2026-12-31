@@ -2,7 +2,8 @@
 //! The client supplies its explicit descriptor data once and a trigger ray per
 //! trigger; dispersion, range and ammunition are owned here. One trigger of a
 //! burst gun launches several rounds on burst_mechanics.BurstClock's cadence.
-//! Crew skills such as loader intuition are not implemented.
+//! The reload durations already contain the mounted devices and crew; loader
+//! perks which act during the battle belong to `loader`.
 use crate::dispersion::{Sample, scatter};
 use crate::geometry::Vec3;
 use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity, Warhead};
@@ -235,12 +236,24 @@ impl State {
         self.reload_cycle += 1;
     }
 
-    fn select(&mut self, selected: usize) {
+    /// Load another shell; report whether loader intuition had it ready.
+    fn select(&mut self, selected: usize, instant: bool) -> bool {
         self.pending = None;
-        if selected != self.selected {
-            self.selected = selected;
-            self.unload();
+        if selected == self.selected {
+            return false;
         }
+        self.selected = selected;
+        self.unload();
+        // Intuition never worked with clips or bursts.
+        let instant = instant
+            && self.definition.clip_size == 1
+            && self.definition.burst.count == 1
+            && self.ammunition[selected] > 0;
+        if instant {
+            self.clip = 1;
+            self.remaining_us = 0;
+        }
+        instant
     }
 
     /// Empty the clip, drop the rest of a burst and start a full reload.
@@ -252,7 +265,10 @@ impl State {
 
     /// Apply one ordered shell key. A next shell waits for the loaded clip;
     /// a current shell or partial-clip reload restarts a full reload now.
-    pub fn apply(&mut self, setting: Setting) -> Result<(), &'static str> {
+    /// `intuition` is the loaders' roll for a current shell; the result says
+    /// whether it saved the reload.
+    pub fn apply(&mut self, setting: Setting, intuition: bool) -> Result<bool, &'static str> {
+        let mut instant = false;
         match setting {
             Setting::NextShell { selected } | Setting::CurrentShell { selected } => {
                 match self.ammunition.get(selected) {
@@ -260,12 +276,12 @@ impl State {
                     Some(0) => return Err("gun_shell_empty"),
                     Some(_) => {}
                 }
-                if matches!(setting, Setting::CurrentShell { .. })
+                if matches!(setting, Setting::CurrentShell { .. }) {
+                    instant = self.select(selected, intuition);
+                } else if self.ammunition[self.selected] == 0 {
                     // Nothing would ever promote a round queued behind an
                     // exhausted shell type.
-                    || self.ammunition[self.selected] == 0
-                {
-                    self.select(selected);
+                    self.select(selected, false);
                 } else {
                     self.pending = (selected != self.selected).then_some(selected);
                 }
@@ -286,7 +302,7 @@ impl State {
             }
         }
         self.revision += 1;
-        Ok(())
+        Ok(instant)
     }
 
     /// Freeze the selected shell, admit the projectile, then debit ammunition.

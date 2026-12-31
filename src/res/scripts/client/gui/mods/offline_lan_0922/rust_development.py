@@ -12,14 +12,34 @@ MODE = 'rust_development'
 SCENARIO_ENV = 'OFFLINE_LAN_0922_RUST_SCENARIO'
 
 
-def scenario_from_profile(profile):
+def scenario_from_profile(profile, loadout=None):
     if (not isinstance(profile, dict) or
             profile.get('format') != 'wot-selected-tank-profile-v1' or
             profile.get('client_build') != CLIENT_BUILD or
             profile.get('state_scope') != 'controlled_development_scenario'):
         raise ValueError('explicit controlled Rust tank profile required')
-    return checked_scenario(dict(map_identity=profile.get('map_identity'),
-                                 selection=profile.get('selection')))
+    scenario = dict(map_identity=profile.get('map_identity'),
+                    selection=profile.get('selection'))
+    if loadout is not None:
+        scenario['loadout'] = loadout
+    return checked_scenario(scenario)
+
+
+def _checked_loadout(value):
+    """Shape only; the exact client decides what fits the vehicle."""
+    if not isinstance(value, dict) or set(value) != set(('devices', 'crew')):
+        raise ValueError('Rust loadout needs devices and crew')
+    names = lambda row: isinstance(row, list) and all(
+        isinstance(name, type(u'')) and name for name in row) and len(set(row)) == len(row)
+    if not names(value['devices']) or len(value['devices']) > 3:
+        raise ValueError('invalid Rust optional devices')
+    if not isinstance(value['crew'], list) or not value['crew']:
+        raise ValueError('explicit Rust crew required')
+    for member in value['crew']:
+        if (not isinstance(member, dict) or set(member) != set(('level', 'skills')) or
+                type(member['level']) is not int or not 50 <= member['level'] <= 100 or
+                not names(member['skills'])):
+            raise ValueError('invalid Rust crew member')
 
 
 def checked_scenario(value):
@@ -45,7 +65,11 @@ def checked_scenario(value):
                 any(not isinstance(pair[k], type(u'')) or not pair[k]
                     for k in ('turret', 'gun'))):
             raise ValueError('invalid Rust turret/gun selection')
-    return copy.deepcopy(dict(map_identity=identity, selection=selection))
+    result = dict(map_identity=identity, selection=selection)
+    if 'loadout' in value:
+        _checked_loadout(value['loadout'])
+        result['loadout'] = value['loadout']
+    return copy.deepcopy(result)
 
 
 def load_scenario(environ):

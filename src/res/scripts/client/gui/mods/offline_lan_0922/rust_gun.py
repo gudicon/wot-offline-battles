@@ -35,11 +35,11 @@ def _impact(shot):
     return result
 
 
-def gun_definition(descriptor):
-    """Project one mounted bare gun.
+def gun_definition(descriptor, reload_factor):
+    """Project one mounted gun.
 
-    Reload is the descriptor value, matching the identity crew multiplier of
-    the bare-module targeting publication. The detached development selection
+    reload_factor is the complete multiplier of devices and crew on the full
+    reload; the interval inside a clip has none. The detached development selection
     has no garage shell layout, so ammunition uses GunState's maxAmmo split.
     """
     gun = descriptor.gun
@@ -55,7 +55,7 @@ def gun_definition(descriptor):
         raise ValueError('mounted gun has no active shell')
     count, interval = descriptor_burst(gun)
     return dict(shells=shells, selected=selected, clip_size=int(gun.clip[0]),
-                reload_us=_microseconds(gun.reloadTime),
+                reload_us=_microseconds(gun.reloadTime * reload_factor),
                 clip_reload_us=_microseconds(gun.clip[1]),
                 burst=dict(count=count, interval_us=_microseconds(interval)))
 
@@ -116,8 +116,9 @@ class OwnGun(object):
     armed becomes true only after the server's first gun state reached the
     stock HUD. Until then the presentation keeps its fire gate installed.
     """
-    def __init__(self, runtime, avatar, presenter_type=_RemoteShotPresenter):
+    def __init__(self, runtime, avatar, reloading, presenter_type=_RemoteShotPresenter):
         self.runtime, self.avatar = runtime, avatar
+        self.reloading = reloading  # See rust_loadout.reload_loadout.
         self.settings = runtime.constants.VEHICLE_SETTING
         self._presenter_type = presenter_type
         self.session = self.entity = self.presenter = self.equipment = None
@@ -132,16 +133,21 @@ class OwnGun(object):
         if self.session is not None or self.closed:
             raise RuntimeError('Rust own gun is already configured')
         self.session, self.entity = session, entity
-        self.definition = gun_definition(entity.typeDescriptor)
-        self._shots = tuple(entity.typeDescriptor.gun.shots)
+        descriptor, reloading = entity.typeDescriptor, self.reloading
+        self.definition = gun_definition(descriptor, reloading['factor'])
+        self._shots = tuple(descriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
         self.equipment = OwnEquipment(self.runtime, self.avatar, entity, session)
         session.configure_gun(selection, self.definition,
-                              gunnery_definition(entity.typeDescriptor),
-                              spotting_definition(entity.typeDescriptor),
+                              gunnery_definition(descriptor),
+                              spotting_definition(descriptor),
                               self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache),
-                              crew_profile(entity.typeDescriptor))
+                              crew_profile(descriptor), reloading['perks'],
+                              _microseconds(descriptor.gun.reloadTime * reloading['crew_factor']))
+        print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
+            self.definition['reload_us'] / 1000000.0, reloading['factor'],
+            sorted(reloading['perks'])))
         return True
 
     # HUD: #1513 interpolates one reload from its start and completion edges.
@@ -260,12 +266,24 @@ class OwnGun(object):
                 self._release_trigger()
         if accepted:
             self.present(message.get('gun_state'))
+            if message.get('intuition') is True:
+                self._present_intuition()
         elif kind != 'tank_gun':
             print('[Offline Rust] %s rejected: %s' % (kind, message.get('code')))
             if kind == 'tank_gun_setting' and self._state is not None:
                 # Stock already selected the refused shell in its own HUD.
                 self.present(self._state, force=True)
         return accepted or kind != 'tank_gun'
+
+    def _present_intuition(self):
+        """Play the stock notification of a shell which was already loaded."""
+        try:
+            # #1513 indexes floatArgs[0] before it dispatches this status.
+            self.avatar.updateVehicleMiscStatus(
+                self.entity.id,
+                self.runtime.constants.VEHICLE_MISC_STATUS.LOADER_INTUITION_WAS_USED, 0, (0.,))
+        except Exception as error:
+            print('[Offline Rust] loader intuition notification failed: %s' % error)
 
     # Admitted projectile presentation. Rust keeps every collision verdict.
 

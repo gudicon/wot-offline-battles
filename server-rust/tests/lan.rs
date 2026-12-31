@@ -318,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v8"))
+            .contains(&json!("tank_gun_v9"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -833,6 +833,71 @@ fn a_target_crew_with_a_lane_needs_its_traits_and_then_drives_that_lane() {
         }
     }));
     assert!((x - 60.).hypot(z - 20.) < 48., "{x} {z}");
+}
+
+#[test]
+fn loader_perks_ready_a_changed_shell_and_hurry_a_dying_tank() {
+    let mut target = box_target::definition(16.);
+    target["pose"]["position"] = json!([10., 0., 30.]);
+    target["pose"]["yaw"] = json!(3.0);
+    target["orders"] = json!({"route":[[10.,40.],[10.,30.]],"halt_seconds":1.});
+    target["armor"]["internals"]["crew"] = json!([{"name":"loader1Health","roles":["loader"]}]);
+    let server = Server::start_tank_with(Some(target));
+    let (mut host, _) = Client::connect(&server, "Loader");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let generation = spawn["vehicle"]["generation"].clone();
+    let shell = |id: u32| {
+        json!({"id":id,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":10.,"devices":1.,"piercing":[60.,60.]}})
+    };
+    let mut gun = json!({"type":"tank_gun","request_id":2,"generation":generation,
+        "selection":spawn["vehicle"]["selection"],
+        "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
+        "gunnery":{"turret_speed":4.,"gun_speed":2.,"yaw_limits":null,
+            "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.2],[6.2831855,0.2]],
+            "static_pitch":null,"dispersion_angle":0.002,"after_shot":1.5,"after_shot_in_burst":0.5,"turret_factor":0.05,
+            "movement_factor":0.1,"rotation_factor":0.1,"aiming_time":1.},
+        "crew_reload_us":50000,
+        "loader":{"intuition":{"carriers":["loader1Health"],"chance":1.5},
+            "desperado":{"carriers":["loader1Health"],"health_share":0.95,"reload_factor":0.5}},
+        "definition":{"shells":[shell(101),shell(102)],"selected":0,"clip_size":1,
+            "reload_us":60_000_000,"clip_reload_us":1,"burst":{"count":1,"interval_us":0}}});
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 2);
+    assert_eq!(refused["code"], "invalid_loader_perks");
+    gun["request_id"] = json!(3);
+    gun["loader"]["intuition"]["chance"] = json!(1.);
+    host.send(gun);
+    let configured = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(configured["gun_state"]["reload_us"], 60_000_000);
+    let change = |request: u32, kind: &str, selected: u32| {
+        json!({"type":"tank_gun_setting","request_id":request,"generation":generation,
+            "setting":{"kind":kind,"selected":selected}})
+    };
+    host.send(change(4, "next_shell", 1));
+    let queued = host.until(|v| v["type"] == "reply" && v["request_id"] == 4);
+    assert_eq!(queued["intuition"], false);
+    host.send(change(5, "current_shell", 1));
+    let ready = host.until(|v| v["type"] == "reply" && v["request_id"] == 5);
+    assert_eq!(ready["intuition"], true);
+    assert_eq!(ready["gun_state"]["clip"], 1);
+    assert_eq!(ready["gun_state"]["remaining_us"], 0);
+    host.send(
+        json!({"type":"tank_fire","request_id":6,"generation":generation,"selected":1,
+        "trigger":{"origin":[60.,2.,60.],"direction":[1.,0.,0.],"dispersion_angle":0.}}),
+    );
+    host.until(|v| v["type"] == "reply" && v["request_id"] == 6 && v["ok"] == true);
+    // The crew keeps its own short reload; its hits wake the desperate loader.
+    let hurried = host
+        .until(|v| v["type"] == "snapshot" && v["vehicle"]["gun_state"]["reload_us"] == 30_000_000);
+    let (own, gun) = (
+        &hurried["vehicle"]["condition"],
+        &hurried["vehicle"]["gun_state"],
+    );
+    assert!(own["health"].as_f64().unwrap() < 0.95 * own["max_health"].as_f64().unwrap());
+    assert_eq!(gun["clip"], 0);
+    assert!(gun["remaining_us"].as_u64().unwrap() < 30_000_000);
 }
 
 #[test]

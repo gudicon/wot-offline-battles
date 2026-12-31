@@ -102,6 +102,12 @@ pub enum Command {
         /// Tactical traits of this same vehicle, for a crew with a lane.
         #[serde(default)]
         crew_profile: Option<Box<crate::tactics::Profile>>,
+        /// Perks of the controlled tank's loaders.
+        #[serde(default)]
+        loader: crate::loader::Perks,
+        /// Full reload of a target crew, whose devices and skills can differ.
+        #[serde(default)]
+        crew_reload_us: Option<u64>,
     },
     TankEquipment {
         request_id: u64,
@@ -212,6 +218,7 @@ pub struct Room {
     /// Known once the controlled vehicle is configured; one selection
     /// describes both vehicles.
     vision: Option<crate::spotting::Definition>,
+    loader: crate::loader::Perks,
     target_contact: crate::spotting::Contact,
     own_contact: crate::spotting::Contact,
     random: crate::dispersion::Random,
@@ -247,6 +254,7 @@ impl Room {
             opponent: None,
             navigation: None,
             vision: None,
+            loader: Default::default(),
             target_contact: Default::default(),
             own_contact: Default::default(),
             random: crate::dispersion::Random::default(),
@@ -350,9 +358,17 @@ impl Room {
         spotting: Option<crate::spotting::Definition>,
         equipment: [&[crate::equipment::Kit]; 2],
         profile: Option<&crate::tactics::Profile>,
+        loader: &crate::loader::Perks,
+        crew_reload_us: Option<u64>,
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
+        loader.validate()?;
+        let crew_gun = crate::gun::Definition {
+            reload_us: crew_reload_us.unwrap_or(definition.reload_us),
+            ..definition.clone()
+        };
+        crew_gun.build()?;
         let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
         if self.target.is_some() {
             spotting.ok_or("target_spotting_required")?.validate()?;
@@ -376,7 +392,7 @@ impl Room {
         };
         tank.configure_gun(id, generation, selection, definition)?;
         if let Some((opponent, body)) = crew {
-            body.configure_gun(body.owner, generation, selection, definition)?;
+            body.configure_gun(body.owner, generation, selection, &crew_gun)?;
             self.opponent = Some(opponent);
             if let Some(target) = &mut self.target {
                 target.equip(crew_kits);
@@ -386,6 +402,7 @@ impl Room {
             own.equip(own_kits);
         }
         self.vision = spotting;
+        self.loader = loader.clone();
         Ok(())
     }
 
@@ -442,7 +459,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v8");
+                capabilities.push("tank_gun_v9");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -524,6 +541,8 @@ impl Room {
                 equipment,
                 crew_equipment,
                 crew_profile,
+                loader,
+                crew_reload_us,
                 ..
             } => {
                 match self.configure_gun(
@@ -535,6 +554,8 @@ impl Room {
                     spotting.as_deref().copied(),
                     [equipment, crew_equipment],
                     crew_profile.as_deref(),
+                    loader,
+                    *crew_reload_us,
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
@@ -544,12 +565,13 @@ impl Room {
                 generation,
                 setting,
                 ..
-            } => match self.tank.as_mut() {
-                None => error(request_id, "tank_not_spawned"),
-                Some(tank) => match tank.gun_setting(id, *generation, *setting) {
-                    Ok(()) => gun_reply(request_id, tank),
-                    Err(code) => error(request_id, code),
-                },
+            } => match self.gun_setting(id, *generation, *setting) {
+                Ok(instant) => {
+                    let mut reply = gun_reply(request_id, self.tank.as_ref().unwrap());
+                    reply["intuition"] = json!(instant);
+                    reply
+                }
+                Err(code) => error(request_id, code),
             },
             Command::TankEquipment {
                 generation,
@@ -1023,6 +1045,23 @@ impl Room {
         }
     }
 
+    /// Loaders roll their intuition for each shell which is changed now.
+    fn gun_setting(
+        &mut self,
+        player: u64,
+        generation: u64,
+        setting: crate::gun::Setting,
+    ) -> Result<bool, &'static str> {
+        let tank = self.tank.as_mut().ok_or("tank_not_spawned")?;
+        let own = &self.own;
+        let intuition = matches!(setting, crate::gun::Setting::CurrentShell { .. })
+            && self.loader.intuition(
+                |name| own.as_ref().is_some_and(|v| v.critical().is_out(name)),
+                || self.random.uniform(),
+            );
+        tank.gun_setting(player, generation, setting, intuition)
+    }
+
     fn publish_aftermath(&self, generation: u64, aftermath: crate::target::Aftermath) {
         self.broadcast(json!({"type":"vehicle_critical", "server_tick":self.tick,
             "generation":generation, "aftermath":aftermath}));
@@ -1049,13 +1088,15 @@ impl Room {
 
     /// Module and crew losses act on both drives and guns from the next step.
     fn impair(&mut self) {
-        for (vehicle, body) in [
-            (&self.target, &mut self.target_tank),
-            (&self.own, &mut self.tank),
-        ] {
-            if let (Some(vehicle), Some(body)) = (vehicle, body) {
-                body.impair(vehicle.critical(), &vehicle.factors());
-            }
+        if let (Some(target), Some(body)) = (&self.target, &mut self.target_tank) {
+            body.impair(target.critical(), &target.factors());
+        }
+        if let (Some(own), Some(tank)) = (&self.own, &mut self.tank) {
+            let mut factors = own.factors();
+            factors.reload *= self
+                .loader
+                .reload_factor(|name| own.critical().is_out(name), own.health_share());
+            tank.impair(own.critical(), &factors);
         }
     }
 
@@ -1074,6 +1115,7 @@ impl Room {
 
     fn forget(&mut self) {
         self.vision = None;
+        self.loader = Default::default();
         self.target_contact = Default::default();
         self.own_contact = Default::default();
     }

@@ -309,12 +309,13 @@ impl Session {
         player: u64,
         generation: u64,
         setting: crate::gun::Setting,
-    ) -> Result<(), &'static str> {
+        intuition: bool,
+    ) -> Result<bool, &'static str> {
         self.check_owner(player, generation)?;
         self.gun
             .as_mut()
             .ok_or("gun_not_configured")?
-            .apply(setting)
+            .apply(setting, intuition)
     }
 
     pub fn gun_state(&self) -> Option<&crate::gun::State> {

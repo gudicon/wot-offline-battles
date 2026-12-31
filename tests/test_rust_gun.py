@@ -118,9 +118,10 @@ class GunTests(own.OwnVehicleTests):
         finally:
             own.Avatar = StockAvatar
         self.callbacks, self.muzzles = [], []
+        self.reloading = dict(factor=1., crew_factor=1., perks={})
         self.world.callback = lambda delay, call: self.callbacks.append(call)
         runtime = Object(
-            constants=Object(EQUIPMENT_STAGES=Object(**STAGES), VEHICLE_SETTING=Object(
+            constants=Object(VEHICLE_MISC_STATUS=Object(LOADER_INTUITION_WAS_USED=9), EQUIPMENT_STAGES=Object(**STAGES), VEHICLE_SETTING=Object(
                 ACTIVATE_EQUIPMENT=ACTIVATE, CURRENT_SHELLS=CURRENT, NEXT_SHELLS=NEXT, RELOAD_PARTIAL_CLIP=RELOAD_CLIP)),
             bigworld=self.world, math=Object(Vector3=tuple),
             effect_material_calculation=Object(
@@ -129,7 +130,8 @@ class GunTests(own.OwnVehicleTests):
             vehicles=Object(g_cache=Object(
                 shotEffects={1: 'ap', 2: 'he'}, equipments=lambda: ARTEFACTS,
                 equipmentIDs=lambda: dict((v.name, k) for k, v in ARTEFACTS.items()))))
-        self.gun = self.presenter.gun = OwnGun(runtime, self.avatar, Presenter)
+        self.gun = self.presenter.gun = OwnGun(
+            runtime, self.avatar, self.reloading, Presenter)
         self.burst = (1, 0.)
 
     def live(self):
@@ -184,6 +186,31 @@ class GunTests(own.OwnVehicleTests):
         return dict(dict(id=identity, owner_id=7, position=[1., 2., 3.],
                          velocity=[0., 0., 400.], acceleration=[0., -9.81, 0.], age_us=0,
                          round=dict(generation=generation, shell_id=101)), **changes)
+
+    def test_devices_and_crew_scale_full_reloads_and_perks_reach_the_server(self):
+        self.reloading.update(factor=.75, crew_factor=.95, perks=dict(intuition=1))
+        self.live()
+        sent = self.requests('tank_gun')[0][1]
+        self.assertEqual(sent['definition']['reload_us'], 1500000)
+        self.assertEqual(sent['definition']['clip_reload_us'], 0)
+        self.assertEqual((sent['crew_reload_us'], sent['loader']), (1900000, dict(intuition=1)))
+
+    def test_loader_intuition_shows_a_ready_shell_and_its_stock_notification(self):
+        self.armed()
+        notices = []
+        self.avatar.updateVehicleMiscStatus = lambda *args: notices.append(args)
+        self.snapshot(2, gun_state(3, 2, 900000, clip=0))
+        self.bridge.vehicle_changeSetting(CURRENT, 102)
+        self.answer('tank_gun_setting', intuition=True,
+                    gun_state=gun_state(4, 3, selected=1))
+        # The old cycle closes before the new shell is shown as loaded.
+        self.assertEqual(self.reloads()[-2:], [(0., 2.), (0., 2.)])
+        self.assertEqual((self.avatar.current, self.avatar.reloading), (102, False))
+        self.assertEqual(notices, [(self.presenter.entity_id, 9, 0, (0.,))])
+        self.bridge.vehicle_changeSetting(CURRENT, 101)
+        self.answer('tank_gun_setting', intuition=False,
+                    gun_state=gun_state(5, 4, 2000000, clip=0))
+        self.assertEqual(len(notices), 1)
 
     def test_mounted_descriptor_is_sent_once_and_unlocks_only_after_the_server_answers(self):
         self.live()
@@ -639,7 +666,7 @@ class GunTests(own.OwnVehicleTests):
             burst=(1, 0.), shots=(Object(shell=Object(compactDescr=1)),), maxAmmo=5,
             clip=(1, 0.), reloadTime=2.))
         with self.assertRaises(TypeError):
-            gun_definition(descriptor)
+            gun_definition(descriptor, 1.)
 
     def test_missing_penetration_is_not_replaced_and_explosives_carry_their_blast(self):
         gun = Object(burst=(1, 0.), shots=(shot(101),), maxAmmo=5, clip=(1, 0.), reloadTime=2.)
@@ -647,11 +674,11 @@ class GunTests(own.OwnVehicleTests):
         shell = gun.shots[0].shell
         shell.type = Object(name='HIGH_EXPLOSIVE', explosionRadius=1.5, explosionDamageFactor=.5,
                             explosionDamageAbsorptionFactor=1.3, explosionEdgeDamageFactor=.15)
-        self.assertEqual(gun_definition(descriptor)['shells'][0]['impact']['explosion'], dict(
+        self.assertEqual(gun_definition(descriptor, 1.)['shells'][0]['impact']['explosion'], dict(
             radius=1.5, damage_factor=.5, absorption_factor=1.3, edge_damage_factor=.15))
         del gun.shots[0].piercingPower
         with self.assertRaises((AttributeError, TypeError)):
-            gun_definition(descriptor)
+            gun_definition(descriptor, 1.)
 
 
 # Inherit the harness, not the parent's already discovered cases.
