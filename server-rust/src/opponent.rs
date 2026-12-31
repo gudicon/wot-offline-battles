@@ -376,7 +376,7 @@ impl PatrolDriver {
 }
 
 impl Opponent {
-    /// Raw local gun angles for a lead shot at a visible enemy.
+    /// Raw local gun angles for a lead shot which this gun can lay.
     fn solve(
         &mut self,
         own: &Target,
@@ -421,7 +421,8 @@ impl Opponent {
             -pitch.sin(),
             yaw.cos() * pitch.cos(),
         ]);
-        own.pose().local_angles(direction).ok()
+        let angles = own.pose().local_angles(direction).ok()?;
+        self.gunnery.reaches(angles).then_some(angles)
     }
 
     /// One room tick after physics: steer, lay the gun and perhaps fire once.
@@ -452,10 +453,18 @@ impl Opponent {
                     Ok(Trace::Clear)
                 )
             });
+        let wanted = if visible {
+            self.held += seconds;
+            self.laying += seconds;
+            self.solve(own, body, &enemy, random)
+        } else {
+            None
+        };
+        let shootable = wanted.is_some();
         let signals = match &mut self.helm {
             _ if !engaged => 0,
             Helm::Patrol(patrol) => patrol.drive(pose, seconds),
-            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, visible, scene),
+            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, shootable, scene),
         };
         if self.signals != Some(signals) {
             self.sequence += 1;
@@ -466,13 +475,6 @@ impl Opponent {
                 self.signals = Some(signals);
             }
         }
-        let wanted = if visible {
-            self.held += seconds;
-            self.laying += seconds;
-            self.solve(own, body, &enemy, random)
-        } else {
-            None
-        };
         let current = [pose.turret_yaw, pose.gun_pitch];
         let angles = wanted.map_or(current, |wanted| gunnery.slew(current, wanted, seconds));
         own.lay(angles);

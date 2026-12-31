@@ -44,6 +44,14 @@ impl Trial {
         let traits = serde_json::from_value(json!({"class_tag":"mediumTank",
             "dominant_role":"brawler","roles":{"brawler":0.46,"flanker":0.4},
             "desired_range":72.,"fire_range":160.,"armor":16.}));
+        let mut body = body.start(OWNER, 1);
+        let gun = json!({"shells":[{"id":101,"ammunition":60,"speed":400.,"gravity":9.81,
+            "max_distance":720.,"impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,
+                "devices":30.,"piercing":[60.,60.]}}],
+            "selected":0,"clip_size":1,"reload_us":2_500_000,"clip_reload_us":1});
+        let gun = serde_json::from_value(gun).unwrap();
+        body.configure_gun(OWNER, 1, &profile.selection, &gun)
+            .unwrap();
         let mut random = Random::seeded(7);
         let crew = Opponent::new(
             Orders::Advance(Advance {
@@ -58,7 +66,7 @@ impl Trial {
         Self {
             crew: crew.unwrap(),
             scene,
-            body: body.start(OWNER, 1),
+            body,
             player: own.twin(1, 1),
             own,
             random,
@@ -160,6 +168,23 @@ fn a_crew_closes_on_a_spotted_player_and_halts_at_its_engagement_range() {
     let range = distance(position, player);
     assert!((40. ..160.).contains(&range), "{range}");
     assert!(distance(trial.tick(player, true), position) < 0.05);
+}
+
+#[test]
+fn an_enemy_beyond_the_gun_elevation_is_no_reason_to_stop() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    // 0.6 rad above the bore, which rises by 0.4 rad.
+    let start = trial.tick(Vec3([60., 36., 8.]), true);
+    let mut position = start;
+    for _ in 0..80 {
+        position = trial.tick(start + Vec3([52., 36., 0.]), true);
+    }
+    let order = trial.crew.order().unwrap();
+    assert_eq!((order.mode.name(), order.fire), ("route", false));
+    assert_eq!(trial.crew.shots, 0);
+    assert!(distance(position, start) > 10., "{position:?}");
 }
 
 #[test]

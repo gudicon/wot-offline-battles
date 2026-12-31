@@ -99,6 +99,12 @@ impl Gunnery {
         })
     }
 
+    /// `_world_solution_reachable`: the raised or lowered gun can take this pitch.
+    pub fn reaches(&self, [yaw, pitch]: [f64; 2]) -> bool {
+        let [low, high] = self.pitch_limits(yaw);
+        (low - 0.0001..=high + 0.0001).contains(&pitch)
+    }
+
     /// Move the turret, then the gun, toward one raw local solution.
     pub fn slew(&self, current: [f64; 2], wanted: [f64; 2], seconds: f64) -> [f64; 2] {
         let step = self.turret_speed * seconds;
