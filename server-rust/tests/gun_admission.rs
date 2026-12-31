@@ -13,6 +13,7 @@ const CENTRE: Sample = Sample {
     azimuth: 0.,
     penetration: 1.,
     damage: 1.,
+    critical: 0,
 };
 
 fn trigger() -> Trigger {
@@ -235,4 +236,33 @@ fn malformed_explicit_gun_data_is_not_replaced_with_defaults() {
         }
         assert!(definition.build().is_err());
     }
+}
+
+#[test]
+fn module_and_crew_losses_rescale_a_running_reload_and_silence_a_broken_gun() {
+    let mut definition = corpus().cases.remove(0).definition;
+    definition.clip_size = 1;
+    definition.reload_us = 4_000_000;
+    let mut state = definition.build().unwrap();
+    let read = |state: &State| {
+        let value = serde_json::to_value(state).unwrap();
+        ["remaining_us", "reload_us", "reload_cycle"].map(|name| value[name].as_u64().unwrap())
+    };
+    state.advance(1_000_000);
+    state.impair(2., false);
+    assert_eq!(read(&state), [6_000_000, 8_000_000, 2]);
+    state.impair(2., false);
+    assert_eq!(read(&state), [6_000_000, 8_000_000, 2]);
+    state.impair(1., false);
+    assert_eq!(read(&state), [3_000_000, 4_000_000, 3]);
+    state.advance(3_000_000);
+    state.impair(2., true);
+    assert!(!state.ready());
+    let mut flights = Projectiles::default();
+    let selected = state.selected();
+    let refused = fire(&mut state, &mut flights, 1, selected, trigger());
+    assert_eq!(refused.unwrap_err(), "gun_destroyed");
+    state.impair(2., false);
+    fire(&mut state, &mut flights, 2, selected, trigger()).unwrap();
+    assert_eq!(read(&state)[..2], [8_000_000, 8_000_000]);
 }

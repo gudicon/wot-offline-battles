@@ -201,6 +201,8 @@ impl Opponent {
         if !own.alive() {
             return None;
         }
+        let factors = own.factors();
+        let gunnery = self.gunnery.impaired(&factors);
         let pose = own.pose();
         let engaged = enemy.vehicle.alive();
         let signals = if engaged {
@@ -233,13 +235,12 @@ impl Opponent {
             None
         };
         let current = [pose.turret_yaw, pose.gun_pitch];
-        let angles = wanted.map_or(current, |wanted| {
-            self.gunnery.slew(current, wanted, seconds)
-        });
+        let angles = wanted.map_or(current, |wanted| gunnery.slew(current, wanted, seconds));
         own.lay(angles);
         let [speed, rotation] = body.motion_rates();
         self.bloom.advance(
-            &self.gunnery,
+            &gunnery,
+            factors.dispersion,
             seconds,
             [
                 speed,
@@ -273,7 +274,7 @@ impl Opponent {
                 projectiles,
             )
             .ok()?;
-        self.bloom.shot(&self.gunnery);
+        self.bloom.shot(&gunnery, factors.dispersion);
         self.opening = false;
         self.laying = 0.;
         Some(shot)

@@ -6,12 +6,15 @@ from unittest import mock
 import test_rust_own_vehicle  # noqa: F401  Installs the client import path.
 from gui.mods.offline_lan_0922 import rust_target
 from gui.mods.offline_lan_0922.rust_target import TargetVehicle
+from test_rust_critical import crew, device, modules, native_vehicle
 
 FLAGS = Object(VEHICLE_KILLED=1, RICOCHET=2, ATTACK_IS_DIRECT_PROJECTILE=4,
                ATTACK_IS_EXTERNAL_EXPLOSION=8,
                MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE=16,
                MATERIAL_WITH_POSITIVE_DF_NOT_PIERCED_BY_PROJECTILE=32,
-               MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_EXPLOSION=64)
+               MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_EXPLOSION=64, FIRE_STARTED=128,
+               DEVICE_PIERCED_BY_PROJECTILE=256, DEVICE_DAMAGED_BY_PROJECTILE=512,
+               GUN_DAMAGED_BY_PROJECTILE=1024)
 SHOT = Object(shell=Object(effectsIndex=1, kind='ARMOR_PIERCING'))
 
 
@@ -32,6 +35,7 @@ class Vector(tuple):
 def state(health=100, revision=0, **changes):
     return dict(dict(id=2, selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
                      health=health, alive=health > 0, revision=revision, spotted=True,
+                     critical=modules(),
                      pose=dict(position=[1., 2., 3.], yaw=.5, pitch=.1, roll=.2,
                                turret_yaw=.25, gun_pitch=-.05),
                      motion=dict(track_scroll=[0., 0.], engine_enabled=True)), **changes)
@@ -40,19 +44,23 @@ def state(health=100, revision=0, **changes):
 def impact(verdict='pierced', damage=30, health=70, revision=1, **changes):
     return dict(dict(vehicle_id=2, verdict=verdict, component_name='vehicleHull',
                      position=[1., 2., 3.], direction=[0., 0., 1.], splash=False,
-                     damage=damage, health=health, revision=revision, wreck=False), **changes)
+                     damage=damage, health=health, revision=revision, wreck=False,
+                     critical=[]), **changes)
 
 
 class TargetTests(unittest.TestCase):
     def setUp(self):
         self.log = log = []
         self.vehicle = vehicle = Object(
-            id=92, health=100, isCrewActive=True, targetCaps=[], typeDescriptor=Object())
+            id=92, health=100, isCrewActive=True, targetCaps=[],
+            typeDescriptor=native_vehicle(log).typeDescriptor,
+            showAmmoBayEffect=lambda *args: log.append(('rack',) + args))
         vehicle.update_tracks = lambda *args: log.append(('tracks',) + args)
         vehicle.onHealthChanged = lambda *args: log.append(('health', vehicle.health) + args)
         vehicle.set_isCrewActive = lambda old: log.append(('crew', vehicle.isCrewActive, old))
         vehicle.showVehicleCollisionEffect = lambda *args: log.append(('collision',) + args)
-        vehicle.appearance = Object(boundEffects=Object(
+        vehicle.appearance = Object(compoundModel=object(), addCrashedTrack=lambda left: log.append(
+            ('thrown', left)), boundEffects=Object(
             addNewToNode=lambda *args, **kw: log.append(('splash', kw['damageFactor']))))
         self.is_ready, self.destroy_error = False, None
         case = self
@@ -91,9 +99,11 @@ class TargetTests(unittest.TestCase):
                 setTranslate=lambda value: None)),
             compatibility=Object(), tank_part_names=Object(HULL='hull'),
             vehicles=Object(g_cache=Object(shotEffects={1: effects})),
-            constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3}),
+            constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3},
+                             AMMOBAY_DESTRUCTION_MODE=Object(HE_DETONATION=2)),
             battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
-                DAMAGE=1, KILL=2, SPOTTED=3, TARGET_VISIBILITY=4,
+                DAMAGE=1, KILL=2, SPOTTED=3, TARGET_VISIBILITY=4, CRIT=5,
+                packCrits=lambda count, reason, shell, gold: count + 100 * shell,
                 packVisibility=lambda *args: 9, packDamage=lambda damage, reason, burst, shell, gold: (
                     damage + 1000 * reason + (10000 * shell if reason else 0))), NONE_SHELL_TYPE=7))
         avatar = Object(
@@ -296,6 +306,35 @@ class TargetTests(unittest.TestCase):
         self.target.update(state(health=1, revision=5))
         self.target.struck(impact(), SHOT, 91)
         self.assertNotIn('health', self.names())
+
+    def test_module_and_crew_losses_reach_the_voice_and_the_damage_log(self):
+        self.ready()
+        self.target.struck(impact(critical=[
+            device('gunHealth', 'destroyed'), crew('driverHealth'),
+            dict(kind='fire', burning=True)]), SHOT, 91)
+        rows = dict((row[0], row[1:]) for row in self.log)
+        self.assertEqual(rows['voice'][0], 4 | 16 | 128 | 256 | 512 | 1024)
+        self.assertEqual(rows['ribbons'], ([(1, 30), (5, 302)],))
+
+    def test_fire_burns_the_drawn_target_and_can_destroy_it(self):
+        self.ready()
+        self.target.update(state(critical=modules(burning=True, destroyed=['leftTrackHealth'])))
+        self.assertIn(('burns',), self.log)
+        self.assertIn(('thrown', True), self.log)
+        del self.log[:]
+        loss = dict(vehicle_id=2, cause='fire', damage=100, health=0, revision=3, critical=[])
+        self.target.suffered(loss, 91)
+        self.assertIn(('health', 0, 0, 91, 1), self.log)
+        self.assertIn(('killed', 92, 91, 1), self.log)
+        self.assertEqual(self.log[-1][1][0], (1, 100 + 1000 + 10000 * 7))
+        self.target.update(state(health=0, revision=3))
+        self.assertIn(('extinguished',), self.log)
+
+    def test_a_detonated_rack_is_shown_before_the_wreck(self):
+        self.ready()
+        self.target.struck(impact(damage=100, health=0, critical=[dict(kind='ammo_rack')]),
+                           SHOT, 91)
+        self.assertLess(self.names().index('rack'), self.names().index('killed'))
 
     def test_malformed_wire_data_is_rejected(self):
         for bad in (state(health=101), state(max_health=0), state(pose={}), state(motion=None), state(spotted=None), state(revision=True)):

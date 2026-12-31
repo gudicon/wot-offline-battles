@@ -22,6 +22,7 @@ fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation()
                 kind: crate::armor::Kind::ArmorPiercing,
                 caliber: 37.,
                 damage: 30.,
+                devices: 20.,
                 piercing: [46., 39.],
                 explosion: None,
             },

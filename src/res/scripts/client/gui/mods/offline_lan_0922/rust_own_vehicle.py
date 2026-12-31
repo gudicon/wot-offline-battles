@@ -9,6 +9,7 @@ import copy
 import math
 import struct
 
+from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
 from gui.mods.offline_lan_0922.rust_tank import (
     AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER, OWN_ID,
     checked_ram, integer_types, _vector)
@@ -69,6 +70,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self._engine_mode = None
         self._aim_echo = None
         self._rotation_locked = None
+        self._targeting = None  # Last (turret, dispersion, aiming) factors.
         self._snapshot = self._token = self._deadline = None
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
@@ -173,6 +175,17 @@ class OwnVehiclePresentation(BindingPresentation):
         self.target.rammed(losses[target], ram['position'], ram['closing_speed'],
                            self.entity_id)
         self.condition.rammed(losses[OWN_ID], self.target.engine_id or 0)
+
+    def vehicle_suffered(self, aftermath):
+        """Present ordered fire damage and repairs of one vehicle."""
+        checked_aftermath(aftermath)
+        if not self.live or self.target is None or self.condition is None:
+            return
+        self._check_entity()
+        if aftermath['vehicle_id'] == OWN_ID:
+            self.condition.suffered(aftermath, self.target.engine_id or 0)
+        else:
+            self.target.suffered(aftermath, self.entity_id)
 
     def scenery_broken(self, items):
         # Kept until the native space can show them.
@@ -344,6 +357,8 @@ class OwnVehiclePresentation(BindingPresentation):
                 self._publish_tracks()
             if self.live and self.condition is not None:
                 self.condition.update(snapshot.get('condition'))
+                if not self.destroyed and self._targeting_factors() != self._targeting:
+                    self._publish_targeting()
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
 
@@ -394,21 +409,30 @@ class OwnVehiclePresentation(BindingPresentation):
         if self.fire_lock is not None:
             self.fire_lock.locked = not (self.live and self.gun is not None and self.gun.armed)
 
+    def _targeting_factors(self):
+        """Server factors of this tank's own module and crew losses."""
+        critical = None if self.condition is None else self.condition.critical
+        if critical is None:
+            return (1., 1., 1.)
+        return tuple(critical['factors'][name]
+                     for name in ('turret_speed', 'dispersion', 'aiming_time'))
+
     def _publish_targeting(self):
         """Start the stock rotator through Avatar's reviewed cell boundary.
 
         This development selection contains bare modules, without a projected
         crew/equipment loadout. Reuse the working adapter's descriptor fields
-        with an explicit identity dispersion multiplier, not fitted speeds.
+        with the server's module and crew factors, not fitted speeds.
         """
+        turning, dispersion, aiming = self._targeting = self._targeting_factors()
         descriptor = self.entity.typeDescriptor
         gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
         factors = chassis.shotDispersionFactors
         values = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch,
-                  turret.rotationSpeed, gun.rotationSpeed, 1.0,
+                  turret.rotationSpeed * turning, gun.rotationSpeed, dispersion,
                   gun.shotDispersionFactors['turretRotation'],
-                  factors[0], factors[1], gun.aimingTime)
-        if not _vector(values, 9) or any(values[i] < 0. for i in (2, 3, 5, 6, 7)) or values[8] <= 0.:
+                  factors[0], factors[1], gun.aimingTime * aiming)
+        if not _vector(values, 9) or any(values[i] < 0. for i in range(2, 8)) or values[8] <= 0.:
             raise ValueError('invalid selected bare-module targeting parameters')
         self.avatar.updateTargetingInfo(*values)
 

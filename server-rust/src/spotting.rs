@@ -52,6 +52,14 @@ impl Definition {
         sound.then_some(()).ok_or("invalid target spotting")
     }
 
+    /// The same crew with damaged sights or without its lookouts.
+    pub fn impaired(self, factor: f64) -> Self {
+        Self {
+            view_range: self.view_range * factor,
+            ..self
+        }
+    }
+
     fn detection_distance(&self, target: &Definition, state: &Seen, foliage: f64) -> f64 {
         let mut camouflage = target.camouflage[usize::from(!state.moving())];
         if state.fired {

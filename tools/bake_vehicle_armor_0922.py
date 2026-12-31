@@ -2,14 +2,19 @@
 """Export one selected vehicle's collision armour for the Rust target.
 
 Contains the authored client collision triangles with their material kinds, the
-#1513 material table of each component, mounting positions and default health.
-Equipment, crew, siege modes, internal modules and native callbacks are not
-exported. Output is client data: keep it under an ignored directory.
+#1513 material table of each component, mounting positions, default health and
+the module/crew data of the damage laws: device health, crew roles, track zones
+and the working adapter's decoded interior surfaces. Equipment, siege modes and
+native callbacks are not exported. Output is client data: keep it under an
+ignored directory.
 """
 import argparse
+import base64
 import json
 from pathlib import Path
 import re
+import sys
+from types import SimpleNamespace
 import zipfile
 
 from bake_collision_0922 import bsp_records, valid_triangle
@@ -17,7 +22,12 @@ from bake_vehicle_blacklist_0922 import NATIONS
 from bake_vehicle_geometry_0922 import Resources, vector
 from bake_vehicles_0922 import Reader, entries, number, resource_float, scalar, section
 from bw_primitives_geometry import _material_names, _sections
-from packed_xml import TYPE_BOOLEAN, TYPE_ELEMENT, read_packed_xml
+from packed_xml import (TYPE_BOOLEAN, TYPE_COMPRESSED_STRING, TYPE_ELEMENT,
+                        read_packed_xml)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
+from gui.mods.offline_lan_0922 import (  # noqa: E402
+    device_damage, internal_hit_layouts, internal_mesh, track_damage)
 
 CLIENT_BUILD = 'wot-0.9.22.0.1-cn-1513'
 # common/vehicle.xml fields consumed by the armour laws, with their wire names.
@@ -25,6 +35,20 @@ FLAGS = dict(useHitAngle='use_hit_angle', mayRicochet='may_ricochet',
              collideOnceOnly='collide_once_only',
              checkCaliberForRichet='check_caliber_for_ricochet',
              checkCaliberForHitAngleNorm='check_caliber_for_hit_angle_norm')
+
+# #1513 _readChassis: drivingWheelsSizes are the two named radii times this.
+DRIVING_WHEEL_SCALE = 2.2
+
+
+def word(element, name):
+    """One identifier; the packer stores base64-shaped words as raw bytes."""
+    values = [v for k, v in element.children if k == name.encode('ascii')]
+    if len(values) != 1:
+        raise ValueError('missing or ambiguous word: ' + name)
+    value = values[0]
+    if value.value_type == TYPE_COMPRESSED_STRING:
+        return base64.b64encode(value.value).decode('ascii')
+    return value.value.decode('ascii').strip()
 
 
 def has(element, name):
@@ -77,10 +101,87 @@ def component_materials(component, defaults, kinds):
         row['vehicle_damage_factor'] = resource_float(owner, 'vehicleDamageFactor')
         for key, wire in FLAGS.items():
             row[wire] = flag(local if local is not None and has(local, key) else source, key)
+        if has(source, 'extra'):
+            row['critical'] = material_critical(local, source, armor)
         result[str(kinds[name])] = row
     if not result:
         raise ValueError('component declares no armour')
     return result
+
+
+def material_critical(local, source, armor):
+    """The device or crewman behind one material and its shell damage channel."""
+    def owner(key):
+        return local if local is not None and has(local, key) else source
+    kind = word(owner('damageKind'), 'damageKind')
+    # _readArmor: 'auto' follows the thickness. 0 is armour damage, 1 devices.
+    channel = {'armor': 0, 'device': 1, 'auto': 0 if armor else 1}[kind]
+    return dict(extra=word(source, 'extra'), channel=channel,
+                chances=[resource_float(owner(key), key) for key in (
+                    'chanceToHitByProjectile', 'chanceToHitByExplosion')])
+
+
+def device_health(element):
+    return dict(max_health=int(number(element, 'maxHealth')),
+                regen_health=int(number(element, 'maxRegenHealth')))
+
+
+def track_zones(chassis):
+    """Driving-wheel bounds and the middle-run divisor of the track law."""
+    names = scalar(chassis, 'drivingWheels').split()
+    radii = {}
+    for kind, value in entries(section(chassis, 'wheels')):
+        if kind == 'wheel':
+            radii[scalar(value.value, 'name')] = resource_float(value.value, 'radius')
+    if len(names) != 2:
+        raise ValueError('chassis must name two driving wheels')
+    bounds = track_damage.wheel_zone_bounds(dict(
+        topRightCarryingPoint=vector(chassis, 'topRightCarryingPoint', 2),
+        drivingWheelsSizes=[radii[name] * DRIVING_WHEEL_SCALE for name in names]))
+    if bounds is None:
+        raise ValueError('chassis has no track zones')
+    return dict(front=bounds[0], rear=bounds[1],
+                bulk_factor=resource_float(chassis, 'bulkHealthFactor'))
+
+
+def interior(vehicle, roles, components, models, bounds):
+    """Decoded surfaces of the exact installed components, as working code picks them."""
+    layouts = internal_hit_layouts
+    unused_key, compiled = layouts._compiled_profile(vehicle)
+    profile = layouts._profile_record(compiled)
+    if profile is None or not profile['source_id'].startswith('decoded_collision_surfaces'):
+        raise ValueError('vehicle has no decoded interior')
+    if profile['crew_roles'] != roles:
+        raise ValueError('decoded interior belongs to another crew')
+    descriptor = SimpleNamespace(type=SimpleNamespace(crewRoles=roles), **{
+        name: dict(models=dict(undamaged=models[name]), materials={
+            kind: SimpleNamespace(extra=SimpleNamespace(name=row['critical']['extra']))
+            for kind, row in component['materials'].items() if 'critical' in row})
+        for name, component in components.items()})
+    crew, errors = layouts.crew_entities(descriptor)
+    if errors:
+        raise ValueError('invalid crew roles')
+    found, unavailable, rejections = layouts._decoded_candidates(
+        descriptor, profile, crew, bounds, layouts._official_geometry_bindings(descriptor, crew))
+    zones = []
+    for item in found:
+        extra = item['entity'] + 'Health'
+        vertices, triangles = internal_mesh.decode(item['mesh']['payload'])
+        zones.append(dict(
+            extra=extra, component=item['parent'],
+            chances=[device_damage.fallback_chance(extra, blast) for blast in (False, True)],
+            pieces=[dict(vertices=piece['vertices'], triangles=piece['triangles'],
+                         orientations=piece['orientations'])
+                    for piece in internal_mesh.prepare(vertices, triangles)]))
+    return [item['entity'] for item in crew], zones, sorted(unavailable), rejections
+
+
+def frame_bounds(resources, model):
+    """The visual's declared box, which identifies one component's local frame."""
+    visual = scalar(read_packed_xml(resources.read(model)), 'nodelessVisual')
+    root = read_packed_xml(resources.read(visual + '.visual_processed'))
+    box = section(root, 'boundingBox')
+    return [vector(box, name, 3) for name in ('min', 'max')]
 
 
 def collision_shape(resources, model, kinds):
@@ -119,7 +220,8 @@ def collision_shape(resources, model, kinds):
                         [max(p[i] for p in points) for i in range(3)]])
 
 
-def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun):
+def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun,
+           engine, fuel_tank, radio, minimum_fire_damage):
     nation, separator, name = vehicle.partition(':')
     if not separator or nation not in NATIONS or not re.fullmatch(r'[A-Za-z0-9_-]+', name):
         raise ValueError('invalid vehicle resource identity')
@@ -134,26 +236,54 @@ def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun):
     # Shared gun data omits vehicle-local armour and collision, so read the
     # turret's own gun section exactly as _readGunLocals does.
     selected_gun = section(selected_turret, 'guns/' + gun)
-    components = {}
+    components, models, frames = {}, {}, {}
     for family, component in (('chassis', selected_chassis), ('hull', hull),
                               ('turret', selected_turret), ('gun', selected_gun)):
         model = scalar(section(component, 'hitTester'), 'collisionModelClient')
+        frames[family] = frame_bounds(resources, model)
+        models[family] = scalar(section(component, 'models'), 'undamaged')
         components[family] = dict(collision_shape(resources, model, kinds),
                                   materials=component_materials(component, defaults, kinds))
+    def installed(owner, family, name):
+        return dict(reader.components(section(owner, family), family))[name]
+    selected_engine = installed(root, 'engines', engine)
+    tracks = device_health(selected_chassis)
+    devices = dict(
+        engineHealth=device_health(selected_engine),
+        ammoBayHealth=device_health(section(hull, 'ammoBayHealth')),
+        fuelTankHealth=device_health(installed(root, 'fuelTanks', fuel_tank)),
+        radioHealth=device_health(installed(root, 'radios', radio)),
+        leftTrackHealth=tracks, rightTrackHealth=tracks,
+        gunHealth=device_health(installed(selected_turret, 'guns', gun)),
+        turretRotatorHealth=device_health(section(selected_turret, 'turretRotatorHealth')),
+        surveyingDeviceHealth=device_health(section(selected_turret, 'surveyingDeviceHealth')))
+    # A crewman's own role first, then the other roles he covers.
+    roles = tuple((name,) + tuple(value.value.decode('ascii').split())
+                  for name, value in entries(section(root, 'crew')))
+    names, zones, unavailable, rejections = interior(
+        vehicle, roles, components, models, frames)
+    if unavailable:
+        print('No decoded interior surface for %s: %s' % (', '.join(unavailable), rejections))
     return dict(
-        format='wot-vehicle-armor-v1', client_build=CLIENT_BUILD,
-        selection=dict(vehicle=vehicle, chassis=chassis, turret=turret, gun=gun),
+        format='wot-vehicle-armor-v2', client_build=CLIENT_BUILD,
+        selection=dict(vehicle=vehicle, chassis=chassis, turret=turret, gun=gun,
+                       engine=engine, fuel_tank=fuel_tank, radio=radio),
         max_health=int(number(hull, 'maxHealth')) + int(number(selected_turret, 'maxHealth')),
         mounts=dict(hull_position=vector(selected_chassis, 'hullPosition', 3),
                     turret_positions=[vector(positions, 'turret', 3)],
                     gun_position=vector(selected_turret, 'gunPosition', 3)),
-        components=components)
+        components=components,
+        internals=dict(
+            devices=devices, crew=[dict(name=name + 'Health', roles=row) for name, row in zip(names, roles)],
+            fire_chance=resource_float(selected_engine, 'fireStartingChance'),
+            minimum_fire_damage=minimum_fire_damage,
+            tracks=track_zones(selected_chassis), zones=zones))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--client', type=Path, required=True)
-    for name in ('vehicle', 'chassis', 'turret', 'gun'):
+    for name in ('vehicle', 'chassis', 'turret', 'gun', 'engine', 'fuel-tank', 'radio'):
         parser.add_argument('--' + name, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -167,7 +297,9 @@ def main():
         with zipfile.ZipFile(packages / 'scripts.pkg') as archive:
             common = read_packed_xml(archive.read('scripts/item_defs/vehicles/common/vehicle.xml'))
             result = export(archive, resources, section(common, 'materials'), kinds,
-                            args.vehicle, args.chassis, args.turret, args.gun)
+                            args.vehicle, args.chassis, args.turret, args.gun,
+                            args.engine, args.fuel_tank, args.radio,
+                            number(section(common, 'miscParams'), 'minFireStartingDamage'))
     finally:
         resources.close()
     args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n', encoding='utf-8')

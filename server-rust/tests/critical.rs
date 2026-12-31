@@ -1,0 +1,220 @@
+//! Module, crew, fire and interior-surface laws against the working adapter.
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use wot_offline_server::{
+    armor::Shell,
+    critical::{Contact, Exposed, Extra, Internals, Reach, Rolls, State},
+    geometry::Vec3,
+    interior::Zone,
+};
+
+#[derive(Deserialize)]
+struct Corpus {
+    surfaces: Vec<Surface>,
+    battles: Vec<Battle>,
+}
+
+#[derive(Deserialize)]
+struct Surface {
+    zone: Zone,
+    rays: Vec<Ray>,
+    cones: Vec<Cone>,
+}
+
+#[derive(Deserialize)]
+struct Ray {
+    start: Vec3,
+    end: Vec3,
+    entry: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct Cone {
+    apex: Vec3,
+    axis: Vec3,
+    depth: f64,
+    entry: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct Battle {
+    internals: Internals,
+    devices: f64,
+    max_health: u32,
+    steps: Vec<Step>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Step {
+    Strike {
+        reach: String,
+        contacts: Vec<Row>,
+        uniforms: Vec<f64>,
+        shells: Vec<f64>,
+        state: Expected,
+    },
+    Time {
+        elapsed_us: u64,
+        damage: u32,
+        state: Expected,
+    },
+}
+
+#[derive(Deserialize)]
+struct Row {
+    distance: f64,
+    plate: bool,
+    along: Option<f64>,
+    exposed: Option<Exposed>,
+}
+
+#[derive(Deserialize)]
+struct Expected {
+    devices: BTreeMap<Extra, f64>,
+    destroyed: Value,
+    critical: Value,
+    crew_out: Value,
+    burning: bool,
+    ammo_rack: bool,
+    factors: [f64; 6],
+}
+
+struct Script {
+    uniforms: std::vec::IntoIter<f64>,
+    shells: std::vec::IntoIter<f64>,
+}
+
+impl Rolls for Script {
+    fn uniform(&mut self) -> f64 {
+        self.uniforms.next().expect("an extra uniform roll")
+    }
+
+    fn shell_roll(&mut self) -> f64 {
+        self.shells.next().expect("an extra shell roll")
+    }
+}
+
+fn corpus() -> Corpus {
+    serde_json::from_str(include_str!("fixtures/critical-reference.json")).unwrap()
+}
+
+fn same(actual: Option<f64>, expected: Option<f64>) -> bool {
+    match (actual, expected) {
+        (None, None) => true,
+        (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+        _ => false,
+    }
+}
+
+#[test]
+fn interior_rays_and_burst_cones_match_the_working_adapter() {
+    let (mut reached, mut missed) = ([0; 2], [0; 2]);
+    let mut count = |kind: usize, entry: Option<f64>| match entry {
+        Some(_) => reached[kind] += 1,
+        None => missed[kind] += 1,
+    };
+    for case in corpus().surfaces {
+        case.zone.validate().unwrap();
+        for ray in case.rays {
+            let actual = case.zone.entry(ray.start, ray.end - ray.start);
+            assert!(same(actual, ray.entry), "{actual:?} {:?}", ray.entry);
+            count(0, actual);
+        }
+        for cone in case.cones {
+            let actual = case.zone.cone_entry(cone.apex, cone.axis, cone.depth);
+            assert!(same(actual, cone.entry), "{actual:?} {:?}", cone.entry);
+            count(1, actual);
+        }
+    }
+    assert!(reached.iter().chain(&missed).all(|&cases| cases > 50));
+}
+
+fn check(state: &State, internals: &Internals, expected: &Expected) {
+    let actual = state.snapshot(internals);
+    assert_eq!(actual["destroyed"], expected.destroyed);
+    assert_eq!(actual["critical"], expected.critical);
+    assert_eq!(actual["crew_out"], expected.crew_out);
+    assert_eq!(actual["burning"], expected.burning);
+    assert_eq!(state.ammo_rack(), expected.ammo_rack);
+    let health = state.device_health();
+    assert!(health.keys().eq(expected.devices.keys()));
+    for (name, value) in health {
+        assert!((value - expected.devices[name]).abs() < 1e-6, "{name:?}");
+    }
+    let f = state.factors(internals);
+    let factors = [
+        f.reload,
+        f.dispersion,
+        f.aiming_time,
+        f.turret_speed,
+        f.mobility,
+        f.vision,
+    ];
+    for (actual, expected) in factors.into_iter().zip(expected.factors) {
+        assert!((actual - expected).abs() < 1e-9, "{factors:?}");
+    }
+}
+
+#[test]
+fn strikes_fire_and_repairs_match_the_working_adapter() {
+    let (mut fires, mut racks, mut losses) = (0, 0, 0);
+    for battle in corpus().battles {
+        let data = battle.internals;
+        data.validate().unwrap();
+        let shell: Shell = serde_json::from_value(json!({"kind":"ARMOR_PIERCING",
+            "caliber":76.,"damage":110.,"devices":battle.devices,"piercing":[80.,60.]}))
+        .unwrap();
+        let mut state = State::default();
+        for step in battle.steps {
+            match step {
+                Step::Time {
+                    elapsed_us,
+                    damage,
+                    state: expected,
+                } => {
+                    assert_eq!(state.burn(&data, elapsed_us, battle.max_health), damage);
+                    state.repair(&data, elapsed_us);
+                    fires += usize::from(damage > 0);
+                    check(&state, &data, &expected);
+                }
+                Step::Strike {
+                    reach,
+                    contacts,
+                    uniforms,
+                    shells,
+                    state: expected,
+                } => {
+                    let contacts = contacts
+                        .into_iter()
+                        .map(|row| Contact {
+                            distance: row.distance,
+                            plate: row.plate,
+                            exposed: row.exposed,
+                            along: row.along,
+                        })
+                        .collect();
+                    let mut script = Script {
+                        uniforms: uniforms.into_iter(),
+                        shells: shells.into_iter(),
+                    };
+                    let reach = match reach.as_str() {
+                        "through" => Reach::Through,
+                        "stopped" => Reach::Stopped,
+                        _ => Reach::Blast,
+                    };
+                    state.strike(&data, &shell, reach, contacts, &mut script);
+                    assert!(script.uniforms.next().is_none() && script.shells.next().is_none());
+                    racks += usize::from(state.ammo_rack());
+                    losses += usize::from(!expected.crew_out.as_array().unwrap().is_empty());
+                    check(&state, &data, &expected);
+                }
+            }
+        }
+    }
+    assert!(
+        fires > 20 && racks > 2 && losses > 50,
+        "{fires} {racks} {losses}"
+    );
+}

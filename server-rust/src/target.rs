@@ -1,10 +1,12 @@
 //! One stationary damageable vehicle placed by an explicit development file.
-//! This owner holds its armour, health and collision pose. A physical tank
-//! session moves it; it has no crew, modules or gun.
+//! This owner holds its armour, health, module and crew state and collision
+//! pose. A physical tank session moves it.
 //! A wreck keeps its collision model and still stops shells.
 use crate::armor::{self, Blast, Contact, Face, Hit, Material, Power, Shell, Verdict};
 use crate::assets::MapIdentity;
 use crate::collision::{CollisionScene, Trace};
+use crate::critical::{self, Change, Factors, Internals, Reach};
+use crate::dispersion::Random;
 use crate::geometry::{Bounds, Vec3};
 use crate::hull_contact::Shape;
 use crate::opponent::Orders;
@@ -60,6 +62,9 @@ struct ArmorSelection {
     chassis: String,
     turret: String,
     gun: String,
+    engine: String,
+    fuel_tank: String,
+    radio: String,
 }
 
 /// Output of tools/bake_vehicle_armor_0922.py.
@@ -72,6 +77,7 @@ pub struct Armor {
     max_health: u32,
     mounts: Mounts,
     components: Components,
+    internals: Internals,
 }
 
 /// Controlled development placement, not a retail spawn.
@@ -104,6 +110,7 @@ struct Model {
     pose: Pose,
     mounts: Mounts,
     components: Arc<[Component; 4]>,
+    internals: Arc<Internals>,
 }
 
 #[derive(Clone)]
@@ -117,6 +124,7 @@ pub struct Target {
     /// Scenario turret yaw and gun pitch of a fresh vehicle.
     rest: [f64; 2],
     health: u32,
+    critical: critical::State,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
 }
@@ -140,6 +148,8 @@ pub struct Impact {
     /// Caught by a burst elsewhere rather than struck by the shell.
     pub splash: bool,
     pub damage: u32,
+    /// Visible module, crew and fire transitions of this one effect.
+    pub critical: Vec<Change>,
     pub health: u32,
     pub revision: u64,
     /// The struck vehicle was already destroyed: a stop without a verdict.
@@ -152,6 +162,24 @@ pub struct Chord {
     pub start: Vec3,
     pub direction: Vec3,
     pub length: f64,
+}
+
+/// Fire damage or repairs of one tick, without a shell behind them.
+#[derive(Clone, Debug, Serialize)]
+pub struct Aftermath {
+    pub vehicle_id: u32,
+    pub cause: &'static str,
+    pub damage: u32,
+    pub critical: Vec<Change>,
+    pub health: u32,
+    pub revision: u64,
+}
+
+/// A reachable blast with everything its ray passed on the way.
+struct Burst {
+    blast: Blast,
+    direction: Vec3,
+    through: Vec<Hit>,
 }
 
 /// Geometry left by one direct hit for its owner's continuation decision.
@@ -174,7 +202,7 @@ impl Definition {
         let armor = self.armor;
         if self.format != "wot-development-target-v1"
             || self.state_scope != "controlled_development_scenario"
-            || armor.format != "wot-vehicle-armor-v1"
+            || armor.format != "wot-vehicle-armor-v2"
             || armor.client_build != crate::CLIENT_BUILD
         {
             return Err("invalid development target".into());
@@ -188,6 +216,9 @@ impl Definition {
             chassis: self.selection.chassis.clone(),
             turret: mount.turret.clone(),
             gun: mount.gun.clone(),
+            engine: self.selection.engine.clone(),
+            fuel_tank: self.selection.fuel_tank.clone(),
+            radio: self.selection.radio.clone(),
         };
         if armor.selection != expected {
             return Err("target armour belongs to another selection".into());
@@ -195,6 +226,7 @@ impl Definition {
         if armor.max_health == 0 || armor.mounts.turret_positions.len() != 1 {
             return Err("invalid target health or mounts".into());
         }
+        armor.internals.validate()?;
         // Reject non-finite mounts and poses once, before any flight uses them.
         armor.mounts.shot(self.pose)?;
         let component = |resource: ComponentResource| -> Result<Component, String> {
@@ -215,6 +247,9 @@ impl Definition {
                     || m.armor < 0.
                     || !m.vehicle_damage_factor.is_finite()
                     || m.vehicle_damage_factor < 0.
+                    || m.critical.is_some_and(|c| {
+                        c.channel > 1 || !c.chances.iter().all(|v| (0. ..=1.).contains(v))
+                    })
             }) {
                 return Err("invalid target armour material".into());
             }
@@ -246,6 +281,7 @@ impl Definition {
             owner: crate::opponent::OWNER,
             orders: self.orders,
             health: armor.max_health,
+            critical: Default::default(),
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
@@ -261,6 +297,7 @@ impl Definition {
                     component(parts.turret)?,
                     component(parts.gun)?,
                 ]),
+                internals: Arc::new(armor.internals),
             },
         })
     }
@@ -379,13 +416,14 @@ impl Model {
         rolled: f64,
         scene: &CollisionScene,
         seed: Option<(Chord, &[Hit])>,
-    ) -> Option<Blast> {
+    ) -> Option<Burst> {
         let radius = shell.explosion?.radius;
         let mut points = self.blast_points(burst, radius);
         let mut found = Vec::new();
         if let Some((chord, hits)) = seed {
             let end = chord.start + chord.direction * chord.length;
-            found.extend(armor::blast(shell, burst, chord.start, end, hits, rolled));
+            let blast = armor::blast(shell, burst, chord.start, end, hits, rolled);
+            found.extend(blast.map(|blast| burst_through(chord, burst, blast, hits, radius)));
             points.insert(0, burst + chord.direction * radius);
         }
         for point in points {
@@ -401,27 +439,119 @@ impl Model {
             };
             let end = burst + direction * radius;
             let hits = self.hits(chord);
-            found.extend(armor::blast(shell, burst, chord.start, end, &hits, rolled));
+            let blast = armor::blast(shell, burst, chord.start, end, &hits, rolled);
+            found.extend(blast.map(|blast| burst_through(chord, burst, blast, &hits, radius)));
         }
         found.sort_by(|a, b| {
-            b.damage
-                .cmp(&a.damage)
-                .then(a.distance.total_cmp(&b.distance))
+            (b.blast.damage.cmp(&a.blast.damage))
+                .then(a.blast.distance.total_cmp(&b.blast.distance))
         });
         // Keep the visibility ray on the incoming side of a surface burst.
         let eye = burst - incoming * (2. * OCCLUSION_EPSILON);
-        found.into_iter().find(|candidate| {
-            if (candidate.point - burst).length() <= OCCLUSION_EPSILON {
-                return true;
-            }
-            let distance = (candidate.point - eye).length();
-            match scene.shell_raycast(eye, candidate.point) {
-                Ok(Trace::Clear) => true,
-                Ok(Trace::Hit { hit }) => hit.fraction() * distance + OCCLUSION_EPSILON >= distance,
-                // Missing coverage cannot prove an unobstructed blast path.
-                Ok(Trace::UnknownTerrain { .. }) | Err(_) => false,
-            }
+        found.into_iter().find(
+            |Burst {
+                 blast: candidate, ..
+             }| {
+                if (candidate.point - burst).length() <= OCCLUSION_EPSILON {
+                    return true;
+                }
+                let distance = (candidate.point - eye).length();
+                match scene.shell_raycast(eye, candidate.point) {
+                    Ok(Trace::Clear) => true,
+                    Ok(Trace::Hit { hit }) => {
+                        hit.fraction() * distance + OCCLUSION_EPSILON >= distance
+                    }
+                    // Missing coverage cannot prove an unobstructed blast path.
+                    Ok(Trace::UnknownTerrain { .. }) | Err(_) => false,
+                }
+            },
+        )
+    }
+}
+
+/// The source hands its module law only what this ray met inside the radius,
+/// up to the plate which took the blast.
+fn burst_through(chord: Chord, burst: Vec3, blast: Blast, hits: &[Hit], radius: f64) -> Burst {
+    let along = (burst - chord.start).dot(chord.direction);
+    let through = hits
+        .iter()
+        .filter(|hit| {
+            let point = chord.start + chord.direction * hit.distance;
+            hit.distance >= along - 1e-3
+                && hit.distance <= blast.hit.distance
+                && (point - burst).length() <= radius
         })
+        .copied()
+        .collect();
+    Burst {
+        blast,
+        direction: chord.direction,
+        through,
+    }
+}
+
+/// What one shell effect can reach inside the vehicle.
+enum Inside {
+    Nothing,
+    /// The rest of a solid shell's trace.
+    Ray(Chord),
+    /// A 45 degree cone of ten calibres from the burst or breached plate.
+    Cone {
+        apex: Vec3,
+        axis: Vec3,
+        depth: f64,
+    },
+}
+
+impl Model {
+    fn contacts(&self, chord: Chord, hits: &[Hit], inside: Inside) -> Vec<critical::Contact> {
+        let mut contacts: Vec<_> = hits
+            .iter()
+            .map(|hit| critical::Contact {
+                distance: hit.distance,
+                plate: hit.material.is_some_and(|m| m.structural() && m.armor > 0.),
+                exposed: hit.material.and_then(|m| m.critical),
+                along: (hit.component == 0).then(|| {
+                    let point = chord.start + chord.direction * hit.distance;
+                    self.inward(0, point - self.origin(0)).0[2]
+                }),
+            })
+            .collect();
+        for zone in &self.internals.zones {
+            // The collision model already offered this device to the shell.
+            if contacts
+                .iter()
+                .take(hits.len())
+                .any(|c| c.exposed.is_some_and(|e| e.extra == zone.extra))
+            {
+                continue;
+            }
+            let part = zone.component as usize;
+            let local = |point| self.inward(part, point - self.origin(part));
+            let distance = match inside {
+                Inside::Nothing => None,
+                Inside::Ray(ray) => zone
+                    .entry(
+                        local(ray.start),
+                        self.inward(part, ray.direction * ray.length),
+                    )
+                    .map(|fraction| fraction * ray.length),
+                Inside::Cone { apex, axis, depth } => {
+                    zone.cone_entry(local(apex), self.inward(part, axis), depth)
+                }
+            };
+            contacts.extend(distance.map(|distance| critical::Contact {
+                distance,
+                plate: false,
+                exposed: Some(critical::Exposed {
+                    extra: zone.extra,
+                    channel: 1,
+                    chances: zone.chances,
+                }),
+                along: None,
+            }));
+        }
+        contacts
     }
 }
 
@@ -458,6 +588,7 @@ impl Target {
         let mut twin = self.clone();
         (twin.id, twin.owner, twin.orders) = (id, owner, None);
         twin.health = twin.model.max_health;
+        twin.critical = Default::default();
         twin
     }
 
@@ -479,7 +610,48 @@ impl Target {
 
     pub fn condition(&self) -> Value {
         json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
-            "revision":self.revision})
+            "revision":self.revision,"critical":self.critical.snapshot(&self.model.internals)})
+    }
+
+    pub fn critical(&self) -> &critical::State {
+        &self.critical
+    }
+
+    pub fn factors(&self) -> Factors {
+        self.critical.factors(&self.model.internals)
+    }
+
+    /// Burn and repair for one tick; None when nothing visible happened.
+    pub fn recover(&mut self, elapsed_us: u64) -> Vec<Aftermath> {
+        let mut results = Vec::new();
+        for cause in ["fire", "repair"] {
+            if !self.alive() {
+                break;
+            }
+            let before = self.critical.clone();
+            let internals = self.model.internals.clone();
+            let amount = if cause == "fire" {
+                self.critical
+                    .burn(&internals, elapsed_us, self.model.max_health)
+            } else {
+                self.critical.repair(&internals, elapsed_us);
+                0
+            };
+            let critical = self.critical.changes_since(&before);
+            if amount == 0 && critical.is_empty() {
+                continue;
+            }
+            let damage = self.damage(amount);
+            results.push(Aftermath {
+                vehicle_id: self.id,
+                cause,
+                damage,
+                critical,
+                health: self.health,
+                revision: self.revision,
+            });
+        }
+        results
     }
 
     pub fn alive(&self) -> bool {
@@ -489,6 +661,7 @@ impl Target {
     /// Restore a fresh vehicle for the next tank generation.
     pub fn reset(&mut self) {
         self.health = self.model.max_health;
+        self.critical = Default::default();
         self.revision += 1;
         self.lay(self.rest);
     }
@@ -543,11 +716,38 @@ impl Target {
         let dealt = amount.min(self.health);
         self.health -= dealt;
         self.revision += 1;
+        if self.health == 0 {
+            self.critical.die(&self.model.internals);
+        }
         dealt
+    }
+
+    /// Roll modules and crew, then take the vehicle damage of one effect. A
+    /// detonated ammunition rack destroys the vehicle outright.
+    fn suffer(
+        &mut self,
+        shell: &Shell,
+        reach: Reach,
+        contacts: Vec<critical::Contact>,
+        amount: u32,
+        random: &mut Random,
+    ) -> (u32, Vec<Change>) {
+        let before = self.critical.clone();
+        let internals = self.model.internals.clone();
+        self.critical
+            .strike(&internals, shell, reach, contacts, random);
+        let changes = self.critical.changes_since(&before);
+        let amount = if self.critical.ammo_rack() {
+            self.health
+        } else {
+            amount
+        };
+        (self.damage(amount), changes)
     }
 
     /// Resolve the shell which reached `first` metres along this chord.
     /// `rolled` is the shell's one frozen damage roll.
+    #[allow(clippy::too_many_arguments)]
     pub fn strike(
         &mut self,
         shell: &Shell,
@@ -556,6 +756,7 @@ impl Target {
         power: Power,
         rolled: f64,
         scene: &CollisionScene,
+        random: &mut Random,
     ) -> Option<Strike> {
         let model = self.model.clone();
         // Ten calibres from the first material, tracks and screens included.
@@ -573,25 +774,60 @@ impl Target {
         let verdict = contact.map_or(Verdict::Resisted, |contact| contact.verdict);
         let position = chord.start + chord.direction * stop.distance;
         let wreck = !self.alive();
-        let damage = if wreck {
-            0
+        let explosive = shell.kind == armor::Kind::HighExplosive;
+        let cone = |apex, axis| Inside::Cone {
+            apex,
+            axis,
+            depth: shell.caliber / 100.,
+        };
+        let (damage, critical) = if wreck {
+            (0, Vec::new())
         } else {
             match verdict {
-                Verdict::Pierced => rolled as u32,
-                Verdict::Ricochet => 0,
-                Verdict::Resisted => model
-                    .blast(
-                        shell,
-                        position,
-                        chord.direction,
-                        rolled.trunc(),
-                        scene,
-                        Some((chord, &all)),
-                    )
-                    .map_or(0, |blast| blast.damage),
+                // A deflected shell touches nothing behind or beside its plate.
+                Verdict::Ricochet => (self.damage(0), Vec::new()),
+                Verdict::Pierced => {
+                    let (reach, inside) = if explosive {
+                        (Reach::Blast, cone(position, chord.direction))
+                    } else {
+                        let ray = Chord {
+                            length: depth,
+                            ..chord
+                        };
+                        (Reach::Through, Inside::Ray(ray))
+                    };
+                    let contacts = model.contacts(chord, hits, inside);
+                    self.suffer(shell, reach, contacts, rolled as u32, random)
+                }
+                Verdict::Resisted if !explosive => {
+                    let contacts = model.contacts(chord, hits, Inside::Nothing);
+                    self.suffer(shell, Reach::Stopped, contacts, 0, random)
+                }
+                Verdict::Resisted => {
+                    let rolled = rolled.trunc();
+                    let seed = Some((chord, all.as_slice()));
+                    let (contacts, damage) =
+                        match model.blast(shell, position, chord.direction, rolled, scene, seed) {
+                            // The cone starts where the blast reached the hull; its
+                            // depth is not spent on the gap outside.
+                            Some(burst) => (
+                                model.contacts(
+                                    chord,
+                                    &burst.through,
+                                    cone(burst.blast.point, burst.direction),
+                                ),
+                                burst.blast.damage,
+                            ),
+                            None => {
+                                let reached = hits
+                                    .partition_point(|hit| hit.distance <= stop.distance + 1e-6);
+                                (model.contacts(chord, &hits[..reached], Inside::Nothing), 0)
+                            }
+                        };
+                    self.suffer(shell, Reach::Blast, contacts, damage, random)
+                }
             }
         };
-        let damage = if wreck { 0 } else { self.damage(damage) };
         Some(Strike {
             impact: Impact {
                 vehicle_id: self.id,
@@ -607,6 +843,7 @@ impl Target {
                 direction: chord.direction,
                 splash: false,
                 damage,
+                critical,
                 health: self.health,
                 revision: self.revision,
                 wreck,
@@ -623,15 +860,31 @@ impl Target {
         incoming: Vec3,
         rolled: f64,
         scene: &CollisionScene,
+        random: &mut Random,
     ) -> Option<Impact> {
         if !self.alive() {
             return None;
         }
         let model = self.model.clone();
-        let blast = model
+        let Burst {
+            blast,
+            direction,
+            through,
+        } = model
             .blast(shell, burst, incoming, rolled.trunc(), scene, None)
-            .filter(|blast| blast.damage > 0)?;
-        let damage = self.damage(blast.damage);
+            .filter(|burst| burst.blast.damage > 0)?;
+        let ray = Chord {
+            start: burst - direction * OCCLUSION_EPSILON,
+            direction,
+            length: 0.,
+        };
+        let cone = Inside::Cone {
+            apex: blast.point,
+            axis: direction,
+            depth: shell.caliber / 100.,
+        };
+        let contacts = model.contacts(ray, &through, cone);
+        let (damage, critical) = self.suffer(shell, Reach::Blast, contacts, blast.damage, random);
         let delta = blast.point - burst;
         let length = delta.length();
         Some(Impact {
@@ -653,6 +906,7 @@ impl Target {
             },
             splash: true,
             damage,
+            critical,
             health: self.health,
             revision: self.revision,
             wreck: false,
@@ -662,6 +916,7 @@ impl Target {
     pub fn snapshot(&self) -> Value {
         json!({"id":self.id,"selection":self.model.selection,"pose":self.model.pose,
             "max_health":self.model.max_health,"health":self.health,
-            "alive":self.alive(),"revision":self.revision})
+            "alive":self.alive(),"revision":self.revision,
+            "critical":self.critical.snapshot(&self.model.internals)})
     }
 }

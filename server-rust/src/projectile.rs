@@ -2,6 +2,7 @@
 use crate::armor::{Power, Shell, Verdict};
 use crate::collision::{CollisionHit, CollisionScene, Trace};
 use crate::destructibles::Obstacle;
+use crate::dispersion::Random;
 use crate::geometry::Vec3;
 use crate::target::{Chord, Impact, OCCLUSION_EPSILON, Target};
 use serde::{Deserialize, Serialize};
@@ -102,6 +103,8 @@ pub struct Warhead {
     pub range_origin: Vec3,
     pub penetration_factor: f64,
     pub rolled_damage: f64,
+    /// Starts the stream of module and crew rolls.
+    pub critical_seed: u64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -132,6 +135,9 @@ pub struct Flight {
     piercing_loss: f64,
     #[serde(skip)]
     warhead: Option<Warhead>,
+    /// Module and crew rolls, continued after a ricochet.
+    #[serde(skip)]
+    random: Random,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -226,6 +232,7 @@ impl Projectiles {
             ricochets: 0,
             piercing_loss: 0.,
             warhead: round.map(|(_, warhead)| warhead),
+            random: Random::seeded(round.map_or(0, |(_, warhead)| warhead.critical_seed)),
         };
         self.active.insert(flight.id, flight.clone());
         Ok(flight)
@@ -434,7 +441,7 @@ impl Flight {
 
     /// End on scenery, with the blast reaching a nearby vehicle.
     fn land(
-        &self,
+        &mut self,
         time: f64,
         position: Vec3,
         hit: Option<CollisionHit>,
@@ -449,6 +456,7 @@ impl Flight {
                 velocity * (1. / velocity.length()),
                 warhead.rolled_damage,
                 scene,
+                &mut self.random,
             )
         });
         self.end(
@@ -577,6 +585,7 @@ impl Flight {
             power,
             warhead.rolled_damage,
             scene,
+            &mut self.random,
         )?;
         let position = strike.impact.position;
         // The deciding plate can lie behind the first contact.

@@ -1,8 +1,9 @@
 //! Gun-laying laws ported from the working adapter's Bot gunner: the ballistic
 //! intercept of ballistics.py, turret and gun slew limits, the dispersion clock
 //! of _BotGunState and the regular tier of bot_gunnery.py. The tier numbers are
-//! that project's product choice, not retail data. Crew and equipment factors
-//! are the identity, matching the bare-module gun of the controlled tank.
+//! that project's product choice, not retail data. Equipment factors are the
+//! identity; module damage and crew losses come from critical.rs.
+use crate::critical::Factors;
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
@@ -65,6 +66,15 @@ impl Gunnery {
             return Err("invalid_gunnery_definition");
         }
         Ok(())
+    }
+
+    /// The same mount with its damaged turret drive and gunner.
+    pub fn impaired(&self, factors: &Factors) -> Self {
+        Self {
+            turret_speed: self.turret_speed * factors.turret_speed,
+            aiming_time: self.aiming_time * factors.aiming_time,
+            ..self.clone()
+        }
     }
 
     /// `wg_calcGunPitchLimits`: float32 interpolation at one local turret yaw.
@@ -208,14 +218,15 @@ impl Bloom {
     }
 
     /// Hull speed, hull yaw rate and turret yaw rate open the circle.
-    pub fn advance(&mut self, gunnery: &Gunnery, seconds: f64, rates: [f64; 3]) {
+    /// `dispersion` widens its fully aimed size.
+    pub fn advance(&mut self, gunnery: &Gunnery, dispersion: f64, seconds: f64, rates: [f64; 3]) {
         let [hull, rotation, turret] = [
             rates[0] * gunnery.movement_factor,
             rates[1] * gunnery.rotation_factor,
             rates[2] * gunnery.turret_factor,
         ];
         self.motion = hull * hull + rotation * rotation + turret * turret;
-        let ideal = (1. + self.motion).sqrt();
+        let ideal = dispersion * (1. + self.motion).sqrt();
         let elapsed = self.elapsed + seconds;
         let candidate = self.start * (-elapsed / gunnery.aiming_time.max(0.1)).exp();
         if candidate < ideal {
@@ -226,8 +237,9 @@ impl Bloom {
         }
     }
 
-    pub fn shot(&mut self, gunnery: &Gunnery) {
-        let ideal = (1. + self.motion + gunnery.after_shot * gunnery.after_shot).sqrt();
+    pub fn shot(&mut self, gunnery: &Gunnery, dispersion: f64) {
+        let ideal =
+            dispersion * (1. + self.motion + gunnery.after_shot * gunnery.after_shot).sqrt();
         if self.factor < ideal {
             self.open(ideal);
         }

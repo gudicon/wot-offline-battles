@@ -43,6 +43,30 @@ fn component(low: [f64; 3], high: [f64; 3], armor: f64, structural: bool) -> Val
         "materials":{"1":material(armor, structural)}})
 }
 
+/// Ordinary module data without any interior surface or exposed material, so
+/// armour tests see no module effects.
+fn internals() -> Value {
+    let devices: serde_json::Map<_, _> = [
+        "ammoBayHealth",
+        "engineHealth",
+        "fuelTankHealth",
+        "gunHealth",
+        "leftTrackHealth",
+        "radioHealth",
+        "rightTrackHealth",
+        "surveyingDeviceHealth",
+        "turretRotatorHealth",
+    ]
+    .into_iter()
+    .map(|name| (name.into(), json!({"max_health":100,"regen_health":50})))
+    .collect();
+    json!({"devices":devices,
+        "crew":[{"name":"commanderHealth","roles":["commander","gunner","loader","radioman"]},
+            {"name":"driverHealth","roles":["driver"]}],
+        "fire_chance":1.,"minimum_fire_damage":10.,
+        "tracks":{"front":1.,"rear":-1.,"bulk_factor":2.},"zones":[]})
+}
+
 /// A 2 x 2 x 4 m hull at z = 50 behind side tracks, 100 health, facing +Z.
 pub fn definition(armor: f64) -> Value {
     let selection = json!({"vehicle":"test:box","chassis":"c","engine":"e","fuel_tank":"f",
@@ -52,8 +76,9 @@ pub fn definition(armor: f64) -> Value {
         "map_identity":{"client_build":CLIENT_BUILD,"map":"06_ensk"},"selection":selection,
         "pose":{"position":[0.,0.,50.],"yaw":0.,"pitch":0.,"roll":0.,
             "turret_yaw":0.,"gun_pitch":0.},
-        "armor":{"format":"wot-vehicle-armor-v1","client_build":CLIENT_BUILD,
-            "selection":{"vehicle":"test:box","chassis":"c","turret":"t","gun":"g"},
+        "armor":{"format":"wot-vehicle-armor-v2","client_build":CLIENT_BUILD,
+            "selection":{"vehicle":"test:box","chassis":"c","turret":"t","gun":"g",
+                "engine":"e","fuel_tank":"f","radio":"r"},
             "max_health":100,
             "mounts":{"hull_position":[0.,1.,0.],"turret_positions":[[0.,2.,0.]],
                 "gun_position":[0.,0.5,1.]},
@@ -61,5 +86,6 @@ pub fn definition(armor: f64) -> Value {
                 "chassis":component([-1.5, 0., -2.], [-1.2, 1., 2.], 5., false),
                 "hull":component([-1., 0., -2.], [1., 2., 2.], armor, true),
                 "turret":component([-0.5, 0., -0.5], [0.5, 1., 0.5], armor, true),
-                "gun":component([-0.1, -0.1, 0.], [0.1, 0.1, 2.], 10., false)}}})
+                "gun":component([-0.1, -0.1, 0.], [0.1, 0.1, 2.], 10., false)},
+            "internals":internals()}})
 }

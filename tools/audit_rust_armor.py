@@ -22,7 +22,7 @@ VERDICTS = ('ricochet', 'resisted', 'pierced')
 
 def shell_pair(generator, kind):
     wire = dict(kind=kind, caliber=generator.choice([20., 37., 76., 122., 152.]),
-                damage=generator.uniform(20., 500.),
+                damage=generator.uniform(20., 500.), devices=1.,
                 piercing=[generator.uniform(30., 250.), 0.])
     wire['piercing'][1] = wire['piercing'][0] * generator.uniform(.5, 1.)
     shell = dict(kind=kind, caliber=wire['caliber'], damage=(wire['damage'], 1.))

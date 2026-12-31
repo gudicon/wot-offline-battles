@@ -19,7 +19,8 @@ fn target(armor: f64) -> Target {
 }
 
 fn warhead(kind: &str) -> Warhead {
-    let mut shell = json!({"kind":kind,"caliber":37.,"damage":30.,"piercing":[34.,27.]});
+    let mut shell =
+        json!({"kind":kind,"caliber":37.,"damage":30.,"devices":20.,"piercing":[34.,27.]});
     if kind == "HIGH_EXPLOSIVE" {
         shell["explosion"] = json!({"radius":2.,"damage_factor":0.5,
             "absorption_factor":0.5,"edge_damage_factor":0.15});
@@ -31,6 +32,7 @@ fn warhead(kind: &str) -> Warhead {
         range_origin: Vec3::default(),
         penetration_factor: 1.,
         rolled_damage: 30.9,
+        critical_seed: 1,
     }
 }
 
@@ -304,5 +306,155 @@ fn explosive_shells_damage_by_plate_and_by_reachable_blast() {
         strike(2., [0., 2., 0.], AHEAD, &mut wall(40.))
             .impact
             .is_none()
+    );
+}
+
+/// A closed box of one interior device in component-local metres.
+fn zone(extra: &str, component: &str, low: [f64; 3], high: [f64; 3]) -> serde_json::Value {
+    let corner = |i: usize| -> [f64; 3] {
+        std::array::from_fn(|axis| if i >> axis & 1 == 1 { high } else { low }[axis])
+    };
+    json!({"extra":extra,"component":component,"chances":[1.,1.],"pieces":[{
+        "vertices":(0..8).map(corner).collect::<Vec<_>>(),
+        // Outward faces, so every sign is the same.
+        "triangles":[[0,2,3],[0,3,1],[4,5,7],[4,7,6],[0,1,5],[0,5,4],
+            [2,6,7],[2,7,3],[0,4,6],[0,6,2],[1,3,7],[1,7,5]],
+        "orientations":vec![1; 12]}]})
+}
+
+fn target_with(armor: f64, zones: &[serde_json::Value]) -> Target {
+    let mut value = definition(armor);
+    value["armor"]["internals"]["zones"] = json!(zones);
+    Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+        .unwrap()
+        .build()
+        .unwrap()
+}
+
+fn shoot(target: &mut Target, origin: [f64; 3], kind: &str) -> wot_offline_server::target::Impact {
+    let events = fly(
+        &mut wall(200.),
+        target,
+        origin,
+        AHEAD,
+        warhead(kind),
+        33_333,
+    );
+    let Some(Event::Terminal(end)) = events.into_iter().last() else {
+        panic!("no terminal")
+    };
+    end.impact.unwrap()
+}
+
+#[test]
+fn only_a_shell_which_got_through_reaches_the_crew_within_ten_calibres() {
+    // The front plate is at z = 48; the shell is spent 0.37 m behind it.
+    let near = zone("driverHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.7]);
+    let deep = zone("engineHealth", "hull", [-0.5, 0.5, -1.5], [0.5, 1.5, -1.]);
+    let zones = [near, deep];
+    let mut open = target_with(16., &zones);
+    let impact = shoot(&mut open, [0., 2., 0.], "ARMOR_PIERCING");
+    assert_eq!(
+        json!(impact.critical),
+        json!([{"kind":"crew","name":"driverHealth"}])
+    );
+    let state = open.condition();
+    assert_eq!(state["critical"]["crew_out"], json!(["driverHealth"]));
+    assert_eq!(open.factors().mobility, 0.57 / (0.57 + 0.43 * 1.1));
+    // The same crewman is not knocked out twice.
+    let again = shoot(&mut open, [0., 2., 0.], "ARMOR_PIERCING");
+    assert!(again.critical.is_empty());
+    for (armor, kind) in [(35., "ARMOR_PIERCING"), (60., "HOLLOW_CHARGE")] {
+        let mut shut = target_with(armor, &zones);
+        assert!(shoot(&mut shut, [0., 2., 0.], kind).critical.is_empty());
+    }
+    // A burst enters from the plate it reached, also without piercing it.
+    let mut blasted = target_with(20., &zones);
+    let impact = shoot(&mut blasted, [0., 2., 0.], "HIGH_EXPLOSIVE");
+    assert!(impact.damage > 0 && impact.critical.len() == 1);
+}
+
+#[test]
+fn interior_crew_turns_with_the_turret() {
+    // Just behind the turret plate which faces the shooter at yaw zero.
+    let man = zone(
+        "commanderHealth",
+        "turret",
+        [-0.1, 0.2, -0.45],
+        [0.1, 0.8, -0.2],
+    );
+    for (yaw, struck) in [(0., true), (std::f64::consts::FRAC_PI_2, false)] {
+        let mut target = target_with(16., std::slice::from_ref(&man));
+        target.lay([yaw, 0.]);
+        let impact = shoot(&mut target, [0., 3.5, 0.], "ARMOR_PIERCING");
+        assert_eq!(impact.component_name, "vehicleTurret");
+        assert_eq!(impact.critical.len(), usize::from(struck), "{yaw}");
+    }
+}
+
+#[test]
+fn a_detonated_rack_destroys_the_vehicle_and_leaves_nothing_burning() {
+    let rack = zone("ammoBayHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.7]);
+    let mut value = definition(16.);
+    value["armor"]["max_health"] = json!(5000);
+    value["armor"]["internals"]["zones"] = json!([rack]);
+    value["armor"]["internals"]["devices"]["ammoBayHealth"] =
+        json!({"max_health":40,"regen_health":20});
+    let mut target = Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+        .unwrap()
+        .build()
+        .unwrap();
+    let mut seen = Vec::new();
+    while target.alive() {
+        let impact = shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+        seen.extend(impact.critical.iter().map(|change| json!(change)));
+        if !target.alive() {
+            assert!(impact.damage > 4000);
+        }
+    }
+    assert_eq!(seen.last().unwrap(), &json!({"kind":"ammo_rack"}));
+    let state = target.condition();
+    assert_eq!(state["critical"]["burning"], false);
+    assert_eq!(state["critical"]["crew_out"].as_array().unwrap().len(), 2);
+    assert!(target.recover(60_000_000).is_empty());
+    target.reset();
+    assert_eq!(target.condition()["critical"]["destroyed"], json!([]));
+}
+
+#[test]
+fn a_burning_tank_loses_health_each_second_until_the_fire_dies() {
+    let tank = zone(
+        "fuelTankHealth",
+        "hull",
+        [-0.5, 0.5, -1.9],
+        [0.5, 1.5, -1.7],
+    );
+    let mut value = definition(16.);
+    value["armor"]["max_health"] = json!(1000);
+    value["armor"]["internals"]["zones"] = json!([tank]);
+    value["armor"]["internals"]["devices"]["fuelTankHealth"] =
+        json!({"max_health":10,"regen_health":5});
+    let mut target = Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+        .unwrap()
+        .build()
+        .unwrap();
+    let impact = shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    assert_eq!(
+        json!(impact.critical)[1],
+        json!({"kind":"fire","burning":true})
+    );
+    let health = impact.health;
+    let mut losses = Vec::new();
+    for _ in 0..24 {
+        losses.extend(target.recover(500_000));
+    }
+    let burned: u32 = losses.iter().map(|loss| loss.damage).sum();
+    assert_eq!(burned, 10 * 50);
+    let last = losses.last().unwrap();
+    assert_eq!((last.cause, last.health), ("fire", health - burned));
+    assert_eq!(
+        json!(last.critical),
+        json!([{"kind":"device","name":"fuelTankHealth","old_state":"destroyed",
+            "state":"critical"},{"kind":"fire","burning":false}])
     );
 }

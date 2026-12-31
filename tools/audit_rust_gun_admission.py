@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'src/res/scripts/client'))
 from gui.mods.offline_lan_0922.gun_mechanics import GunState
 
 # Admission never reads armour data; the contract still requires it.
-IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., piercing=[34., 27.])
+IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., devices=20., piercing=[34., 27.])
 
 
 class Vector:

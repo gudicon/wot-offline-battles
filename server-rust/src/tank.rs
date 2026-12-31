@@ -3,7 +3,7 @@ use crate::{
     assets::MapIdentity,
     chassis::NormalPolicy,
     collision::CollisionScene,
-    destructibles,
+    critical, destructibles,
     geometry::Vec3,
     hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
@@ -241,6 +241,8 @@ impl Template {
             debt_us: 0,
             fault: None,
             destroyed: false,
+            engine_requested: self.machine.dynamics.drive.motor.motor.enabled,
+            thrown: [false; 2],
         }
     }
 }
@@ -258,6 +260,10 @@ pub struct Session {
     debt_us: u64,
     fault: Option<String>,
     destroyed: bool,
+    /// Engine command which returns once the drive works again.
+    engine_requested: bool,
+    /// Broken left and right track.
+    thrown: [bool; 2],
 }
 
 impl Session {
@@ -398,10 +404,12 @@ impl Session {
         if self.fault.is_some() {
             return Err("tank_faulted");
         }
+        let drivable = self.drivable();
         self.template
             .machine
-            .set_engine_enabled(engine_enabled)
+            .set_engine_enabled(engine_enabled && drivable)
             .map_err(|_| "engine_command_failed")?;
+        self.engine_requested = engine_enabled;
         self.template.machine.dynamics.input.requested = signals;
         self.input_sequence = sequence;
         Ok(())
@@ -447,23 +455,27 @@ impl Session {
         let [right, up, forward] = body.basis;
         let signals = self.template.machine.dynamics.input.requested;
         let turning = signals & 12 != 0;
-        let drive = self.template.limits.filter(|_| signals != 0).map(|limits| {
-            let along = match signals & 3 {
-                0 => 0.,
-                bits if bits & 2 != 0 => limits.backward,
-                _ => limits.forward,
-            };
-            let corner = if turning {
-                limits.traverse * half_width.hypot(back.max(front))
-            } else {
-                0.
-            };
-            let side = if signals & 2 != 0 { -1. } else { 1. };
-            destructibles::Drive {
-                speed: along.max(corner),
-                direction: (!turning).then(|| forward * side),
-            }
-        });
+        let drive = self
+            .template
+            .limits
+            .filter(|_| signals != 0 && self.drivable())
+            .map(|limits| {
+                let along = match signals & 3 {
+                    0 => 0.,
+                    bits if bits & 2 != 0 => limits.backward,
+                    _ => limits.forward,
+                };
+                let corner = if turning {
+                    limits.traverse * half_width.hypot(back.max(front))
+                } else {
+                    0.
+                };
+                let side = if signals & 2 != 0 { -1. } else { 1. };
+                destructibles::Drive {
+                    speed: along.max(corner),
+                    direction: (!turning).then(|| forward * side),
+                }
+            });
         destructibles::Hull {
             shape: destructibles::OrientedBox {
                 center: body.origin + up * ((low + high) * 0.5) + forward * ((front - back) * 0.5),
@@ -563,6 +575,47 @@ impl Session {
 
     pub fn gun_angles(&self) -> Option<[f64; 2]> {
         self.gun_angles
+    }
+
+    /// Below this engine power the native planner treats the motor as dead.
+    fn drivable(&self) -> bool {
+        self.thrown == [false; 2]
+            && self
+                .template
+                .machine
+                .dynamics
+                .drive
+                .motor
+                .motor
+                .power_factor
+                >= 0.001
+    }
+
+    /// Follow module and crew state. A broken track sets the native side brake
+    /// flag and the engine takes the native power factor; the native planner
+    /// then stops the motor itself, so its return is commanded here.
+    pub fn impair(&mut self, state: &critical::State, factors: &critical::Factors) {
+        if self.fault.is_some() || self.destroyed {
+            return;
+        }
+        if let Some(gun) = &mut self.gun {
+            gun.impair(factors.reload, state.is_destroyed(critical::Extra::Gun));
+        }
+        let was_drivable = self.drivable();
+        let drive = &mut self.template.machine.dynamics.drive;
+        self.thrown = [critical::Extra::LeftTrack, critical::Extra::RightTrack]
+            .map(|track| state.is_destroyed(track));
+        let planner = &mut drive.controller.planner;
+        for (side, thrown) in self.thrown.into_iter().enumerate() {
+            planner.sides[side].brake_flag = thrown;
+            planner.brake_latched[side] &= thrown;
+        }
+        drive.motor.motor.power_factor = factors.mobility as f32;
+        if !was_drivable && self.drivable() && self.engine_requested {
+            if let Err(error) = self.template.machine.set_engine_enabled(true) {
+                self.fault = Some(format!("{error:?}"));
+            }
+        }
     }
 
     /// Stop driving after destruction. The wreck remains a physical body.

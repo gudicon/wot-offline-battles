@@ -1,7 +1,7 @@
 //! Shell-versus-armour laws ported from the working adapter's combat_rules.py,
 //! plus the reviewed #1513 collision-model segment test. These are its reviewed
-//! development laws, not a recovered retail server. Internal modules, crew,
-//! equipment and spall liners are not implemented.
+//! development laws, not a recovered retail server. Spall liners are not
+//! implemented; module and crew effects belong to critical.rs.
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +30,8 @@ pub struct Shell {
     pub caliber: f64,
     /// Mean vehicle damage.
     pub damage: f64,
+    /// Mean module damage.
+    pub devices: f64,
     /// Mean penetration at 100 m and 500 m.
     pub piercing: [f64; 2],
     /// HIGH_EXPLOSIVE only.
@@ -51,6 +53,7 @@ impl Shell {
         let positive = |value: f64| value.is_finite() && value > 0.;
         positive(self.caliber)
             && positive(self.damage)
+            && positive(self.devices)
             && self.piercing.iter().all(|&value| positive(value))
             && (self.kind == Kind::HighExplosive) == self.explosion.is_some()
             && self.explosion.is_none_or(|e| {
@@ -114,6 +117,9 @@ pub struct Material {
     pub collide_once_only: bool,
     pub check_caliber_for_ricochet: bool,
     pub check_caliber_for_hit_angle_norm: bool,
+    /// Module or crewman which this material belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<crate::critical::Exposed>,
 }
 
 impl Material {

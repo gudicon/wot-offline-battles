@@ -12,12 +12,16 @@ from gui.mods.offline_lan_0922.entities.native_remote_vehicle import (
     NativeRemoteVehicleFactory, set_draw_visibility)
 from gui.mods.offline_lan_0922.entities.remote_vehicle import encode_damage_sticker
 from gui.mods.offline_lan_0922.gun_mechanics import _field
+from gui.mods.offline_lan_0922.rust_critical import (
+    ModuleVisuals, OwnModules, checked_changes, checked_critical, crit_event, hit_flags,
+    hit_mask)
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 
 VERDICTS = ('ricochet', 'resisted', 'pierced')
 EFFECT_GROUPS = ('armorRicochet', 'armorResisted', 'armorHit')
 SHOT_REASON = 0  # constants.ATTACK_REASON_INDICES['shot'].
+FIRE_REASON = 1  # constants.ATTACK_REASON_INDICES['fire'].
 RAM_REASON = 2  # constants.ATTACK_REASON_INDICES['ramming'].
 
 
@@ -36,6 +40,7 @@ def checked_target(value):
             not _integer(value.get('revision')) or
             not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
         raise ValueError('invalid Rust target state')
+    checked_critical(value.get('critical'))
     return value
 
 
@@ -45,14 +50,15 @@ def checked_impact(value):
             any(not _integer(value.get(name)) or value[name] < 0
                 for name in ('vehicle_id', 'damage', 'health', 'revision'))):
         raise ValueError('invalid Rust vehicle impact')
+    checked_changes(value.get('critical'))
     return value
 
 
-def ram_details(runtime, damage):
-    """Pack ram damage; only a shot names a shell type."""
+def loss_details(runtime, damage, reason):
+    """Pack ram or fire damage; only a shot names a shell type."""
     common = runtime.battle_feedback_common
     return int(common.BATTLE_EVENT_TYPE.packDamage(
-        damage, RAM_REASON, False, int(common.NONE_SHELL_TYPE), False))
+        damage, reason, False, int(common.NONE_SHELL_TYPE), False))
 
 
 def shell_type(constants, shot):
@@ -119,16 +125,23 @@ class OwnCondition(object):
     def __init__(self, runtime, avatar, binding):
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
         self.entity = self.matrix = self._state = None
+        self.modules = OwnModules(runtime, avatar)
         self._health = None
         self.destroyed = self.closed = False
 
     def bind(self, entity, matrix):
         self.entity, self.matrix = entity, matrix
 
+    @property
+    def critical(self):
+        """The last accepted module and crew state, if any."""
+        return None if self._state is None else self._state['critical']
+
     def update(self, state):
         """Accept one ordered snapshot condition; older coalesced ones lose."""
         if self.closed or self.entity is None or state is None:
             return
+        checked_critical(state.get('critical'))
         if self._state is None:
             if int(self.entity.typeDescriptor.maxHealth) != state['max_health']:
                 raise ValueError('client and server own maximum health differ')
@@ -137,6 +150,10 @@ class OwnCondition(object):
             return
         self._state = state
         self._publish_health(0)
+        alive = self._health > 0
+        self.modules.show(self.entity, state['critical'], True, alive)
+        if alive:
+            self.modules.repairing(self.entity, state['critical'])
 
     def struck(self, impact, shot, attacker_id, attacker_position, own_position):
         """Present one received round. attacker_id is zero while it loads."""
@@ -145,9 +162,9 @@ class OwnCondition(object):
         checked_impact(impact)
         if impact['vehicle_id'] != self._state['id']:
             raise ValueError('Rust impact names another vehicle')
-        print('[Offline Rust] own tank hit: %s component=%s damage=%d health=%d splash=%s' % (
+        print('[Offline Rust] own tank hit: %s component=%s damage=%d health=%d splash=%s modules=%s' % (
             impact['verdict'], impact.get('component_name'), impact['damage'],
-            impact['health'], impact.get('splash')))
+            impact['health'], impact.get('splash'), impact['critical']))
         alive = self._health > 0
         effects = self.runtime.vehicles.g_cache.shotEffects[
             _field(_field(shot, 'shell'), 'effectsIndex')]
@@ -161,8 +178,10 @@ class OwnCondition(object):
                     impact, shot, attacker_id, attacker_position, own_position)),
                 ('sticker', lambda: present_sticker(
                     self.runtime, self.entity, self.matrix, impact, effects))]
-            steps.append(('damage log', lambda: self._present_event(
-                impact, shot, attacker_id)))
+            steps += [
+                ('module damage', lambda: self.modules.changed(
+                    self.entity, impact['critical'], attacker_id)),
+                ('damage log', lambda: self._present_event(impact, shot, attacker_id))]
         for what, present in steps:
             try:
                 present()
@@ -186,40 +205,60 @@ class OwnCondition(object):
         blocked = self._blocked(impact, shot)
         self.avatar.showOwnVehicleHitDirection(
             math.atan2(-(attacker[0] - own[0]), -(attacker[2] - own[2])), attacker_id,
-            blocked or impact['damage'], 0, bool(blocked), combat_rules.is_he(shot),
+            blocked or impact['damage'], hit_mask(impact['critical']), bool(blocked), combat_rules.is_he(shot),
             self.entity.id)
 
     def _present_event(self, impact, shot, attacker_id):
         kinds = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE
         blocked = self._blocked(impact, shot)
         damage = blocked or impact['damage']
-        if damage <= 0 or not attacker_id:
+        if not attacker_id:
             return
-        self.avatar.onBattleEvents([dict(
-            eventType=int(kinds.TANKING if blocked else kinds.RECEIVED_DAMAGE),
-            targetID=attacker_id, count=1, details=int(kinds.packDamage(
-                damage, SHOT_REASON, False, shell_type(self.runtime.constants, shot), False)))])
+        kind = shell_type(self.runtime.constants, shot)
+        events = []
+        if damage > 0:
+            events.append(dict(
+                eventType=int(kinds.TANKING if blocked else kinds.RECEIVED_DAMAGE),
+                targetID=attacker_id, count=1, details=int(kinds.packDamage(
+                    damage, SHOT_REASON, False, kind, False))))
+        crits = crit_event(kinds, True, impact['critical'], attacker_id, SHOT_REASON, kind)
+        if crits is not None:
+            events.append(crits)
+        if events:
+            self.avatar.onBattleEvents(events)
 
     def rammed(self, loss, attacker_id):
         """Present the own share of one ram."""
+        self._lose('rammed', loss, attacker_id, RAM_REASON)
+
+    def suffered(self, aftermath, attacker_id):
+        """Present fire damage or repairs between two rounds."""
+        if self.closed or self._state is None:
+            return
+        if self._health > 0 and aftermath['critical']:
+            self.modules.changed(self.entity, aftermath['critical'], attacker_id)
+        self._lose('%s %s' % (aftermath['cause'], aftermath['critical']),
+                   aftermath, attacker_id, FIRE_REASON)
+
+    def _lose(self, what, loss, attacker_id, reason):
         if self.closed or self._state is None:
             return
         if loss['vehicle_id'] != self._state['id']:
-            raise ValueError('Rust ram names another vehicle')
-        print('[Offline Rust] own tank rammed: damage=%d health=%d' % (
-            loss['damage'], loss['health']))
+            raise ValueError('Rust loss names another vehicle')
+        print('[Offline Rust] own tank %s: damage=%d health=%d' % (
+            what, loss['damage'], loss['health']))
         if self._health > 0 and loss['damage'] > 0 and attacker_id:
             try:
                 kinds = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE
                 self.avatar.onBattleEvents([dict(
                     eventType=int(kinds.RECEIVED_DAMAGE), targetID=attacker_id, count=1,
-                    details=ram_details(self.runtime, loss['damage']))])
+                    details=loss_details(self.runtime, loss['damage'], reason))])
             except Exception as error:
-                print('[Offline Rust] own ram log failed: %s' % error)
+                print('[Offline Rust] own damage log failed: %s' % error)
         if loss['revision'] > self._state['revision']:
             self._state = dict(self._state, health=loss['health'],
                                revision=loss['revision'])
-            self._publish_health(attacker_id, RAM_REASON)
+            self._publish_health(attacker_id, reason)
 
     def _publish_health(self, attacker_id, reason=SHOT_REASON):
         health, previous = self._state['health'], self._health
@@ -260,6 +299,7 @@ class TargetVehicle(object):
         self.engine_id = self._state = self._deadline = None
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
+        self.modules = ModuleVisuals('target')
         self._shown = None  # Last (model, marker) given to the client.
         self._discovered = self._health_deferred = False
         self.ready = self.failed = self.closed = False
@@ -302,8 +342,13 @@ class TargetVehicle(object):
                 try:
                     self._show()
                     self._move(interval, now)
+                    self._show_modules()
                 except Exception as error:
                     self._fail('motion failed', error)
+
+    def _show_modules(self):
+        self.modules.show(self._factory.get(self.engine_id), self._state['critical'],
+                          self._shown[0], self._health > 0)
 
     def _move(self, interval=0., now=None):
         pose, motion = self._state['pose'], self._state['motion']
@@ -356,6 +401,7 @@ class TargetVehicle(object):
         """The native Vehicle exists; Rust decides when it is seen."""
         self._show()
         self._move()
+        self._show_modules()
         self.ready = True
         print('[Offline Rust] target ready: vehicle=%s health=%s position=%s spotted=%s' % (
             self.engine_id, self._health, tuple(self._state['pose']['position']),
@@ -415,10 +461,11 @@ class TargetVehicle(object):
         if self._state is None or impact['vehicle_id'] != self._state['id']:
             raise ValueError('Rust impact names another vehicle')
         print('[Offline Rust] target hit: %s component=%s armor=%s effective=%s '
-              'piercing=%s damage=%d health=%d splash=%s' % (
+              'piercing=%s damage=%d health=%d splash=%s modules=%s' % (
                   impact['verdict'], impact.get('component_name'), impact.get('armor'),
                   impact.get('effective_armor'), impact.get('piercing'),
-                  impact['damage'], impact['health'], impact.get('splash')))
+                  impact['damage'], impact['health'], impact.get('splash'),
+                  impact['critical']))
         if impact['revision'] > self._revision:
             self._state = dict(self._state, health=impact['health'],
                                revision=impact['revision'])
@@ -437,6 +484,7 @@ class TargetVehicle(object):
                 self._report('%s failed' % what, error)
         if impact.get('wreck'):
             return
+        self._present_rack(impact['critical'])
         killed = self._health > 0 and impact['health'] == 0
         self._publish_health(attacker_id)
         try:
@@ -444,19 +492,18 @@ class TargetVehicle(object):
         except Exception as error:
             self._report('hit feedback failed', error)
 
+    def _present_rack(self, changes):
+        if self._shown[0] and any(change['kind'] == 'ammo_rack' for change in changes):
+            self.modules.rack(self.runtime.constants, self._factory.get(self.engine_id))
+
+    def suffered(self, aftermath, attacker_id):
+        """Present fire damage or repairs between two rounds."""
+        if self._accept('%s %s' % (aftermath['cause'], aftermath['critical']), aftermath):
+            self._present_loss(aftermath, attacker_id, FIRE_REASON)
+
     def rammed(self, loss, position, closing_speed, attacker_id):
         """Present the target's share of one ram and the collision itself."""
-        if self.closed:
-            return
-        if self._state is None or loss['vehicle_id'] != self._state['id']:
-            raise ValueError('Rust ram names another vehicle')
-        print('[Offline Rust] target rammed: speed=%.1f damage=%d health=%d' % (
-            closing_speed, loss['damage'], loss['health']))
-        if loss['revision'] > self._revision:
-            self._state = dict(self._state, health=loss['health'],
-                               revision=loss['revision'])
-            self._revision = loss['revision']
-        if not self.ready:
+        if not self._accept('rammed at %.1f m/s' % closing_speed, loss):
             return
         try:
             # The effect of stock PlayerAvatar.handleVehicleCollidedVehicle.
@@ -464,21 +511,38 @@ class TargetVehicle(object):
                 self.runtime.math.Vector3(*position), closing_speed)
         except Exception as error:
             self._report('ram effect failed', error)
+        self._present_loss(loss, attacker_id, RAM_REASON)
+
+    def _accept(self, what, loss):
+        """Take one ordered loss; return whether the client can show it."""
+        if self.closed:
+            return False
+        if self._state is None or loss['vehicle_id'] != self._state['id']:
+            raise ValueError('Rust loss names another vehicle')
+        print('[Offline Rust] target %s: damage=%d health=%d' % (
+            what, loss['damage'], loss['health']))
+        if loss['revision'] > self._revision:
+            self._state = dict(self._state, health=loss['health'],
+                               revision=loss['revision'])
+            self._revision = loss['revision']
+        return self.ready
+
+    def _present_loss(self, loss, attacker_id, reason):
         killed = self._health > 0 and loss['health'] == 0
-        self._publish_health(attacker_id, RAM_REASON)
+        self._publish_health(attacker_id, reason)
         try:
             kinds, events = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE, []
             if loss['damage'] > 0:
                 events.append(dict(
                     eventType=int(kinds.DAMAGE), targetID=self.engine_id, count=1,
-                    details=ram_details(self.runtime, loss['damage'])))
+                    details=loss_details(self.runtime, loss['damage'], reason)))
             if killed:
                 events.append(dict(eventType=int(kinds.KILL), targetID=self.engine_id,
                                    count=1, details=0))
             if events:
                 self.avatar.onBattleEvents(events)
         except Exception as error:
-            self._report('ram feedback failed', error)
+            self._report('loss feedback failed', error)
 
     def _present_impulse(self, impact, effects, unused_attacker):
         impulse = float(_field(effects, 'targetImpulse', 0.) or 0.)
@@ -534,6 +598,7 @@ class TargetVehicle(object):
                 resisted=hits.MATERIAL_WITH_POSITIVE_DF_NOT_PIERCED_BY_PROJECTILE,
                 pierced=hits.MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE,
             )[impact['verdict']]
+        flags |= hit_flags(hits, impact['critical'], impact.get('splash'))
         if killed:
             flags |= hits.VEHICLE_KILLED
         self.avatar.showShotResults([(int(flags) << 32) | self.engine_id])
@@ -543,6 +608,10 @@ class TargetVehicle(object):
                                details=int(kinds.packDamage(
                                    damage, SHOT_REASON, False,
                                    shell_type(constants, shot), False))))
+        crits = crit_event(kinds, False, impact['critical'], self.engine_id, SHOT_REASON,
+                           shell_type(constants, shot))
+        if crits is not None:
+            events.append(crits)
         if killed:
             events.append(dict(eventType=int(kinds.KILL), targetID=self.engine_id,
                                count=1, details=0))

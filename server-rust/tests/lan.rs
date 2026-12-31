@@ -67,7 +67,10 @@ impl Server {
                 value["armor"]["selection"] = json!({
                     "vehicle":definition.selection.vehicle,
                     "chassis":definition.selection.chassis,
-                    "turret":turret.turret,"gun":turret.gun});
+                    "turret":turret.turret,"gun":turret.gun,
+                    "engine":definition.selection.engine,
+                    "fuel_tank":definition.selection.fuel_tank,
+                    "radio":definition.selection.radio});
                 let target = wot_offline_server::target::Definition::read(
                     serde_json::to_vec(&value).unwrap().as_slice(),
                 )
@@ -309,7 +312,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v4"))
+            .contains(&json!("tank_gun_v5"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -318,7 +321,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
     let shell = |id, ammunition| {
         json!({"id":id,"ammunition":ammunition,"speed":100.,
         "gravity":9.81,"max_distance":0.1,"impact":{"kind":"ARMOR_PIERCING",
-        "caliber":37.,"damage":30.,"piercing":[34.,27.]}})
+        "caliber":37.,"damage":30.,"devices":20.,"piercing":[34.,27.]}})
     };
     let definition = json!({"shells":[shell(101,2),shell(102,3)],"selected":0,
         "clip_size":3,"reload_us":50000,"clip_reload_us":500000});
@@ -481,7 +484,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v5"))
+            .contains(&json!("tank_target_v6"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -490,7 +493,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     let generation = spawn["vehicle"]["generation"].clone();
     let selection = spawn["vehicle"]["selection"].clone();
     let shell = json!({"id":101,"ammunition":2,"speed":400.,"gravity":9.81,"max_distance":720.,
-        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,"piercing":[34.,27.]}});
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,"devices":20.,"piercing":[34.,27.]}});
     host.send(
         json!({"type":"tank_gun","request_id":2,"generation":generation,"selection":selection,
             "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
@@ -513,6 +516,13 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     let snapshot =
         host.until(|v| v["type"] == "snapshot" && v["target"]["revision"] == impact["revision"]);
     assert_eq!(snapshot["target"]["health"], 100 - damage);
+    // This box has no device behind its plate, so nothing is reported.
+    assert_eq!(impact["critical"], json!([]));
+    assert_eq!(snapshot["target"]["critical"]["destroyed"], json!([]));
+    assert_eq!(
+        snapshot["vehicle"]["condition"]["critical"]["factors"]["reload"],
+        1.
+    );
     host.send(json!({"type":"release_tank","request_id":4,"generation":generation}));
     host.send(json!({"type":"take_tank","request_id":5}));
     let fresh = host.until(|v| v["type"] == "tank_spawn");
@@ -644,7 +654,7 @@ fn a_target_crew_patrols_and_destroys_the_controlled_tank_with_its_own_gun() {
     assert_eq!(spawn["vehicle"]["condition"]["id"], 1);
     let generation = spawn["vehicle"]["generation"].clone();
     let shell = json!({"id":101,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
-        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":40.,"piercing":[60.,60.]}});
+        "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":40.,"devices":20.,"piercing":[60.,60.]}});
     let mut gun = json!({"type":"tank_gun","request_id":2,"generation":generation,
         "selection":spawn["vehicle"]["selection"],
         "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":50000,

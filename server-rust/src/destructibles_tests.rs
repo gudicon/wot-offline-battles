@@ -245,7 +245,8 @@ fn trees_fall_to_the_hull_and_never_slow_it() {
 }
 
 fn shoot(kind: &str, scene: &mut CollisionScene) -> Terminal {
-    let mut shell = json!({"kind":kind,"caliber":37.,"damage":30.,"piercing":[60.,60.]});
+    let mut shell =
+        json!({"kind":kind,"caliber":37.,"damage":30.,"devices":20.,"piercing":[60.,60.]});
     if kind == "HIGH_EXPLOSIVE" {
         shell["explosion"] = json!({"radius":2.,"damage_factor":0.5,
             "absorption_factor":0.5,"edge_damage_factor":0.15});
@@ -257,6 +258,7 @@ fn shoot(kind: &str, scene: &mut CollisionScene) -> Terminal {
         range_origin: Vec3::default(),
         penetration_factor: 1.,
         rolled_damage: 30.,
+        critical_seed: 1,
     };
     let launch = Launch {
         position: Vec3([0., 1.5, 0.]),

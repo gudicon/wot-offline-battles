@@ -23,7 +23,7 @@ def _impact(shot):
     legacy = combat_rules.legacy_shot(shot)
     shell = legacy['shell']
     result = dict(kind=shell['kind'], caliber=float(shell['caliber']),
-                  damage=float(shell['damage'][0]),
+                  damage=float(shell['damage'][0]), devices=float(shell['damage'][1]),
                   piercing=[float(value) for value in tuple(_field(shot, 'piercingPower'))[:2]])
     if combat_rules.is_he(shot):
         damage, absorption, edge = combat_rules.he_factors(shot)

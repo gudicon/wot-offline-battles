@@ -7,6 +7,7 @@ from test_rust_tank import vehicle
 from gui.mods.offline_lan_0922.rust_gun import (
     OwnGun, gun_definition, gunnery_definition, spotting_definition)
 from gui.mods.offline_lan_0922.rust_target import OwnCondition
+from test_rust_critical import crew, modules
 from test_rust_target import Vector, impact
 
 NEXT, CURRENT, RELOAD_CLIP = 1, 0, 4
@@ -15,7 +16,7 @@ GUNNERY = dict(
     minimum_pitch=[[0., -.4], [6.28, -.4]], maximum_pitch=[[0., .1], [6.28, .1]],
     dispersion_angle=.006, after_shot=3., turret_factor=.11, movement_factor=.12,
     rotation_factor=.13, aiming_time=2.3)
-IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., piercing=[46., 39.])
+IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., devices=36., piercing=[46., 39.])
 
 
 def shot(key, distance=720.):
@@ -244,7 +245,7 @@ class GunTests(own.OwnVehicleTests):
         runtime.math.Vector3 = Vector
         runtime.constants.SHELL_TYPES_INDICES = {'ARMOR_PIERCING': 3}
         runtime.battle_feedback_common = Object(BATTLE_EVENT_TYPE=Object(
-            TANKING=4, RECEIVED_DAMAGE=5, packDamage=lambda *args: args[0]), NONE_SHELL_TYPE=0)
+            TANKING=4, RECEIVED_DAMAGE=5, RECEIVED_CRIT=6, packCrits=lambda *args: args[0], packDamage=lambda *args: args[0]), NONE_SHELL_TYPE=0)
         avatar, log = self.avatar, self.log
         avatar.terrainEffects = Object(addNew=lambda position, group, *args, **kw: log.append(
             ('own_effect', group, kw['attackerID'], kw['entity_id'], kw['isPlayerVehicle'])))
@@ -264,6 +265,8 @@ class GunTests(own.OwnVehicleTests):
                 avatar.inputHandler._AvatarInputHandler__ctrlModeName = 'postmortem'
                 avatar.inputHandler._AvatarInputHandler__curCtrl = Object()
         avatar.updateVehicleHealth = update_health
+        runtime.constants.DAMAGE_INFO_INDICES = dict(TANKMAN_HIT_AT_SHOT=7)
+        avatar.showVehicleDamageInfo = lambda *args: log.append(('damage_info',) + args[:-1])
         self.binding.arena_vehicle_killed = lambda *args: log.append(('killed',) + args)
         self.shooter = None if vehicle_id is None else Object(
             id=vehicle_id, showShooting=lambda *args: log.append(('enemy_muzzle',) + args))
@@ -280,18 +283,23 @@ class GunTests(own.OwnVehicleTests):
             entity = self.world.pending[result]
             entity.health, entity.isCrewActive = 100, True
             entity.typeDescriptor.maxHealth = 100
+            commander = Object()
+            entity.typeDescriptor.extras = [commander]
+            entity.typeDescriptor.extrasDict = dict(
+                commanderHealth=commander, fire=Object(isRunningFor=lambda vehicle: False))
             entity.onHealthChanged = lambda *args: log.append(('vehicle_health',) + args)
             entity.set_isCrewActive = lambda old: log.append(('crew', entity.isCrewActive, old))
             return result
         self.binding.create_vehicle = create
 
-    def condition(self, health, revision):
-        return dict(id=1, health=health, max_health=100, revision=revision)
+    def condition(self, health, revision, critical=None):
+        return dict(id=1, health=health, max_health=100, revision=revision,
+                    critical=critical or modules())
 
-    def frame(self, time_us, health, revision, before=()):
+    def frame(self, time_us, health, revision, before=(), critical=None):
         self.connection.messages = list(before) + [dict(type='snapshot', vehicle=vehicle(
             time_us=time_us, gun_state=gun_state(2, 1),
-            condition=self.condition(health, revision)))]
+            condition=self.condition(health, revision, critical)))]
         self.session.poll(30.)
 
     def enemy_hit(self, identity, **changes):
@@ -323,6 +331,34 @@ class GunTests(own.OwnVehicleTests):
         # A snapshot older than the impact cannot heal the tank.
         self.frame(4, 100, 1)
         self.assertEqual(self.presenter.entity.health, 70)
+
+    def test_losses_slow_the_native_gun_and_fire_reports_its_own_reason(self):
+        self.opponent()
+        self.armed()
+        self.frame(2, 100, 1)
+        fit = [row[1] for row in self.log if row[0] == 'targeting'][-1]
+        del self.log[:]
+        hurt = modules(crew_out=['commanderHealth'], factors=dict(
+            modules()['factors'], turret_speed=.5, dispersion=2., aiming_time=3.))
+        self.frame(3, 70, 2, self.enemy_hit(8, revision=2, critical=[
+            crew('commanderHealth')]), critical=hurt)
+        self.frame(4, 70, 2, critical=hurt)
+        slow, = [row[1] for row in self.log if row[0] == 'targeting']
+        self.assertEqual((slow[2], slow[4], slow[8]), (fit[2] * .5, 2., fit[8] * 3.))
+        self.assertIn(('damage_info', 91, 7, 0, 92), self.log)
+        direction, = [row for row in self.log if row[0] == 'direction']
+        self.assertEqual(direction[4], 1 << 24)
+        events, = [row[1] for row in self.log if row[0] == 'events']
+        self.assertEqual(events, [(5, 92, 30), (6, 92, 1)])
+        del self.log[:]
+        burned = dict(vehicle_id=1, cause='fire', damage=70, health=0, revision=3, critical=[])
+        self.frame(5, 0, 3, [dict(type='vehicle_critical', generation=9, aftermath=burned),
+                             dict(type='vehicle_critical', generation=1, aftermath=burned)],
+                   critical=dict(hurt, factors=modules()['factors']))
+        self.assertEqual(self.health_reason, 1)
+        self.assertEqual([row for row in self.log if row[0] == 'killed'], [('killed', 91, 92, 1)])
+        # Targeting data would restart the stopped rotator of a dead tank.
+        self.assertFalse([row for row in self.log if row[0] == 'targeting'])
 
     def test_ram_reports_both_losses_with_the_ram_reason(self):
         self.opponent()

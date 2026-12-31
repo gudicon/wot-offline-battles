@@ -381,9 +381,9 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v4");
+                capabilities.push("tank_gun_v5");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v5");
+                    capabilities.push("tank_target_v6");
                 }
                 if self.scene.destructibles().is_some() {
                     capabilities.push("destructibles_v1");
@@ -828,6 +828,7 @@ impl Room {
         for player in self.players.values_mut() {
             player.commands_this_tick = 0;
         }
+        self.recover(dt_us);
         let mut faults = [None, None];
         let mut rams = Vec::new();
         if let Some(tank) = &mut self.tank {
@@ -883,6 +884,7 @@ impl Room {
             });
         }
         self.disable_wrecks();
+        self.impair();
         if self.tick % 2 == 0 {
             let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
                 "projectiles":self.projectiles.snapshot(),"vehicle":self.vehicle_snapshot(),
@@ -908,6 +910,34 @@ impl Room {
         if !items.is_empty() {
             let message = broken_message(generation, items);
             self.broadcast(message);
+        }
+    }
+
+    /// Fires burn and crews repair before anything else happens this tick.
+    fn recover(&mut self, elapsed_us: u64) {
+        let Some(generation) = self.tank.as_ref().map(|tank| tank.generation) else {
+            return;
+        };
+        let results: Vec<_> = [&mut self.own, &mut self.target]
+            .into_iter()
+            .flatten()
+            .flat_map(|vehicle| vehicle.recover(elapsed_us))
+            .collect();
+        for aftermath in results {
+            self.broadcast(json!({"type":"vehicle_critical", "server_tick":self.tick,
+                "generation":generation, "aftermath":aftermath}));
+        }
+    }
+
+    /// Module and crew losses act on both drives and guns from the next step.
+    fn impair(&mut self) {
+        for (vehicle, body) in [
+            (&self.target, &mut self.target_tank),
+            (&self.own, &mut self.tank),
+        ] {
+            if let (Some(vehicle), Some(body)) = (vehicle, body) {
+                body.impair(vehicle.critical(), &vehicle.factors());
+            }
         }
     }
 
@@ -946,7 +976,8 @@ impl Room {
             return;
         }
         let scene = &self.scene;
-        let look = |observer: &crate::tank::Session, seen: &crate::tank::Session| {
+        let look = |observer: &crate::tank::Session, crew: &Target, seen: &crate::tank::Session| {
+            let view = vision.impaired(crew.factors().vision);
             let (eye, position) = (observer.pose().position, seen.pose().position);
             let speed = seen.motion_rates()[0];
             move |fired| {
@@ -955,11 +986,11 @@ impl Room {
                     speed,
                     fired,
                 };
-                crate::spotting::detects(scene, (vision, eye), (vision, seen))
+                crate::spotting::detects(scene, (&view, eye), (vision, seen))
             }
         };
-        self.target_contact.observe(now, look(tank, body));
-        self.own_contact.observe(now, look(body, tank));
+        self.target_contact.observe(now, look(tank, own, body));
+        self.own_contact.observe(now, look(body, target, tank));
     }
 
     fn advance_opponent(&mut self, seconds: f64) {

@@ -1,7 +1,7 @@
 //! Physical-round admission ported from the working adapter's GunState.
 //! The client supplies its explicit descriptor data once and a trigger ray per
 //! round; dispersion, range and ammunition are owned here. Multi-round burst
-//! triggers and crew effects such as loader intuition are not implemented.
+//! triggers and crew skills such as loader intuition are not implemented.
 use crate::dispersion::{Sample, scatter};
 use crate::geometry::Vec3;
 use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity, Warhead};
@@ -55,6 +55,12 @@ pub enum Setting {
 pub struct State {
     #[serde(skip)]
     definition: Definition,
+    /// Full-reload multiplier of the present module and crew state.
+    #[serde(skip)]
+    reload_factor: f64,
+    /// The gun itself is out of action.
+    #[serde(skip)]
+    broken: bool,
     ammunition: Vec<u32>,
     selected: usize,
     pending: Option<usize>,
@@ -101,6 +107,8 @@ impl Definition {
             reload_us: self.reload_us,
             revision: 1,
             reload_cycle: 1,
+            reload_factor: 1.,
+            broken: false,
             definition: self.clone(),
         })
     }
@@ -116,7 +124,10 @@ impl State {
     }
 
     pub fn ready(&self) -> bool {
-        self.remaining_us == 0 && self.clip > 0 && self.ammunition[self.selected] > 0
+        !self.broken
+            && self.remaining_us == 0
+            && self.clip > 0
+            && self.ammunition[self.selected] > 0
     }
 
     pub fn advance(&mut self, elapsed_us: u64) {
@@ -135,6 +146,28 @@ impl State {
         }
     }
 
+    fn full_reload(&self) -> u64 {
+        (self.definition.reload_us as f64 * self.reload_factor).round() as u64
+    }
+
+    /// Follow module and crew state. A changed factor keeps the completed part
+    /// of a full reload; the interval inside a clip has none.
+    pub fn impair(&mut self, reload_factor: f64, broken: bool) {
+        self.broken = broken;
+        if reload_factor == self.reload_factor {
+            return;
+        }
+        self.reload_factor = reload_factor;
+        let duration = self.full_reload();
+        if self.remaining_us > 0 && self.clip == 0 && self.reload_us > 0 {
+            let left = self.remaining_us as f64 / self.reload_us as f64;
+            // At least one microsecond: only `advance` completes a reload.
+            self.start_reload(((duration as f64 * left).round() as u64).max(1));
+            self.reload_us = duration;
+            self.revision += 1;
+        }
+    }
+
     fn start_reload(&mut self, duration_us: u64) {
         self.remaining_us = duration_us;
         self.reload_us = duration_us;
@@ -146,7 +179,7 @@ impl State {
         if selected != self.selected {
             self.selected = selected;
             self.clip = 0;
-            self.start_reload(self.definition.reload_us);
+            self.start_reload(self.full_reload());
         }
     }
 
@@ -183,7 +216,7 @@ impl State {
                 }
                 self.selected = pending.unwrap_or(self.selected);
                 self.clip = 0;
-                self.start_reload(self.definition.reload_us);
+                self.start_reload(self.full_reload());
             }
         }
         self.revision += 1;
@@ -207,6 +240,9 @@ impl State {
     ) -> Result<(Flight, u32), &'static str> {
         if selected != self.selected {
             return Err("gun_shell_changed");
+        }
+        if self.broken {
+            return Err("gun_destroyed");
         }
         if self.remaining_us > 0 {
             return Err("gun_reloading");
@@ -238,6 +274,7 @@ impl State {
                 range_origin,
                 penetration_factor: sample.penetration,
                 rolled_damage: shell.impact.damage * sample.damage,
+                critical_seed: sample.critical,
             },
         )?;
         self.revision += 1;
@@ -260,7 +297,7 @@ impl State {
                 }
             }
             self.clip = 0;
-            self.start_reload(self.definition.reload_us);
+            self.start_reload(self.full_reload());
         }
         Ok((flight, shell.id))
     }

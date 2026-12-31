@@ -13,9 +13,12 @@ pub struct Sample {
     /// Shell penetration and damage rolls, as fractions of their means.
     pub penetration: f64,
     pub damage: f64,
+    /// Starts this shell's own stream of module and crew rolls.
+    pub critical: u64,
 }
 
 /// Process-local SplitMix64 stream. Shots need independence, not secrecy.
+#[derive(Clone, Debug)]
 pub struct Random(u64);
 
 impl Default for Random {
@@ -26,12 +29,21 @@ impl Default for Random {
 }
 
 impl Random {
-    fn uniform(&mut self) -> f64 {
+    pub fn seeded(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    /// Next raw output; it also seeds an independent stream.
+    fn split(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+        z ^ (z >> 31)
+    }
+
+    pub(crate) fn uniform(&mut self) -> f64 {
+        (self.split() >> 11) as f64 / (1u64 << 53) as f64
     }
 
     fn normal(&mut self) -> f64 {
@@ -41,7 +53,7 @@ impl Random {
 
     /// combat_rules.sample_shell_value of a unit mean: three sigma within
     /// plus or minus 25 percent, resampling the rare outliers.
-    fn shell_roll(&mut self) -> f64 {
+    pub(crate) fn shell_roll(&mut self) -> f64 {
         loop {
             let value = 1. + 0.25 / 3. * self.normal();
             if (0.75..=1.25).contains(&value) {
@@ -70,6 +82,7 @@ impl Random {
             azimuth: self.uniform(),
             penetration: self.shell_roll(),
             damage: self.shell_roll(),
+            critical: self.split(),
         }
     }
 }

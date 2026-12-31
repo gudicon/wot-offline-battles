@@ -180,3 +180,64 @@ fn a_drivable_ramp_belongs_to_the_wheels_and_a_cliff_does_not() {
     let poses = drive(&mut start(0.), &mut steep, 1, 500);
     assert!(furthest(&poses, 2) < 6. + 0.6, "{:?}", poses.last());
 }
+
+const FIT: critical::Factors = critical::Factors {
+    reload: 1.,
+    dispersion: 1.,
+    aiming_time: 1.,
+    turret_speed: 1.,
+    mobility: 1.,
+    vision: 1.,
+};
+
+fn speed_after(tank: &mut Session, scene: &mut CollisionScene, steps: usize) -> f64 {
+    for _ in 0..steps {
+        assert_eq!(tank.advance(scene, 10_000), None);
+    }
+    tank.motion_rates()[0]
+}
+
+#[test]
+fn a_broken_track_or_engine_stops_the_tank_until_it_is_repaired() {
+    use critical::Extra;
+    for broken in [Extra::LeftTrack, Extra::RightTrack, Extra::Engine] {
+        let (mut scene, mut tank) = (flat_scene(&profile()), start(0.));
+        drive(&mut tank, &mut scene, 1, 300);
+        let cruising = tank.motion_rates()[0];
+        assert!(cruising > 1.5, "{cruising}");
+        let dead = critical::Factors {
+            mobility: if broken == Extra::Engine { 0. } else { 1. },
+            ..FIT
+        };
+        let heading = tank.pose().yaw;
+        tank.impair(&critical::State::broken(&[broken]), &dead);
+        let stopped = speed_after(&mut tank, &mut scene, 400);
+        assert!(stopped < 0.1, "{broken:?} {stopped}");
+        // The held side turns the tank toward it; a dead engine does not.
+        let turned = crate::gunnery::wrap(tank.pose().yaw - heading);
+        match broken {
+            Extra::LeftTrack => assert!(turned < -0.01, "{turned}"),
+            Extra::RightTrack => assert!(turned > 0.01, "{turned}"),
+            _ => assert!(turned.abs() < 0.05, "{turned}"),
+        }
+        // A new key cannot restart it.
+        tank.input(1, 1, 2, 5, true).unwrap();
+        assert!(speed_after(&mut tank, &mut scene, 200) < 0.1);
+        tank.input(1, 1, 3, 1, true).unwrap();
+        tank.impair(&critical::State::default(), &FIT);
+        let again = speed_after(&mut tank, &mut scene, 300);
+        assert!(again > 1.5, "{broken:?} {again}");
+    }
+}
+
+#[test]
+fn a_damaged_engine_drives_slower() {
+    let [fit, damaged] = [1., 0.5].map(|mobility| {
+        let (mut scene, mut tank) = (flat_scene(&profile()), start(0.));
+        let state = critical::State::default();
+        tank.impair(&state, &critical::Factors { mobility, ..FIT });
+        drive(&mut tank, &mut scene, 1, 300);
+        tank.motion_rates()[0]
+    });
+    assert!(damaged > 0.3 && damaged < fit * 0.9, "{damaged} {fit}");
+}

@@ -49,9 +49,9 @@ fn slew_limits_and_dispersion_follow_the_descriptor() {
         let (mut angles, mut bloom) = ([0.; 2], Bloom::default());
         for step in gun["steps"].as_array().unwrap() {
             angles = gunnery.slew(angles, numbers(&step["wanted"]), 1. / 30.);
-            bloom.advance(&gunnery, 1. / 30., numbers(&step["rates"]));
+            bloom.advance(&gunnery, 1., 1. / 30., numbers(&step["rates"]));
             if step["shot"] == true {
-                bloom.shot(&gunnery);
+                bloom.shot(&gunnery, 1.);
             }
             for (actual, expected) in angles.iter().zip(numbers::<2>(&step["angles"])) {
                 assert!((actual - expected).abs() < 1e-9, "{angles:?} {step}");

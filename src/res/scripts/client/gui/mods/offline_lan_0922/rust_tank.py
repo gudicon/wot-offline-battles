@@ -183,7 +183,7 @@ class TankSession(object):
 
     def configure_gun(self, selection, definition, gunnery, spotting):
         self._ready()
-        if 'tank_gun_v4' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v5' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition,
                                  gunnery=gunnery, spotting=spotting)
@@ -269,6 +269,10 @@ class TankSession(object):
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
                         self.presentation.vehicles_rammed(message.get('ram'))
+                elif kind == 'vehicle_critical':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.presentation.vehicle_suffered(message.get('aftermath'))
                 elif kind == 'destructibles_broken':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
@@ -464,6 +468,9 @@ class BindingPresentation(object):
 
     def vehicles_rammed(self, ram):
         """Both sides of a ram belong to the native own presentation."""
+
+    def vehicle_suffered(self, aftermath):
+        """Fire damage and repairs belong to the native own presentation."""
 
     def scenery_broken(self, items):
         """Map objects belong to the native own presentation."""

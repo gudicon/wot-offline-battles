@@ -4,7 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from bake_vehicle_armor_0922 import FLAGS, component_materials, material_kind_ids
+from bake_vehicle_armor_0922 import (
+    FLAGS, component_materials, material_kind_ids, track_zones)
 from packed_xml import PackedElement, PackedValue, TYPE_ELEMENT, TYPE_STRING
 
 
@@ -45,6 +46,34 @@ class VehicleArmorBakerTests(unittest.TestCase):
         self.assertEqual((rows['70']['armor'], rows['70']['vehicle_damage_factor'],
                           rows['70']['may_ricochet'], rows['70']['use_hit_angle']),
                          (10., 1., False, False))
+
+    def test_a_material_names_its_device_and_damage_channel(self):
+        extras = [('extra', 'gunHealth'), ('damageKind', 'auto'),
+                  ('chanceToHitByProjectile', .33), ('chanceToHitByExplosion', .25)]
+        common = material(0.)
+        common.children.extend(element(*extras).children)
+        defaults = element(('gun', common), ('surveyingDevice', common))
+        rows = component_materials(element(('armor', element(
+            ('gun', 10), ('surveyingDevice', element(('damageKind', 'armor'), value=0))))),
+            defaults, {'gun': 70, 'surveyingDevice': 71})
+        self.assertEqual(rows['70']['critical']['extra'], 'gunHealth')
+        self.assertEqual([rows[kind]['critical']['channel'] for kind in ('70', '71')], [0, 0])
+        rows = component_materials(element(('armor', element(('gun', 0)))), defaults, {'gun': 70})
+        self.assertEqual(rows['70']['critical']['channel'], 1)
+        for actual, expected in zip(rows['70']['critical']['chances'], (.33, .25)):
+            self.assertAlmostEqual(actual, expected, 6)
+
+    def test_track_zones_need_two_named_driving_wheels(self):
+        wheel = lambda name: ('wheel', element(('name', name), ('radius', .3)))
+        chassis = lambda names: element(
+            ('drivingWheels', names), ('wheels', element(wheel('WD_L0'), wheel('WD_L1'))),
+            ('topRightCarryingPoint', '1.0 1.6'), ('bulkHealthFactor', 3.))
+        zones = track_zones(chassis('WD_L0 WD_L1'))
+        self.assertEqual(zones['bulk_factor'], 3.)
+        self.assertGreater(zones['front'], 0.)
+        self.assertLess(zones['rear'], 0.)
+        with self.assertRaisesRegex(ValueError, 'two driving wheels'):
+            track_zones(chassis('WD_L0'))
 
     def test_unknown_or_missing_armour_is_an_error(self):
         defaults, kinds = element(('armor_1', material(1.))), {'armor_1': 51}
