@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v8`. Owner, generation and selected module identity are checked before
+`tank_gun_v9`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2584,6 +2584,24 @@ drawn in groups, the counter falling by one per round and the clip interval. In
 one earlier session the native trigger went silent after two bursts, with no
 refusal in either log. Opening the in-game menu reproduces exactly that; whether
 it was open then is not known. Muzzle sound was not checked.
+
+The full reload is `gun.reloadTime` times the working adapter's `reload_factor`:
+`miscAttrs/gunReloadTimeFactor` of the mounted devices and `gun/reloadTime` of
+#1513's `VehicleDescrCrew`, both read on a detached descriptor. Tankmen are built
+like `items.utils.generateDefaultCrew`, with skills added. The interval inside a
+clip has no factor. The client's `loader_intuition` data gives a 0.17 chance; its
+text lets two loaders add up. `GunState.sync_shell_index(instant=True)` is the
+reference for its result and `BattleRuntime` for the exclusion of clips and bursts.
+`loader_desperado` has no consumer in the client and none in the Python adapter:
+the server applies its `gunReloadTimeFactor` 0.909 strictly below
+`vehicleHealthFraction` 0.1, once, as the exact skill text says, together with a
+rammer. The behaviour exactly at ten percent is an inference from that wording.
+Launcher-installed #1513 sessions on 2026-12-31: a T-46 with rammer, ventilation
+and brotherhood reloaded in 3.969 s (factor 0.8629; its commander loads and has no
+commander bonus). 46 shell changes gave 8 loaded shells, each fired at once, with
+the stock notification on screen. A BT-7 with ventilation showed 4.031 s against
+4.123 s without it. With 14 of 230 health its running reload became 3.664 s and
+kept its progress.
 A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
 connection observed six native triggers producing six one-round debits, full
 reloads, two shell changes, and terminals on terrain, static geometry and range

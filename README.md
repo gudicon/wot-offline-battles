@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v8` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v9` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -372,9 +372,25 @@ The client's `rust_gun.py` reads that definition from the live descriptor,
 publishes server state through the stock ammunition and reload callbacks, and
 presents launches and terminals with the stock muzzle effect and projectile
 mover. The trigger opens only after the server acknowledged the gun; a refused
-round releases the native wait locally. Reload uses the bare descriptor value
-and ammunition the `maxAmmo` split, because this detached selection has no crew
-or garage layout.
+round releases the native wait locally. Ammunition uses the
+`maxAmmo` split, because this detached selection has no garage layout.
+
+The full reload contains the client's own crew and device factors. By default both
+tanks have the client's default full crew and no devices. `--loadout <file>` gives
+the controlled tank another set; the target keeps the default:
+
+```json
+{"devices": ["mediumCaliberTankRammer", "improvedVentilation_class1"],
+ "crew": [{"level": 100, "skills": ["brotherhood", "loader_intuition"]},
+          {"level": 100, "skills": ["brotherhood"]},
+          {"level": 100, "skills": ["brotherhood"]}]}
+```
+
+`crew` has one entry per crew slot of the vehicle, in client order; learned skills
+are complete. Accepted are rammers, ventilation, `brotherhood`, `loader_intuition`
+and `loader_desperado`. Anything else, and a device the vehicle cannot mount, stops
+the start with an error. The set changes reloading only: aiming, vision and
+mobility still use the values without it.
 
 A gun with a burst fires all its rounds on one trigger. `burst` in the definition
 is the descriptor's round count and interval. Each round debits, scatters and
