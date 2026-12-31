@@ -176,7 +176,7 @@ class OwnVehiclePresentation(BindingPresentation):
             if vehicle_id != self.entity_id or not self.live:
                 raise RuntimeError('Rust gun trigger owner changed')
             return self.gun.shoot()
-        # WASD bypasses this mailbox; cruise control is not implemented.
+        # Movement and cruise control bypass this mailbox.
         raise RuntimeError('unsupported native command in Rust movement slice: %s' % kind)
 
     def reject_native_shot_wait(self):

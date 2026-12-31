@@ -6,7 +6,7 @@
         "additional": true,
         "gear": 0,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -62,7 +62,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -133,7 +133,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -204,7 +204,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -269,7 +269,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -340,7 +340,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -411,7 +411,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -482,7 +482,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -553,7 +553,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -618,7 +618,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -689,7 +689,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 2,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -760,7 +760,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 2,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -831,7 +831,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 2,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -902,7 +902,7 @@
         "additional": true,
         "gear": 3,
         "gear_before": 2,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -958,7 +958,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 2,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -1029,7 +1029,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 3,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -1100,7 +1100,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 3,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -1171,7 +1171,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 3,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -1242,7 +1242,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 3,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -1307,7 +1307,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 3,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -1378,7 +1378,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 0,
-        "effective_signals": 1,
+        "cruise_signals": 1,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -1449,7 +1449,7 @@
         "additional": true,
         "gear": 4,
         "gear_before": 3,
-        "effective_signals": 1,
+        "cruise_signals": 1,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -1505,7 +1505,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 3,
-        "effective_signals": 2,
+        "cruise_signals": 2,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -1570,7 +1570,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 3,
-        "effective_signals": 3,
+        "cruise_signals": 3,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -1641,7 +1641,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 3,
-        "effective_signals": 4,
+        "cruise_signals": 4,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -1712,7 +1712,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 3,
-        "effective_signals": 5,
+        "cruise_signals": 5,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -1783,7 +1783,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 2,
-        "effective_signals": 6,
+        "cruise_signals": 6,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -1854,7 +1854,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 2,
-        "effective_signals": 7,
+        "cruise_signals": 7,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -1919,7 +1919,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 2,
-        "effective_signals": 8,
+        "cruise_signals": 8,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -1990,7 +1990,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 2,
-        "effective_signals": 9,
+        "cruise_signals": 9,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -2061,7 +2061,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 2,
-        "effective_signals": 10,
+        "cruise_signals": 10,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -2132,7 +2132,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 1,
-        "effective_signals": 11,
+        "cruise_signals": 11,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -2203,7 +2203,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 1,
-        "effective_signals": 12,
+        "cruise_signals": 12,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -2268,7 +2268,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 1,
-        "effective_signals": 13,
+        "cruise_signals": 13,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -2339,7 +2339,7 @@
         "additional": true,
         "gear": 1,
         "gear_before": 1,
-        "effective_signals": 14,
+        "cruise_signals": 14,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -2395,7 +2395,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 1,
-        "effective_signals": 15,
+        "cruise_signals": 15,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -2466,7 +2466,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 0,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -2537,7 +2537,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 0,
-        "effective_signals": 1,
+        "cruise_signals": 1,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -2602,7 +2602,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 0,
-        "effective_signals": 2,
+        "cruise_signals": 2,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -2673,7 +2673,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 0,
-        "effective_signals": 3,
+        "cruise_signals": 3,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -2744,7 +2744,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 0,
-        "effective_signals": 4,
+        "cruise_signals": 4,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -2815,7 +2815,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 3,
-        "effective_signals": 4,
+        "cruise_signals": 4,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -2886,7 +2886,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 3,
-        "effective_signals": 5,
+        "cruise_signals": 5,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -2951,7 +2951,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 3,
-        "effective_signals": 6,
+        "cruise_signals": 6,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -3022,7 +3022,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 3,
-        "effective_signals": 7,
+        "cruise_signals": 7,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -3093,7 +3093,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 3,
-        "effective_signals": 8,
+        "cruise_signals": 8,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -3164,7 +3164,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 2,
-        "effective_signals": 9,
+        "cruise_signals": 9,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -3235,7 +3235,7 @@
         "additional": true,
         "gear": 3,
         "gear_before": 2,
-        "effective_signals": 10,
+        "cruise_signals": 10,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -3291,7 +3291,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 2,
-        "effective_signals": 11,
+        "cruise_signals": 11,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -3362,7 +3362,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 2,
-        "effective_signals": 12,
+        "cruise_signals": 12,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -3433,7 +3433,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 2,
-        "effective_signals": 13,
+        "cruise_signals": 13,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -3504,7 +3504,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 1,
-        "effective_signals": 14,
+        "cruise_signals": 14,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -3575,7 +3575,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 1,
-        "effective_signals": 15,
+        "cruise_signals": 15,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -3640,7 +3640,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 1,
-        "effective_signals": 0,
+        "cruise_signals": 0,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -3711,7 +3711,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 1,
-        "effective_signals": 1,
+        "cruise_signals": 1,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -3782,7 +3782,7 @@
         "additional": false,
         "gear": 0,
         "gear_before": 1,
-        "effective_signals": 2,
+        "cruise_signals": 2,
         "requested_forward": false,
         "requested_backward": true,
         "linear_velocity": [
@@ -3853,7 +3853,7 @@
         "additional": false,
         "gear": 4,
         "gear_before": 0,
-        "effective_signals": 3,
+        "cruise_signals": 3,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [
@@ -3924,7 +3924,7 @@
         "additional": false,
         "gear": 3,
         "gear_before": 0,
-        "effective_signals": 4,
+        "cruise_signals": 4,
         "requested_forward": true,
         "requested_backward": false,
         "linear_velocity": [
@@ -3989,7 +3989,7 @@
         "additional": false,
         "gear": 2,
         "gear_before": 0,
-        "effective_signals": 5,
+        "cruise_signals": 5,
         "requested_forward": true,
         "requested_backward": true,
         "linear_velocity": [
@@ -4060,7 +4060,7 @@
         "additional": false,
         "gear": 1,
         "gear_before": 0,
-        "effective_signals": 6,
+        "cruise_signals": 6,
         "requested_forward": false,
         "requested_backward": false,
         "linear_velocity": [

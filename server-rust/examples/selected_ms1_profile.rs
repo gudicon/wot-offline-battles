@@ -46,8 +46,22 @@ fn prepare(
         .map_err(|e| format!("ground model: {e:?}"))?;
     let client = catalogue.resolve_client_physics(&selection)?;
     let drive = catalogue.resolve(&selection)?;
-    let base = json!({"engines":{&selection.engine:{"smplEnginePower":client.smpl_engine_power}},
-        "chassis":{&selection.chassis:{"grounds":selected_grounds(&catalogue,&selection,&model)?}}});
+    // #1513 ships no server speed limits or traverse in its physics sections.
+    // The same vehicle's authored limits take the places of the server's keys,
+    // instead of one shared default for every tank.
+    let base = json!({
+        "engines":{&selection.engine:{
+            "smplEnginePower":client.smpl_engine_power,
+            "smplFwMaxSpeed":drive.speed_m_s[0],
+            "smplBkMaxSpeed":drive.speed_m_s[1]}},
+        "chassis":{&selection.chassis:{
+            "grounds":selected_grounds(&catalogue,&selection,&model)?,
+            "isRotationAroundCenter":drive.rotation_is_around_center
+                .ok_or("export vehicles.json again: it has no pivot kind")?,
+            "angVelocityFactor":drive.rotation_rad_s,
+            "angVelocityFactor0":drive.rotation_rad_s,
+            "gimletGoalWOnSpot":drive.rotation_rad_s,
+            "gimletGoalWOnMove":drive.rotation_rad_s}}});
     let material_map: Value = EFFECT_MATERIALS
         .iter()
         .enumerate()

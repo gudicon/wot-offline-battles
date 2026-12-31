@@ -594,6 +594,13 @@ fn repair_seconds(name: Extra) -> f64 {
 
 #[cfg(test)]
 impl State {
+    pub(crate) fn unconscious(crew: &[Extra]) -> Self {
+        Self {
+            crew_out: crew.iter().copied().collect(),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn broken(devices: &[Extra]) -> Self {
         Self {
             destroyed: devices.iter().copied().collect(),

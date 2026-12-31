@@ -72,7 +72,7 @@ class NativeLimits(NativeSolver):
         self.write(ENGINE + 0x32c, [0, EMODES], 'I'); self.write(EMODES, [EMODE], 'I')
         self.write(CHASSIS + 0xc0, [0, CMODES], 'I'); self.write(CMODES, [CMODE], 'I')
         self.write(TANK + 0x24, [c['gear_before']], 'I')
-        self.write(TANK + 0x10, [c['effective_signals']], 'I')
+        self.write(TANK + 0x10, [c['cruise_signals']], 'I')
         u.mem_write(TANK + 0x1b, bytes([int(c['requested_forward']), int(c['requested_backward'])]))
         self.write(TANK + 0x2e4, c['linear_velocity']); self.write(TANK + 0x328, c['forward'])
         self.write(EMODE + 0xc, c['engine_targets']); self.write(EMODE + 0x28, [c['engine_field_28']])
@@ -100,7 +100,7 @@ def main():
     vec = lambda: [rng.uniform(-5, 5) for _ in range(3)]
     for i in range(768):
         c = dict(additional=i % 13 == 0, gear=i % 5, gear_before=(i // 5) % 4,
-            effective_signals=(i // 20) % 16, requested_forward=bool(i & 2),
+            cruise_signals=(i // 20) % 16, requested_forward=bool(i & 2),
             requested_backward=bool(i & 4), linear_velocity=vec(), forward=vec(),
             engine_targets=[rng.uniform(10, 500) for _ in range(3)],
             speed_limits=[rng.uniform(.1, 10) for _ in range(3)],

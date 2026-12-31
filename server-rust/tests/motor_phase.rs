@@ -63,7 +63,7 @@ fn fixture() -> (State, RigidBody, MotorMode, Preparation, PassSettings) {
         input: motor_limits::Input {
             additional: false,
             gear: 1,
-            effective_signals: 0,
+            cruise_signals: 0,
             requested_forward: false,
             requested_backward: false,
             linear_velocity: [0.; 3],
@@ -143,7 +143,7 @@ fn failed_limit_selection_publishes_neither_torque_nor_rows() {
     let (mut state, mut body, mode, mut preparation, settings) = fixture();
     state.begin(&mode, &body, 0).unwrap();
     preparation.limits.speed_limits[0] = 0.;
-    preparation.input.effective_signals = 1;
+    preparation.input.cruise_signals = 1;
     let before = state.clone();
     let original = body.clone();
     let mut constraints = vec![];

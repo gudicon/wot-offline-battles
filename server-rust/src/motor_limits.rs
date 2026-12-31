@@ -22,8 +22,9 @@ pub struct Settings {
 pub struct Input {
     pub additional: bool,
     pub gear: u32,
-    /// Effective input at Vehicle +0x10, not the unmasked requested signals.
-    pub effective_signals: u32,
+    /// Vehicle +0x10 `cruiseSignals`: 1 for half speed, 2 for a quarter.
+    /// 0xf52bcc copies it from the property beside `movementSignals`.
+    pub cruise_signals: u32,
     /// Requested-forward/backward booleans at +0x1b/+0x1c.
     pub requested_forward: bool,
     pub requested_backward: bool,
@@ -95,7 +96,7 @@ impl Settings {
             _ => 2,
         };
         let mut target = self.engine_targets[selected];
-        if input.effective_signals & 3 != 0 && input.gear != 0 {
+        if input.cruise_signals & 3 != 0 && input.gear != 0 {
             // 0xf857b0 uses MAX for a gear other than 1/2/3.
             let reference = if input.gear <= 3 {
                 self.speed_limits[selected]
@@ -104,15 +105,12 @@ impl Settings {
             };
             let mut adjusted = reference;
             if input.requested_forward && input.gear == 1 {
-                adjusted = if input.effective_signals & 1 != 0 {
+                adjusted = if input.cruise_signals & 1 != 0 {
                     self.speed_limits[0] * 0.5
                 } else {
                     (self.speed_limits[0] * 0.25).min(1.39_f32)
                 };
-            } else if input.requested_backward
-                && input.gear == 2
-                && input.effective_signals & 1 != 0
-            {
+            } else if input.requested_backward && input.gear == 2 && input.cruise_signals & 1 != 0 {
                 adjusted = self.speed_limits[1] * 0.5;
             }
             if reference >= adjusted {

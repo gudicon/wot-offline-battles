@@ -241,3 +241,97 @@ fn a_damaged_engine_drives_slower() {
     });
     assert!(damaged > 0.3 && damaged < fit * 0.9, "{damaged} {fit}");
 }
+
+/// Yaw rate after a two-second pivot and speed after three seconds ahead.
+fn motion_with(mobility: &Mobility, state: &critical::State) -> [f64; 2] {
+    [(8, 200, 1), (1, 300, 0)].map(|(signals, steps, rate)| {
+        let (mut scene, mut tank) = (flat_scene(&profile()), start(0.));
+        tank.crew_mobility(mobility);
+        tank.impair(state, &FIT);
+        drive(&mut tank, &mut scene, signals, steps);
+        tank.motion_rates()[rate]
+    })
+}
+
+#[test]
+fn a_driver_lowers_resistance_and_his_skill_leaves_with_him() {
+    use critical::Extra;
+    let fit = critical::State::default();
+    let bare = motion_with(&Mobility::default(), &fit);
+    let trained = Mobility {
+        resistance: 1. / 1.043,
+        turning: None,
+    };
+    let skilled = Mobility {
+        turning: Some(crate::mobility::Turning {
+            carriers: [Extra::Driver].into(),
+            factor: 1.055,
+        }),
+        ..trained.clone()
+    };
+    let [plain, virtuoso] = [&trained, &skilled].map(|crew| motion_with(crew, &fit));
+    // Rolling resistance slows the tank for real; it once acted a hundredfold
+    // too weakly, because the ground factor was fed with the time step.
+    assert!(plain[1] > bare[1] * 1.003, "{plain:?} {bare:?}");
+    assert!(virtuoso[0] > plain[0] * 1.02, "{virtuoso:?} {plain:?}");
+    assert_eq!(virtuoso[1], plain[1]);
+    let out = critical::State::unconscious(&[Extra::Driver]);
+    assert_eq!(motion_with(&skilled, &out), plain);
+}
+
+#[test]
+fn traverse_scaling_matches_a_mode_configured_with_that_factor() {
+    let plain = profile();
+    assert_eq!(plain.mode["rotationFactor"], serde_json::json!(1.));
+    let mut faster = plain.clone();
+    let source = &mut faster.mode;
+    source["rotationFactor"] = serde_json::json!(1.055);
+    source["powerFactor"] = serde_json::json!(1.);
+    let mut mode = crate::vehicle_modes::apply_factors(source).unwrap();
+    // The later copies of configurePhysicsMode.
+    for key in ["wPushedRot", "wPushedDiag", "wPushedHB"] {
+        mode["gimlet"][key] = mode[key].clone();
+    }
+    let number = |value: &serde_json::Value| value.as_f64().unwrap();
+    mode["engine"]["engVelRot"] = serde_json::json!(
+        number(&mode["smplRotSpeed"])
+            / number(&mode["chassis"]["wheelRadius"])
+            / number(&mode["engine"]["smplEngJoinRatio"])
+    );
+    faster.normal_mode = mode.clone();
+    faster.mode = mode;
+    let mut native = faster.build().unwrap().start(1, 1);
+    let mut scaled = plain.build().unwrap().start(1, 1);
+    let before = Traverse::read(&mut scaled.template.machine);
+    scaled.turn_with(1.055);
+    let [native, scaled] =
+        [&mut native, &mut scaled].map(|tank| Traverse::read(&mut tank.template.machine));
+    assert_ne!(before, scaled);
+    assert!(scaled.close_to(native), "{scaled:?} {native:?}");
+}
+
+#[test]
+fn held_keys_reach_the_authored_limits_and_cruise_control_only_a_share() {
+    // MS-1: 32 km/h ahead, 8 km/h back. Cruise bits follow PlayerAvatar's flags.
+    for (signals, expected) in [
+        (1, 8.88896),
+        (2, 2.22224),
+        (1 | 16, 8.88896 / 2.),
+        (1 | 32, 1.39),
+        (2 | 16, 2.22224 / 2.),
+    ] {
+        let (mut scene, mut tank) = (flat_scene(&profile()), start(0.));
+        drive(&mut tank, &mut scene, signals, 1000);
+        let [speed, _] = tank.motion_rates();
+        // The native soft row acts from nine tenths of a limit up to its hard one.
+        assert!(
+            speed > expected * 0.97 && speed < expected * 1.4,
+            "{signals}: {speed} {expected}"
+        );
+    }
+    let mut tank = start(0.);
+    assert_eq!(
+        tank.input(1, 1, 1, 64, true),
+        Err("unsupported_tank_controls")
+    );
+}

@@ -1,8 +1,10 @@
-"""Mounted devices and crew of the own Rust tank: reload, laying and vision.
+"""Mounted devices and crew of the own Rust tank: reload, laying, vision, driving.
 
 The exact client computes every factor on a detached descriptor. Only devices
 and skills with an effect joined here are accepted; what the same crew changes
-in mobility, repairs and signal range stays out of the battle.
+in repairs and signal range, and the weight of devices, stay out of the battle.
+Grousers and driver_badRoadsKing help on medium and soft ground only, which the
+server's map collision never reports.
 """
 from __future__ import print_function
 
@@ -18,8 +20,8 @@ DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
 SKILLS = {  # The role which learns a skill, or None for everybody.
     'brotherhood': None, 'camouflage': None, 'loader_intuition': 'loader',
     'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
-    'driver_smoothDriving': 'driver', 'commander_eagleEye': 'commander',
-    'radioman_finder': 'radioman'}
+    'driver_smoothDriving': 'driver', 'driver_virtuoso': 'driver',
+    'commander_eagleEye': 'commander', 'radioman_finder': 'radioman'}
 VIEW_SKILLS = ('commander_eagleEye', 'radioman_finder')
 
 
@@ -149,6 +151,16 @@ def _smoothing(tankmen, descriptor, members):
     return result
 
 
+def _mobility(descriptor, factors, members=None):
+    """The working adapter's derive_params factors for firm ground."""
+    result = dict(resistance=float(factors['chassis/terrainResistance'][0]))
+    carriers = _carriers(descriptor, members or (), 'driver_virtuoso')
+    if carriers:
+        result['turning'] = dict(carriers=[name for unused, name in carriers],
+                                 factor=float(factors['vehicle/rotationSpeed']))
+    return result
+
+
 def _perks(tankmen, descriptor, members):
     config, result = tankmen.getSkillsConfig(), {}
     carriers = lambda skill: [name for unused, name in _carriers(descriptor, members, skill)]
@@ -172,8 +184,10 @@ def bare_loadout(descriptor):
     """
     factors = _factors(descriptor)
     side, sight = _side(descriptor, factors), spotting_definition(descriptor, factors)
+    driving = _mobility(descriptor, factors)
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
-                spotting=sight, crew_spotting=sight)
+                spotting=sight, crew_spotting=sight,
+                mobility=driving, crew_mobility=driving)
 
 
 def mounted_loadout(vehicles, tankmen, selection, value=None):
@@ -189,5 +203,6 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
     _add_spotting_skills(tankmen, descriptor, value['crew'], factors, sight)
     result.update(descriptor=descriptor, own=_side(descriptor, factors), spotting=sight,
                   perks=_perks(tankmen, descriptor, value['crew']),
-                  smoothing=_smoothing(tankmen, descriptor, value['crew']))
+                  smoothing=_smoothing(tankmen, descriptor, value['crew']),
+                  mobility=_mobility(descriptor, factors, value['crew']))
     return result

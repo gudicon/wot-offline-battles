@@ -537,7 +537,7 @@ impl<D: Dynamics, M: Materials> PhaseProducer for Producer<'_, D, M> {
                         contact_normal: native_contact.map_or([0.; 3], |contact| contact.normal),
                         angular_velocity: body.angular_velocity,
                         normal_cache: *warm_normal,
-                        dt: settings.dt(),
+                        ground_factor: ground.factor,
                         has_lock_row: self.locks[wheel].is_some(),
                     })?
                     .apply(body, lock_row)?;
@@ -960,7 +960,7 @@ mod tests {
                     input: crate::motor_limits::Input {
                         additional: false,
                         gear: self.controller.planner.gear,
-                        effective_signals: self.controller.requested,
+                        cruise_signals: 0,
                         requested_forward: self.controller.requested & 1 != 0,
                         requested_backward: self.controller.requested & 2 != 0,
                         linear_velocity: v,
@@ -1332,9 +1332,9 @@ mod tests {
                 else {
                     panic!("lock row required")
                 };
-                // Selected rolling friction, radius and current warm load reach
+                // Selected rolling friction, radius, ground factor and warm load reach
                 // the existing lock. The former dynamics-supplied value differs.
-                assert!((row.upper - 0.005).abs() < 1e-8);
+                assert!((row.upper - 0.125).abs() < 1e-8);
                 assert_eq!(row.lower, -row.upper);
             }
         }
@@ -1532,6 +1532,7 @@ mod tests {
             runtime: base.runtime,
             ground: base.ground,
             category_factors: base.category_factors,
+            rolling_factor: base.rolling_factor,
             queries: GroundQueryProbe {
                 calls: 0,
                 reject: false,
@@ -2055,6 +2056,7 @@ mod tests {
                 config,
                 selected_drive::Input {
                     requested: 1,
+                    cruise: 0,
                     core_mode: 0,
                     vehicle_state: 0,
                     idle_only: false,
@@ -2245,6 +2247,7 @@ mod tests {
                     settings,
                     selected_drive::Input {
                         requested: 1,
+                        cruise: 0,
                         core_mode: 0,
                         vehicle_state: 0,
                         idle_only: false,
@@ -2417,6 +2420,7 @@ mod tests {
                     drive_settings,
                     selected_drive::Input {
                         requested: 1,
+                        cruise: 0,
                         core_mode: 0,
                         vehicle_state: 0,
                         idle_only: false,
@@ -2692,7 +2696,7 @@ mod tests {
             slope_row: None,
         };
         let pass = PassSettings::from_owner(0.01, 2, 2).unwrap();
-        for (substep, expected) in [0., -0.01, 0.].into_iter().enumerate() {
+        for (substep, expected) in [0., -1., 0.].into_iter().enumerate() {
             if substep == 1 {
                 assert!(producer.wheels[0].contact.is_some());
                 producer.wheels[0].contact_caches.normal = 10.;

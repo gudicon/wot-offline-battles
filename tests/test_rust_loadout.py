@@ -101,7 +101,9 @@ class LoadoutTests(unittest.TestCase):
         if 'stereoscope' in names:
             vision *= 1.25 / descriptor.miscAttrs['circularVisionRadiusFactor']
         hidden = sum('camouflage' in names for names in skills)
-        return {'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
+        turning = 1. + (.0005 * (100. + added) if carried('driver_virtuoso') else 0.)
+        return {'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
+                'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
                 'turret/rotationSpeed': role, 'gun/rotationSpeed': role,
                 'shotDispersion': [1. / role, 0.], 'circularVisionRadius': vision,
                 'camouflage': .57 + .43 * hidden / 5., '_aspects': (0, 1),
@@ -118,8 +120,10 @@ class LoadoutTests(unittest.TestCase):
             self.assertAlmostEqual(value['own'][name], 1. / 1.043)
         for name in ('turret_speed', 'gun_speed'):
             self.assertAlmostEqual(value['own'][name], 1.043)
-        self.assertEqual((value['own'], value['spotting']),
-                         (value['crew'], value['crew_spotting']))
+        self.assertEqual((value['own'], value['spotting'], value['mobility']),
+                         (value['crew'], value['crew_spotting'], value['crew_mobility']))
+        self.assertEqual(list(value['mobility']), ['resistance'])
+        self.assertAlmostEqual(value['mobility']['resistance'], 1. / 1.043)
         self.assertEqual((value['perks'], value['smoothing'], self.crews), ({}, {}, [None]))
         self.assertAlmostEqual(value['spotting']['view_range'], 300.)
         for actual, base in zip(value['spotting']['camouflage'], (.2, .3)):
@@ -172,6 +176,15 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(smoothing['turret']['factor'], loadout.SNAP_SHOT_TURRET_FACTOR)
         self.assertAlmostEqual(smoothing['movement']['factor'], loadout.SMOOTH_RIDE_MOVE_FACTOR)
 
+    def test_a_driver_changes_resistance_and_traverse_of_the_own_tank(self):
+        crew = [member(), member(), member('driver_virtuoso'), member(), member()]
+        value = self.load(('improvedVentilation_class2',), crew)
+        turning = value['mobility']['turning']
+        self.assertAlmostEqual(value['mobility']['resistance'], 1. / (.57 + .0043 * 105. * 1.1))
+        self.assertEqual(turning['carriers'], ['driverHealth'])
+        self.assertAlmostEqual(turning['factor'], 1.0525)
+        self.assertNotIn('turning', value['crew_mobility'])
+
     def test_perks_name_the_loaders_who_carry_them_with_client_numbers(self):
         crew = [member(), member(), member(), member('loader_intuition'),
                 member('loader_intuition', 'loader_desperado')]
@@ -187,6 +200,7 @@ class LoadoutTests(unittest.TestCase):
                 ((), [member('loader_intuition')] + crew[1:]),
                 ((), [member('gunner_smoothTurret')] + crew[1:]),
                 ((), crew[:4] + [member('loader_pedant')]),
+                ((), crew[:2] + [member('driver_badRoadsKing')] + crew[3:]),
                 ((), crew[:4] + [member('brotherhood', level=90)])):
             with self.subTest(devices=devices, members=members), self.assertRaises(ValueError):
                 self.load(devices, members)

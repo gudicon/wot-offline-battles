@@ -33,6 +33,9 @@ impl Settings {
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Input {
     pub requested: u32,
+    /// Cruise control, separate from the held movement signals.
+    #[serde(default)]
+    pub cruise: u32,
     pub core_mode: u32,
     pub vehicle_state: u32,
     pub idle_only: bool,
@@ -190,11 +193,7 @@ impl State {
                 input: motor_limits::Input {
                     additional: false,
                     gear: next.controller.planner.gear,
-                    effective_signals: if input.core_mode > 0 {
-                        input.requested & 0xc
-                    } else {
-                        input.requested
-                    },
+                    cruise_signals: input.cruise,
                     requested_forward: input.requested & 1 != 0,
                     requested_backward: input.requested & 2 != 0,
                     linear_velocity: v,

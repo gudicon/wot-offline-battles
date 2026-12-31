@@ -45,7 +45,7 @@ class NativeResistance(NativeSolver):
         u.reg_write(r.UC_X86_REG_FPCW, 0x027f)
         self.write(0x2131b00, [c[k] for k in
             ('slope_threshold', 'slope_start', 'slope_end', 'slope_factor')])
-        self.write(CHASSIS + 0x14, [c['dt']])
+        self.write(CHASSIS + 0x14, [c['ground_factor']])
         self.write(CHASSIS + 0x84, [c['rolling_friction']])
         self.write(CHASSIS + 0xc0, [0, MODES], 'I')
         self.write(MODES, [MODE], 'I')
@@ -101,7 +101,7 @@ def main():
                  brake=[0., -1., 1.][(i // 3) % 3], axis=vector(), contact_normal=vector(),
                  angular_velocity=vector(), normal_cache=[-4., 0., 3.][(i // 9) % 3],
                  initial_torque=vector(),
-                 dt=rng.uniform(.001, .05), has_lock_row=bool(i & 1),
+                 ground_factor=rng.uniform(.001, .05), has_lock_row=bool(i & 1),
                  core_up_y=[0., 1., 2.][(i // 7) % 3],
                  rolling_friction=rng.uniform(-1, 3), mode_factor=rng.uniform(.1, 4),
                  slope_threshold=1., slope_start=-.2, slope_end=.4,
@@ -117,7 +117,7 @@ def main():
         for factor in (0., 1., 2.):
             c = dict(contact=True, ratio=1., brake=0., axis=[1., 0., 0.],
                      contact_normal=[0., 1., 0.], angular_velocity=[2., 0., 0.],
-                     normal_cache=3., initial_torque=[0., 0., 0.], dt=.01,
+                     normal_cache=3., initial_torque=[0., 0., 0.], ground_factor=.01,
                      has_lock_row=locked, core_up_y=-.01,
                      rolling_friction=.7, mode_factor=.4,
                      slope_threshold=0., slope_start=0., slope_end=0.,

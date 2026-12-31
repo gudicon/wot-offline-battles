@@ -168,7 +168,7 @@ class TankSession(object):
         return self._take_request
 
     def set_controls(self, signals, engine_enabled=None):
-        if (not _integer(signals) or signals & ~0xf or
+        if (not _integer(signals) or signals & ~0x3f or
                 (engine_enabled is not None and not isinstance(engine_enabled, bool))):
             raise ValueError('invalid standalone tank input')
         self._desired = (signals, engine_enabled)
@@ -192,9 +192,10 @@ class TankSession(object):
 
     def configure_gun(self, selection, definition, gunnery, spotting, equipment=(),
                       crew_equipment=(), crew_profile=None, loader=None,
-                      crew_reload_us=None, crew_spotting=None):
+                      crew_reload_us=None, crew_spotting=None, mobility=None,
+                      crew_mobility=None):
         self._ready()
-        if 'tank_gun_v10' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v11' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', selection=selection, definition=definition,
                                  gunnery=gunnery, spotting=spotting,
@@ -202,7 +203,9 @@ class TankSession(object):
                                  crew_equipment=list(crew_equipment),
                                  crew_profile=crew_profile, loader=loader or {},
                                  crew_reload_us=crew_reload_us,
-                                 crew_spotting=crew_spotting)
+                                 crew_spotting=crew_spotting,
+                                 mobility=mobility or dict(resistance=1.),
+                                 crew_mobility=crew_mobility or dict(resistance=1.))
 
     def use_equipment(self, equipment_id, selected):
         return self._gun_request('tank_equipment', id=equipment_id, selected=selected)
@@ -386,8 +389,8 @@ class AvatarInput(object):
             if instance is not avatar:
                 return original(instance, flags, is_key_down)
             if getattr(instance, '_PlayerAvatar__isOnArena', False) and session.owned:
-                # The v1 development controls are precisely WASD (bits 0..3).
-                session.set_movement(int(flags) & 0xf)
+                # WASD and cruise control; blocked tracks have no Rust command.
+                session.set_movement(int(flags) & 0x3f)
             else:
                 session.focus_lost()
             return None

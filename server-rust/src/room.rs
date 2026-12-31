@@ -111,6 +111,11 @@ pub enum Command {
         /// Vision and camouflage of a target, whose crew and devices differ too.
         #[serde(default)]
         crew_spotting: Option<Box<crate::spotting::Definition>>,
+        /// Driving factors of both crews.
+        #[serde(default)]
+        mobility: crate::mobility::Mobility,
+        #[serde(default)]
+        crew_mobility: crate::mobility::Mobility,
     },
     TankEquipment {
         request_id: u64,
@@ -383,10 +388,13 @@ impl Room {
         profile: Option<&crate::tactics::Profile>,
         loader: &crate::loader::Perks,
         crew_reload_us: Option<u64>,
+        [mobility, crew_mobility]: [&crate::mobility::Mobility; 2],
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
         loader.validate()?;
+        mobility.validate()?;
+        crew_mobility.validate()?;
         let crew_gun = crate::gun::Definition {
             reload_us: crew_reload_us.unwrap_or(definition.reload_us),
             ..definition.clone()
@@ -418,8 +426,10 @@ impl Room {
             _ => None,
         };
         tank.configure_gun(id, generation, selection, definition)?;
+        tank.crew_mobility(mobility);
         if let Some((opponent, body)) = crew {
             body.configure_gun(body.owner, generation, selection, &crew_gun)?;
+            body.crew_mobility(crew_mobility);
             self.opponent = Some(opponent);
             if let Some(target) = &mut self.target {
                 target.equip(crew_kits);
@@ -486,7 +496,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v1");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v10");
+                capabilities.push("tank_gun_v11");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -571,6 +581,8 @@ impl Room {
                 loader,
                 crew_reload_us,
                 crew_spotting,
+                mobility,
+                crew_mobility,
                 ..
             } => {
                 match self.configure_gun(
@@ -584,6 +596,7 @@ impl Room {
                     crew_profile.as_deref(),
                     loader,
                     *crew_reload_us,
+                    [mobility, crew_mobility],
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),

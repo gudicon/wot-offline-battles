@@ -8,6 +8,7 @@ use crate::{
     hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
+    mobility::{Mobility, Traverse},
     physics_runtime::RuntimeParameters,
     ram::Touch,
     scenery_contact::{self, Extents},
@@ -82,6 +83,7 @@ pub struct Template {
     model_origin_from_core: [f32; 3],
     presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
+    traverse: Traverse,
     extents: Extents,
     /// Lowest chassis and highest hull point above the model origin.
     heights: [f64; 2],
@@ -206,6 +208,7 @@ impl Definition {
             presentation_stabilized: mode["enableSabilization"]
                 .as_bool()
                 .ok_or("missing configured enableSabilization")?,
+            traverse: Traverse::read(&mut machine),
             machine,
             extents: Extents::from_geometry(&self.geometry)?,
             heights: [
@@ -244,6 +247,8 @@ impl Template {
             engine_requested: self.machine.dynamics.drive.motor.motor.enabled,
             thrown: [false; 2],
             met_scenery: false,
+            mobility: Mobility::default(),
+            rotation: 1.,
         }
     }
 }
@@ -267,6 +272,9 @@ pub struct Session {
     thrown: [bool; 2],
     /// Scenery stopped a closing hull during the last tick.
     met_scenery: bool,
+    mobility: Mobility,
+    /// Present crew multiplier of the chassis traverse.
+    rotation: f64,
 }
 
 impl Session {
@@ -302,6 +310,25 @@ impl Session {
         }
         self.gun = Some(definition.build()?);
         Ok(())
+    }
+
+    /// Join the crew's driving factors, once with the crew's gun.
+    pub fn crew_mobility(&mut self, mobility: &Mobility) {
+        self.mobility = mobility.clone();
+        self.template.machine.materials.rolling_factor = mobility.resistance as f32;
+        self.turn_with(mobility.rotation(|_| false));
+    }
+
+    fn turn_with(&mut self, rotation: f64) {
+        self.rotation = rotation;
+        self.template
+            .traverse
+            .apply(&mut self.template.machine, rotation);
+    }
+
+    /// Chassis traverse of the descriptor with the present crew.
+    fn traverse_limit(&self, limits: Limits) -> f64 {
+        limits.traverse * self.rotation
     }
 
     pub fn gun_setting(
@@ -423,7 +450,8 @@ impl Session {
         if self.destroyed {
             return Err("tank_destroyed");
         }
-        if signals & !0xf != 0 {
+        // PlayerAvatar.moveVehicle flags: four directions, then cruise control.
+        if signals & !0x3f != 0 {
             return Err("unsupported_tank_controls");
         }
         if self.fault.is_some() {
@@ -435,7 +463,9 @@ impl Session {
             .set_engine_enabled(engine_enabled && drivable)
             .map_err(|_| "engine_command_failed")?;
         self.engine_requested = engine_enabled;
-        self.template.machine.dynamics.input.requested = signals;
+        let input = &mut self.template.machine.dynamics.input;
+        input.requested = signals & 0xf;
+        input.cruise = signals >> 4;
         self.input_sequence = sequence;
         Ok(())
     }
@@ -492,7 +522,7 @@ impl Session {
                     _ => limits.forward,
                 };
                 let corner = if turning {
-                    limits.traverse * half_width.hypot(back.max(front))
+                    self.traverse_limit(limits) * half_width.hypot(back.max(front))
                 } else {
                     0.
                 };
@@ -591,7 +621,10 @@ impl Session {
 
     /// Radius of the tightest turn at the present speed, by its descriptor.
     pub fn turning_radius(&self) -> f64 {
-        let traverse = self.template.limits.map_or(0., |limits| limits.traverse);
+        let traverse = self
+            .template
+            .limits
+            .map_or(0., |limits| self.traverse_limit(limits));
         if traverse > 0. {
             self.motion_rates()[0].abs() / traverse
         } else {
@@ -663,6 +696,10 @@ impl Session {
             planner.brake_latched[side] &= thrown;
         }
         drive.motor.motor.power_factor = factors.mobility as f32;
+        let rotation = self.mobility.rotation(|name| state.is_out(name));
+        if rotation != self.rotation {
+            self.turn_with(rotation);
+        }
         if !was_drivable && self.drivable() && self.engine_requested {
             if let Err(error) = self.template.machine.set_engine_enabled(true) {
                 self.fault = Some(format!("{error:?}"));

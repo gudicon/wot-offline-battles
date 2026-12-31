@@ -336,6 +336,7 @@ mod tests {
                 motor_caches: crate::motor_phase::Caches { soft: 0., hard: 0. },
                 drive: crate::selected_drive::Input {
                     requested: 1,
+                    cruise: 0,
                     core_mode: 0,
                     vehicle_state: 0,
                     idle_only: false,

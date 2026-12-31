@@ -49,7 +49,8 @@ class VehicleExportTests(unittest.TestCase):
 
     def test_exact_reader_units_and_all_turret_slots_are_preserved(self):
         root = element(hull=element(weight=2750), speedLimits=element(forward=32, backward=8),
-            chassis=element(track=element(weight=1200, maxLoad=6500, rotationSpeed=48, terrainResistance='1 1.2 2.1')),
+            chassis=element(track=element(weight=1200, maxLoad=6500, rotationSpeed=48,
+                rotationIsAroundCenter=PackedValue(TYPE_BOOLEAN, True), terrainResistance='1 1.2 2.1')),
             engines=element(engine=element(weight=215, power=55)),
             fuelTanks=element(fuel=element(weight=200)), radios=element(radio=element(weight=50)),
             turrets0=element(turret=element(weight=240, guns=element(gun=element(weight=104)))),
@@ -61,6 +62,7 @@ class VehicleExportTests(unittest.TestCase):
         self.assertEqual(data['speed_m_s'], [8.88896, 2.22224])
         self.assertNotEqual(data['speed_m_s'][0], 32 / 3.6)
         self.assertEqual(data['chassis'][0]['rotation_rad_s'], math.radians(48))
+        self.assertIs(data['chassis'][0]['rotation_is_around_center'], True)
         self.assertEqual(len(data['turrets']), 2)
         self.assertEqual(data['turrets'][1][0]['mass_kg'], 0)
 

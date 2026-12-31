@@ -202,7 +202,7 @@ fn an_enemy_beyond_the_gun_elevation_is_no_reason_to_stop() {
     // 0.6 rad above the bore, which rises by 0.4 rad.
     let start = trial.tick(Vec3([60., 36., 8.]), true);
     let mut position = start;
-    for _ in 0..80 {
+    for _ in 0..100 {
         position = trial.tick(start + Vec3([52., 36., 0.]), true);
     }
     let order = trial.crew.order().unwrap();

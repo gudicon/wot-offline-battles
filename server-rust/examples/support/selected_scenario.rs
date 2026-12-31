@@ -33,6 +33,7 @@ pub fn scripted_input(globals: DynamicsGlobals, bounds: [[f32; 3]; 2]) -> Input 
             motor_caches: wot_offline_server::motor_phase::Caches { soft: 0., hard: 0. },
             drive: wot_offline_server::selected_drive::Input {
                 requested: 1,
+                cruise: 0,
                 core_mode: 0,
                 vehicle_state: 0,
                 idle_only: false,

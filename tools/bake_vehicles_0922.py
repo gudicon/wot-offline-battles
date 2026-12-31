@@ -58,6 +58,13 @@ def number(element, name, allow_zero=False):
     return value
 
 
+def flag(element, name):
+    values = [v.value for k, v in element.children if k.decode('ascii') == name]
+    if len(values) != 1 or type(values[0]) is not bool:
+        raise ValueError('missing or ambiguous flag: ' + name)
+    return values[0]
+
+
 def vector3(element, name):
     values = [v for k, v in element.children if k.decode('ascii') == name]
     if len(values) != 1:
@@ -142,6 +149,7 @@ class Reader:
             chassis.append(dict(name=component, mass_kg=number(item, 'weight'),
                 max_load_kg=number(item, 'maxLoad'),
                 rotation_rad_s=math.radians(number(item, 'rotationSpeed')),
+                rotation_is_around_center=flag(item, 'rotationIsAroundCenter'),
                 terrain_resistance=resistance))
         engines = []
         for component, item in self.components(section(root, 'engines'), 'engines'):

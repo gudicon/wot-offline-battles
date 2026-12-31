@@ -140,7 +140,7 @@ fn resistance_changes_physical_spin_and_failed_application_preserves_body() {
         contact_normal: [0., 1., 0.],
         angular_velocity: body.angular_velocity,
         normal_cache: 10.,
-        dt: 0.1,
+        ground_factor: 0.1,
         has_lock_row: false,
     })
     .unwrap()

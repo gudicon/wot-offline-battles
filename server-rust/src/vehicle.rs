@@ -222,6 +222,9 @@ struct Chassis {
     mass_kg: f64,
     max_load_kg: f64,
     rotation_rad_s: f64,
+    /// Absent in catalogues exported before this field.
+    #[serde(default)]
+    rotation_is_around_center: Option<bool>,
     terrain_resistance: [f64; 3],
 }
 
@@ -294,6 +297,8 @@ pub struct BareDrive {
     pub engine_power_w: f64,
     pub speed_m_s: [f64; 2],
     pub rotation_rad_s: f64,
+    /// Tracks run against each other in a pivot; otherwise one is held.
+    pub rotation_is_around_center: Option<bool>,
     pub terrain_resistance: [f64; 3],
 }
 
@@ -467,6 +472,7 @@ impl Catalogue {
             engine_power_w: engine.power_w,
             speed_m_s: data.speed_m_s,
             rotation_rad_s: chassis.rotation_rad_s,
+            rotation_is_around_center: chassis.rotation_is_around_center,
             terrain_resistance: chassis.terrain_resistance,
         })
     }

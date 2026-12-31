@@ -34,7 +34,9 @@ pub struct Input {
     pub angular_velocity: [f32; 3],
     /// Value read through wheel +0x430, including the constant-cache case.
     pub normal_cache: f32,
-    pub dt: f32,
+    /// Chassis +0x14, the category factor which 0xf82145 stores with the
+    /// shared ground. It is not a time step: 0xf89c5b multiplies by it alone.
+    pub ground_factor: f32,
     /// Wheel +0x4a0 != -1: update that existing row instead of body torque.
     pub has_lock_row: bool,
 }
@@ -115,7 +117,7 @@ impl Settings {
             self.slope_threshold,
             input.ratio,
             input.normal_cache,
-            input.dt,
+            input.ground_factor,
         ]
         .into_iter()
         .chain(input.axis)
@@ -123,9 +125,6 @@ impl Settings {
         .all(f32::is_finite)
         {
             return Err(Error::NonFiniteInput);
-        }
-        if input.dt <= 0. {
-            return Err(Error::InvalidTimeStep);
         }
         let mut scale = 1.;
         if input.core_up_y < self.slope_threshold {
@@ -146,7 +145,8 @@ impl Settings {
             // Positive infinity still fails the finite output checks below.
             scale = if ramp > 0. { ramp } else { 0. } + 1.;
         }
-        let amount = (input.normal_cache.abs() * self.rolling_friction) * (input.dt * scale);
+        let amount =
+            (input.normal_cache.abs() * self.rolling_friction) * (input.ground_factor * scale);
         let magnitude = self.mode_factor * if amount > 0. { amount } else { 0. };
         if !amount.is_finite() || !magnitude.is_finite() {
             return Err(Error::UndefinedResult);

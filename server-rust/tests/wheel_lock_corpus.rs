@@ -163,7 +163,7 @@ fn contact_load_limits_lock_without_applying_torque_twice() {
             contact_normal: [0., 1., 0.],
             angular_velocity: [2., 0., 0.],
             normal_cache: 10.,
-            dt: 0.1,
+            ground_factor: 0.1,
             has_lock_row: true,
         })
         .unwrap();

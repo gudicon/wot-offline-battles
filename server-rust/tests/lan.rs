@@ -318,7 +318,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v10"))
+            .contains(&json!("tank_gun_v11"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -923,8 +923,15 @@ fn a_settled_stereoscope_of_the_controlled_tank_reveals_the_target() {
     assert_eq!(refused["code"], "invalid target spotting");
     gun["request_id"] = json!(3);
     gun["crew_spotting"]["shot_factor"] = json!(0.5);
+    gun["mobility"] = json!({"resistance":0.}); // Refused before anything is mounted.
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    assert_eq!(refused["code"], "invalid_mobility");
+    gun["request_id"] = json!(4);
+    gun["mobility"] = json!({"resistance":0.95,
+        "turning":{"carriers":["driverHealth"],"factor":1.05}});
     host.send(gun);
-    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 3);
+    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 4);
     assert_eq!(reply["ok"], true, "{reply}");
     let before = host.until(|v| v["type"] == "snapshot" && !v["vehicle"]["sight"].is_null());
     assert_eq!(

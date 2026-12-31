@@ -34,6 +34,7 @@ pub mod loader;
 pub mod machine;
 pub mod material_kinds;
 pub mod material_settings;
+pub mod mobility;
 pub mod model_origin;
 pub mod modes;
 pub mod motor;

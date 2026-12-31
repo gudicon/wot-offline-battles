@@ -26,7 +26,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v10'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v1', 'tank_aim_v1', 'tank_gun_v11'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -260,11 +260,11 @@ class TankTests(unittest.TestCase):
         avatar, other = Avatar(), Avatar()
         original = Avatar.moveVehicle
         hook = tank.AvatarInput(avatar, self.session)
-        avatar.moveVehicle(5, True)
+        avatar.moveVehicle(5 | 16 | 64, True)
         other.moveVehicle(2, True)
         self.session.poll(11.)
         self.assertEqual(calls, [(other, 2, True)])
-        self.assertEqual(self.connection.requests[-1]['signals'], 5)
+        self.assertEqual(self.connection.requests[-1]['signals'], 5 | 16)
         hook.close()
         hook.close()
         self.assertIs(Avatar.moveVehicle, original)
