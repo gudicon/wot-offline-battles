@@ -60,7 +60,7 @@ without integrating the motor twice. `gameplay_ready` remains false.
 
 `motor_limits` now implements Tank `0xf9159d..0xf9182c`, including the actual
 selected-mode helpers `0xf857b0` and `0xf90fe0`: gear-specific engine/vehicle
-limits, requested/effective-direction adjustments, overspeed torque production,
+limits, requested-direction and cruise-control adjustments, overspeed torque production,
 soft-then-hard or gear-3 hard-only call order and the final minimum-speed row.
 The direction adjustment retains the original x87 PC53 divide/multiply before
 its single float32 store. Additional preparation bypasses every limit row.
@@ -69,6 +69,14 @@ instructions and both original selector helpers. It records refresh, virtual
 control, torque and row calls at their reviewed boundaries; it does not execute
 parent preparation, chassis pose work or native integration. All captured
 arguments and order match in debug/release.
+
+The input at Vehicle `+0x10` is `cruiseSignals`, not effective movement:
+`0xf52bc6..0xf52bcf` copies physics `+0x4c` (property getter `0xf54340`) there,
+while `movementSignals` (`+0x48`) goes to decoder `0xf85a30`. Bit 0 halves the
+limit; any other cruise takes at most a quarter of it and 1.39 m/s. An earlier
+reading passed the held keys here, so plain forward drove at half speed. That the
+client's flags 16 and 32 become cruise bits 0 and 1 is an inference: the server
+code which splits them is not in the client.
 
 `motor_phase::State` owns refresh before control planning (idle inclusion uses
 the old gear), torque after planning (compensation uses the new nonzero gear),
@@ -114,7 +122,9 @@ opposite pivots and neutral. The chosen synthetic axle span permits lateral
 skid; these tests do not prove stock settings, remaining drive torque effects
 or actual Windows handling.
 
-The `wheel_resistance` tail at `0xf89bb7..0xf89dbd` now consumes each
+The `wheel_resistance` tail at `0xf89bb7..0xf89dbd` multiplies by Chassis `+0x14`,
+the ground category factor stored by `0xf82145`. An earlier reading took it for the
+time step, which made rolling resistance a hundred times too weak. The tail consumes each
 current wheel's warm normal cache before integration. It runs only on a
 contacting wheel with an exactly zero side brake; positive and negative
 nonzero brakes both bypass it. It preserves the raw direction-dependent
@@ -2538,8 +2548,26 @@ after launch and checks one terminal event at the frozen trajectory endpoint.
 These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
+Crew effects on mobility come from the exact client's factors on the detached
+descriptor. The driver's level gives `chassis/terrainResistance`, applied to the
+selected rolling friction; `driver_virtuoso` gives `vehicle/rotationSpeed`, applied
+to the six machine settings which a mode's `rotationFactor` reaches. A local test
+compares that scaling with a mode configured with the factor. The development
+profile fills the server-only `smplFwMaxSpeed`, `smplBkMaxSpeed`,
+`angVelocityFactor(0)` and `gimletGoalWOnSpot/OnMove` from the same vehicle's
+authored limits, and `isRotationAroundCenter` from its chassis; that mapping follows
+the names and the measured result, not a captured server configuration. On flat
+ground the MS-1, T-46 and BT-7 then reach their authored limits. One gap stays: a
+light tank which holds one track turns on the spot faster than authored (T-46 1.4
+instead of 0.96 rad/s, BT-7 1.8 instead of 0.94), because its hull centre passes the
+shared default `centerRotationFwdSpeed` of 1 m/s and the planner leaves the pivot
+gear. No client resource gives that key. A 2027-01-01 installed-client session on a
+T-46 drove, reversed at 5.5 m/s and used stock cruise control (1.5 m/s, then half
+speed, released by S). The virtuoso factor reached the server there; its effect on
+the traverse was measured only in local tests.
+
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v10`. Owner, generation and selected module identity are checked before
+`tank_gun_v11`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python

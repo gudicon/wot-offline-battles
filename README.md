@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v10` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v11` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -390,10 +390,14 @@ default both tanks have the client's default full crew and no devices. `--loadou
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
 coated optics, `stereoscope` and `camouflageNet`. Accepted skills are `brotherhood`,
 `camouflage`, `loader_intuition`, `loader_desperado`, `gunner_smoothTurret`,
-`driver_smoothDriving`, `commander_eagleEye` and `radioman_finder`. Anything else,
+`driver_smoothDriving`, `driver_virtuoso`, `commander_eagleEye` and
+`radioman_finder`. Anything else,
 and a device the vehicle cannot mount, stops the start with an error. The stereoscope
-and the net work after three seconds without movement. Mobility and repairs do not
-change yet.
+and the net work after three seconds without movement. A trained driver lowers
+rolling resistance, and `driver_virtuoso` raises the traverse until the driver is
+knocked out. Grousers and `driver_badRoadsKing` are refused: they only change medium
+and soft ground, which the map data never reports. Device weight, the reinforced
+suspension and repair speed do not count yet.
 
 A gun with a burst fires all its rounds on one trigger. `burst` in the definition
 is the descriptor's round count and interval. Each round debits, scatters and
@@ -1471,6 +1475,11 @@ scenarios; `cargo run --example selected_ms1_profile -- <export directory>
 Another single-turret vehicle takes two more arguments: a selection file and the
 prefix of its exports, `<prefix>-descriptor-geometry.json` and
 `<prefix>-hull-aiming.json`. A BT-7 with a burst gun was prepared this way.
+Speed limits, traverse and pivot kind come from the vehicle itself; export
+`vehicles.json` again if it lacks `rotation_is_around_center`, and regenerate older
+profiles, which drive with shared default limits.
+`tank_input` signals are the client's movement flags: four directions in bits 0-3,
+half-speed cruise control 16 and quarter-speed 32.
 The generator now reuses the working server's ordinary suspension setup from
 `vehicle_physics.derive_suspension_params` through `copied_suspension`, rather
 than retaining common placeholder springs and geometry. Regenerate older

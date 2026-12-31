@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v10. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v11. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -287,8 +287,16 @@ temporary output and diff it before replacing tracked catalogs.
   Another one drove a T-46 with aim drives, stereoscope, net and all five laying and
   vision skills: 325.7 to 407.1 m after three still seconds, and back while driving.
   A stabiliser fits none of the exported tanks and has no native run, nor has a net or
-  camouflage skill hiding a tank. Not joined: mobility, repair and signal effects,
-  gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
+  camouflage skill hiding a tank. `mobility` applies the driver's level to rolling
+  resistance and driver_virtuoso to the traverse. `cruise_signals` is Vehicle +0x10:
+  never feed it the held keys, which halves every speed; wheel resistance multiplies
+  by the ground factor at Chassis +0x14, never by dt. Profiles take speed limits,
+  traverse and pivot kind from the vehicle. A 2027-01-01 installed-client session
+  drove a T-46 this way with stock cruise control. One-track pivots of the T-46 and
+  BT-7 exceed the authored traverse, because `centerRotationFwdSpeed` is a shared
+  default; do not tune it without the user's approval. Not joined: device weight,
+  suspension devices, engine consumables, repair and signal effects, grousers and
+  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
