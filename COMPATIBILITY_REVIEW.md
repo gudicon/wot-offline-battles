@@ -2748,7 +2748,19 @@ ENGINE_DESTROYED_AT_UNLIMITED_RPM damage codes for it. In an installed-client se
 105-health engine turned damaged after 35.0 s at 1.5 health each second. A second session
 left it on: damaged after 35 s, destroyed after 70 s, both with the stock limiter messages.
 The slot of an active limiter looked the same as an idle one in the captured frames.
-Fuel with a turret speed factor has local tests only.
+Fuel with a turret speed factor has no native run, nor has switching the limiter off by
+using another consumable; that follows from the reviewed bytecode.
+
+Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
+
+| Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |
+|---|---|---|---|
+| MS-1 | 7.14, 8.89 | 7.36, 8.89 | 7.81, 8.89 |
+| T-46 | 10.54, 13.67 | 10.85, 14.11 | 11.49, 15.00 |
+| BT-7 | 13.90, 18.17 | 14.28, 18.17 | 15.05, 18.17 |
+
+These use the development ground model and are not retail measurements. MS-1 and BT-7
+reach their speed limit within 10 s, so power only shortens their acceleration.
 
 `ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
 `_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not

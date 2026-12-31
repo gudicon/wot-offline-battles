@@ -112,7 +112,7 @@ def main(argv=None):
     parser.add_argument('--destructibles', help='destructible objects JSON; omit to keep all objects solid')
     parser.add_argument('--navigation', help='navgraphs/<map>.json; needed by a target crew with a lane')
     parser.add_argument('--foliage', help='foliage/<map>.json; omit for a map without soft cover')
-    parser.add_argument('--loadout', help='optional devices and crew JSON of the own tank')
+    parser.add_argument('--loadout', help='optional devices, crew and consumables JSON of the own tank')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)

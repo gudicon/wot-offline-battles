@@ -383,8 +383,11 @@ default both tanks have the client's default full crew and no devices. `--loadou
 {"devices": ["mediumCaliberTankRammer", "improvedVentilation_class1"],
  "crew": [{"level": 100, "skills": ["brotherhood", "loader_intuition"]},
           {"level": 100, "skills": ["brotherhood"]},
-          {"level": 100, "skills": ["brotherhood"]}]}
+          {"level": 100, "skills": ["brotherhood"]}],
+ "consumables": ["lendLeaseOil", "removedRpmLimiter", "smallRepairkit"]}
 ```
+
+`consumables` is optional; it is described with the consumables below.
 
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
@@ -561,12 +564,18 @@ the kit treats only one. The snapshot's `condition.equipment` carries remaining
 uses (`null` is unlimited), the cooldown and whether it is on. `rust_equipment.py` fills
 the stock slots and forwards the stock keys. A tank without `--target` has no consumables.
 
-`"consumables"` in the `--loadout` file names up to three others for the own tank, such as
-`["lendLeaseOil", "removedRpmLimiter", "smallRepairkit"]`; the client refuses what does not
-fit the vehicle or its other consumables. Fuel raises the engine power, and that of some
+`consumables` in the `--loadout` file names up to three others for the own tank. An empty
+list mounts none. The client refuses what does not fit the vehicle or its other
+consumables: `lendLeaseOil` and `removedRpmLimiter` fit Soviet tanks, for example. Fuel raises the engine power, and that of some
 nations the turret speed, for the whole battle. The RPM limiter is switched by its key: it
 adds power while it is on and takes 1.5 engine health each second. Using another
-consumable switches it off, as in the stock client. Food has no effect yet and is refused.
+consumable switches it off, as in the stock client. It stays on when the engine breaks.
+Food has no effect yet and is refused.
+
+Each mounted consumable carries `power`, its engine power factor, and `engine_wear` in
+health per second. For the limiter `tank_equipment` carries the wanted state as `active`;
+for the others `active` is null. A request for the present state is refused with
+`equipment_not_needed`, and one for fuel with `equipment_automatic_only`.
 
 Regenerate the module, fire and consumable reference with `python -B tools/audit_rust_critical.py
 server-rust/tests/fixtures/critical-reference.json`.
