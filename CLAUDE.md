@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v9. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v10. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -267,20 +267,29 @@ temporary output and diff it before replacing tracked catalogs.
   `burst_index` 0. A 2026-12-31 installed-client session fired BT-7 bursts of three
   at 0.2 s from both tanks, standing and driving. An open in-game menu swallows
   clicks silently; do not mistake that for a gun fault.
-  Devices and crew change the reload through `rust_loadout.reload_loadout`: the exact
-  client computes the factor on a detached descriptor before the lobby retires, the
-  mounted entity stays bare, and the target gets `crew_reload_us` of the default full
-  crew. `--loadout` (optional) names devices and one entry per crew slot; without it
-  the own tank has that same default crew, so its reload is no longer the bare value.
-  Only rammers, ventilation, brotherhood, loader_intuition and loader_desperado are
-  accepted; a name without a joined effect is an error. `loader` owns both perks: one
+  Devices and crew work through `rust_loadout.mounted_loadout`: the exact client
+  computes every factor on a detached descriptor before the lobby retires. The own
+  entity mounts the devices, because stock's reticle reads a stabiliser from its
+  descriptor; do not also multiply the published bloom by it. The target stays bare
+  with the default full crew (`crew_reload_us`, `crew_spotting` and its gunnery).
+  `--loadout` (optional) names devices and one entry per crew slot; without it the own
+  tank has that same default crew, so none of its values is the bare one. `DEVICES`
+  and `SKILLS` list what is accepted; a name without a joined effect is an error.
+  Laying factors go out in `_targeting_factors` with the server's losses.
+  `spotting::Definition::sight` applies the stereoscope and net after their still
+  delay and takes skills away with a knocked-out carrier; the snapshot's `sight`
+  drives the stock view circle and slots through `rust_sight`. `loader` owns both perks: one
   roll per conscious carrier for a current shell, never with a clip or burst, and
   Desperado below its health share. A commander who also loads (T-46) gets no
   commander bonus.
   2026-12-31 installed-client sessions showed 3.969 s on a T-46, 8 intuitions in 46
   changes with the stock notice, and 4.031 to 3.664 s below 23 of 230 health on a BT-7.
-  Not joined: the same devices' and skills' effects on aiming, turret speed, vision
-  and mobility, stimulators, and the garage's own crew, devices and shell layout.
+  Another one drove a T-46 with aim drives, stereoscope, net and all five laying and
+  vision skills: 325.7 to 407.1 m after three still seconds, and back while driving.
+  A stabiliser fits none of the exported tanks and has no native run, nor has a net or
+  camouflage skill hiding a tank. Not joined: mobility, repair and signal effects,
+  gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
+  crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.

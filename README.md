@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v9` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v10` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -375,9 +375,9 @@ mover. The trigger opens only after the server acknowledged the gun; a refused
 round releases the native wait locally. Ammunition uses the
 `maxAmmo` split, because this detached selection has no garage layout.
 
-The full reload contains the client's own crew and device factors. By default both
-tanks have the client's default full crew and no devices. `--loadout <file>` gives
-the controlled tank another set; the target keeps the default:
+Reload, laying and vision contain the client's own crew and device factors. By
+default both tanks have the client's default full crew and no devices. `--loadout
+<file>` gives the controlled tank another set; the target keeps the default:
 
 ```json
 {"devices": ["mediumCaliberTankRammer", "improvedVentilation_class1"],
@@ -387,10 +387,13 @@ the controlled tank another set; the target keeps the default:
 ```
 
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
-are complete. Accepted are rammers, ventilation, `brotherhood`, `loader_intuition`
-and `loader_desperado`. Anything else, and a device the vehicle cannot mount, stops
-the start with an error. The set changes reloading only: aiming, vision and
-mobility still use the values without it.
+are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
+coated optics, `stereoscope` and `camouflageNet`. Accepted skills are `brotherhood`,
+`camouflage`, `loader_intuition`, `loader_desperado`, `gunner_smoothTurret`,
+`driver_smoothDriving`, `commander_eagleEye` and `radioman_finder`. Anything else,
+and a device the vehicle cannot mount, stops the start with an error. The stereoscope
+and the net work after three seconds without movement. Mobility and repairs do not
+change yet.
 
 A gun with a burst fires all its rounds on one trigger. `burst` in the definition
 is the descriptor's round count and interval. Each round debits, scatters and

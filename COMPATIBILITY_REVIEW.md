@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v9`. Owner, generation and selected module identity are checked before
+`tank_gun_v10`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2602,6 +2602,31 @@ commander bonus). 46 shell changes gave 8 loaded shells, each fired at once, wit
 the stock notification on screen. A BT-7 with ventilation showed 4.031 s against
 4.123 s without it. With 14 of 230 health its running reload became 3.664 s and
 kept its progress.
+
+Laying uses the same factor dictionary: turret and gun speed, `shotDispersion` and
+`gun/aimingTime` with `miscAttrs/gunAimingTimeFactor`. They enter
+`Avatar.updateTargetingInfo` together with the server's module and crew losses.
+`getOwnVehicleShotDispersionAngle` multiplies the whole bloom sum, the shot's part
+included, by `miscAttrs/additiveShotDispersionFactor` squared. It reads that value
+from the mounted descriptor, so the own Vehicle carries its devices. #1513's crew
+chain has no processor for `gunner_smoothTurret` and `driver_smoothDriving`; their
+`shotDispersionFactorPerLevel` (0.00075 and 0.0004) at level 100 equal the working
+adapter's 0.925 and 0.96, applied without a crew bonus.
+Vision follows the working `loadout.spotting_profile` and `spotting.py`.
+`stereoscope` replaces the optics factor and `camouflageNet` adds
+`camouflageNetBonus`, each after its `activateWhenStillSec` of 3.0; turning in place
+does not count as movement. The share of each spotting skill is the difference
+between native runs with only that carrier and with none, and is lost while he is
+out. `syncVehicleAttrs` and `updateVehicleOptionalDeviceStatus` present the result.
+A launcher-installed #1513 session on 2026-12-31 used a T-46 with aim drives,
+stereoscope, net, both bloom skills, both view skills and camouflage. The server
+reported 325.7 m, 407.1 m after three still seconds and 325.7 m again on moving
+off; frames show the view circle and both slots follow. The native gun ray held
+0.03585 rad at 7.4 m/s against 0.03739 without the set, the 0.96 of smooth driving,
+and 0.0061 against 0.0077 about 4.5 s after stopping. One run without the set showed
+0.039 there; it did not repeat and its cause is unknown. No exported vehicle can
+mount a stabiliser, so that path has only bytecode and unit evidence.
+
 A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
 connection observed six native triggers producing six one-round debits, full
 reloads, two shell changes, and terminals on terrain, static geometry and range
