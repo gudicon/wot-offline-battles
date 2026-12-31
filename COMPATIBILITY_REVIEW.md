@@ -2539,7 +2539,7 @@ These are working-source comparison and local integration evidence, not a new
 native oracle, real resource export, ammunition admission or client firing.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v7`. Owner, generation and selected module identity are checked before
+`tank_gun_v8`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python
@@ -2561,7 +2561,29 @@ interrupted reload before starting another, and defers a refused trigger's
 cancellation past the stock call. Older coalesced snapshots cannot rewind a
 newer reply. The fire gate opens after the first acknowledged state, and shot
 visuals are retired before the native map. Fake-engine tests cover this order.
-Multi-round burst scheduling is not joined.
+
+One trigger of a burst gun is one group. `gun::State` ports `GunState`'s burst
+rounds and `BurstClock`: the group is clamped to the loaded clip and carried
+ammunition, the first round leaves at once and each later one after the
+descriptor interval, with its own debit, scatter sample, projectile and terminal.
+A late tick launches every owed round and credits the lateness to the reload,
+which starts after the last round. A queued shell waits for the clip as before;
+changing the shell now, a broken gun, death or a refused launch drops the rest.
+The room launches later player rounds along the newest native ray, sent with
+`tank_aim` while a burst runs; the target crew uses its own barrel and
+`afterShotInBurst` bloom. `projectile_launch` names `burst_index` and
+`burst_count`. The adapter calls `Vehicle.showShooting(count, False)` for the
+first round only, and draws a tracer for each. The reference covers both source
+owners edge by edge; it is not a native capture.
+A launcher-installed #1513 session on 2026-12-31 used a BT-7 with the 23 mm VJa
+(three rounds, 0.2 s, clip of twelve). A second connection counted three
+debits and launches per trigger at 0.2 s, a clip interval after the last and a
+full reload after the clip. 36 triggers under fire gave 108 rounds. While driving
+at about 7 m/s each round started 1.4 m further on. Frames show the stock clip
+drawn in groups, the counter falling by one per round and the clip interval. In
+one earlier session the native trigger went silent after two bursts, with no
+refusal in either log. Opening the in-game menu reproduces exactly that; whether
+it was open then is not known. Muzzle sound was not checked.
 A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
 connection observed six native triggers producing six one-round debits, full
 reloads, two shell changes, and terminals on terrain, static geometry and range

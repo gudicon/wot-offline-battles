@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v7` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v8` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -374,7 +374,13 @@ presents launches and terminals with the stock muzzle effect and projectile
 mover. The trigger opens only after the server acknowledged the gun; a refused
 round releases the native wait locally. Reload uses the bare descriptor value
 and ammunition the `maxAmmo` split, because this detached selection has no crew
-or garage layout. Guns with a multi-round burst stay locked.
+or garage layout.
+
+A gun with a burst fires all its rounds on one trigger. `burst` in the definition
+is the descriptor's round count and interval. Each round debits, scatters and
+flies on its own; the reload follows the last. While `gun_state.burst` is set, the
+client adds its present gun ray to `tank_aim`, and later rounds leave along it. A
+launch names its place as `burst_index` of `burst_count`.
 
 `--target <file>` adds one physical, damageable enemy (`tank_target_v7`). Its
 file joins a placement with the authored collision triangles and armour table of
@@ -1443,6 +1449,9 @@ applied input sequence. Physical steps retain accumulated time, and a failed
 frame emits a tank-local fault. Profiles are labelled controlled development
 scenarios; `cargo run --example selected_ms1_profile -- <export directory>
 <observed globals JSON> <new profile JSON>` prepares the MS-1 resource bundle.
+Another single-turret vehicle takes two more arguments: a selection file and the
+prefix of its exports, `<prefix>-descriptor-geometry.json` and
+`<prefix>-hull-aiming.json`. A BT-7 with a burst gun was prepared this way.
 The generator now reuses the working server's ordinary suspension setup from
 `vehicle_physics.derive_suspension_params` through `copied_suspension`, rather
 than retaining common placeholder springs and geometry. Regenerate older

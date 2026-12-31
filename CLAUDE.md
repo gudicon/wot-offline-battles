@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v7. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v8. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -257,10 +257,17 @@ temporary output and diff it before replacing tracked catalogs.
   `rust_gun.OwnGun` exports the live bare descriptor, publishes ammo, current
   shell, then reload, and drives stock showShooting and the shared
   `_RemoteShotPresenter`. AvatarFireLock opens only once that owner is armed;
-  keep it as the gate for no gun, burst guns and teardown. A trigger refusal
+  keep it as the gate for no gun and teardown. A trigger refusal
   must release the native wait and its two-second guard, never end the session.
-  Not joined: multi-round bursts, optional-device and crew-skill reload effects and garage shell
-  layout.
+  A burst gun launches `gun.burst` rounds per trigger: `State::fire` admits the first
+  and `fire_due` the rest on burst_mechanics.py's cadence, each with its own debit,
+  scatter and projectile under one request_id; the reload starts after the last.
+  Later player rounds need the present muzzle, so `tank_aim` carries the native ray
+  as `trigger` while `gun_state.burst` is set. `showShooting(count)` runs once, for
+  `burst_index` 0. A 2026-12-31 installed-client session fired BT-7 bursts of three
+  at 0.2 s from both tanks, standing and driving. An open in-game menu swallows
+  clicks silently; do not mistake that for a gun fault.
+  Not joined: optional-device and crew-skill reload effects and garage shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
