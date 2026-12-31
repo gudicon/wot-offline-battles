@@ -473,6 +473,27 @@ impl State {
         }
     }
 
+    /// Take health from one working device without a shell: no saving throw and
+    /// no fire, like the source's `damage_device_over_time`.
+    pub fn wear(&mut self, data: &Internals, name: Extra, amount: f64) {
+        let Some(device) = data.devices.get(&name) else {
+            return;
+        };
+        let maximum = f64::from(device.max_health);
+        let before = self.devices.get(&name).copied().unwrap_or(maximum);
+        if amount <= 0. || before <= 0. {
+            return;
+        }
+        let after = (before - amount).max(0.);
+        self.devices.insert(name, after);
+        if after <= 0. {
+            self.destroyed.insert(name);
+            self.critical.remove(&name);
+        } else if after <= maximum * CRITICAL_FRACTION && !self.destroyed.contains(&name) {
+            self.critical.insert(name);
+        }
+    }
+
     /// Burn for one interval and return the vehicle damage of its full seconds.
     pub fn burn(&mut self, data: &Internals, elapsed_us: u64, max_health: u32) -> u32 {
         let Some(fire) = &mut self.fire else {

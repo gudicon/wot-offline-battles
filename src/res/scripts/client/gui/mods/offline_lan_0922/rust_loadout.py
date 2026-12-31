@@ -14,7 +14,9 @@ import copy
 from gui.mods.offline_lan_0922 import loadout, spotting
 from gui.mods.offline_lan_0922.critical_damage import _crew_roster
 from gui.mods.offline_lan_0922.device_damage import _DEVICE_HP_SPEC, _misc_factor
+from gui.mods.offline_lan_0922.equipment_mechanics import equipment_kind
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
+from gui.mods.offline_lan_0922.rust_equipment import mounted_consumables
 
 # A tag, a name or a class: #1513 leaves many devices without a tag of their own.
 DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
@@ -68,8 +70,14 @@ def _train(tankmen, vehicle_type, members):
     return crew
 
 
-def _factors(descriptor, crew=None):
-    factors = loadout.attribute_factors(descriptor, crew)
+def _factors(descriptor, crew=None, consumables=()):
+    """The client's factors with what works by being mounted.
+
+    #1513 treats each given item as active, so a limiter stays out; the server
+    owns its switch and the engine power of both.
+    """
+    factors = loadout.attribute_factors(
+        descriptor, crew, [item for item in consumables if equipment_kind(item) == 'fuel'])
     if factors is None:
         raise ValueError('client rejected the Rust crew or devices')
     return factors
@@ -208,7 +216,7 @@ def _perks(tankmen, descriptor, members):
     return result
 
 
-def bare_loadout(descriptor):
+def bare_loadout(vehicles, descriptor):
     """A vehicle with the client's default full crew and no device.
 
     The working adapter's Bot is the same vehicle.
@@ -219,18 +227,21 @@ def bare_loadout(descriptor):
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
                 mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
-                build=_build(descriptor))
+                build=_build(descriptor),
+                consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
 def mounted_loadout(vehicles, tankmen, selection, value=None):
     """Return the own tank with its devices and crew, and a bare target crew."""
-    result = bare_loadout(selected_descriptor(vehicles, selection))
+    result = bare_loadout(vehicles, selected_descriptor(vehicles, selection))
     if value is None:
         return result
     value = copy.deepcopy(value)
     descriptor = selected_descriptor(vehicles, selection)
     _mount(vehicles, descriptor, value['devices'])
-    factors = _factors(descriptor, _train(tankmen, descriptor.type, value['crew']))
+    consumables = mounted_consumables(vehicles.g_cache, descriptor, value.get('consumables'))
+    factors = _factors(
+        descriptor, _train(tankmen, descriptor.type, value['crew']), consumables)
     sight = spotting_definition(descriptor, factors)
     alone = _alone(tankmen, descriptor, value['crew'])
     _add_spotting_skills(descriptor, value['crew'], factors, sight, alone)
@@ -239,5 +250,5 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
                   mobility=_mobility(descriptor, factors, value['crew']),
                   repair=_repair(descriptor, value['crew'], alone),
-                  build=_build(descriptor))
+                  build=_build(descriptor), consumables=consumables)
     return result

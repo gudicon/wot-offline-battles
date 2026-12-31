@@ -183,7 +183,7 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                'tank_gun_v12' not in welcome.get('capabilities', ()) or
+                'tank_gun_v13' not in welcome.get('capabilities', ()) or
                 self._lobby.get('host_player_id') != welcome.get('player_id')):
             raise ValueError('Rust development requires matching map, capability and room host')
         selected = self.scenario['selection']

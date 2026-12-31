@@ -4,13 +4,13 @@ from __future__ import print_function
 import math
 
 from gui.mods.offline_lan_0922.equipment_mechanics import (
-    default_bot_consumables, project_equipment)
+    default_bot_consumables, equipment_kind, project_equipment)
 from gui.mods.offline_lan_0922.rust_critical import CREW, DEVICES
 from gui.mods.offline_lan_0922.rust_tank import _integer
 
 # The working adapter mounts these when there is no garage vehicle to ask.
 OWN_NAMES = ('smallrepairkit', 'smallmedkit', 'handextinguishers')
-KINDS = ('repairkit', 'medkit', 'extinguisher')
+KINDS = ('repairkit', 'medkit', 'extinguisher', 'fuel', 'rpm_limiter')
 
 
 def kit_definition(contract):
@@ -24,13 +24,23 @@ def kit_definition(contract):
         uses=None if reuse < 0 else reuse + 1,
         cooldown_us=int(round(contract['cooldownSeconds'] * 1000000.)),
         automatic=contract['autoactivate'], whole=contract['repairAll'],
-        bonus=contract['bonusValue'], fire_chance=contract['fireStartingChanceFactor'])
+        bonus=contract['bonusValue'], fire_chance=contract['fireStartingChanceFactor'],
+        power=contract['enginePowerFactor'], engine_wear=contract['engineHpLossPerSecond'])
 
 
-def own_contracts(cache):
-    named = dict((descriptor.name.lower(), descriptor)
-                 for descriptor in cache.equipments().values())
-    return [project_equipment(named[name]) for name in OWN_NAMES]
+def mounted_consumables(cache, descriptor, names=None):
+    """Return the client's consumables by name, as its garage would accept them."""
+    named = dict((item.name.lower(), item) for item in cache.equipments().values())
+    mounted = []
+    for name in OWN_NAMES if names is None else names:
+        item = named.get(name.lower())
+        if item is None or equipment_kind(item) not in KINDS:
+            raise ValueError('Rust server has no effect for consumable %s' % name)
+        if (not item.checkCompatibilityWithVehicle(descriptor)[0] or not all(
+                item.checkCompatibilityWithOther(other) for other in mounted)):
+            raise ValueError('client refuses consumable %s' % name)
+        mounted.append(item)
+    return mounted
 
 
 def crew_kits(cache):
@@ -45,6 +55,7 @@ def checked_equipment(value):
     for row in value:
         if (not isinstance(row, dict) or not _integer(row.get('id')) or
                 not _integer(row.get('cooldown_us')) or
+                not isinstance(row.get('active'), bool) or
                 not (row.get('uses') is None or _integer(row.get('uses')))):
             raise ValueError('invalid Rust equipment')
     return value
@@ -52,10 +63,10 @@ def checked_equipment(value):
 
 class OwnEquipment(object):
     """Stock consumable slots and their activation for one own Vehicle."""
-    def __init__(self, runtime, avatar, entity, session):
+    def __init__(self, runtime, avatar, entity, session, consumables):
         self.avatar, self.entity, self.session = avatar, entity, session
         self._stages = runtime.constants.EQUIPMENT_STAGES
-        contracts = own_contracts(runtime.vehicles.g_cache)
+        contracts = [project_equipment(item) for item in consumables]
         self.kits = [kit_definition(contract) for contract in contracts]
         self._mounted = dict((contract['id'], contract) for contract in contracts)
         self._shown = {}
@@ -64,6 +75,9 @@ class OwnEquipment(object):
         """The stock (quantity, stage, seconds) of one server charge."""
         if row['uses'] == 0:
             return 0, int(self._stages.EXHAUSTED), 0
+        if row['active']:
+            # A trigger item in this stage sends its bare ID to be switched off.
+            return 1, int(self._stages.PREPARING), 0
         if row['cooldown_us']:
             return 1, int(self._stages.COOLDOWN), int(math.ceil(row['cooldown_us'] / 1000000.))
         return 1, int(self._stages.READY), 0
@@ -85,6 +99,8 @@ class OwnEquipment(object):
         contract = self._mounted.get(kit)
         if contract is None:
             raise ValueError('native consumable is not mounted on the Rust tank')
+        if contract['kind'] == 'rpm_limiter':
+            return self.session.use_equipment(kit, None, bool(index))
         selected = None
         if contract['kind'] != 'extinguisher' and not contract['repairAll']:
             extras = self.entity.typeDescriptor.extras

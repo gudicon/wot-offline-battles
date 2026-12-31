@@ -39,6 +39,26 @@ for still in (DEVICES[7], DEVICES[8], DEVICES[10], DEVICES[11]):
 DEVICES[7].circularVisionRadiusFactor = 1.25
 
 
+def consumable(name, key, nation=None, tags=(), **misc):
+    return Object(
+        name=name, id=(15, key), compactDescr=key, tags=frozenset(tags), **dict(
+            misc, checkCompatibilityWithVehicle=lambda descriptor: (nation in (None, 0), None),
+            checkCompatibilityWithOther=lambda other: not set(tags) & set(other.tags)))
+
+
+CONSUMABLES = dict((value.id[1], value) for value in (
+    consumable('smallRepairkit', 1, tags=('repairkit',)),
+    consumable('smallMedkit', 2, tags=('medkit',)),
+    consumable('handExtinguishers', 3, tags=('extinguisher',)),
+    consumable('lendLeaseOil', 4, 0, ('fuel',), enginePowerFactor=1.05,
+               turretRotationSpeedFactor=1.),
+    consumable('gasoline105', 5, 1, ('fuel',), enginePowerFactor=1.1),
+    consumable('secondOil', 6, 0, ('fuel',), enginePowerFactor=1.05),
+    consumable('removedRpmLimiter', 7, 0, ('trigger',), enginePowerFactor=1.1,
+               engineHpLossPerSecond=1.5),
+    consumable('ration', 8, 0, ('stimulator',), crewLevelIncrease=10.)))
+
+
 class Descriptor:
     def __init__(self):
         self.type = Object(id=(0, 4), crewRoles=(
@@ -91,7 +111,8 @@ def member(*skills, **changes):
 class LoadoutTests(unittest.TestCase):
     def setUp(self):
         self.tankmen, self.crews = Tankmen(), []
-        self.vehicles = Object(g_cache=Object(optionalDevices=lambda: DEVICES))
+        self.vehicles = Object(g_cache=Object(
+            optionalDevices=lambda: DEVICES, equipments=lambda: CONSUMABLES))
         patches = [mock.patch.object(rust_loadout, 'selected_descriptor',
                                      lambda vehicles, selection: Descriptor()),
                    mock.patch.object(loadout, 'attribute_factors', self.factors)]
@@ -99,9 +120,10 @@ class LoadoutTests(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def factors(self, descriptor, crew=None):
+    def factors(self, descriptor, crew=None, equipments=()):
         """VehicleDescrCrew's laws for a crew at 100% and #1513's still devices."""
         self.crews.append(crew)
+        self.fed = [value.name for value in equipments]
         added = descriptor.miscAttrs.get('crewLevelIncrease', 0.)
         skills = [man.strCD[4] for man in crew] if crew is not None else []
         if skills and all('brotherhood' in names for names in skills):
@@ -161,6 +183,24 @@ class LoadoutTests(unittest.TestCase):
             'mediumCaliberTankRammer', 'improvedVentilation_class2', 'enhancedAimDrives'])
         self.assertEqual(self.tankmen.made[3], (
             (0, False, False, 0, 0, 0), 4, 'radioman', 100, ['brotherhood'], 100))
+
+    def test_consumables_are_what_the_garage_would_mount(self):
+        names = lambda value: [item.name for item in value['consumables']]
+        default = ['smallRepairkit', 'smallMedkit', 'handExtinguishers']
+        self.assertEqual(names(mounted_loadout(self.vehicles, self.tankmen, {})), default)
+        self.assertEqual(names(self.load()), default)
+        chosen = ['removedRpmLimiter', 'lendLeaseOil']
+        value = dict(devices=[], crew=[member() for _ in range(5)], consumables=chosen)
+        loaded = mounted_loadout(self.vehicles, self.tankmen, {}, value)
+        self.assertEqual(names(loaded), chosen)
+        # A limiter in the client's factors would work without being switched on.
+        self.assertEqual(self.fed, ['lendLeaseOil'])
+        for wrong in ('ration', 'gasoline105', 'nothing'):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                mounted_loadout(self.vehicles, self.tankmen, {}, dict(value, consumables=[wrong]))
+        with self.assertRaises(ValueError):
+            mounted_loadout(self.vehicles, self.tankmen, {}, dict(
+                value, consumables=['lendLeaseOil', 'secondOil']))
 
     def test_the_own_body_carries_its_devices_and_stronger_modules(self):
         bare = mounted_loadout(self.vehicles, self.tankmen, {})['build']

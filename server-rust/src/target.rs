@@ -650,13 +650,19 @@ impl Target {
         &mut self,
         id: u32,
         selected: Option<critical::Extra>,
+        active: Option<bool>,
     ) -> Result<Aftermath, &'static str> {
         if !self.alive() {
             return Err("tank_destroyed");
         }
         let before = self.critical.clone();
-        self.equipment
-            .activate(id, selected, &mut self.critical, &self.model.internals)?;
+        match active {
+            Some(active) => self.equipment.switch(id, active)?,
+            None => {
+                self.equipment
+                    .activate(id, selected, &mut self.critical, &self.model.internals)?
+            }
+        }
         let changes = self.critical.changes_since(&before);
         Ok(self.aftermath("equipment", 0, changes))
     }
@@ -675,6 +681,11 @@ impl Target {
 
     pub fn critical(&self) -> &critical::State {
         &self.critical
+    }
+
+    /// Engine power factor of fuel and an active limiter.
+    pub fn engine_power(&self) -> f64 {
+        self.equipment.passives().power
     }
 
     pub fn factors(&self) -> Factors {
@@ -696,6 +707,9 @@ impl Target {
                 "equipment" => {
                     let crew = self.orders.is_some();
                     self.equipment.poll(&mut self.critical, &internals, crew);
+                    let wear = self.equipment.engine_wear(elapsed_us);
+                    self.critical
+                        .wear(&internals, critical::Extra::Engine, wear);
                 }
                 "fire" => {
                     let health = self.model.max_health;

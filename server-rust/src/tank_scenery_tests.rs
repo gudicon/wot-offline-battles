@@ -242,6 +242,33 @@ fn a_damaged_engine_drives_slower() {
     assert!(damaged > 0.3 && damaged < fit * 0.9, "{damaged} {fit}");
 }
 
+#[test]
+fn the_runtime_power_factor_is_the_configured_one() {
+    // Fuel and a limiter change it in battle; #1513's modes multiply
+    // smplEnginePower by powerFactor when they are configured.
+    let [bare, fuelled, configured] = [(1., 1.), (1.155, 1.), (1., 1.155)].map(|(run, set)| {
+        let mut own = profile().placed(start(0.).pose()).unwrap();
+        for mode in [&mut own.mode, &mut own.normal_mode] {
+            let power = mode["engine"]["smplEnginePower"].as_f64().unwrap();
+            mode["engine"]["smplEnginePower"] = serde_json::json!(power * set);
+        }
+        let mut scene = flat_scene(&own);
+        let mut tank = own.build().unwrap().start(1, 1);
+        let factors = critical::Factors {
+            mobility: run,
+            ..FIT
+        };
+        tank.impair(&critical::State::default(), &factors);
+        drive(&mut tank, &mut scene, 1, 200);
+        tank.motion_rates()[0]
+    });
+    assert!(fuelled > bare * 1.03, "{bare} {fuelled}");
+    assert!(
+        (fuelled - configured).abs() < 1e-3,
+        "{fuelled} {configured}"
+    );
+}
+
 /// Yaw rate after a two-second pivot and speed after three seconds ahead.
 fn motion_with(mobility: &Mobility, state: &critical::State) -> [f64; 2] {
     [(8, 200, 1), (1, 300, 0)].map(|(signals, steps, rate)| {

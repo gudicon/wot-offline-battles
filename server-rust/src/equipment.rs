@@ -1,4 +1,4 @@
-//! Repair kits, first aid kits and extinguishers of one vehicle.
+//! Consumables of one vehicle: kits, extinguishers, fuel and the RPM limiter.
 //!
 //! Ports the working `equipment_mechanics.py`. Charges, cooldown and bonuses
 //! come from the exact client descriptors; nothing here has a default.
@@ -11,6 +11,10 @@ pub enum Kind {
     Repairkit,
     Medkit,
     Extinguisher,
+    /// Works for the whole battle by being mounted.
+    Fuel,
+    /// Switched on and off; it wears the engine while it is on.
+    RpmLimiter,
 }
 
 /// One mounted consumable as the client descriptor defines it.
@@ -30,6 +34,10 @@ pub struct Kit {
     pub bonus: f64,
     /// Mounted engine-fire factor of an extinguisher.
     pub fire_chance: f64,
+    /// Engine power factor of fuel, or of a limiter while it is on.
+    pub power: f64,
+    /// Engine health which a limiter takes each second while it is on.
+    pub engine_wear: f64,
 }
 
 /// What mounted consumables change without being used.
@@ -38,6 +46,7 @@ pub struct Passives {
     pub fire_chance: f64,
     pub crew_hit: f64,
     pub repair: f64,
+    pub power: f64,
 }
 
 impl Default for Passives {
@@ -46,6 +55,7 @@ impl Default for Passives {
             fire_chance: 1.,
             crew_hit: 1.,
             repair: 1.,
+            power: 1.,
         }
     }
 }
@@ -55,6 +65,8 @@ struct Slot {
     kit: Kit,
     uses: Option<u32>,
     cooldown_us: u64,
+    /// Only a limiter can be on.
+    active: bool,
     /// A server crew reacts one tick after it first sees the damage.
     noticed: bool,
 }
@@ -69,6 +81,7 @@ pub struct Status {
     id: u32,
     uses: Option<u32>,
     cooldown_us: u64,
+    active: bool,
 }
 
 impl Slot {
@@ -86,6 +99,7 @@ impl Slot {
             Kind::Extinguisher => state.burning(),
             Kind::Repairkit => fits(&|name| state.is_damaged(name), state.any_damaged()),
             Kind::Medkit => fits(&|name| state.is_out(name), state.any_out()),
+            Kind::Fuel | Kind::RpmLimiter => false,
         }
     }
 
@@ -95,6 +109,7 @@ impl Slot {
             Kind::Extinguisher => state.extinguish(data),
             Kind::Repairkit => state.restore_devices(data, selected),
             Kind::Medkit => state.restore_crew(selected),
+            Kind::Fuel | Kind::RpmLimiter => return,
         }
         self.uses = self.uses.map(|uses| uses - 1);
         self.cooldown_us = self.kit.cooldown_us;
@@ -112,6 +127,9 @@ impl Equipment {
                     && kit.bonus >= 0.
                     && kit.fire_chance.is_finite()
                     && kit.fire_chance >= 0.
+                    && kit.power > 0.
+                    && kit.power <= 10.
+                    && (0. ..=1_000.).contains(&kit.engine_wear)
             });
         if !sound {
             return Err("invalid_equipment");
@@ -122,6 +140,7 @@ impl Equipment {
                     kit,
                     uses: kit.uses,
                     cooldown_us: 0,
+                    active: false,
                     noticed: false,
                 })
                 .collect(),
@@ -137,6 +156,8 @@ impl Equipment {
                 Kind::Extinguisher => result.fire_chance *= slot.kit.fire_chance,
                 Kind::Repairkit if slot.uses != Some(0) => repair += slot.kit.bonus,
                 Kind::Medkit if slot.uses != Some(0) => protection += slot.kit.bonus,
+                Kind::Fuel => result.power *= slot.kit.power,
+                Kind::RpmLimiter if slot.active => result.power *= slot.kit.power,
                 _ => {}
             }
         }
@@ -162,7 +183,7 @@ impl Equipment {
     ) -> Result<(), &'static str> {
         let slot = self.0.iter_mut().find(|slot| slot.kit.id == id);
         let slot = slot.ok_or("equipment_not_mounted")?;
-        if slot.kit.automatic {
+        if slot.kit.automatic || slot.kit.kind == Kind::Fuel {
             return Err("equipment_automatic_only");
         }
         if !slot.ready() {
@@ -173,6 +194,23 @@ impl Equipment {
         }
         slot.spend(state, data, selected);
         Ok(())
+    }
+
+    /// Switch a limiter. Like the working adapter's, it has no cooldown.
+    pub fn switch(&mut self, id: u32, active: bool) -> Result<(), &'static str> {
+        let slot = self.0.iter_mut().find(|slot| slot.kit.id == id);
+        let slot = slot.ok_or("equipment_not_mounted")?;
+        if slot.kit.kind != Kind::RpmLimiter || slot.active == active {
+            return Err("equipment_not_needed");
+        }
+        slot.active = active;
+        Ok(())
+    }
+
+    /// Engine health which active limiters take in this interval.
+    pub fn engine_wear(&self, elapsed_us: u64) -> f64 {
+        let active = self.0.iter().filter(|slot| slot.active);
+        active.map(|slot| slot.kit.engine_wear).sum::<f64>() * elapsed_us as f64 / 1e6
     }
 
     /// Let automatic consumables work, and a server crew use its own kits.
@@ -197,6 +235,7 @@ impl Equipment {
             id: slot.kit.id,
             uses: slot.uses,
             cooldown_us: slot.cooldown_us,
+            active: slot.active,
         };
         self.0.iter().map(status).collect()
     }

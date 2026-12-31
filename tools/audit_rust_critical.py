@@ -184,7 +184,8 @@ def kit(state):
         id=value['id'], kind=value['kind'], uses=None if state.uses_left < 0 else state.uses_left,
         cooldown_us=int(value['cooldownSeconds'] * 1e6), automatic=value['autoactivate'],
         whole=value['repairAll'], bonus=value['bonusValue'],
-        fire_chance=value['fireStartingChanceFactor'])
+        fire_chance=value['fireStartingChanceFactor'], power=value['enginePowerFactor'],
+        engine_wear=value['engineHpLossPerSecond'])
 
 
 def damage(target):

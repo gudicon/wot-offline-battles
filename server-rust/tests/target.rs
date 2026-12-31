@@ -471,6 +471,8 @@ fn kit(id: u32, kind: Kind) -> Kit {
         whole: false,
         bonus: 0.,
         fire_chance: 1.,
+        power: 1.,
+        engine_wear: 0.,
     }
 }
 
@@ -554,22 +556,22 @@ fn a_first_aid_kit_returns_the_chosen_crewman_once() {
     let mut target = target_with(16., &[man]);
     let driver = Some(Extra::Driver);
     assert_eq!(
-        target.use_equipment(7, driver).unwrap_err(),
+        target.use_equipment(7, driver, None).unwrap_err(),
         "equipment_not_mounted"
     );
     target.equip(Equipment::new(&[kit(7, Kind::Medkit)]).unwrap());
     assert_eq!(
-        target.use_equipment(7, driver).unwrap_err(),
+        target.use_equipment(7, driver, None).unwrap_err(),
         "equipment_not_needed"
     );
     shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
     for missing in [None, Some(Extra::Commander)] {
         assert_eq!(
-            target.use_equipment(7, missing).unwrap_err(),
+            target.use_equipment(7, missing, None).unwrap_err(),
             "equipment_not_needed"
         );
     }
-    let used = target.use_equipment(7, driver).unwrap();
+    let used = target.use_equipment(7, driver, None).unwrap();
     assert_eq!((used.cause, used.damage), ("equipment", 0));
     assert_eq!(
         json!(used.critical),
@@ -578,18 +580,18 @@ fn a_first_aid_kit_returns_the_chosen_crewman_once() {
     assert_eq!(target.factors().mobility, 1.);
     assert_eq!(
         target.condition()["equipment"],
-        json!([{"id":7,"uses":0,"cooldown_us":90_000_000}])
+        json!([{"id":7,"uses":0,"cooldown_us":90_000_000,"active":false}])
     );
     shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
     assert_eq!(
-        target.use_equipment(7, driver).unwrap_err(),
+        target.use_equipment(7, driver, None).unwrap_err(),
         "equipment_not_ready"
     );
     while target.alive() {
         shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
     }
     assert_eq!(
-        target.use_equipment(7, driver).unwrap_err(),
+        target.use_equipment(7, driver, None).unwrap_err(),
         "tank_destroyed"
     );
     target.reset();
@@ -619,7 +621,7 @@ fn an_automatic_extinguisher_stops_a_fire_before_it_costs_health() {
     target.equip(Equipment::new(&[extinguisher]).unwrap());
     shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
     assert_eq!(
-        target.use_equipment(9, None).unwrap_err(),
+        target.use_equipment(9, None, None).unwrap_err(),
         "equipment_automatic_only"
     );
     let results = target.recover(2_000_000);
@@ -629,6 +631,54 @@ fn an_automatic_extinguisher_stops_a_fire_before_it_costs_health() {
         json!(results[0].critical)[1],
         json!({"kind":"fire","burning":false})
     );
+    assert_eq!(target.condition()["critical"]["burning"], false);
+}
+
+#[test]
+fn fuel_adds_power_and_a_limiter_only_while_it_wears_the_engine() {
+    let fuel = Kit {
+        uses: None,
+        power: 1.05,
+        ..kit(6, Kind::Fuel)
+    };
+    let limiter = Kit {
+        uses: None,
+        power: 1.1,
+        engine_wear: 1.5,
+        ..kit(12, Kind::RpmLimiter)
+    };
+    let mut target = target_with(16., &[]);
+    target.equip(Equipment::new(&[fuel, limiter]).unwrap());
+    assert_eq!(target.engine_power(), 1.05);
+    for (id, active, code) in [
+        (6, None, "equipment_automatic_only"),
+        (6, Some(true), "equipment_not_needed"),
+        (12, None, "equipment_not_needed"),
+        (12, Some(false), "equipment_not_needed"),
+        (7, Some(true), "equipment_not_mounted"),
+    ] {
+        assert_eq!(target.use_equipment(id, None, active).unwrap_err(), code);
+    }
+    assert!(target.recover(60_000_000).is_empty());
+    target.use_equipment(12, None, Some(true)).unwrap();
+    assert_eq!(target.engine_power(), 1.05 * 1.1);
+    assert_eq!(target.condition()["equipment"][1]["active"], true);
+    // 100 health at 1.5 each second: damaged at half, broken at zero, no fire.
+    let engine = |old: &str, state: &str| json!([{"kind":"device","name":"engineHealth","old_state":old,"state":state}]);
+    assert!(target.recover(33_000_000).is_empty());
+    let worn = target.recover(1_000_000);
+    assert_eq!((worn[0].cause, worn[0].damage), ("equipment", 0));
+    assert_eq!(json!(worn[0].critical), engine("normal", "critical"));
+    target.use_equipment(12, None, Some(false)).unwrap();
+    assert_eq!(target.engine_power(), 1.05);
+    assert!(target.recover(60_000_000).is_empty());
+    target.use_equipment(12, None, Some(true)).unwrap();
+    assert!(target.recover(32_000_000).is_empty());
+    assert_eq!(
+        json!(target.recover(1_000_000)[0].critical),
+        engine("critical", "destroyed")
+    );
+    assert_eq!(target.factors().mobility, 0.);
     assert_eq!(target.condition()["critical"]["burning"], false);
 }
 
@@ -645,6 +695,11 @@ fn malformed_consumables_are_refused() {
         vec![Kit { bonus: -1., ..good }],
         vec![Kit {
             fire_chance: f64::NAN,
+            ..good
+        }],
+        vec![Kit { power: 0., ..good }],
+        vec![Kit {
+            engine_wear: f64::NAN,
             ..good
         }],
         (1..5).map(|id| Kit { id, ..good }).collect(),

@@ -12,7 +12,7 @@ from test_rust_critical import crew, modules
 from test_rust_target import Vector, impact
 
 NEXT, CURRENT, RELOAD_CLIP, ACTIVATE = 1, 0, 4, 6
-STAGES = dict(READY=3, COOLDOWN=6, EXHAUSTED=255)
+STAGES = dict(READY=3, PREPARING=4, COOLDOWN=6, EXHAUSTED=255)
 
 
 def artefact(name, key, **changes):
@@ -26,11 +26,13 @@ ARTEFACTS = dict((value.id[1], value) for value in (
     artefact('smallRepairkit', 1), artefact('smallMedkit', 2), artefact('handExtinguishers', 3),
     artefact('largeRepairkit', 4, repairAll=True, bonusValue=.1),
     artefact('largeMedkit', 5, repairAll=True, bonusValue=.3),
-    artefact('autoExtinguishers', 6, autoactivate=True, fireStartingChanceFactor=.9)))
+    artefact('autoExtinguishers', 6, autoactivate=True, fireStartingChanceFactor=.9),
+    artefact('lendLeaseOil', 7, enginePowerFactor=1.05),
+    artefact('removedRpmLimiter', 8, enginePowerFactor=1.1, engineHpLossPerSecond=1.5)))
 
 
-def charge(key, uses=1, cooldown_us=0):
-    return dict(id=key, uses=uses, cooldown_us=cooldown_us)
+def charge(key, uses=1, cooldown_us=0, active=False):
+    return dict(id=key, uses=uses, cooldown_us=cooldown_us, active=active)
 
 GUNNERY = dict(
     turret_speed=.7, gun_speed=.6, yaw_limits=None, static_pitch=None,
@@ -124,7 +126,8 @@ class GunTests(own.OwnVehicleTests):
         self.loadout = dict(own=dict(bare), crew=dict(bare), perks={}, smoothing={},
                             spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.),
                             mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95),
-                            repair=dict(device=1.25))
+                            repair=dict(device=1.25),
+                            consumables=[ARTEFACTS[key] for key in (1, 2, 3)])
         self.presenter.loadout = self.loadout
         self.world.callback = lambda delay, call: self.callbacks.append(call)
         runtime = Object(
@@ -480,6 +483,27 @@ class GunTests(own.OwnVehicleTests):
         self.assertIn(('damage_info', 91, 8, 0, 92), self.log)
         self.assertEqual(shown(), [(1, 1, 6, 2), (2, 0, 255, 0)])
         self.assertFalse([row for row in self.log if row[0] in ('own_health', 'events')])
+
+    def test_a_limiter_is_switched_by_its_key_and_shows_that_it_is_on(self):
+        self.loadout['consumables'] = [ARTEFACTS[7], ARTEFACTS[8]]
+        self.opponent()
+        self.armed()
+        self.assertEqual([(kit['kind'], kit['power'], kit['engine_wear'])
+                          for kit in self.requests('tank_gun')[0][1]['equipment']],
+                         [('fuel', 1.05, 0.), ('rpm_limiter', 1.1, 1.5)])
+        self.charges = [charge(7, None), charge(8, None)]
+        self.frame(2, 100, 1)
+        change = self.bridge.vehicle_changeSetting
+        change(ACTIVATE, 65536 + 8)
+        self.charges = [charge(7, None), charge(8, None, active=True)]
+        self.frame(3, 100, 1)
+        self.frame(4, 100, 1)
+        change(ACTIVATE, 8)
+        self.assertEqual([(value['id'], value['selected'], value['active'])
+                          for unused, value in self.requests('tank_equipment')],
+                         [(8, None, True), (8, None, False)])
+        self.assertEqual([row[1:] for row in self.log if row[0] == 'consumable'],
+                         [(7, 1, 3, 0), (8, 1, 3, 0), (8, 1, 4, 0)])
 
     def test_ram_reports_both_losses_with_the_ram_reason(self):
         self.opponent()

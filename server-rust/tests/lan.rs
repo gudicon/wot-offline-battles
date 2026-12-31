@@ -321,7 +321,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v12"))
+            .contains(&json!("tank_gun_v13"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -991,7 +991,7 @@ fn a_consumable_of_the_controlled_tank_returns_its_wounded_driver() {
     let shell = json!({"id":101,"ammunition":60,"speed":400.,"gravity":9.81,"max_distance":720.,
         "impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":1.,"devices":20.,"piercing":[60.,60.]}});
     let kit = json!({"id":7,"kind":"medkit","uses":1,"cooldown_us":90_000_000,"automatic":false,
-        "whole":false,"bonus":0.,"fire_chance":1.});
+        "whole":false,"bonus":0.,"fire_chance":1.,"power":1.,"engine_wear":0.});
     let mut gun = json!({"type":"tank_gun","request_id":2,"generation":generation,
         "selection":spawn["vehicle"]["selection"],"equipment":[kit,kit],
         "spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
@@ -1007,7 +1007,7 @@ fn a_consumable_of_the_controlled_tank_returns_its_wounded_driver() {
     gun["request_id"] = json!(3);
     gun["equipment"] = json!([kit]);
     host.send(gun);
-    let ready = json!([{"id":7,"uses":1,"cooldown_us":0}]);
+    let ready = json!([{"id":7,"uses":1,"cooldown_us":0,"active":false}]);
     host.until(|v| v["type"] == "snapshot" && v["vehicle"]["condition"]["equipment"] == ready);
     let aid = |request: u32, generation: &Value, id: u32| {
         json!({"type":"tank_equipment","request_id":request,"generation":generation,"id":id,

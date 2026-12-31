@@ -122,7 +122,8 @@ class OwnGun(object):
         self._shots = tuple(descriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
-        self.equipment = OwnEquipment(self.runtime, self.avatar, entity, session)
+        self.equipment = OwnEquipment(
+            self.runtime, self.avatar, entity, session, loadout['consumables'])
         self.sight = OwnSight(self.avatar, entity)
         session.configure_gun(selection, self.definition,
                               gunnery_definition(descriptor, loadout['crew']),

@@ -130,6 +130,9 @@ pub enum Command {
         /// The device or crewman for a kit which treats only one.
         #[serde(default)]
         selected: Option<crate::critical::Extra>,
+        /// The wanted state of a consumable which is switched.
+        #[serde(default)]
+        active: Option<bool>,
     },
     TankFire {
         request_id: u64,
@@ -505,7 +508,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v2");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v12");
+                capabilities.push("tank_gun_v13");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -629,8 +632,9 @@ impl Room {
                 generation,
                 id: kit,
                 selected,
+                active,
                 ..
-            } => match self.use_equipment(id, *generation, *kit, *selected) {
+            } => match self.use_equipment(id, *generation, *kit, *selected, *active) {
                 Ok(()) => json!({"type":"reply","request_id":request_id,"ok":true}),
                 Err(code) => error(request_id, code),
             },
@@ -1136,6 +1140,7 @@ impl Room {
         generation: u64,
         id: u32,
         selected: Option<crate::critical::Extra>,
+        active: Option<bool>,
     ) -> Result<(), &'static str> {
         match &self.tank {
             None => return Err("tank_not_spawned"),
@@ -1144,7 +1149,7 @@ impl Room {
             Some(_) => {}
         }
         let own = self.own.as_mut().ok_or("equipment_not_mounted")?;
-        let aftermath = own.use_equipment(id, selected)?;
+        let aftermath = own.use_equipment(id, selected, active)?;
         self.publish_aftermath(generation, aftermath);
         Ok(())
     }
@@ -1156,6 +1161,7 @@ impl Room {
         }
         if let (Some(own), Some(tank)) = (&self.own, &mut self.tank) {
             let mut factors = own.factors();
+            factors.mobility *= own.engine_power();
             factors.reload *= self
                 .loader
                 .reload_factor(|name| own.critical().is_out(name), own.health_share());

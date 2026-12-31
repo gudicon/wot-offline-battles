@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v12. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v13. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -304,7 +304,7 @@ temporary output and diff it before replacing tracked catalogs.
   with that mass, inertia and springs. The profile's `compression` law is required for it.
   A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
   hit on a reinforced module has no native run.
-  Not joined: vehicleByChassisDamageFactor (no known law), engine consumables, signal effects, grousers and
+  Not joined: vehicleByChassisDamageFactor (no known law), signal effects, grousers and
   driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
   crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
@@ -366,8 +366,11 @@ temporary output and diff it before replacing tracked catalogs.
   open device selector. #1513 kits are unlimited (reuseCount -1) with a 90 s
   cooldown. A 2026-12-31 installed-client session put out an own fire, returned the
   driver and repaired the engine by the stock keys. Without --target there is no
-  condition owner and so no consumables. Stimulators, fuel, the RPM limiter and
-  most optional devices are not joined. `scenery_contact` adds
+  condition owner and so no consumables. Fuel and the RPM limiter
+  are chosen by `consumables` of the loadout: `Passives::power` scales the native motor
+  power factor in `Room::impair`, fuel turret speed comes from the client's factors, and
+  an active limiter wears the engine through `critical::State::wear`. Never feed the
+  limiter into attribute_factors, which treats it as always on. Stimulators are not joined. `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.

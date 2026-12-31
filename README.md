@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v12` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v13` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -558,8 +558,15 @@ own descriptors: a small repair kit, a small first aid kit and a hand
 extinguisher for the player, the two large kits and an automatic extinguisher for
 the target crew. `tank_equipment` uses one, on one chosen device or crewman where
 the kit treats only one. The snapshot's `condition.equipment` carries remaining
-uses (`null` is unlimited) and the cooldown. `rust_equipment.py` fills the stock
-slots and forwards the stock keys. A tank without `--target` has no consumables.
+uses (`null` is unlimited), the cooldown and whether it is on. `rust_equipment.py` fills
+the stock slots and forwards the stock keys. A tank without `--target` has no consumables.
+
+`"consumables"` in the `--loadout` file names up to three others for the own tank, such as
+`["lendLeaseOil", "removedRpmLimiter", "smallRepairkit"]`; the client refuses what does not
+fit the vehicle or its other consumables. Fuel raises the engine power, and that of some
+nations the turret speed, for the whole battle. The RPM limiter is switched by its key: it
+adds power while it is on and takes 1.5 engine health each second. Using another
+consumable switches it off, as in the stock client. Food has no effect yet and is refused.
 
 Regenerate the module, fire and consumable reference with `python -B tools/audit_rust_critical.py
 server-rust/tests/fixtures/critical-reference.json`.

@@ -27,12 +27,16 @@ def scenario_from_profile(profile, loadout=None):
 
 def _checked_loadout(value):
     """Shape only; the exact client decides what fits the vehicle."""
-    if not isinstance(value, dict) or set(value) != set(('devices', 'crew')):
+    if (not isinstance(value, dict) or
+            set(value) - set(('consumables',)) != set(('devices', 'crew'))):
         raise ValueError('Rust loadout needs devices and crew')
     names = lambda row: isinstance(row, list) and all(
         isinstance(name, type(u'')) and name for name in row) and len(set(row)) == len(row)
     if not names(value['devices']) or len(value['devices']) > 3:
         raise ValueError('invalid Rust optional devices')
+    consumables = value.get('consumables', [])
+    if not names(consumables) or len(consumables) > 3:
+        raise ValueError('invalid Rust consumables')
     if not isinstance(value['crew'], list) or not value['crew']:
         raise ValueError('explicit Rust crew required')
     for member in value['crew']:
