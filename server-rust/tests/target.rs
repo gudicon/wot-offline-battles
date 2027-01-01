@@ -492,6 +492,7 @@ fn kit(id: u32, kind: Kind) -> Kit {
         fire_chance: 1.,
         power: 1.,
         engine_wear: 0.,
+        stun_resistance: [0.; 2],
     }
 }
 
@@ -706,6 +707,109 @@ fn fuel_adds_power_and_a_limiter_only_while_it_wears_the_engine() {
     assert_eq!(target.condition()["critical"]["burning"], false);
 }
 
+fn stunning(radius: f64) -> Warhead {
+    let mut warhead = warhead("HIGH_EXPLOSIVE");
+    warhead.shell.stun = Some(
+        serde_json::from_value(json!({"radius":radius,"duration":20.,"strength":1.,
+            "guaranteed_duration":0.5,"damage_duration":0.5,
+            "guaranteed_effect":0.75,"damage_effect":0.25,"minimum":5.,
+            "effects":{"mobility":0.7,"speed":0.75,"traverse":0.8,"turret_speed":0.6,
+                "vision":0.75,"reload":1.5,"aiming_time":1.5,"dispersion":1.75,
+                "bloom_movement":1.5,"bloom_rotation":1.5,"bloom_turret":1.5}}))
+        .unwrap(),
+    );
+    assert!(warhead.shell.valid());
+    warhead
+}
+
+fn hit_with(
+    target: &mut Target,
+    warhead: Warhead,
+    origin: [f64; 3],
+    wall_z: f64,
+) -> Option<wot_offline_server::target::Impact> {
+    let events = fly(&mut wall(wall_z), target, origin, AHEAD, warhead, 33_333);
+    terminal(&events).impact.clone()
+}
+
+#[test]
+fn artillery_stuns_a_crew_by_hits_which_take_no_health_too() {
+    // Through the plate: the whole damage, so the whole duration and strength.
+    let mut pierced = target(20.);
+    let front = [0., 2., 0.];
+    let impact = hit_with(&mut pierced, stunning(2.), front, 200.).unwrap();
+    assert_eq!((impact.damage, impact.stun_us), (30, Some(20_000_000)));
+    let factors = pierced.factors();
+    assert_eq!((factors.reload, factors.mobility), (1.5, 0.7));
+    assert_eq!((factors.turret_speed, factors.gun_speed), (0.6, 0.6));
+    assert_eq!((factors.speed, factors.traverse), (0.75, 0.8));
+    let shown = pierced.condition();
+    assert_eq!(shown["stun"], json!({"id":1,"remaining_us":20_000_000}));
+    assert_eq!(shown["critical"]["factors"]["dispersion"], 1.75);
+    assert!(pierced.recover(19_999_999).is_empty());
+    assert_eq!(pierced.factors().reload, 1.5);
+    pierced.recover(1);
+    assert_eq!(pierced.factors().reload, 1.);
+    assert!(pierced.condition()["stun"].is_null());
+    // Absorbed by the plate: the guaranteed half.
+    let mut armored = target(40.);
+    let impact = hit_with(&mut armored, stunning(2.), front, 200.).unwrap();
+    assert_eq!((impact.damage, impact.stun_us), (0, Some(10_000_000)));
+    assert!((armored.factors().reload - 1.375).abs() < 1e-12);
+    // A burst behind a thick rear plate takes nothing either, and still stuns.
+    let over = [0.9, 3.05, 0.];
+    let mut thick = target(2.);
+    let light = hit_with(&mut thick, stunning(2.), over, 53.).unwrap();
+    assert!(light.splash && light.damage > 0 && light.stun_us.unwrap() > 10_000_000);
+    let mut weak = stunning(2.);
+    weak.rolled_damage = 1.;
+    let mut near = target(2.);
+    let revision = near.condition()["revision"].as_u64().unwrap();
+    let impact = hit_with(&mut near, weak, over, 53.).unwrap();
+    assert!(impact.splash && impact.critical.is_empty());
+    assert_eq!(
+        (impact.verdict, impact.damage, impact.stun_us),
+        (Verdict::Resisted, 0, Some(10_000_000))
+    );
+    assert!(impact.revision > revision);
+    // Outside the stun radius a harmless burst is not reported.
+    let mut weak = stunning(0.1);
+    weak.rolled_damage = 1.;
+    assert!(hit_with(&mut target(2.), weak, over, 53.).is_none());
+}
+
+#[test]
+fn resistance_first_aid_and_death_end_a_stun() {
+    let front = [0., 2., 0.];
+    let mut guarded = target(40.);
+    guarded.resist_stun([0.1, 0.]);
+    let small = Kit {
+        stun_resistance: [0.05, 0.],
+        ..kit(7, Kind::Medkit)
+    };
+    guarded.equip(Equipment::new(&[small]).unwrap());
+    let impact = hit_with(&mut guarded, stunning(2.), front, 200.).unwrap();
+    assert_eq!(impact.stun_us, Some(8_500_000));
+    // Stock names the commander when nobody is out.
+    let used = guarded
+        .use_equipment(7, Some(Extra::Commander), None)
+        .unwrap();
+    assert!(used.critical.is_empty());
+    assert!(guarded.condition()["stun"].is_null());
+    assert_eq!(guarded.factors().reload, 1.);
+    // The spent kit protects no longer.
+    let impact = hit_with(&mut guarded, stunning(2.), front, 200.).unwrap();
+    assert_eq!(impact.stun_us, Some(9_000_000));
+    let mut dying = target(20.);
+    for _ in 0..3 {
+        hit_with(&mut dying, stunning(2.), front, 200.);
+        assert!(dying.factors().reload > 1.);
+    }
+    let last = hit_with(&mut dying, stunning(2.), front, 200.).unwrap();
+    assert_eq!((last.health, last.stun_us), (0, None));
+    assert!(dying.condition()["stun"].is_null());
+}
+
 #[test]
 fn malformed_consumables_are_refused() {
     let good = kit(1, Kind::Repairkit);
@@ -724,6 +828,10 @@ fn malformed_consumables_are_refused() {
         vec![Kit { power: 0., ..good }],
         vec![Kit {
             engine_wear: f64::NAN,
+            ..good
+        }],
+        vec![Kit {
+            stun_resistance: [1.1, 0.],
             ..good
         }],
         (1..5).map(|id| Kit { id, ..good }).collect(),

@@ -62,6 +62,33 @@ class Codes(dict):
         return tuple(dict.__iter__(self)).index(name)
 
 
+class StunTests(unittest.TestCase):
+    def test_stock_counts_each_new_stun_once_and_its_early_end(self):
+        log, clock = [], [100.]
+        vehicle = Object(stunInfo=0.)
+        vehicle.set_stunInfo = lambda previous: log.append((vehicle.stunInfo, previous))
+        timer = critical.StunTimer(
+            Object(bigworld=Object(serverTime=lambda: clock[0])), 'own')
+        stun = lambda number, seconds: critical.checked_stun(
+            dict(id=number, remaining_us=int(seconds * 1000000)))
+        timer.show(vehicle, None)
+        self.assertEqual(log, [])
+        timer.show(vehicle, stun(1, 12.5))
+        clock[0] = 101.
+        timer.show(vehicle, stun(1, 11.5))
+        self.assertEqual(log, [(112.5, 0.)])
+        timer.show(vehicle, stun(2, 20.))
+        timer.show(vehicle, None)
+        timer.show(vehicle, None)
+        self.assertEqual(log[1:], [(121., 112.5), (0., 121.)])
+        # A native failure stays a missing countdown.
+        del vehicle.set_stunInfo
+        timer.show(vehicle, stun(3, 5.))
+        for wrong in ({}, dict(id=1, remaining_us=.5), [], dict(id=True, remaining_us=1)):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                critical.checked_stun(wrong)
+
+
 class CriticalTests(unittest.TestCase):
     def setUp(self):
         self.log = log = []

@@ -13,7 +13,8 @@ DEVICES = ('engineHealth', 'ammoBayHealth', 'fuelTankHealth', 'radioHealth',
 TRACKS = (('leftTrackHealth', True), ('rightTrackHealth', False))
 CREW = ('commander', 'driver', 'radioman', 'gunner', 'loader')
 CONDITIONS = ('normal', 'critical', 'destroyed')
-FACTORS = ('reload', 'dispersion', 'aiming_time', 'turret_speed', 'mobility', 'vision')
+FACTORS = ('reload', 'dispersion', 'aiming_time', 'turret_speed', 'mobility', 'vision',
+           'gun_speed', 'speed', 'traverse', 'bloom_movement', 'bloom_rotation', 'bloom_turret')
 # DamagePanel bit of each device; both tracks share the chassis bit.
 DEVICE_BITS = dict((name, bit) for bit, names in enumerate((
     ('engineHealth',), ('ammoBayHealth',), ('fuelTankHealth',), ('radioHealth',),
@@ -50,6 +51,40 @@ def checked_critical(value):
             not all(name in DEVICES and _vector(row, 2) for name, row in repairs.items())):
         raise ValueError('invalid Rust module state')
     return value
+
+
+def checked_stun(value):
+    """Validate the present stun of one vehicle, or None."""
+    if value is not None and (
+            not isinstance(value, dict) or not _integer(value.get('id')) or
+            not _integer(value.get('remaining_us'))):
+        raise ValueError('invalid Rust stun')
+    return value
+
+
+class StunTimer(object):
+    """Give one native Vehicle the absolute end time which stock presents.
+
+    Stock Vehicle.updateStunInfo owns the own countdown and the enemy marker.
+    """
+    def __init__(self, runtime, label):
+        self._world, self._label = runtime.bigworld, label
+        self._shown = None  # Number of the stun which stock counts down.
+
+    def show(self, vehicle, stun):
+        number = None if stun is None else stun['id']
+        if number == self._shown:
+            return
+        self._shown = number
+        seconds = 0. if stun is None else stun['remaining_us'] / 1000000.
+        print('[Offline Rust] %s stun: %s' % (
+            self._label, 'over' if stun is None else '%.1f s' % seconds))
+        try:
+            previous = vehicle.stunInfo
+            vehicle.stunInfo = 0. if stun is None else self._world.serverTime() + seconds
+            vehicle.set_stunInfo(previous)
+        except Exception as error:
+            print('[Offline Rust] %s stun failed: %s' % (self._label, error))
 
 
 def checked_changes(changes):

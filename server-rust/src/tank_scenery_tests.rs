@@ -188,6 +188,12 @@ const FIT: critical::Factors = critical::Factors {
     turret_speed: 1.,
     mobility: 1.,
     vision: 1.,
+    gun_speed: 1.,
+    speed: 1.,
+    traverse: 1.,
+    bloom_movement: 1.,
+    bloom_rotation: 1.,
+    bloom_turret: 1.,
 };
 
 fn speed_after(tank: &mut Session, scene: &mut CollisionScene, steps: usize) -> f64 {
@@ -240,6 +246,28 @@ fn a_damaged_engine_drives_slower() {
         tank.motion_rates()[0]
     });
     assert!(damaged > 0.3 && damaged < fit * 0.9, "{damaged} {fit}");
+}
+
+#[test]
+fn a_stunned_crew_drives_and_turns_slower_until_it_recovers() {
+    let (mut scene, mut tank) = (flat_scene(&profile()), start(0.));
+    let state = critical::State::default();
+    drive(&mut tank, &mut scene, 1, 400);
+    let fit = speed_after(&mut tank, &mut scene, 100);
+    let stunned = critical::Factors { speed: 0.5, ..FIT };
+    tank.impair(&state, &stunned);
+    let slow = speed_after(&mut tank, &mut scene, 400);
+    let limit = profile().mode["smplFwMaxSpeed"].as_f64().unwrap();
+    assert!((slow / limit - 0.5).abs() < 0.01, "{slow} {limit}");
+    tank.impair(&state, &FIT);
+    let again = speed_after(&mut tank, &mut scene, 400);
+    assert!(again > fit * 0.95, "{again} {fit}");
+    let before = Traverse::read(&mut tank.template.machine);
+    let traverse = 0.5;
+    tank.impair(&state, &critical::Factors { traverse, ..FIT });
+    assert_ne!(before, Traverse::read(&mut tank.template.machine));
+    tank.impair(&state, &FIT);
+    assert_eq!(before, Traverse::read(&mut tank.template.machine));
 }
 
 #[test]

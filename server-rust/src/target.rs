@@ -12,6 +12,7 @@ use crate::geometry::{Bounds, Vec3};
 use crate::hull_contact::Shape;
 use crate::opponent::Orders;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
+use crate::stun;
 use crate::vehicle::Selection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -130,6 +131,9 @@ pub struct Target {
     /// Crew levels which ventilation, brotherhood and food add.
     level_increase: f64,
     repair: critical::Repair,
+    stun: stun::State,
+    /// What devices take off the duration and the strength of a stun.
+    stun_resistance: [f64; 2],
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
 }
@@ -155,6 +159,8 @@ pub struct Impact {
     pub damage: u32,
     /// Visible module, crew and fire transitions of this one effect.
     pub critical: Vec<Change>,
+    /// How long this effect alone would stun the crew.
+    pub stun_us: Option<u64>,
     pub health: u32,
     pub revision: u64,
     /// The struck vehicle was already destroyed: a stop without a verdict.
@@ -290,6 +296,8 @@ impl Definition {
             equipment: Default::default(),
             level_increase: 0.,
             repair: Default::default(),
+            stun: Default::default(),
+            stun_resistance: [0.; 2],
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
@@ -600,6 +608,8 @@ impl Target {
         twin.equipment = Default::default();
         twin.level_increase = 0.;
         twin.repair = Default::default();
+        twin.stun = Default::default();
+        twin.stun_resistance = [0.; 2];
         twin
     }
 
@@ -627,13 +637,16 @@ impl Target {
     pub fn condition(&self) -> Value {
         json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
             "revision":self.revision,"critical":self.critical_snapshot(),
-            "equipment":self.equipment.status()})
+            "equipment":self.equipment.status(),"stun":self.stun.status()})
     }
 
     fn critical_snapshot(&self) -> Value {
         let speed = self.repair_speed();
-        self.critical
-            .snapshot(&self.model.internals, speed, self.level_increase)
+        let mut value = self
+            .critical
+            .snapshot(&self.model.internals, speed, self.level_increase);
+        value["factors"] = json!(self.factors());
+        value
     }
 
     fn repair_speed(&self) -> f64 {
@@ -649,6 +662,11 @@ impl Target {
     /// loses this too, so his loss weighs more than in the default crew.
     pub fn raise_crew(&mut self, level_increase: f64) {
         self.level_increase = level_increase;
+    }
+
+    /// Devices which shorten and weaken a stun, for the rest of this generation.
+    pub fn resist_stun(&mut self, resistance: [f64; 2]) {
+        self.stun_resistance = resistance;
     }
 
     /// Mount consumables for the rest of this generation.
@@ -669,10 +687,13 @@ impl Target {
         let before = self.critical.clone();
         match active {
             Some(active) => self.equipment.switch(id, active)?,
-            None => {
-                self.equipment
-                    .activate(id, selected, &mut self.critical, &self.model.internals)?
-            }
+            None => self.equipment.activate(
+                id,
+                selected,
+                &mut self.critical,
+                &mut self.stun,
+                &self.model.internals,
+            )?,
         }
         let changes = self.critical.changes_since(&before);
         Ok(self.aftermath("equipment", 0, changes))
@@ -700,14 +721,20 @@ impl Target {
     }
 
     pub fn factors(&self) -> Factors {
-        self.critical
-            .factors(&self.model.internals, self.level_increase)
+        let lost = self
+            .critical
+            .factors(&self.model.internals, self.level_increase);
+        match self.stun.present() {
+            Some(stun) => stun.effects.worsen(lost),
+            None => lost,
+        }
     }
 
     /// Consumables, fire and repairs of one tick, as far as they are visible.
     pub fn recover(&mut self, elapsed_us: u64) -> Vec<Aftermath> {
         let mut results = Vec::new();
         self.equipment.advance(elapsed_us);
+        self.stun.advance(elapsed_us);
         for cause in ["equipment", "fire", "repair"] {
             if !self.alive() {
                 break;
@@ -718,7 +745,8 @@ impl Target {
             match cause {
                 "equipment" => {
                     let crew = self.orders.is_some();
-                    self.equipment.poll(&mut self.critical, &internals, crew);
+                    self.equipment
+                        .poll(&mut self.critical, &mut self.stun, &internals, crew);
                     let wear = self.equipment.engine_wear(elapsed_us);
                     self.critical
                         .wear(&internals, critical::Extra::Engine, wear);
@@ -760,6 +788,8 @@ impl Target {
         self.critical = Default::default();
         self.equipment = Default::default();
         self.repair = Default::default();
+        self.stun = Default::default();
+        self.stun_resistance = [0.; 2];
         self.revision += 1;
         self.lay(self.rest);
     }
@@ -816,6 +846,7 @@ impl Target {
         self.revision += 1;
         if self.health == 0 {
             self.critical.die(&self.model.internals);
+            self.stun.clear();
         }
         dealt
     }
@@ -842,6 +873,20 @@ impl Target {
             amount
         };
         (self.damage(amount), changes)
+    }
+
+    /// Stun the crew which outlived a burst `distance` metres from its armour.
+    fn daze(&mut self, shell: &Shell, damage: u32, distance: Option<f64>) -> Option<u64> {
+        if !self.alive() {
+            return None;
+        }
+        let passive = self.equipment.passives().stun_resistance;
+        let resistance = [0, 1].map(|index| self.stun_resistance[index] + passive[index]);
+        let stun = shell
+            .stun?
+            .hit(f64::from(damage), shell.damage, distance?, resistance)?;
+        self.stun.add(stun);
+        Some(stun.remaining_us)
     }
 
     /// Resolve the shell which reached `first` metres along this chord.
@@ -879,6 +924,7 @@ impl Target {
             axis,
             depth: shell.caliber / 100.,
         };
+        let mut reached = contact.map(|_| 0.);
         let (damage, critical) = if wreck {
             (0, Vec::new())
         } else {
@@ -909,24 +955,28 @@ impl Target {
                         match model.blast(shell, position, chord.direction, rolled, scene, seed) {
                             // The cone starts where the blast reached the hull; its
                             // depth is not spent on the gap outside.
-                            Some(burst) => (
-                                model.contacts(
-                                    chord,
-                                    &burst.through,
-                                    cone(burst.blast.point, burst.direction),
-                                ),
-                                burst.blast.damage,
-                            ),
+                            Some(burst) => {
+                                reached = Some(burst.blast.distance);
+                                (
+                                    model.contacts(
+                                        chord,
+                                        &burst.through,
+                                        cone(burst.blast.point, burst.direction),
+                                    ),
+                                    burst.blast.damage,
+                                )
+                            }
                             None => {
-                                let reached = hits
+                                let met = hits
                                     .partition_point(|hit| hit.distance <= stop.distance + 1e-6);
-                                (model.contacts(chord, &hits[..reached], Inside::Nothing), 0)
+                                (model.contacts(chord, &hits[..met], Inside::Nothing), 0)
                             }
                         };
                     self.suffer(shell, Reach::Blast, contacts, damage, random)
                 }
             }
         };
+        let stun_us = self.daze(shell, damage, reached);
         Some(Strike {
             impact: Impact {
                 vehicle_id: self.id,
@@ -943,6 +993,7 @@ impl Target {
                 splash: false,
                 damage,
                 critical,
+                stun_us,
                 health: self.health,
                 revision: self.revision,
                 wreck,
@@ -951,7 +1002,8 @@ impl Target {
         })
     }
 
-    /// Burst of a high-explosive shell which stopped on the scenery.
+    /// Burst of a high-explosive shell which stopped on the scenery. One which
+    /// takes no health can still stun, but reaches no module.
     pub fn splash(
         &mut self,
         shell: &Shell,
@@ -971,7 +1023,7 @@ impl Target {
             through,
         } = model
             .blast(shell, burst, incoming, rolled.trunc(), scene, None)
-            .filter(|burst| burst.blast.damage > 0)?;
+            .filter(|burst| burst.blast.damage > 0 || shell.stun.is_some())?;
         let ray = Chord {
             start: burst - direction * OCCLUSION_EPSILON,
             direction,
@@ -983,13 +1035,26 @@ impl Target {
             depth: shell.caliber / 100.,
         };
         let contacts = model.contacts(ray, &through, cone);
-        let (damage, critical) = self.suffer(shell, Reach::Blast, contacts, blast.damage, random);
+        let (damage, critical) = if blast.damage > 0 {
+            self.suffer(shell, Reach::Blast, contacts, blast.damage, random)
+        } else {
+            (0, Vec::new())
+        };
+        let stun_us = self.daze(shell, damage, Some(blast.distance));
+        if blast.damage == 0 {
+            stun_us?;
+            self.damage(0);
+        }
         let delta = blast.point - burst;
         let length = delta.length();
         Some(Impact {
             vehicle_id: self.id,
             // The working adapter reports an effective blast as a damaging hit.
-            verdict: Verdict::Pierced,
+            verdict: if blast.damage > 0 {
+                Verdict::Pierced
+            } else {
+                Verdict::Resisted
+            },
             component: blast.hit.component,
             component_name: COMPONENTS[blast.hit.component],
             material_kind: blast.hit.kind,
@@ -1006,6 +1071,7 @@ impl Target {
             splash: true,
             damage,
             critical,
+            stun_us,
             health: self.health,
             revision: self.revision,
             wreck: false,
@@ -1016,6 +1082,6 @@ impl Target {
         json!({"id":self.id,"selection":self.model.selection,"pose":self.model.pose,
             "max_health":self.model.max_health,"health":self.health,
             "alive":self.alive(),"revision":self.revision,
-            "critical":self.critical_snapshot()})
+            "critical":self.critical_snapshot(),"stun":self.stun.status()})
     }
 }

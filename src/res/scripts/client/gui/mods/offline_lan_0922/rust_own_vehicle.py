@@ -465,22 +465,25 @@ class OwnVehiclePresentation(BindingPresentation):
             self.fire_lock.locked = not (self.live and self.gun is not None and self.gun.armed)
 
     def _targeting_factors(self):
-        """Turret speed, dispersion, aiming time, turret and movement bloom.
+        """Turret and gun speed, dispersion, aiming time, then the three blooms.
 
         Devices and crew come from the loadout, losses from the server. A
         smoothing skill works while one of its carriers is conscious.
         """
-        names = ('turret_speed', 'dispersion', 'aiming_time')
+        names = ('turret_speed', 'gun_speed', 'dispersion', 'aiming_time')
+        blooms = ('bloom_turret', 'bloom_movement', 'bloom_rotation')
         critical = None if self.condition is None else self.condition.critical
-        lost, out = ((1., 1., 1.), ()) if critical is None else (
-            [critical['factors'][name] for name in names], critical['crew_out'])
+        lost, out = ({}, ()) if critical is None else (
+            critical['factors'], critical['crew_out'])
+        stunned = [lost.get(name, 1.) for name in blooms]
         if self.loadout is None:
-            return tuple(lost) + (1., 1.)
+            return tuple(lost.get(name, 1.) for name in names) + tuple(stunned)
         own, smoothing = self.loadout['own'], self.loadout['smoothing']
-        return tuple(own[name] * factor for name, factor in zip(names, lost)) + tuple(
-            smoothing[name]['factor']
-            if name in smoothing and set(smoothing[name]['carriers']) - set(out) else 1.
-            for name in ('turret', 'movement'))
+        smooth = [smoothing[name]['factor']
+                  if name in smoothing and set(smoothing[name]['carriers']) - set(out) else 1.
+                  for name in ('turret', 'movement')] + [1.]
+        return tuple(own[name] * lost.get(name, 1.) for name in names) + tuple(
+            skill * factor for skill, factor in zip(smooth, stunned))
 
     def _publish_targeting(self):
         """Start the stock rotator through Avatar's reviewed cell boundary.
@@ -490,15 +493,16 @@ class OwnVehiclePresentation(BindingPresentation):
         stabiliser of the mounted descriptor to every kind of bloom.
         """
         self._targeting = self._targeting_factors()
-        turning, dispersion, aiming, turret_bloom, movement_bloom = self._targeting
-        elevation = 1. if self.loadout is None else self.loadout['own']['gun_speed']
+        (turning, elevation, dispersion, aiming,
+         turret_bloom, movement_bloom, rotation_bloom) = self._targeting
         descriptor = self.entity.typeDescriptor
         gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
         factors = chassis.shotDispersionFactors
         values = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch,
                   turret.rotationSpeed * turning, gun.rotationSpeed * elevation, dispersion,
                   gun.shotDispersionFactors['turretRotation'] * turret_bloom,
-                  factors[0] * movement_bloom, factors[1], gun.aimingTime * aiming)
+                  factors[0] * movement_bloom, factors[1] * rotation_bloom,
+                  gun.aimingTime * aiming)
         if not _vector(values, 9) or any(values[i] < 0. for i in range(2, 8)) or values[8] <= 0.:
             raise ValueError('invalid own targeting parameters')
         self.avatar.updateTargetingInfo(*values)

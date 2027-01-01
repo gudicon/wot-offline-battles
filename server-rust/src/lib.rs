@@ -65,6 +65,7 @@ pub mod slope_resistance;
 pub mod solver;
 pub mod spotting;
 pub mod spring;
+pub mod stun;
 pub mod support;
 pub mod suspension;
 pub mod tactics;

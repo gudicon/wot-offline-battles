@@ -8,7 +8,7 @@ use crate::{
     hull_contact::{self, Shape},
     machine::{Budgets, WHEEL_COUNT, WheelMemory},
     material_settings::{GroundOwner, SceneGroundQueries},
-    mobility::{Mobility, Traverse},
+    mobility::{Mobility, Speed, Traverse},
     physics::CompressionLaw,
     physics_runtime::RuntimeParameters,
     ram::Touch,
@@ -106,6 +106,7 @@ pub struct Template {
     presentation_stabilized: bool,
     machine: SelectedMachine<SceneGroundQueries>,
     traverse: Traverse,
+    speed: Speed,
     extents: Extents,
     /// Lowest chassis and highest hull point above the model origin.
     heights: [f64; 2],
@@ -251,6 +252,7 @@ impl Definition {
             presentation_stabilized: mode["enableSabilization"]
                 .as_bool()
                 .ok_or("missing configured enableSabilization")?,
+            speed: Speed::read(&machine),
             traverse: Traverse::read(&mut machine),
             machine,
             extents: Extents::from_geometry(&self.geometry)?,
@@ -310,6 +312,7 @@ impl Template {
             thrown: [false; 2],
             met_scenery: false,
             mobility: Mobility::default(),
+            speed: 1.,
             rotation: 1.,
         }
     }
@@ -335,6 +338,8 @@ pub struct Session {
     /// Scenery stopped a closing hull during the last tick.
     met_scenery: bool,
     mobility: Mobility,
+    /// Present multiplier of both speed limits; only a stun changes it.
+    speed: f64,
     /// Present crew multiplier of the chassis traverse.
     rotation: f64,
 }
@@ -758,9 +763,15 @@ impl Session {
             planner.brake_latched[side] &= thrown;
         }
         drive.motor.motor.power_factor = factors.mobility as f32;
-        let rotation = self.mobility.rotation(|name| state.is_out(name));
+        let rotation = self.mobility.rotation(|name| state.is_out(name)) * factors.traverse;
         if rotation != self.rotation {
             self.turn_with(rotation);
+        }
+        if factors.speed != self.speed {
+            self.speed = factors.speed;
+            self.template
+                .speed
+                .apply(&mut self.template.machine, self.speed);
         }
         if !was_drivable && self.drivable() && self.engine_requested {
             if let Err(error) = self.template.machine.set_engine_enabled(true) {

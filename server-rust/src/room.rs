@@ -125,6 +125,9 @@ pub enum Command {
         /// Crew levels which devices, brotherhood and food add to the controlled tank.
         #[serde(default)]
         level_increase: f64,
+        /// What devices of the controlled tank take off a stun: duration, strength.
+        #[serde(default)]
+        stun_resistance: [f64; 2],
     },
     TankEquipment {
         request_id: u64,
@@ -403,6 +406,7 @@ impl Room {
         [mobility, crew_mobility]: [&crate::mobility::Mobility; 2],
         repair: &crate::critical::Repair,
         level_increase: f64,
+        stun_resistance: [f64; 2],
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
@@ -412,6 +416,9 @@ impl Room {
         repair.validate()?;
         if !(0. ..=100.).contains(&level_increase) {
             return Err("invalid_level_increase");
+        }
+        if !crate::equipment::valid_resistance(stun_resistance) {
+            return Err("invalid_stun_resistance");
         }
         let crew_gun = crate::gun::Definition {
             reload_us: crew_reload_us.unwrap_or(definition.reload_us),
@@ -457,6 +464,7 @@ impl Room {
             own.equip(own_kits);
             own.repair_with(repair.clone());
             own.raise_crew(level_increase);
+            own.resist_stun(stun_resistance);
         }
         self.vision = own_spotting.map(|own| [own, crew_spotting.unwrap_or(own)].map(Clone::clone));
         self.loader = loader.clone();
@@ -516,9 +524,9 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v2");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v14");
+                capabilities.push("tank_gun_v15");
                 if self.target.is_some() {
-                    capabilities.push("tank_target_v7");
+                    capabilities.push("tank_target_v8");
                 }
                 if self.scene.destructibles().is_some() {
                     capabilities.push("destructibles_v1");
@@ -605,6 +613,7 @@ impl Room {
                 crew_mobility,
                 repair,
                 level_increase,
+                stun_resistance,
                 ..
             } => {
                 match self.configure_gun(
@@ -621,6 +630,7 @@ impl Room {
                     [mobility, crew_mobility],
                     repair,
                     *level_increase,
+                    *stun_resistance,
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),

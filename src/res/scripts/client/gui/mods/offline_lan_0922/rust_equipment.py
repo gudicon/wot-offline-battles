@@ -13,8 +13,12 @@ OWN_NAMES = ('smallrepairkit', 'smallmedkit', 'handextinguishers')
 KINDS = ('repairkit', 'medkit', 'extinguisher', 'fuel', 'rpm_limiter', 'stimulator')
 
 
-def kit_definition(contract):
-    """Project one reviewed equipment contract onto the server's consumable."""
+# Duration and strength, in the order of the server's pair.
+STUN_RESISTANCE = ('stunResistanceDuration', 'stunResistanceEffect')
+
+
+def kit_definition(contract, item):
+    """Project one client consumable and its reviewed contract onto the server's."""
     if contract['kind'] not in KINDS:
         raise ValueError('Rust server has no effect for %s' % contract['name'])
     reuse = contract['reuseCount']
@@ -25,7 +29,8 @@ def kit_definition(contract):
         cooldown_us=int(round(contract['cooldownSeconds'] * 1000000.)),
         automatic=contract['autoactivate'], whole=contract['repairAll'],
         bonus=contract['bonusValue'], fire_chance=contract['fireStartingChanceFactor'],
-        power=contract['enginePowerFactor'], engine_wear=contract['engineHpLossPerSecond'])
+        power=contract['enginePowerFactor'], engine_wear=contract['engineHpLossPerSecond'],
+        stun_resistance=[float(getattr(item, name, 0.)) for name in STUN_RESISTANCE])
 
 
 def mounted_consumables(cache, descriptor, names=None):
@@ -51,7 +56,9 @@ def mounted_consumables(cache, descriptor, names=None):
 
 def crew_kits(cache):
     """The working adapter's fixed Bot loadout."""
-    return [kit_definition(contract) for contract in default_bot_consumables(cache)]
+    items = cache.equipments()
+    return [kit_definition(contract, items[contract['id']])
+            for contract in default_bot_consumables(cache)]
 
 
 def checked_equipment(value):
@@ -72,9 +79,11 @@ class OwnEquipment(object):
     def __init__(self, runtime, avatar, entity, session, consumables):
         self.avatar, self.entity, self.session = avatar, entity, session
         self._stages = runtime.constants.EQUIPMENT_STAGES
-        contracts = [project_equipment(item) for item in consumables if item is not None]
+        mounted = [item for item in consumables if item is not None]
+        contracts = [project_equipment(item) for item in mounted]
         self._empty = [slot for slot, item in enumerate(consumables) if item is None]
-        self.kits = [kit_definition(contract) for contract in contracts]
+        self.kits = [kit_definition(contract, item)
+                     for contract, item in zip(contracts, mounted)]
         self._mounted = dict((contract['id'], contract) for contract in contracts)
         self._shown = {}
         self._slots = 0  # Stock appends each first update to its panel.

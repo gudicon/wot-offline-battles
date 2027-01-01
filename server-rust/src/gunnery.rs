@@ -75,10 +75,14 @@ impl Gunnery {
         Ok(())
     }
 
-    /// The same mount with its damaged turret drive and gunner.
+    /// The same mount with its damaged turret drive and its hurt or stunned crew.
     pub fn impaired(&self, factors: &Factors) -> Self {
         Self {
             turret_speed: self.turret_speed * factors.turret_speed,
+            gun_speed: self.gun_speed * factors.gun_speed,
+            movement_factor: self.movement_factor * factors.bloom_movement,
+            rotation_factor: self.rotation_factor * factors.bloom_rotation,
+            turret_factor: self.turret_factor * factors.bloom_turret,
             aiming_time: self.aiming_time * factors.aiming_time,
             ..self.clone()
         }

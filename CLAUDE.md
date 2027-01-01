@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v14. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v15. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -322,7 +322,7 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-01 installed-client sessions started the default MS-1, T-34 and Tiger II.
   Every profile's vehicle also exports as a target. One without a decoded interior gets no
   zones, as in critical_damage.py; never borrow another vehicle's interior for it.
-  `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
+  `--target` (tank_target_v8) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is

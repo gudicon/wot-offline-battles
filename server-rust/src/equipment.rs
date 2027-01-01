@@ -3,6 +3,7 @@
 //! Ports the working `equipment_mechanics.py`. Charges, cooldown and bonuses
 //! come from the exact client descriptors; nothing here has a default.
 use crate::critical::{Extra, Internals, State};
+use crate::stun;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -40,6 +41,9 @@ pub struct Kit {
     pub power: f64,
     /// Engine health which a limiter takes each second while it is on.
     pub engine_wear: f64,
+    /// How much an unused consumable shortens and weakens a stun.
+    #[serde(default)]
+    pub stun_resistance: [f64; 2],
 }
 
 /// What mounted consumables change without being used.
@@ -49,6 +53,7 @@ pub struct Passives {
     pub crew_hit: f64,
     pub repair: f64,
     pub power: f64,
+    pub stun_resistance: [f64; 2],
 }
 
 impl Default for Passives {
@@ -58,6 +63,7 @@ impl Default for Passives {
             crew_hit: 1.,
             repair: 1.,
             power: 1.,
+            stun_resistance: [0.; 2],
         }
     }
 }
@@ -71,6 +77,11 @@ struct Slot {
     active: bool,
     /// A server crew reacts one tick after it first sees the damage.
     noticed: bool,
+}
+
+/// Shares by which something shortens and weakens a stun.
+pub fn valid_resistance(value: [f64; 2]) -> bool {
+    value.iter().all(|share| (0. ..=1.).contains(share))
 }
 
 /// Changing charges and cooldowns of at most three consumables.
@@ -91,7 +102,7 @@ impl Slot {
         self.uses != Some(0) && self.cooldown_us == 0
     }
 
-    fn helps(&self, state: &State, selected: Option<Extra>) -> bool {
+    fn helps(&self, state: &State, stun: &stun::State, selected: Option<Extra>) -> bool {
         let fits = |damaged: &dyn Fn(Extra) -> bool, any: bool| match selected {
             _ if self.kit.whole => any,
             Some(name) => damaged(name),
@@ -100,17 +111,32 @@ impl Slot {
         match self.kit.kind {
             Kind::Extinguisher => state.burning(),
             Kind::Repairkit => fits(&|name| state.is_damaged(name), state.any_damaged()),
-            Kind::Medkit => fits(&|name| state.is_out(name), state.any_out()),
+            // A stun makes any choice good: stock sends the commander then.
+            Kind::Medkit => {
+                stun.present().is_some() || fits(&|name| state.is_out(name), state.any_out())
+            }
             Kind::Fuel | Kind::RpmLimiter | Kind::Stimulator => false,
         }
     }
 
-    fn spend(&mut self, state: &mut State, data: &Internals, selected: Option<Extra>) {
+    fn spend(
+        &mut self,
+        state: &mut State,
+        stun: &mut stun::State,
+        data: &Internals,
+        selected: Option<Extra>,
+    ) {
         let selected = selected.filter(|_| !self.kit.whole);
         match self.kit.kind {
             Kind::Extinguisher => state.extinguish(data),
             Kind::Repairkit => state.restore_devices(data, selected),
-            Kind::Medkit => state.restore_crew(selected),
+            Kind::Medkit => {
+                // Without a choice a small kit treats the stun alone.
+                if self.kit.whole || selected.is_some() {
+                    state.restore_crew(selected);
+                }
+                stun.clear();
+            }
             Kind::Fuel | Kind::RpmLimiter | Kind::Stimulator => return,
         }
         self.uses = self.uses.map(|uses| uses - 1);
@@ -132,6 +158,7 @@ impl Equipment {
                     && kit.power > 0.
                     && kit.power <= 10.
                     && (0. ..=1_000.).contains(&kit.engine_wear)
+                    && valid_resistance(kit.stun_resistance)
             });
         if !sound {
             return Err("invalid_equipment");
@@ -153,6 +180,15 @@ impl Equipment {
         let mut result = Passives::default();
         let (mut repair, mut protection) = (0., 0.);
         for slot in &self.0 {
+            if slot.uses != Some(0) {
+                for (sum, value) in result
+                    .stun_resistance
+                    .iter_mut()
+                    .zip(slot.kit.stun_resistance)
+                {
+                    *sum += value;
+                }
+            }
             // An extinguisher works by being mounted, a kit only until spent.
             match slot.kit.kind {
                 Kind::Extinguisher => result.fire_chance *= slot.kit.fire_chance,
@@ -181,6 +217,7 @@ impl Equipment {
         id: u32,
         selected: Option<Extra>,
         state: &mut State,
+        stun: &mut stun::State,
         data: &Internals,
     ) -> Result<(), &'static str> {
         let slot = self.0.iter_mut().find(|slot| slot.kit.id == id);
@@ -191,10 +228,10 @@ impl Equipment {
         if !slot.ready() {
             return Err("equipment_not_ready");
         }
-        if !slot.helps(state, selected) {
+        if !slot.helps(state, stun, selected) {
             return Err("equipment_not_needed");
         }
-        slot.spend(state, data, selected);
+        slot.spend(state, stun, data, selected);
         Ok(())
     }
 
@@ -216,10 +253,16 @@ impl Equipment {
     }
 
     /// Let automatic consumables work, and a server crew use its own kits.
-    pub fn poll(&mut self, state: &mut State, data: &Internals, crew: bool) {
+    pub fn poll(
+        &mut self,
+        state: &mut State,
+        stun: &mut stun::State,
+        data: &Internals,
+        crew: bool,
+    ) {
         for slot in &mut self.0 {
             let wanted = slot.ready()
-                && slot.helps(state, None)
+                && slot.helps(state, stun, None)
                 && (slot.kit.kind != Kind::Repairkit || !crew || state.worth_a_repair_kit());
             let kit = crew && slot.kit.kind != Kind::Extinguisher;
             if !wanted {
@@ -227,7 +270,7 @@ impl Equipment {
             } else if kit && !slot.noticed {
                 slot.noticed = true;
             } else if kit || slot.kit.automatic {
-                slot.spend(state, data, None);
+                slot.spend(state, stun, data, None);
             }
         }
     }

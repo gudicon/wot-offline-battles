@@ -321,7 +321,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v14"))
+            .contains(&json!("tank_gun_v15"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -571,7 +571,7 @@ fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_target_v7"))
+            .contains(&json!("tank_target_v8"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let spawn = host.until(|v| v["type"] == "tank_spawn");
@@ -958,8 +958,14 @@ fn a_settled_stereoscope_of_the_controlled_tank_reveals_the_target() {
     assert_eq!(refused["code"], "invalid_level_increase");
     gun["request_id"] = json!(5);
     gun["level_increase"] = json!(15.);
+    gun["stun_resistance"] = json!([1.5, 0.]);
+    host.send(gun.clone());
+    let refused = host.until(|v| v["type"] == "reply" && v["request_id"] == 5);
+    assert_eq!(refused["code"], "invalid_stun_resistance");
+    gun["request_id"] = json!(6);
+    gun["stun_resistance"] = json!([0.1, 0.]);
     host.send(gun);
-    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 5);
+    let reply = host.until(|v| v["type"] == "reply" && v["request_id"] == 6);
     assert_eq!(reply["ok"], true, "{reply}");
     let before = host.until(|v| v["type"] == "snapshot" && !v["vehicle"]["sight"].is_null());
     assert_eq!(

@@ -236,7 +236,7 @@ class LoadoutTests(unittest.TestCase):
         # Each carrier's share is measured with the same food.
         self.assertAlmostEqual(fed['repair']['skill']['commanderHealth'], .43 * 1.2 / 5. / .57)
         self.assertEqual(rust_equipment.kit_definition(
-            rust_equipment.project_equipment(fed['consumables'][0]))['kind'], 'stimulator')
+            rust_equipment.project_equipment(fed['consumables'][0]), fed['consumables'][0])['kind'], 'stimulator')
         levels = lambda *names, **changes: mounted_loadout(self.vehicles, self.tankmen, {}, dict(
             dict(devices=[], crew=crew[:4] + [member(*names)]), **changes))['level_increase']
         self.assertEqual((levels(), levels('brotherhood')), (0., 5.))
@@ -250,6 +250,18 @@ class LoadoutTests(unittest.TestCase):
         body = self.load(('enhancedTorsions1t', 'wetCombatPack_class1'))
         self.assertEqual(body['build'], dict(mass_kg=8000., health=dict(
             leftTrackHealth=1.2, rightTrackHealth=1.2, ammoBayHealth=1.5)))
+
+    def test_a_lining_and_a_large_first_aid_kit_resist_a_stun(self):
+        lining = device('antifragmentationLining', 'x', 99, stunResistanceDuration=.1)
+        descriptor = Object(miscAttrs=dict(lining.misc))
+        self.assertEqual(rust_loadout._stun_resistance(descriptor), [.1, 0.])
+        bare = mounted_loadout(self.vehicles, self.tankmen, {})
+        self.assertEqual(bare['stun_resistance'], [0., 0.])
+        contract = rust_equipment.project_equipment(bare['consumables'][1])
+        for values, pair in ((dict(), [0., 0.]), (dict(
+                stunResistanceDuration=.05, stunResistanceEffect=.02), [.05, .02])):
+            self.assertEqual(rust_equipment.kit_definition(
+                contract, Object(**values))['stun_resistance'], pair)
 
     def test_still_devices_keep_their_own_delayed_values(self):
         value = self.load(('coatedOptics', 'stereoscope', 'camouflageNet'))

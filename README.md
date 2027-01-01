@@ -350,7 +350,7 @@ server-rust/tests/fixtures/shot-geometry-reference.json` and check it with
 This is a geometry-to-flight boundary; native aiming is connected separately.
 The room builds a client shot from the native gun ray, as described next.
 
-`tank_gun_v14` makes the room own ammunition, clip, reload, dispersion and range.
+`tank_gun_v15` makes the room own ammunition, clip, reload, dispersion and range.
 `tank_gun` takes the mounted shells (ammunition, speed, gravity, max distance
 and `impact`: kind, caliber, hull and module damage, penetration and any HE blast)
 and reload timing with a matching module selection, once per owner/generation;
@@ -433,7 +433,7 @@ flies on its own; the reload follows the last. While `gun_state.burst` is set, t
 client adds its present gun ray to `tank_aim`, and later rounds leave along it. A
 launch names its place as `burst_index` of `burst_count`.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v7`). Its
+`--target <file>` adds one physical, damageable enemy (`tank_target_v8`). Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 

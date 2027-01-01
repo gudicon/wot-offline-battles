@@ -22,6 +22,31 @@ def _microseconds(seconds):
     return int(round(float(seconds) * 1000000.0))
 
 
+# Rust effect: its key in the client's items/stun configuration.
+STUN_EFFECTS = dict(
+    mobility='stunFactorEnginePower', speed='stunFactorMaxSpeed',
+    traverse='stunFactorVehicleRotationSpeed', turret_speed='stunFactorTurretTraverse',
+    vision='stunFactorViewDistance', reload='stunFactorReloadTime',
+    aiming_time='stunFactorAimingTime', dispersion='stunFactorMinShotDispersion',
+    bloom_movement='stunFactorVehicleMovementShotDispersion',
+    bloom_rotation='stunFactorVehicleRotationShotDispersion',
+    bloom_turret='stunFactorTurretRotationShotDispersion')
+STUN_SHELL = dict(
+    radius='stunRadius', duration='stunDuration', strength='stunFactor',
+    guaranteed_duration='guaranteedStunDuration', damage_duration='damageDurationCoeff',
+    guaranteed_effect='guaranteedStunEffect', damage_effect='damageEffectCoeff')
+
+
+def _stun(component):
+    """Project the stun component which the client gave an artillery shell."""
+    from items.stun import g_cfg
+    result = dict((name, float(_field(component, field)))
+                  for name, field in STUN_SHELL.items())
+    result['minimum'] = float(g_cfg['minStunDuration'])
+    result['effects'] = dict((name, float(g_cfg[key])) for name, key in STUN_EFFECTS.items())
+    return result
+
+
 def _impact(shot):
     """Project one descriptor shot's armour data through the shared law reader."""
     legacy = combat_rules.legacy_shot(shot)
@@ -33,6 +58,9 @@ def _impact(shot):
         damage, absorption, edge = combat_rules.he_factors(shot)
         result['explosion'] = dict(radius=combat_rules.he_radius(shot), damage_factor=damage,
                                    absorption_factor=absorption, edge_damage_factor=edge)
+        stun = _field(_field(shot, 'shell'), 'stun', None)
+        if stun is not None:
+            result['stun'] = _stun(stun)
     return result
 
 
@@ -141,7 +169,7 @@ class OwnGun(object):
                                   descriptor.gun.reloadTime * loadout['crew']['reload']),
                               loadout['crew_spotting'], loadout['mobility'],
                               loadout['crew_mobility'], loadout['repair'],
-                              loadout['level_increase'])
+                              loadout['level_increase'], loadout['stun_resistance'])
         print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
             self.definition['reload_us'] / 1000000.0, loadout['own']['reload'],
             sorted(loadout['perks'])))

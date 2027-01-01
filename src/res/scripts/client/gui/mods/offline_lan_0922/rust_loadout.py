@@ -16,7 +16,8 @@ from gui.mods.offline_lan_0922.critical_damage import _crew_roster
 from gui.mods.offline_lan_0922.device_damage import _DEVICE_HP_SPEC, _misc_factor
 from gui.mods.offline_lan_0922.equipment_mechanics import equipment_kind
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
-from gui.mods.offline_lan_0922.rust_equipment import mounted_consumables
+from gui.mods.offline_lan_0922.rust_equipment import (
+    STUN_RESISTANCE, mounted_consumables)
 
 # A tag, a name or a class: #1513 leaves many devices without a tag of their own.
 DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
@@ -230,6 +231,11 @@ def _mobility(descriptor, factors, members=None):
     return result
 
 
+def _stun_resistance(descriptor):
+    """Shares which the mounted devices take off a stun's duration and strength."""
+    return [float(descriptor.miscAttrs.get(name, 0.)) for name in STUN_RESISTANCE]
+
+
 def _level_increase(tankmen, descriptor, factors, members=()):
     """Levels which VehicleDescrCrew adds to everybody.
 
@@ -271,6 +277,7 @@ def bare_loadout(vehicles, descriptor):
                 spotting=sight, crew_spotting=sight,
                 mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
                 level_increase=_level_increase(None, descriptor, factors), build=_build(descriptor),
+                stun_resistance=_stun_resistance(descriptor),
                 consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
@@ -295,5 +302,6 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   repair=_repair(descriptor, value['crew'], alone),
                   level_increase=_level_increase(
                       tankmen, descriptor, factors, value['crew']),
+                  stun_resistance=_stun_resistance(descriptor),
                   build=_build(descriptor), consumables=consumables)
     return result

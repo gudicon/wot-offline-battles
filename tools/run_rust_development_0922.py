@@ -51,7 +51,7 @@ def prepare(args, exchange=None):
         if 'res/scripts/client/gui/mods/offline_lan_0922/rust_viewer.pyc' not in archive.namelist():
             raise ValueError('installed client package predates the Rust development entry')
         tank_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_tank.pyc'
-        if tank_module not in archive.namelist() or b'tank_gun_v14' not in archive.read(tank_module):
+        if tank_module not in archive.namelist() or b'tank_gun_v15' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust modules and crew')
         if b'destructibles_broken' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust destructibles')
@@ -136,8 +136,8 @@ def await_server(server, scenario, port, timeout=30., target=False):
                 if (welcome.get('map_identity') != scenario['map_identity'] or
                         'tank_control_v2' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                        'tank_gun_v14' not in welcome.get('capabilities', ()) or
-                        (target and 'tank_target_v7' not in welcome.get('capabilities', ()))):
+                        'tank_gun_v15' not in welcome.get('capabilities', ()) or
+                        (target and 'tank_target_v8' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
             time.sleep(.01)

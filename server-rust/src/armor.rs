@@ -37,6 +37,9 @@ pub struct Shell {
     /// HIGH_EXPLOSIVE only.
     #[serde(default)]
     pub explosion: Option<Explosion>,
+    /// Artillery HIGH_EXPLOSIVE only.
+    #[serde(default)]
+    pub stun: Option<crate::stun::Shell>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
@@ -63,6 +66,9 @@ impl Shell {
                     && positive(e.edge_damage_factor)
                     && e.edge_damage_factor <= 1.
             })
+            && self
+                .stun
+                .is_none_or(|stun| self.kind == Kind::HighExplosive && stun.valid())
     }
 
     fn normalizes(&self) -> bool {

@@ -22,7 +22,7 @@ const SECOND_US: u64 = 1_000_000;
 const ROLE_OUT: f64 = 0.57;
 const DAMAGED: f64 = 0.5;
 const DESTROYED: f64 = 0.25;
-const MINIMUM_VISION: f64 = 0.5;
+pub(crate) const MINIMUM_VISION: f64 = 0.5;
 
 /// Vehicle extras which hold module or crew health, in the source's event order.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -274,6 +274,13 @@ pub struct Factors {
     pub turret_speed: f64,
     pub mobility: f64,
     pub vision: f64,
+    /// The rest changes only while the crew is stunned.
+    pub gun_speed: f64,
+    pub speed: f64,
+    pub traverse: f64,
+    pub bloom_movement: f64,
+    pub bloom_rotation: f64,
+    pub bloom_turret: f64,
 }
 
 impl State {
@@ -587,6 +594,12 @@ impl State {
                 * out(Role::Radioman, ROLE_OUT / fit)
                 * module(Extra::SurveyingDevice, DAMAGED, DESTROYED))
             .clamp(MINIMUM_VISION, 1.),
+            gun_speed: 1.,
+            speed: 1.,
+            traverse: 1.,
+            bloom_movement: 1.,
+            bloom_rotation: 1.,
+            bloom_turret: 1.,
         }
     }
 

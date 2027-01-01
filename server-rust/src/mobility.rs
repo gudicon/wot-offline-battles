@@ -54,6 +54,30 @@ impl Mobility {
     }
 }
 
+/// Both speed limits with the engine targets that hold them, as configured.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Speed([[f32; 2]; 2]);
+
+impl Speed {
+    pub(crate) fn read<Q>(machine: &SelectedMachine<Q>) -> Self {
+        let limits = &machine.dynamics.settings.limits;
+        Self([limits.engine_targets, limits.speed_limits].map(|[forward, back, _]| [forward, back]))
+    }
+
+    /// Always scale the configured values, never the present ones.
+    pub(crate) fn apply<Q>(self, machine: &mut SelectedMachine<Q>, factor: f64) {
+        let limits = &mut machine.dynamics.settings.limits;
+        for (fields, configured) in [&mut limits.engine_targets, &mut limits.speed_limits]
+            .into_iter()
+            .zip(self.0)
+        {
+            for (field, configured) in fields.iter_mut().zip(configured) {
+                *field = (f64::from(configured) * factor) as f32;
+            }
+        }
+    }
+}
+
 /// Every machine setting which a mode's `rotationFactor` reaches, as configured.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Traverse([f32; 6]);

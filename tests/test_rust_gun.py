@@ -126,7 +126,7 @@ class GunTests(own.OwnVehicleTests):
         self.loadout = dict(ammunition=None, own=dict(bare), crew=dict(bare), perks={}, smoothing={},
                             spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.),
                             mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95),
-                            repair=dict(device=1.25), level_increase=15.,
+                            repair=dict(device=1.25), level_increase=15., stun_resistance=[.1, 0.],
                             consumables=[ARTEFACTS[key] for key in (1, 2, 3)])
         self.presenter.loadout = self.loadout
         self.world.callback = lambda delay, call: self.callbacks.append(call)
@@ -239,7 +239,7 @@ class GunTests(own.OwnVehicleTests):
             self.assertEqual(([shell['ammunition'] for shell in value['shells']],
                               value['selected']), (expected, selected))
         own_and_crew = ('spotting', 'crew_spotting', 'mobility', 'crew_mobility', 'repair',
-                        'level_increase')
+                        'level_increase', 'stun_resistance')
         self.assertEqual([request[0][1][name] for name in own_and_crew],
                          [self.loadout[name] for name in own_and_crew])
         self.assertIs(self.avatar.shoot(), False)
@@ -620,6 +620,40 @@ class GunTests(own.OwnVehicleTests):
         self.frame(3, 90, 2, critical=modules(crew_out=['commanderHealth', 'gunner1Health']))
         self.assertAlmostEqual(published()[3], .11)
         self.assertAlmostEqual(published()[4], .12 * .8)
+        # A stun acts on top of them, and only until it ends.
+        stunned = modules()
+        stunned['factors'].update(turret_speed=.6, gun_speed=.6, dispersion=1.75, aiming_time=1.5,
+                                  bloom_turret=1.5, bloom_movement=1.4, bloom_rotation=1.3)
+        self.frame(4, 90, 2, critical=stunned)
+        for actual, expected, factor in zip(
+                published(), whole, (.6, .6, 1.75, 1.5, 1.4, 1.3, 1.5)):
+            self.assertAlmostEqual(actual, expected * factor)
+        self.frame(5, 90, 2)
+        for actual, expected in zip(published(), whole):
+            self.assertAlmostEqual(actual, expected)
+
+    def test_an_artillery_shell_carries_the_client_stun_configuration(self):
+        import sys
+        import types
+        from unittest import mock
+        from gui.mods.offline_lan_0922 import rust_gun
+        config = dict((key, 1.5) for key in rust_gun.STUN_EFFECTS.values())
+        module = types.ModuleType('items.stun')
+        module.g_cfg = dict(config, minStunDuration=5.)
+        component = Object(**dict((field, .5) for field in rust_gun.STUN_SHELL.values()))
+        component.stunDuration = 19.
+        descriptor = self.live().typeDescriptor
+        shell = descriptor.gun.shots[0].shell
+        shell.type = Object(name='HIGH_EXPLOSIVE', explosionRadius=7., explosionDamageFactor=.5,
+                            explosionDamageAbsorptionFactor=1.3, explosionEdgeDamageFactor=.15)
+        shell.stun = None
+        self.assertNotIn('stun', rust_gun._impact(descriptor.gun.shots[0]))
+        shell.stun = component
+        with mock.patch.dict(sys.modules, {
+                'items': types.ModuleType('items'), 'items.stun': module}):
+            sent = rust_gun._impact(descriptor.gun.shots[0])['stun']
+        self.assertEqual((sent['duration'], sent['radius'], sent['minimum']), (19., .5, 5.))
+        self.assertEqual(sent['effects'], dict((name, 1.5) for name in rust_gun.STUN_EFFECTS))
 
     def test_the_view_circle_and_still_devices_follow_the_server(self):
         entity = self.live()

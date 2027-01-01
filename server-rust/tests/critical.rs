@@ -204,7 +204,7 @@ fn strikes_fire_repairs_and_consumables_match_the_working_adapter() {
                 } => {
                     let before = json!(equipment.status());
                     equipment.advance(elapsed_us);
-                    equipment.poll(&mut state, &data, battle.crew);
+                    equipment.poll(&mut state, &mut Default::default(), &data, battle.crew);
                     let after = json!(equipment.status());
                     for (old, new) in before
                         .as_array()
@@ -227,7 +227,13 @@ fn strikes_fire_repairs_and_consumables_match_the_working_adapter() {
                     equipment: ledger,
                     state: expected,
                 } => {
-                    let result = equipment.activate(kit, Some(selected), &mut state, &data);
+                    let result = equipment.activate(
+                        kit,
+                        Some(selected),
+                        &mut state,
+                        &mut Default::default(),
+                        &data,
+                    );
                     assert_eq!(result.is_ok(), used, "{result:?}");
                     commanded += usize::from(used);
                     refused += usize::from(!used);

@@ -180,6 +180,18 @@ class TargetTests(unittest.TestCase):
         self.assertIn(('draw', True), self.log)
         self.assertNotIn('visible', self.names())
 
+    def test_a_stun_counts_down_only_over_a_shown_marker(self):
+        self.ready()
+        self.vehicle.stunInfo, ends = 0., []
+        self.vehicle.set_stunInfo = lambda previous: ends.append(self.vehicle.stunInfo)
+        self.target.runtime.bigworld.serverTime = lambda: 50.
+        stun = lambda seconds: dict(id=1, remaining_us=seconds * 1000000)
+        self.target.update(state(stun=stun(10)), .05, 3.)
+        self.target.update(state(stun=stun(9), spotted=False), .05, 4.)
+        self.target.update(state(stun=stun(7)), .05, 6.)
+        self.target.update(state(), .05, 13.)
+        self.assertEqual(ends, [60., 0., 57., 0.])
+
     def test_a_wreck_keeps_the_marker_it_had(self):
         self.ready()
         self.target.struck(impact(damage=100, health=0), SHOT, 91)

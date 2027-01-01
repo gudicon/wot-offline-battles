@@ -13,8 +13,8 @@ from gui.mods.offline_lan_0922.entities.native_remote_vehicle import (
 from gui.mods.offline_lan_0922.entities.remote_vehicle import encode_damage_sticker
 from gui.mods.offline_lan_0922.gun_mechanics import _field
 from gui.mods.offline_lan_0922.rust_critical import (
-    ModuleVisuals, OwnModules, checked_changes, checked_critical, crit_event, hit_flags,
-    hit_mask)
+    ModuleVisuals, OwnModules, StunTimer, checked_changes, checked_critical, checked_stun,
+    crit_event, hit_flags, hit_mask)
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 
@@ -41,6 +41,7 @@ def checked_target(value):
             not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
         raise ValueError('invalid Rust target state')
     checked_critical(value.get('critical'))
+    checked_stun(value.get('stun'))
     return value
 
 
@@ -132,6 +133,7 @@ class OwnCondition(object):
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
         self.entity = self.matrix = self.swinging = self._state = None
         self.modules = OwnModules(runtime, avatar)
+        self.stun = StunTimer(runtime, 'own')
         self._health = None
         self.destroyed = self.closed = False
 
@@ -148,6 +150,7 @@ class OwnCondition(object):
         if self.closed or self.entity is None or state is None:
             return
         checked_critical(state.get('critical'))
+        checked_stun(state.get('stun'))
         if self._state is None:
             if int(self.entity.typeDescriptor.maxHealth) != state['max_health']:
                 raise ValueError('client and server own maximum health differ')
@@ -155,6 +158,7 @@ class OwnCondition(object):
         elif state['revision'] < self._state['revision']:
             return
         self._state = state
+        self.stun.show(self.entity, state.get('stun'))  # Before a death ends the HUD.
         self._publish_health(0)
         alive = self._health > 0
         self.modules.show(self.entity, state['critical'], True, alive)
@@ -168,9 +172,10 @@ class OwnCondition(object):
         checked_impact(impact)
         if impact['vehicle_id'] != self._state['id']:
             raise ValueError('Rust impact names another vehicle')
-        print('[Offline Rust] own tank hit: %s component=%s damage=%d health=%d splash=%s modules=%s' % (
+        print('[Offline Rust] own tank hit: %s component=%s damage=%d health=%d splash=%s '
+              'modules=%s stun_us=%s' % (
             impact['verdict'], impact.get('component_name'), impact['damage'],
-            impact['health'], impact.get('splash'), impact['critical']))
+            impact['health'], impact.get('splash'), impact['critical'], impact.get('stun_us')))
         alive = self._health > 0
         effects = self.runtime.vehicles.g_cache.shotEffects[
             _field(_field(shot, 'shell'), 'effectsIndex')]
@@ -313,6 +318,7 @@ class TargetVehicle(object):
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
         self.modules = ModuleVisuals('target')
+        self.stun = StunTimer(runtime, 'target')
         self._shown = None  # Last (model, marker) given to the client.
         self._discovered = self._health_deferred = False
         self.ready = self.failed = self.closed = False
@@ -360,6 +366,9 @@ class TargetVehicle(object):
                     self._fail('motion failed', error)
 
     def _show_modules(self):
+        # Only a shown marker can carry the countdown; a new one starts without.
+        self.stun.show(self._factory.get(self.engine_id),
+                       self._state.get('stun') if self._shown[1] else None)
         self.modules.show(self._factory.get(self.engine_id), self._state['critical'],
                           self._shown[0], self._health > 0)
 
@@ -474,11 +483,11 @@ class TargetVehicle(object):
         if self._state is None or impact['vehicle_id'] != self._state['id']:
             raise ValueError('Rust impact names another vehicle')
         print('[Offline Rust] target hit: %s component=%s armor=%s effective=%s '
-              'piercing=%s damage=%d health=%d splash=%s modules=%s' % (
+              'piercing=%s damage=%d health=%d splash=%s modules=%s stun_us=%s' % (
                   impact['verdict'], impact.get('component_name'), impact.get('armor'),
                   impact.get('effective_armor'), impact.get('piercing'),
                   impact['damage'], impact['health'], impact.get('splash'),
-                  impact['critical']))
+                  impact['critical'], impact.get('stun_us')))
         if impact['revision'] > self._revision:
             self._state = dict(self._state, health=impact['health'],
                                revision=impact['revision'])
