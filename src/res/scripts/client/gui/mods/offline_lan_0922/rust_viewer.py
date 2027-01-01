@@ -8,7 +8,7 @@ from gui.mods.offline_lan_0922.rust_client import RustConnection
 from gui.mods.offline_lan_0922.rust_development import checked_scenario
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
-from gui.mods.offline_lan_0922.rust_garage import garage_loadout
+from gui.mods.offline_lan_0922.rust_garage import ProfileRequest, garage_loadout
 from gui.mods.offline_lan_0922.rust_gun import OwnGun
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
@@ -101,7 +101,7 @@ class RustViewer(NativeBattleLifecycle):
         self._deadline = 0.
         self._retired_owners = None
         self._restore_needed = False
-        self._lobby = self._scenery = None
+        self._lobby = self._scenery = self._profile_request = None
         self._retained_space = self._retained_mapping = 0
 
     def _warn_optional_failure(self, label, error):
@@ -112,15 +112,23 @@ class RustViewer(NativeBattleLifecycle):
             raise RuntimeError('Rust development entry is single-use')
         self._token = object()
         self._deadline = self._clock() + float(self._config['startupTimeoutSeconds'])
-        self.state = 'connecting'
         try:
-            self.connection = self._connect(
-                (self._config['host'], self._config['port']), self._config['name'])
+            if 'exchange' in self.scenario:
+                self.state = 'profiling'
+                self._profile_request = ProfileRequest(
+                    self.scenario, self._runtime.garage_vehicles())
+            else:
+                self._join()
             self._schedule_tick()
             return True
         except Exception:
             self.stop(restore_account=False)
             raise
+
+    def _join(self):
+        self.state = 'connecting'
+        self.connection = self._connect(
+            (self._config['host'], self._config['port']), self._config['name'])
 
     def _schedule_tick(self):
         token = self._token
@@ -146,7 +154,14 @@ class RustViewer(NativeBattleLifecycle):
         if self.state == 'leaving':
             self.stop()
             return
-        if self.state == 'connecting':
+        if self.state == 'profiling':
+            prepared = self._profile_request.poll()
+            if prepared is not None:
+                self.scenario = checked_scenario(prepared)
+                # Building the profile does not use up the battle's own startup time.
+                self._deadline = now + float(self._config['startupTimeoutSeconds'])
+                self._join()
+        elif self.state == 'connecting':
             for message in self.connection.poll():
                 if message['type'] == 'tank_spawn':
                     raise RuntimeError('Rust development room already owns a tank')

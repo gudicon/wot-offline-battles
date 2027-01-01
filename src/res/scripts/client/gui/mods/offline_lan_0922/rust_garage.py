@@ -1,10 +1,13 @@
 """Read the crew, devices, consumables and shells of the player's garage vehicle.
 
 The Rust server moves one prepared profile, so the garage vehicle must mount
-exactly its modules. What has no joined effect yet stays mounted and is named
+exactly its modules. `ProfileRequest` has the starter build that profile first. What has no joined effect yet stays mounted and is named
 in the log instead of keeping the player out of the battle.
 """
 from __future__ import print_function
+
+import json
+import os
 
 from gui.mods.offline_lan_0922 import loadout
 from gui.mods.offline_lan_0922.equipment_mechanics import equipment_kind
@@ -20,12 +23,45 @@ def _member(tankman):
                 last_level=int(descriptor.lastSkillLevel))
 
 
+def _garage_vehicle(items, name):
+    found = [item for item in items if str(item.descriptor.type.name) == name]
+    if len(found) != 1:
+        raise ValueError('the garage has no %s of this Rust profile' % name)
+    return found[0]
+
+
+class ProfileRequest(object):
+    """Name the mounted modules to the starter and wait until its server has them.
+
+    The starter owns a new empty directory for each run, so a file there is
+    always of this run. Both files appear complete, by a rename.
+    """
+    REQUEST, REPLY = 'garage-selection.json', 'garage-profile.json'
+
+    def __init__(self, scenario, items):
+        self._identity, self._directory = scenario['map_identity'], scenario['exchange']
+        self._selection = descriptor_selection(
+            _garage_vehicle(items, scenario['vehicle']).descriptor)
+        path = os.path.join(self._directory, self.REQUEST)
+        with open(path + '.new', 'w') as stream:
+            json.dump(self._selection, stream)
+        os.rename(path + '.new', path)
+
+    def poll(self):
+        """Return the scenario of the prepared server, or None while it is built."""
+        path = os.path.join(self._directory, self.REPLY)
+        if not os.path.isfile(path):
+            return None
+        with open(path) as stream:
+            reply = json.load(stream)
+        if reply.get('error'):
+            raise ValueError('no Rust profile for the garage vehicle: %s' % reply['error'])
+        return dict(map_identity=self._identity, selection=reply['selection'], garage=True)
+
+
 def garage_loadout(items, vehicles, selection):
     """Return the loadout of the one garage vehicle which the profile describes."""
-    found = [item for item in items if str(item.descriptor.type.name) == selection['vehicle']]
-    if len(found) != 1:
-        raise ValueError('the garage has no %s of this Rust profile' % selection['vehicle'])
-    item, = found
+    item = _garage_vehicle(items, selection['vehicle'])
     mounted = descriptor_selection(item.descriptor)
     if mounted != selection:
         raise ValueError('the garage vehicle mounts other modules than the Rust profile: %s' % (

@@ -5,7 +5,10 @@ mod support {
     pub mod selected_scenario;
 }
 use serde_json::{Value, json};
-use std::{fs::File, path::Path};
+use std::{
+    fs::File,
+    path::{Path, PathBuf},
+};
 use wot_offline_server::{
     copied_suspension,
     development_grounds::{DevelopmentGrounds, selected_grounds},
@@ -40,6 +43,7 @@ fn prepare(
     capture: &Path,
     selection: Selection,
     name: &str,
+    environment: &Path,
 ) -> Result<Definition, Box<dyn std::error::Error>> {
     let catalogue = Catalogue::read(File::open(root.join("vehicles.json"))?)?;
     let model = DevelopmentGrounds::read(include_bytes!("../development-ground-model.json"))
@@ -117,9 +121,7 @@ fn prepare(
     let runtime: Value = serde_json::from_reader(File::open(capture)?)?;
     let (_, globals) =
         RuntimeParameters::read_live_dynamics(serde_json::to_vec(&runtime)?.as_slice())?;
-    let environment = Environment::read(File::open(
-        root.join("environment/38_mannerheim_line.json"),
-    )?)?;
+    let environment = Environment::read(File::open(environment)?)?;
     let mut spawn = None;
     for x in (-400..=400).step_by(20) {
         for z in (-400..=400).step_by(20) {
@@ -215,13 +217,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let (selection, name) = match args.as_slice() {
         [_, _, _] => (ms1(), "ms1"),
-        [_, _, _, selection, name] => (
+        [_, _, _, selection, name] | [_, _, _, selection, name, _] => (
             serde_json::from_reader(File::open(selection)?)?,
             name.as_str(),
         ),
-        _ => return Err("usage: selected_ms1_profile <export directory> <observed globals JSON> <new output JSON> [<selection JSON> <export name prefix>]".into()),
+        _ => return Err("usage: selected_ms1_profile <export directory> <observed globals JSON> <new output JSON> [<selection JSON> <export name prefix> [<environment JSON>]]".into()),
     };
-    let definition = prepare(Path::new(&args[0]), Path::new(&args[1]), selection, name)?;
+    let root = Path::new(&args[0]);
+    let environment = args.get(5).map_or_else(
+        || root.join("environment/38_mannerheim_line.json"),
+        PathBuf::from,
+    );
+    let definition = prepare(root, Path::new(&args[1]), selection, name, &environment)?;
     definition.build().map_err(std::io::Error::other)?;
     let output = std::fs::OpenOptions::new()
         .write(true)

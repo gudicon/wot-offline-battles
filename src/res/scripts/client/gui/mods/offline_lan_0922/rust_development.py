@@ -48,15 +48,26 @@ def _checked_loadout(value):
             raise ValueError('invalid Rust crew member')
 
 
-def checked_scenario(value):
-    if not isinstance(value, dict):
-        raise ValueError('Rust scenario must be an object')
-    identity, selection = value.get('map_identity'), value.get('selection')
+def _checked_identity(identity):
     if (not isinstance(identity, dict) or set(identity) != set(('client_build', 'map')) or
             identity.get('client_build') != CLIENT_BUILD or
             not isinstance(identity.get('map'), type(u'')) or
             not identity['map'] or any(c in identity['map'] for c in '/\\.')):
         raise ValueError('exact Rust map identity required')
+
+
+def checked_scenario(value):
+    if not isinstance(value, dict):
+        raise ValueError('Rust scenario must be an object')
+    identity, selection = value.get('map_identity'), value.get('selection')
+    _checked_identity(identity)
+    if 'exchange' in value:
+        # The modules are still unknown: the garage names them first.
+        if (set(value) != set(('map_identity', 'vehicle', 'exchange')) or
+                any(not isinstance(value[key], type(u'')) or not value[key]
+                    for key in ('vehicle', 'exchange'))):
+            raise ValueError('a Rust garage request needs a vehicle and an exchange directory')
+        return copy.deepcopy(value)
     keys = set(('vehicle', 'chassis', 'engine', 'fuel_tank', 'radio', 'turrets'))
     if not isinstance(selection, dict) or set(selection) != keys:
         raise ValueError('complete Rust module selection required')

@@ -3,13 +3,14 @@ from pathlib import Path
 import copy
 import json
 import sys
+import tempfile
 from types import SimpleNamespace as Object
 import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
 from gui.mods.offline_lan_0922 import rust_development as development
-from gui.mods.offline_lan_0922 import rust_viewer
+from gui.mods.offline_lan_0922 import rust_garage, rust_viewer
 from test_port_0922_battle_runtime import _runtime
 
 
@@ -175,6 +176,46 @@ class ViewerTests(unittest.TestCase):
             self.viewer.poll()
         read.assert_called_with(['vehicles'], self.runtime.vehicles, SCENARIO['selection'])
         self.assertEqual(self.mounted_loadout.call_args[0][3], 'from the garage')
+
+    def test_the_server_joins_after_the_garage_modules_have_a_profile(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            viewer = rust_viewer.RustViewer(
+                dict(host='127.0.0.1', port=28783, name='Rust driver', startupTimeoutSeconds=30.),
+                dict(map_identity=SCENARIO['map_identity'], vehicle='ussr:R11_MS-1',
+                     exchange=directory),
+                runtime=self.runtime, clock=lambda: self.runtime.bigworld.now,
+                connect=lambda *args: calls.append(args) or self.connection,
+                presentation_type=Presentation, session_type=Session, binding_type=Binding)
+            self.viewer = viewer
+            self.runtime.garage_vehicles = lambda: [Object(descriptor=Object(
+                type=Object(name='ussr:R11_MS-1')))]
+            with mock.patch.object(rust_garage, 'descriptor_selection',
+                                   return_value=SCENARIO['selection']):
+                viewer.start()
+            request = Path(directory, 'garage-selection.json')
+            self.assertEqual(json.loads(request.read_text()), SCENARIO['selection'])
+            self.assertEqual([path.name for path in Path(directory).iterdir()], [request.name])
+            viewer.poll()
+            self.assertEqual((viewer.state, calls), ('profiling', []))
+            reply = Path(directory, 'garage-profile.json')
+            reply.write_text(json.dumps(dict(error='no such tank')))
+            with self.assertRaisesRegex(ValueError, 'no such tank'):
+                viewer.poll()
+            self.assertEqual(calls, [])
+            self.runtime.bigworld.now += 20.
+            reply.write_text(json.dumps(dict(selection=SCENARIO['selection'])))
+            viewer.poll()
+            self.assertEqual((viewer.state, len(calls)), ('connecting', 1))
+            self.assertEqual(viewer._deadline, self.runtime.bigworld.now + 30.)
+            self.assertEqual(viewer.scenario, dict(SCENARIO, garage=True))
+
+    def test_a_vehicle_outside_the_garage_asks_for_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, 'the garage has no'):
+                rust_garage.ProfileRequest(dict(
+                    map_identity={}, vehicle='ussr:R11_MS-1', exchange=directory), [])
+            self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_host_lobby_is_required_before_destructive_native_startup(self):
         self.connection.messages = []
@@ -356,6 +397,13 @@ class ScenarioTests(unittest.TestCase):
         for wrong in (dict(value, garage=True), dict(SCENARIO, garage=1)):
             with self.assertRaises(ValueError):
                 development.checked_scenario(wrong)
+        request = dict(map_identity=SCENARIO['map_identity'], vehicle='ussr:R11_MS-1',
+                       exchange='C:/run')
+        self.assertEqual(development.checked_scenario(request), request)
+        for change in (dict(garage=True), dict(vehicle=''), dict(exchange=1),
+                       dict(selection=SCENARIO['selection'])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                development.checked_scenario(dict(request, **change))
         value['loadout']['consumables'] = ['lendLeaseOil']
         self.assertEqual(development.checked_scenario(value), value)
         for change in (dict(consumables=['a'] * 2), dict(consumables='a'),
