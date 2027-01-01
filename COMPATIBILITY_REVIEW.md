@@ -2751,6 +2751,19 @@ The slot of an active limiter looked the same as an idle one in the captured fra
 Fuel with a turret speed factor has no native run, nor has switching the limiter off by
 using another consumable; that follows from the reviewed bytecode.
 
+#1513's `Stimulator` has one field, `crewLevelIncrease`, 10 for the food reviewed here.
+`updateVehicleAttrFactors` sums it into `factors['crewLevelIncrease']`, and
+`VehicleDescrCrew` adds it, `miscAttrs['crewLevelIncrease']` of a mounted ventilation and
+the brotherhood bonus to every level; a conscious commander adds a tenth of his own
+raised level. So with an increase b a role works at 0.57 + 0.0043 * 1.1 * (100 + b), at
+0.57 + 0.0043 * (100 + b) without the commander, and at 0.57 when its only man is out.
+The working adapter weighs a lost crewman against the crew without any increase;
+`critical::State::factors` uses b, which changes nothing at b = 0. In installed-client
+sessions of 2027-01-01 an MS-1 with ventilation, brotherhood and `ration` reloaded in
+2.302 s, had a resistance factor of 0.8790, which is 1 / (0.57 + 0.0043 * 1.1 * 120), and
+fell to 0.501 of its mobility when its driver was knocked out. The ration filled stock
+slot 4 and its key did nothing. A lost commander with an increase has local tests only.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |

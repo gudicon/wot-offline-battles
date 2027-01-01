@@ -370,6 +370,18 @@ fn only_a_shell_which_got_through_reaches_the_crew_within_ten_calibres() {
     let published = &open.condition()["critical"]["factors"]["mobility"];
     assert!((published.as_f64().unwrap() - raised).abs() < 1e-12);
     assert_eq!(open.twin(1, 1).factors().mobility, 1.);
+    // Without the commander the gunner keeps the increase but not his tenth.
+    let commander = zone(
+        "commanderHealth",
+        "hull",
+        [-0.5, 0.5, -1.9],
+        [0.5, 1.5, -1.7],
+    );
+    let mut led = target_with(16., &[commander]);
+    led.raise_crew(15.);
+    shoot(&mut led, [0., 2., 0.], "ARMOR_PIERCING");
+    let expected = (0.57 + 0.43 * 1.15) / (0.57 + 0.43 * 1.1 * 1.15);
+    assert!((led.factors().mobility - expected).abs() < 1e-12);
     // The same crewman is not knocked out twice.
     let again = shoot(&mut open, [0., 2., 0.], "ARMOR_PIERCING");
     assert!(again.critical.is_empty());

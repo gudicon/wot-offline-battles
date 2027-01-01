@@ -1,8 +1,7 @@
 //! Module damage, crew knock-outs and fire, ported from the working adapter's
 //! critical_damage.py, device_damage.py and track_damage.py. They are that
 //! project's reviewed development laws, not a recovered retail server.
-//! Consumables, crew skills and optional devices are not implemented, so their
-//! factors keep the source's bare-vehicle values.
+//! Unlike there, a lost crewman is weighed against the crew's actual level.
 use crate::armor::Shell;
 use crate::dispersion::Random;
 use crate::equipment::Passives;

@@ -305,7 +305,7 @@ temporary output and diff it before replacing tracked catalogs.
   A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
   hit on a reinforced module has no native run.
   Not joined: vehicleByChassisDamageFactor (no known law), signal effects, grousers and
-  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, stimulators, and the garage's own
+  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, and the garage's own
   crew, devices and shell layout.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
@@ -372,7 +372,12 @@ temporary output and diff it before replacing tracked catalogs.
   an active limiter wears the engine through `critical::State::wear`. Never feed the
   limiter into attribute_factors, which treats it as always on. A 2027-01-01 installed-client
   session switched it by its key on a BT-7 and wore the engine to damaged after 35 s and
-  destroyed after 70 s. Stimulators are not joined. `scenery_contact` adds
+  destroyed after 70 s. Food works through the client's factors alone; the server gets
+  `level_increase` so that a lost crewman works at 0.57 of the norm whatever raises the
+  others. Ventilation counts from `miscAttrs`: the client's `crewLevelIncrease` factor
+  holds food only. A 2027-01-01 installed-client session showed +20 levels with
+  ventilation, brotherhood and a ration on an MS-1, and its lost driver at 0.501.
+  `scenery_contact` adds
   hull contact with static scenery and terrain cliffs inside `Session::step`:
   world_collision.py's footprint/heights/gradients with closer lanes, answered
   as `hull_contact` against an immovable body. It needs the profile's `geometry`.

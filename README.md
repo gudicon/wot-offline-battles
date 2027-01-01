@@ -570,12 +570,13 @@ consumables: `lendLeaseOil` and `removedRpmLimiter` fit Soviet tanks, for exampl
 nations the turret speed, for the whole battle. The RPM limiter is switched by its key: it
 adds power while it is on and takes 1.5 engine health each second. Using another
 consumable switches it off, as in the stock client. It stays on when the engine breaks.
-Food has no effect yet and is refused.
+Food (`ration` on a Soviet tank) adds ten levels to every crewman for the whole battle.
 
 Each mounted consumable carries `power`, its engine power factor, and `engine_wear` in
 health per second. For the limiter `tank_equipment` carries the wanted state as `active`;
 for the others `active` is null. A request for the present state is refused with
-`equipment_not_needed`, and one for fuel with `equipment_automatic_only`.
+`equipment_not_needed`, and one for fuel or food with `equipment_automatic_only`.
+`level_increase` in `tank_gun` is what ventilation, brotherhood and food add to the own crew.
 
 Regenerate the module, fire and consumable reference with `python -B tools/audit_rust_critical.py
 server-rust/tests/fixtures/critical-reference.json`.
