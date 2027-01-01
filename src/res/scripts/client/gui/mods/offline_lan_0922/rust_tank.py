@@ -142,6 +142,7 @@ class TankSession(object):
         self._release_request = None
         self._gun_requests = {}
         self.closed = False
+        self.finished = False  # The server announced how this battle ended.
         self.errors = []
 
     @property
@@ -258,6 +259,7 @@ class TankSession(object):
                     self._sent = None
                     self._gun_requests = {}
                     self._take_request = None
+                    self.finished = False
                     self.vehicle = vehicle
                     self.presentation.spawn(vehicle)
                     self.presentation.update(vehicle, 0.0, now)
@@ -279,6 +281,8 @@ class TankSession(object):
                     self._time_us = vehicle['physics_time_us']
                     if message.get('target') is not None:
                         self.presentation.target_updated(message['target'], interval, now)
+                    if message.get('bases') is not None:
+                        self.presentation.bases_updated(message['bases'])
                 elif kind == 'tank_removed' and message.get('generation') == self._generation:
                     self.presentation.remove()
                     self.vehicle = None
@@ -306,6 +310,11 @@ class TankSession(object):
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
                         self.presentation.vehicle_suffered(message.get('aftermath'))
+                elif kind == 'battle_result':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.finished = True
+                        self.presentation.battle_finished(message.get('result'))
                 elif kind == 'destructibles_broken':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
@@ -318,7 +327,8 @@ class TankSession(object):
                         self._take_request = None
                     if message.get('request_id') == self._release_request:
                         self._release_request = None
-                    # Input already on the wire when the tank died is expected.
+                    # Input already on the wire when the tank died or its battle
+                    # ended is expected.
                     if message.get('code') != 'tank_destroyed':
                         self.errors.append(message)
                         self.errors = self.errors[-32:]
@@ -328,7 +338,8 @@ class TankSession(object):
             self.presentation.poll(now)
             if self.connection.closed:
                 self.close()
-            elif (self.owned and self._release_request is None and not self.destroyed and
+            elif (self.owned and self._release_request is None and
+                  not self.destroyed and not self.finished and
                   self.vehicle['status'] == 'active'):
                 signals, engine = self._desired
                 if engine is None:

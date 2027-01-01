@@ -8,6 +8,7 @@ pub mod additional_rows;
 pub mod armor;
 pub mod assets;
 pub mod body;
+pub mod capture;
 pub mod chassis;
 pub mod collision;
 pub mod copied_suspension;

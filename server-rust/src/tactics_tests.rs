@@ -20,8 +20,12 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
         let id = case["id"].as_u64().unwrap() as u32;
         let base = &case["enemy_base"];
         let base = (!base.is_null()).then(|| flat(&base[0], &base[1]));
+        let bases = &case["objectives"];
+        let objectives =
+            (!bases.is_null()).then(|| [0, 1].map(|side| flat(&bases[side][0], &bases[side][1])));
         let angles = case["angles"] == true && profile.may_angle();
-        let mut commander = Commander::new(id, profile, lane, base, &mut Random::default());
+        let mut commander =
+            Commander::new(id, profile, lane, base, objectives, &mut Random::default());
         commander.angles = angles;
         for (step, row) in case["steps"].as_array().unwrap().iter().enumerate() {
             let now = (step + 1) as f64;
@@ -41,6 +45,8 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
                     speed: number(&row[2]),
                     health: number(&row[3]) / 100.,
                     weapon_ready: row[4] == true,
+                    invaded: row.get(14).is_some_and(|value| value == true),
+                    mobile: row.get(15).is_none_or(|value| value == true),
                     enemy: Some(Sighting {
                         position: flat(&row[5][0], &row[5][1]),
                         visible: row[6] == true,
@@ -71,7 +77,7 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
             seen.insert((order.mode.name(), order.hold));
         }
     }
-    assert_eq!(seen.len(), 11, "{seen:?}");
+    assert_eq!(seen.len(), 14, "{seen:?}");
 }
 
 #[test]

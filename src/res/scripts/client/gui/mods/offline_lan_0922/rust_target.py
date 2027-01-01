@@ -309,7 +309,8 @@ class TargetVehicle(object):
     asynchronous entry can never be mistaken for the player's vehicle.
     """
     def __init__(self, runtime, avatar, binding, load_timeout,
-                 factory_type=NativeRemoteVehicleFactory):
+                 factory_type=NativeRemoteVehicleFactory, team=2):
+        self.team = team
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
         self._load_timeout = float(load_timeout)
         self._factory_type = factory_type
@@ -405,7 +406,7 @@ class TargetVehicle(object):
         if int(descriptor.maxHealth) != state['max_health']:
             raise ValueError('client and server maximum health differ')
         properties = self.binding.properties_from_compact_descr(
-            descriptor.makeCompactDescr(), 2, 'Target')
+            descriptor.makeCompactDescr(), self.team, 'Target')
         properties['health'] = state['health']
         self._health = state['health']
         world = self.runtime.bigworld

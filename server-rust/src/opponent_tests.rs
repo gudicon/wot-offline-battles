@@ -86,6 +86,7 @@ impl Trial {
             vehicle: &self.player,
             velocity: Vec3::default(),
             spotted,
+            invades: false,
         };
         self.crew.advance(
             0.05,

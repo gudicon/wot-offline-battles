@@ -82,6 +82,8 @@ pub struct Enemy<'a> {
     pub velocity: Vec3,
     /// Known to this crew: detected now or within the spotting memory.
     pub spotted: bool,
+    /// Inside the circle of this crew's own base.
+    pub invades: bool,
 }
 
 struct PatrolDriver {
@@ -218,6 +220,8 @@ impl LaneDriver {
                         speed,
                         health: own.health_share(),
                         weapon_ready: body.gun_state().is_some_and(|gun| gun.ready()),
+                        mobile: own.critical().mobile(),
+                        invaded: enemy.invades,
                         enemy: Some(Sighting {
                             position: enemy.vehicle.pose().position,
                             visible: enemy.spotted,
@@ -289,8 +293,8 @@ impl LaneDriver {
             None => 0.,
         };
         // A hull getting itself clear of something does not turn for its gun, and
-        // artillery takes its position before it fights.
-        match bearing.filter(|_| order.mode != Mode::Deploy) {
+        // artillery takes its position before it fights. A defender drives on.
+        match bearing.filter(|_| !matches!(order.mode, Mode::Deploy | Mode::Defend)) {
             Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
                 signals(0., turn)
             }
@@ -326,8 +330,15 @@ impl Opponent {
                 profile.validate()?;
                 let lane = graph.lane(team, &name).ok_or("unknown_target_lane")?;
                 let enemy_base = graph.base(3 - team);
+                let objectives = graph.objectives().map(|[first, second]| {
+                    if team == 1 {
+                        [first, second]
+                    } else {
+                        [second, first]
+                    }
+                });
                 Helm::Lane(Box::new(LaneDriver {
-                    commander: Commander::new(id, profile, lane, enemy_base, random),
+                    commander: Commander::new(id, profile, lane, enemy_base, objectives, random),
                     follower: Follower::new(if id % 2 == 1 { 1. } else { -1. }),
                     driver: Driver::default(),
                     graph,
@@ -349,6 +360,14 @@ impl Opponent {
             error: None,
             shots: 0,
         })
+    }
+
+    /// The side this crew fights for. A patrol stands against the players' first team.
+    pub fn team(orders: Option<&Orders>) -> u8 {
+        match orders {
+            Some(Orders::Advance(advance)) => advance.team,
+            _ => 2,
+        }
     }
 
     /// A hostile round took this share of the full health.

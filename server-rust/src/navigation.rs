@@ -94,6 +94,9 @@ struct Asset {
     links: Vec<u8>,
     hazards: Vec<u8>,
     routes: BTreeMap<String, Vec<Lane>>,
+    /// Middles of the capture circles of teams 1 and 2, X and Z.
+    #[serde(default)]
+    objective_bases: Option<[[f64; 2]; 2]>,
 }
 
 pub struct Graph {
@@ -181,7 +184,8 @@ impl Graph {
 
     fn build(mut asset: Asset) -> Result<Self, String> {
         let count = i64::from(asset.width) * i64::from(asset.height);
-        let numbers = asset.origin.iter().chain(&asset.bounds);
+        let bases = asset.objective_bases.iter().flatten().flatten();
+        let numbers = asset.origin.iter().chain(&asset.bounds).chain(bases);
         let waypoints = asset.routes.values().flatten().flat_map(|lane| {
             let used = lane.waypoints.iter().flat_map(|point| [&point.0, &point.1]);
             used.chain((lane.waypoints.len() < 2).then_some(&f64::NAN))
@@ -250,6 +254,15 @@ impl Graph {
             Vec3([x, self.ground(point).unwrap_or(0.), z])
         };
         Some(lane.waypoints.iter().map(place).collect())
+    }
+
+    /// The middles of the capture circles of teams 1 and 2, on the baked ground.
+    pub fn objectives(&self) -> Option<[Vec3; 2]> {
+        let place = |[x, z]: [f64; 2]| {
+            let ground = self.ground(Vec3([x, 0., z]));
+            Vec3([x, ground.unwrap_or(0.), z])
+        };
+        self.asset.objective_bases.map(|bases| bases.map(place))
     }
 
     /// The middle of the points where the lanes of one team start.

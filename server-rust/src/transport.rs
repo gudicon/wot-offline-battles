@@ -47,6 +47,14 @@ impl Default for Peer {
 }
 
 impl Peer {
+    /// Ordered messages which still wait for the writer.
+    #[cfg(test)]
+    pub(crate) fn waiting(&self) -> Vec<Value> {
+        let output = self.0.output.lock().unwrap();
+        let read = |bytes: &Vec<u8>| serde_json::from_slice(bytes).unwrap();
+        output.reliable.iter().map(read).collect()
+    }
+
     pub fn send(&self, message: Value) {
         self.enqueue(message, false);
     }

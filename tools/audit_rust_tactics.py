@@ -216,7 +216,10 @@ ARTILLERY = dict(class_tag='SPG', dominant_role='artillery', desired_range=650.,
                  armor=20., roles=dict(brawler=0., support=.1, flanker=0., sniper=.16, scout=0.))
 
 
-def engagements(rng, count=24, profiles=PROFILES):
+BASES = [[40., 40.], [650., 650.]]
+
+
+def engagements(rng, count=24, profiles=PROFILES, objectives=False):
     result = []
     for index in range(count):
         planner = server_bot_ai.BotPlanner()
@@ -234,11 +237,19 @@ def engagements(rng, count=24, profiles=PROFILES):
         position = [rng.uniform(0., 300.), rng.uniform(0., 300.)]
         enemy = [rng.uniform(100., 600.), rng.uniform(100., 600.)]
         health, now, steps = 100, 0., []
-        for step in range(60):
+        invaded, mobile, defence = False, True, None
+        if objectives:
+            # Late on the lane, so that the crew reaches the enemy base.
+            position = [rng.uniform(450., 620.), rng.uniform(250., 520.)]
+            enemy = [rng.uniform(40., 700.), rng.uniform(40., 700.)]
+        for step in range(90 if objectives else 60):
             now += 1.
             if step % 9 == 0:
                 speed, yaw = rng.uniform(-2., 8.), rng.uniform(-3., 3.)
-                visible, shootable = rng.random() < .75, rng.random() < .7
+                visible = rng.random() < (.3 if objectives else .75)
+                shootable = rng.random() < .7
+                if objectives:
+                    invaded, mobile = rng.random() < .25, rng.random() < .85
                 drift = [rng.uniform(-9., 9.), rng.uniform(-9., 9.)]
             hit = rng.random() < .05
             if hit:
@@ -249,6 +260,16 @@ def engagements(rng, count=24, profiles=PROFILES):
             state = dict(id=bot_id, team=2, alive=True, x=position[0], y=0., z=position[1],
                          yaw=yaw, speed=speed, health=health, max_health=100, shell_index=0,
                          ammo_remaining=[10], reload_time=0. if ready else 2.)
+            if objectives:
+                state['world_pose'] = True
+                state['critical'] = dict(destroyed=[] if mobile else ['leftTrackHealth'])
+                own, other = [[dict(id='%d:0' % team, x=x, y=0., z=z)]
+                              for team, (x, z) in zip((2, 1), BASES)]
+                defence = dict(
+                    bases={'1': [], '2': own if invaded else []},
+                    states={'1': {}, '2': dict(points=5, invaders=int(invaded), time_left=90.)},
+                    contributors={'1': [], '2': [dict(kind='human', id=99)] if invaded else []},
+                    capture_bases={'1': other, '2': own}, arena_bounds=None)
             players = [dict(id=99, team=1, alive=True)]
             planner.report_contacts([dict(
                 observing_team=2, target_id=99, target_kind='human', target_team=1,
@@ -256,20 +277,21 @@ def engagements(rng, count=24, profiles=PROFILES):
                 shootable_by_bot_ids=[bot_id] if visible and shootable else [])],
                 planner.known_targets([state], players), now)
             order, = [value for value in planner.build_orders(
-                manifest, [state], players, now)['orders'] if value['id'] == bot_id]
+                manifest, [state], players, now, defence)['orders'] if value['id'] == bot_id]
             face = order['face_position']
             steps.append([
                 list(position), yaw, speed, health, ready, list(enemy), visible,
                 visible and shootable, damage if hit else 0, order['combat_mode'],
                 [order['move_position'][k] for k in 'xz'], face and [face[k] for k in 'xz'],
-                order['throttle_override'] == 0., order['fire_allowed']])
+                order['throttle_override'] == 0., order['fire_allowed']] +
+                ([invaded, mobile] if objectives else []))
             if order['throttle_override'] != 0.:
                 delta = [order['move_position'][k] - position[i] for i, k in enumerate('xz')]
                 part = min(1., 7. / max(.1, math.hypot(*delta)))
                 position = [round(position[i] + delta[i] * part, 3) for i in (0, 1)]
             enemy = [round(enemy[i] + drift[i], 3) for i in (0, 1)]
         result.append(dict(id=bot_id, profile=profile, withdraws=withdraws, angles=angles,
-                           enemy_base=base,
+                           enemy_base=base, objectives=BASES if objectives else None,
                            lane=[[x * 5, z * 5] for x, z, _ in LANE], steps=steps))
     return result
 
@@ -291,7 +313,8 @@ def capture():
         source='existing Python Bot navigation, driver and tactics; synthetic inputs',
         graph=graph, shore=[index for index, value in enumerate(wet['hazards']) if value & 8],
         paths=paths(rng, grid), walks=walks(rng, wet), drives=drives(rng),
-        engagements=engagements(rng) + engagements(rng, 8, [ARTILLERY])))
+        engagements=engagements(rng) + engagements(rng, 8, [ARTILLERY]) +
+        engagements(rng, 20, PROFILES + [ARTILLERY], True)))
 
 
 if __name__ == '__main__':

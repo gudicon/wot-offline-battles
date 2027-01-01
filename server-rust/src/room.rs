@@ -245,6 +245,18 @@ pub struct Room {
     target_contact: crate::spotting::Contact,
     own_contact: crate::spotting::Contact,
     random: crate::dispersion::Random,
+    /// Capture circles of this map, if its navigation graph has them.
+    bases: Option<crate::capture::Bases>,
+    /// How the battle of this generation ended; nothing moves afterwards.
+    result: Option<Outcome>,
+}
+
+/// A finished battle as the working server announces it.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+struct Outcome {
+    winner: u8,
+    reason: &'static str,
+    base_team: u8,
 }
 
 impl Room {
@@ -282,6 +294,8 @@ impl Room {
             target_contact: Default::default(),
             own_contact: Default::default(),
             random: crate::dispersion::Random::default(),
+            bases: None,
+            result: None,
         })
     }
 
@@ -306,6 +320,7 @@ impl Room {
         if world.is_none_or(|identity| identity.map != graph.map()) {
             return Err("navigation graph belongs to another map");
         }
+        self.bases = graph.objectives().map(crate::capture::Bases::new);
         self.navigation = Some(std::sync::Arc::new(graph));
         Ok(self)
     }
@@ -361,6 +376,18 @@ impl Room {
 
     fn seconds(&self) -> f64 {
         self.time_us as f64 / 1e6
+    }
+
+    fn crew_team(&self) -> u8 {
+        let orders = self.target.as_ref().and_then(|v| v.orders.as_ref());
+        Opponent::team(orders)
+    }
+
+    fn bases_snapshot(&self) -> Option<Value> {
+        self.bases.as_ref().map(|bases| {
+            let [first, second] = bases.status();
+            json!({"1":first, "2":second})
+        })
     }
 
     fn vehicle_snapshot(&self) -> Option<Value> {
@@ -502,9 +529,15 @@ impl Room {
                 );
                 return;
             }
+            // The first player drives the tank which the target's crew fights.
+            let first = 3 - self.crew_team();
             let team1 = self.players.values().filter(|p| p.team == 1).count();
             let team2 = self.players.len() - team1;
-            let team = if team1 <= team2 { 1 } else { 2 };
+            let team = match team1.cmp(&team2) {
+                std::cmp::Ordering::Less => 1,
+                std::cmp::Ordering::Equal => first,
+                std::cmp::Ordering::Greater => 2,
+            };
             self.players.insert(
                 id,
                 Player {
@@ -527,6 +560,9 @@ impl Room {
                 capabilities.push("tank_gun_v15");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v8");
+                }
+                if self.bases.is_some() {
+                    capabilities.push("base_capture_v1");
                 }
                 if self.scene.destructibles().is_some() {
                     capabilities.push("destructibles_v1");
@@ -670,7 +706,9 @@ impl Room {
                     .iter()
                     .filter(|p| p.owner_id == id)
                     .count();
-                if capacity >= MAX_PLAYER_PROJECTILES {
+                if self.result.is_some() {
+                    error(request_id, "battle_finished")
+                } else if capacity >= MAX_PLAYER_PROJECTILES {
                     error(request_id, "player_projectile_capacity")
                 } else {
                     match self
@@ -1012,7 +1050,35 @@ impl Room {
         for player in self.players.values_mut() {
             player.commands_this_tick = 0;
         }
-        self.recover(dt_us);
+        if self.result.is_none() {
+            self.simulate(dt_us);
+        } else {
+            // Both tanks roll to a stop; nobody fights, burns or captures on.
+            self.drive(dt_us);
+            self.publish_broken();
+            self.scene.advance_foliage(dt_us as f64 / 1e6);
+        }
+        if self.tick % 2 == 0 {
+            let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
+                "projectiles":self.projectiles.snapshot(),"vehicle":self.vehicle_snapshot(),
+                "target":self.target_snapshot(), "bases":self.bases_snapshot()});
+            for player in self.players.values() {
+                player.peer.snapshot(snapshot.clone());
+            }
+        }
+        let closed: Vec<_> = self
+            .players
+            .iter()
+            .filter_map(|(&id, p)| p.peer.closed().then_some(id))
+            .collect();
+        for id in closed {
+            self.disconnect(id);
+        }
+    }
+
+    /// Move both machines and return the contacts which hurt.
+    fn drive(&mut self, dt_us: u64) -> Vec<crate::ram::Ram> {
+        let fights = self.result.is_none();
         let mut faults = [None, None];
         let mut rams = Vec::new();
         if let Some(tank) = &mut self.tank {
@@ -1025,7 +1091,11 @@ impl Room {
                         [shape, shape],
                         &mut self.scene,
                         dt_us,
-                        |touch| rams.extend(self.ramming.observe(touch, [own, target])),
+                        |touch| {
+                            if fights {
+                                rams.extend(self.ramming.observe(touch, [own, target]));
+                            }
+                        },
                     );
                     target.place(body.pose());
                     reasons
@@ -1039,8 +1109,18 @@ impl Room {
                 self.broadcast(json!({"type":kind,"generation":generation,"reason":reason}));
             }
         }
+        rams
+    }
+
+    /// One tick of a running battle.
+    fn simulate(&mut self, dt_us: u64) {
+        self.recover(dt_us);
+        let rams = self.drive(dt_us);
         self.publish_broken();
         for ram in rams {
+            for loss in ram.vehicles.iter().filter(|loss| loss.damage > 0) {
+                self.interrupt_capture(loss.vehicle_id);
+            }
             let generation = self.tank.as_ref().map(|tank| tank.generation);
             self.broadcast(json!({"type":"vehicle_ram", "server_tick":self.tick,
                 "generation":generation, "ram":ram}));
@@ -1077,26 +1157,69 @@ impl Room {
         }
         self.disable_wrecks();
         self.impair();
-        if self.tick % 2 == 0 {
-            let snapshot = json!({"type":"snapshot", "server_tick":self.tick, "time_us":self.time_us,
-                "projectiles":self.projectiles.snapshot(),"vehicle":self.vehicle_snapshot(),
-                "target":self.target_snapshot()});
-            for player in self.players.values() {
-                player.peer.snapshot(snapshot.clone());
+        self.advance_capture();
+    }
+
+    /// The battle, and with it every capture, starts with the controlled gun.
+    fn advance_capture(&mut self) {
+        if self.tick % u64::from(crate::TICK_HZ) != 0 {
+            return;
+        }
+        let crew_team = self.crew_team();
+        let (Some(bases), Some(tank)) = (&mut self.bases, &self.tank) else {
+            return;
+        };
+        if tank.gun_state().is_none() {
+            return;
+        }
+        let mut vehicles = Vec::new();
+        if self.own.as_ref().is_none_or(Target::alive) {
+            vehicles.push(crate::capture::Vehicle {
+                id: OWN_ID,
+                team: 3 - crew_team,
+                position: tank.pose().position,
+            });
+        }
+        if let (Some(target), Some(body)) = (&self.target, &self.target_tank) {
+            if target.alive() {
+                vehicles.push(crate::capture::Vehicle {
+                    id: target.id,
+                    team: crew_team,
+                    position: body.pose().position,
+                });
             }
         }
-        let closed: Vec<_> = self
-            .players
-            .iter()
-            .filter_map(|(&id, p)| p.peer.closed().then_some(id))
-            .collect();
-        for id in closed {
-            self.disconnect(id);
+        if let Some(base_team) = bases.second(&vehicles) {
+            let outcome = Outcome {
+                winner: 3 - base_team,
+                reason: "base captured",
+                base_team,
+            };
+            self.result = Some(outcome);
+            let generation = tank.generation;
+            for body in [&mut self.tank, &mut self.target_tank]
+                .into_iter()
+                .flatten()
+            {
+                body.disable();
+            }
+            self.broadcast(json!({"type":"battle_result", "server_tick":self.tick,
+                "generation":generation, "result":outcome}));
+        }
+    }
+
+    /// Damage to a vehicle costs it what it had captured.
+    fn interrupt_capture(&mut self, vehicle: u32) {
+        if let Some(bases) = &mut self.bases {
+            bases.hurt(vehicle);
         }
     }
 
     /// A crew reacts to hostile rounds which took health.
     fn report_wound(&mut self, impact: Option<&crate::target::Impact>) {
+        if let Some(impact) = impact.filter(|i| i.damage > 0 || !i.critical.is_empty()) {
+            self.interrupt_capture(impact.vehicle_id);
+        }
         let (Some(impact), Some(target), Some(crew)) = (impact, &self.target, &mut self.opponent)
         else {
             return;
@@ -1128,6 +1251,9 @@ impl Room {
             .flat_map(|vehicle| vehicle.recover(elapsed_us))
             .collect();
         for aftermath in results {
+            if aftermath.damage > 0 {
+                self.interrupt_capture(aftermath.vehicle_id);
+            }
             self.publish_aftermath(generation, aftermath);
         }
     }
@@ -1162,6 +1288,9 @@ impl Room {
         selected: Option<crate::critical::Extra>,
         active: Option<bool>,
     ) -> Result<(), &'static str> {
+        if self.result.is_some() {
+            return Err("battle_finished");
+        }
         match &self.tank {
             None => return Err("tank_not_spawned"),
             Some(tank) if tank.owner != player => return Err("tank_not_owned"),
@@ -1253,6 +1382,8 @@ impl Room {
     }
 
     fn advance_opponent(&mut self, seconds: f64) {
+        let team = self.crew_team();
+        let invades = self.bases.as_ref().is_some_and(|bases| bases.invaded(team));
         let (Some(tank), Some(own)) = (&self.tank, &mut self.own) else {
             return;
         };
@@ -1274,6 +1405,7 @@ impl Room {
                 vehicle: own,
                 velocity: tank.velocity(),
                 spotted,
+                invades,
             },
             &self.scene,
             &mut self.random,
@@ -1309,6 +1441,10 @@ impl Room {
         self.ramming = Default::default();
         self.own = None;
         self.opponent = None;
+        self.result = None;
+        if let Some(bases) = &mut self.bases {
+            bases.reset();
+        }
         self.forget();
         if let Some(tank) = self.tank.take() {
             self.broadcast(json!({"type":"tank_removed","generation":tank.generation}));
@@ -1359,3 +1495,7 @@ mod tests {
         assert_eq!(((x + 200.0) as f32).to_bits(), 0x42024054);
     }
 }
+
+#[cfg(test)]
+#[path = "room_tests.rs"]
+mod battle_tests;

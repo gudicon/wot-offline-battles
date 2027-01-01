@@ -70,6 +70,12 @@ class Presentation:
     def burst_ray(self):
         return self.ray
 
+    def bases_updated(self, value):
+        self.bases = value
+
+    def battle_finished(self, result):
+        self.result = result
+
     def remove(self):
         self.removed += 1
 
@@ -369,6 +375,27 @@ class Factory:
         if self.destroy_failure:
             raise RuntimeError('native teardown failed')
         self.actors.pop(entity_id, None)
+
+    def test_a_battle_result_ends_input_of_its_own_generation(self):
+        connection, presentation = Connection(), Presentation()
+        session = tank.TankSession(connection, MAP, presentation)
+        connection.messages = [
+            dict(type='tank_spawn', vehicle=vehicle()),
+            dict(type='battle_result', generation=9, result='stale'),
+            dict(type='snapshot', vehicle=vehicle(time_us=1), bases='circles')]
+        session.poll(0.)
+        self.assertEqual(presentation.bases, 'circles')
+        self.assertFalse(session.finished)
+        connection.messages = [dict(type='battle_result', generation=1, result='captured')]
+        session.poll(.1)
+        self.assertEqual(presentation.result, 'captured')
+        sent = len(connection.requests)
+        session.set_movement(1)
+        session.poll(.2)
+        self.assertEqual(len(connection.requests), sent)
+        connection.messages = [dict(type='tank_spawn', vehicle=vehicle(2))]
+        session.poll(.3)
+        self.assertFalse(session.finished)
 
 
 class FactoryPresentationTests(unittest.TestCase):

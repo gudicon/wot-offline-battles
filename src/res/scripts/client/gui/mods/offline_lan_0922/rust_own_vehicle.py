@@ -10,6 +10,7 @@ import math
 import struct
 
 from gui.mods.offline_lan_0922.entities.native_remote_vehicle import present_shot_impulse
+from gui.mods.offline_lan_0922.rust_bases import BaseCapture
 from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
 from gui.mods.offline_lan_0922.rust_tank import (
     AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER, OWN_ID,
@@ -87,7 +88,8 @@ class OwnVehiclePresentation(BindingPresentation):
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
-                 target=None, condition=None, scenery=None, loadout=None):
+                 target=None, condition=None, scenery=None, loadout=None,
+                 constants=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -109,6 +111,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.target = gun, target
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        self.bases = None if constants is None else BaseCapture(constants, avatar, binding)
         self.loadout = loadout  # Devices and crew; None aims like a bare gun.
         self.swinging = BodySwinging(math_module)
         self.native_matrix = self.native_stabilised = None
@@ -123,6 +126,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
         self._error = None
+        self.finished = False
         self._previous_velocity = self._previous_time_us = None
         self._previous_origin_offset = None
         self._camera_acceleration = None
@@ -238,6 +242,18 @@ class OwnVehiclePresentation(BindingPresentation):
             self.condition.suffered(aftermath, self.target.engine_id or 0)
         else:
             self.target.suffered(aftermath, self.entity_id)
+
+    def bases_updated(self, value):
+        if self.bases is not None:
+            self.bases.update(value, self.live)
+
+    def battle_finished(self, result):
+        """Present the outcome; the server takes no further trigger or input."""
+        self.finished = True
+        if self.fire_lock is not None:
+            self.fire_lock.locked = True
+        if self.bases is not None:
+            self.bases.finish(result)
 
     def scenery_broken(self, items):
         # Kept until the native space can show them.
@@ -462,7 +478,8 @@ class OwnVehiclePresentation(BindingPresentation):
             self.avatar.gunRotator.lock(locked)
             self._rotation_locked = locked
         if self.fire_lock is not None:
-            self.fire_lock.locked = not (self.live and self.gun is not None and self.gun.armed)
+            self.fire_lock.locked = not (
+                self.live and not self.finished and self.gun is not None and self.gun.armed)
 
     def _targeting_factors(self):
         """Turret and gun speed, dispersion, aiming time, then the three blooms.

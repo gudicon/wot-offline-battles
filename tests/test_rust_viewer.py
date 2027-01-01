@@ -24,7 +24,7 @@ class Connection:
     def __init__(self):
         self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v15'],
                             map_identity=SCENARIO['map_identity'])
-        self.messages = [dict(type='lobby', host_player_id=1)]
+        self.messages = [dict(type='lobby', host_player_id=1, players=[dict(id=1, team=1)])]
         self.closed = False
 
     def poll(self):
@@ -46,7 +46,7 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition, scenery, loadout):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition, scenery, loadout, constants):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
         self.target, self.loadout = target, loadout
@@ -74,7 +74,7 @@ class Session:
     def __init__(self, connection, map_identity, presentation):
         self.connection, self.presentation = connection, presentation
         self.errors = []
-        self.closed = False
+        self.closed = self.finished = False
         self.vehicle = None
         self.taken = False
 
@@ -260,6 +260,27 @@ class ViewerTests(unittest.TestCase):
         self.viewer.stop(restore_account=False)
         restore()
         self.assertIsNone(self.runtime.bigworld.player())
+
+    def test_a_finished_battle_returns_to_the_garage_after_its_result(self):
+        self.open_map()
+        self.viewer.presentation.ready = True
+        self.viewer.poll()
+        self.viewer.session.finished = True
+        self.viewer.poll()
+        self.runtime.bigworld.now += rust_viewer.RESULT_SECONDS - .1
+        self.viewer.poll()
+        self.assertEqual(self.viewer.state, 'live')
+        self.runtime.bigworld.now += .2
+        self.viewer.poll()
+        self.assertEqual(self.viewer.state, 'leaving')
+        self.viewer.poll()
+        self.assertIsNone(self.runtime.bigworld.player())
+
+    def test_both_vehicles_take_the_sides_of_the_server(self):
+        self.connection.messages[0]['players'][0]['team'] = 2
+        self.open_map()
+        self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
+        self.assertEqual(self.viewer.presentation.target.team, 1)
 
     def test_stale_frame_callback_cannot_start_a_map_after_stop(self):
         self.viewer.start()

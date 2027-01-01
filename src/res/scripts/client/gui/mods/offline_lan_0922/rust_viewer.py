@@ -4,6 +4,7 @@ from __future__ import print_function
 import time
 
 from gui.mods.offline_lan_0922.native_battle_lifecycle import NativeBattleLifecycle
+from gui.mods.offline_lan_0922.rust_bases import own_team
 from gui.mods.offline_lan_0922.rust_client import RustConnection
 from gui.mods.offline_lan_0922.rust_development import checked_scenario
 from gui.mods.offline_lan_0922.rust_tank import TankSession
@@ -74,6 +75,10 @@ def _runtime():
     return result
 
 
+# The working server shows a result this long before it resets the round.
+RESULT_SECONDS = 5.
+
+
 class RustViewer(NativeBattleLifecycle):
     """One map/Avatar generation, main-thread polling and deferred restoration.
 
@@ -99,6 +104,7 @@ class RustViewer(NativeBattleLifecycle):
         self._battle_configured = False
         self._identity_published = False
         self._deadline = 0.
+        self._result_deadline = None
         self._retired_owners = None
         self._restore_needed = False
         self._lobby = self._scenery = self._profile_request = None
@@ -195,6 +201,11 @@ class RustViewer(NativeBattleLifecycle):
                 print('[Offline Rust] native controls live: map=%s vehicle=%s' % (
                     self.scenario['map_identity']['map'], self.presentation.entity_id))
             self._maintain_standard_space_visibility(now)
+            if self.session.finished and self._result_deadline is None:
+                self._result_deadline = now + RESULT_SECONDS
+            elif self._result_deadline is not None and now >= self._result_deadline:
+                print('[Offline Rust] battle finished: back to the garage')
+                self.state = 'leaving'
         if self.state != 'live' and now >= self._deadline:
             raise RuntimeError('Rust development startup timed out')
 
@@ -222,13 +233,14 @@ class RustViewer(NativeBattleLifecycle):
         if len(candidates) != 1:
             raise ValueError('exact standard Rust arena is missing or ambiguous')
         self._arena_type = candidates[0]
+        team = own_team(self._lobby, welcome['player_id'])
         boundary = self._preflight_lobby_retirement()
         constants, compatibility = self._runtime.constants, self._runtime.compatibility
         compatibility.set_battle_network_client(None)
         self._battle_configured = True
         compatibility.configure_battle(
             constants.ARENA_GUI_TYPE.RANDOM, constants.ARENA_BONUS_TYPE.REGULAR,
-            self._config['name'], 1, arena_type_id=self._arena_type.id)
+            self._config['name'], team, arena_type_id=self._arena_type.id)
         self._install_battle_gui_guard()
         self._enter_battle_loading()
         self._retire_lobby_entities(boundary)
@@ -254,16 +266,16 @@ class RustViewer(NativeBattleLifecycle):
             self._runtime.vehicles.VehicleDescr, self._runtime.encode_gun_angles,
             outfit_provider=lambda unused: '')
         properties = binding.properties_from_compact_descr(
-            loadout['descriptor'].makeCompactDescr(), 1, self._config['name'])
+            loadout['descriptor'].makeCompactDescr(), team, self._config['name'])
         self.presentation = self._presentation_type(
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),
             self._runtime.arcade_mode, constants.VEHICLE_SETTING.AUTOROTATION_ENABLED,
             gun=OwnGun(self._runtime, self._avatar, loadout),
             target=TargetVehicle(self._runtime, self._avatar, binding,
-                                 float(self._config['startupTimeoutSeconds'])),
+                                 float(self._config['startupTimeoutSeconds']), team=3 - team),
             condition=OwnCondition(self._runtime, self._avatar, binding),
-            scenery=self._scenery, loadout=loadout)
+            scenery=self._scenery, loadout=loadout, constants=constants)
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands

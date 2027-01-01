@@ -298,6 +298,13 @@ impl State {
         self.destroyed.contains(&extra)
     }
 
+    /// `_base_defense_eligible`: this vehicle can still drive to a base.
+    pub fn mobile(&self) -> bool {
+        ![Extra::Engine, Extra::LeftTrack, Extra::RightTrack]
+            .iter()
+            .any(|&device| self.is_destroyed(device))
+    }
+
     pub fn is_damaged(&self, extra: Extra) -> bool {
         self.condition(extra) != Condition::Normal
     }

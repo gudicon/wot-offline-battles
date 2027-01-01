@@ -2,8 +2,9 @@
 //! server_bot_ai.BotPlanner which one vehicle against one enemy can use.
 //!
 //! Ranges, personality, route gates, retreats and leases follow that source.
-//! Its team rules have no team here, and its cover manoeuvres and base capture
-//! are not joined. Tactical skill is the regular rating's chance.
+//! Its team rules have no team here, and its cover manoeuvres are not joined.
+//! A lone crew is the whole capture squad and the only defender of its base.
+//! Tactical skill is the regular rating's chance.
 use crate::{
     dispersion::Random,
     geometry::Vec3,
@@ -26,6 +27,10 @@ const RETREAT_PROGRESS: f64 = 2.;
 const RETREAT_TIMEOUT: f64 = 10.;
 const ROUTE_RADIUS: f64 = 13.;
 const BATTERY_RADIUS: f64 = 15.;
+const STAGING_RADIUS: f64 = 30.;
+const SCREEN_RADIUS: f64 = 15.;
+/// A defender stays this long after the last invader left.
+const BASE_CLEAR: f64 = 3.;
 
 /// planner.build_vehicle_profile of the mounted vehicle, from the client.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -118,6 +123,11 @@ pub enum Mode {
     /// Artillery on its way to its battery position, and standing there.
     Deploy,
     Battery,
+    /// Into the circle of the enemy base, which nobody known defends.
+    Capture,
+    /// Before that base, without the means to enter it.
+    Screen,
+    Defend,
 }
 
 impl Mode {
@@ -132,6 +142,9 @@ impl Mode {
             Self::UnderFire => "under_fire_withdraw",
             Self::Deploy => "artillery_deploy",
             Self::Battery => "artillery_hold",
+            Self::Capture => "base_capture",
+            Self::Screen => "base_screen",
+            Self::Defend => "base_defense",
         }
     }
 }
@@ -166,6 +179,10 @@ pub struct Situation {
     pub speed: f64,
     pub health: f64,
     pub weapon_ready: bool,
+    /// Engine and both tracks still work.
+    pub mobile: bool,
+    /// A hostile vehicle stands in the circle of the own base.
+    pub invaded: bool,
     pub enemy: Option<Sighting>,
 }
 
@@ -218,6 +235,10 @@ pub struct Commander {
     profile: Profile,
     /// Position and facing of artillery.
     battery: Option<[Vec3; 2]>,
+    /// Own and enemy capture circle, on a map which has them.
+    objectives: Option<[Vec3; 2]>,
+    /// This crew answers an invasion; the time is when its base became clear.
+    defence: Option<Option<f64>>,
     personality: Personality,
     angles: bool,
     mirrored: bool,
@@ -258,10 +279,13 @@ impl Commander {
         profile: Profile,
         lane: Vec<Vec3>,
         enemy_base: Option<Vec3>,
+        objectives: Option<[Vec3; 2]>,
         random: &mut Random,
     ) -> Self {
         Self {
             battery: profile.artillery().then(|| battery(&lane, enemy_base)),
+            objectives,
+            defence: None,
             angles: profile.may_angle() && random.uniform() < CAPABILITY,
             profile,
             personality: Personality::of(id),
@@ -288,11 +312,13 @@ impl Commander {
         });
     }
 
-    fn route(&mut self, view: &Situation) -> Order {
-        let (position, last) = (view.position, self.lane.len() - 1);
-        let mut index = self.gate.unwrap_or_else(|| {
+    /// `screening` stops the lane one gate before the enemy base.
+    fn route(&mut self, view: &Situation, screening: bool) -> Order {
+        let end = self.lane.len() - 1;
+        let (position, last) = (view.position, end - usize::from(screening && end > 0));
+        let index = self.gate.unwrap_or_else(|| {
             let away = |index: &usize| distance(self.lane[*index], position);
-            let nearest = (0..=last)
+            let nearest = (0..=end)
                 .min_by(|a, b| away(a).total_cmp(&away(b)))
                 .unwrap();
             // Point zero is the own flag behind the line-up.
@@ -311,6 +337,7 @@ impl Commander {
             self.join = (index, position);
             index
         });
+        let mut index = index.min(last);
         while index < last && passed(position, &self.lane, index) {
             index += 1;
         }
@@ -329,6 +356,27 @@ impl Commander {
             hold: false,
             fire: false,
         }
+    }
+
+    /// Whether the lane brought this crew to the last gate before the enemy base.
+    fn staged(&self, position: Vec3) -> bool {
+        let screen = self.lane.len().saturating_sub(2);
+        self.gate.is_some_and(|gate| gate >= screen)
+            && distance(self.lane[screen], position) <= STAGING_RADIUS
+    }
+
+    /// `_update_base_defense` of a team of one.
+    fn defends(&mut self, view: &Situation, now: f64) -> bool {
+        if !view.mobile {
+            self.defence = None;
+        } else if view.invaded {
+            self.defence = Some(None);
+        } else if let Some(clear) = &mut self.defence {
+            if now - *clear.get_or_insert(now) >= BASE_CLEAR {
+                self.defence = None;
+            }
+        }
+        self.defence.is_some()
     }
 
     /// The proved way back: the join point, then the previous gate.
@@ -478,7 +526,17 @@ impl Commander {
 
     fn order(&mut self, view: &Situation, now: f64) -> Order {
         let position = view.position;
-        let mut order = self.route(view);
+        let defends = self.defends(view, now);
+        let sighting = view.enemy.filter(|enemy| enemy.visible);
+        if let Some(enemy) = sighting {
+            self.contact = Some((now, enemy.position));
+        }
+        self.contact = self.contact.filter(|(seen, _)| now - seen <= CONTACT_TTL);
+        let objectives = self.objectives;
+        let unopposed = objectives.filter(|_| self.contact.is_none());
+        let captures = unopposed.is_some() && view.mobile && !defends;
+        let screens = unopposed.is_some() && !captures && !self.profile.artillery();
+        let mut order = self.route(view, screens);
         let route = order;
         let back = self.retreat_point(position);
         let route_anchor = if self.join.0 == self.gate.unwrap_or(0) {
@@ -487,21 +545,41 @@ impl Commander {
             self.lane[self.gate.unwrap_or(0).saturating_sub(1)]
         };
         self.hit = self.hit.take().filter(|hit| now - hit.at <= RECENT_HIT);
-        let sighting = view.enemy.filter(|enemy| enemy.visible);
-        if let Some(enemy) = sighting {
-            self.contact = Some((now, enemy.position));
-        }
-        self.contact = self.contact.filter(|(seen, _)| now - seen <= CONTACT_TTL);
         let shootable = sighting.is_some_and(|enemy| enemy.shootable);
         let near =
             |enemy: &Sighting| distance(enemy.position, position) <= self.profile.engagement();
         let focus = sighting
-            .filter(near)
+            .filter(|enemy| near(enemy) || (view.invaded && defends && shootable))
             .filter(|_| shootable || self.lease.is_some_and(|until| now < until));
         if focus.is_none() {
             self.lease = None;
         } else if shootable && (!view.weapon_ready || self.lease.is_none_or(|until| now >= until)) {
             self.lease = Some(now + TARGET_LEASE);
+        }
+        let local = |mode: Mode, goal: Vec3| Order {
+            mode,
+            goal,
+            key: Key::Local(mode.name()),
+            anchor: None,
+            face: None,
+            hold: false,
+            fire: false,
+        };
+        if let Some([own, _]) = objectives.filter(|_| defends) {
+            // Nothing of a fight stops a defender on its way.
+            self.anchor = None;
+            let reached = |enemy: &Sighting| {
+                shootable && distance(enemy.position, position) <= self.profile.fire()
+            };
+            return Order {
+                face: focus.map(|enemy| enemy.position),
+                fire: focus.as_ref().is_some_and(reached),
+                ..local(Mode::Defend, own)
+            };
+        }
+        if let Some([_, enemy]) = unopposed.filter(|_| captures && self.staged(position)) {
+            self.anchor = None;
+            return local(Mode::Capture, enemy);
         }
         if let Some([place, face]) = self.battery {
             // Artillery neither answers hits nor leaves its place for an enemy.
@@ -526,6 +604,12 @@ impl Commander {
         });
         let Some(focus) = focus else {
             (self.anchor, self.range) = (None, None);
+            if let Some([_, base]) = unopposed.filter(|_| {
+                screens && self.staged(position) && distance(order.goal, position) <= SCREEN_RADIUS
+            }) {
+                (order.mode, order.face, order.hold) = (Mode::Screen, Some(base), true);
+                return order;
+            }
             let threat = self.hit.as_ref().and(self.contact);
             if low {
                 self.withdraw(&mut order, view, Mode::LowHealth, back, route.goal, now);
