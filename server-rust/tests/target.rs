@@ -363,6 +363,13 @@ fn only_a_shell_which_got_through_reaches_the_crew_within_ten_calibres() {
     let state = open.condition();
     assert_eq!(state["critical"]["crew_out"], json!(["driverHealth"]));
     assert_eq!(open.factors().mobility, 0.57 / (0.57 + 0.43 * 1.1));
+    // Food and ventilation leave with him: he still works at 0.57 of the norm.
+    open.raise_crew(15.);
+    let raised = 0.57 / (0.57 + 0.43 * 1.1 * 1.15);
+    assert!((open.factors().mobility - raised).abs() < 1e-12);
+    let published = &open.condition()["critical"]["factors"]["mobility"];
+    assert!((published.as_f64().unwrap() - raised).abs() < 1e-12);
+    assert_eq!(open.twin(1, 1).factors().mobility, 1.);
     // The same crewman is not knocked out twice.
     let again = shoot(&mut open, [0., 2., 0.], "ARMOR_PIERCING");
     assert!(again.critical.is_empty());
@@ -648,11 +655,16 @@ fn fuel_adds_power_and_a_limiter_only_while_it_wears_the_engine() {
         ..kit(12, Kind::RpmLimiter)
     };
     let mut target = target_with(16., &[]);
-    target.equip(Equipment::new(&[fuel, limiter]).unwrap());
+    let food = Kit {
+        uses: None,
+        ..kit(11, Kind::Stimulator)
+    };
+    target.equip(Equipment::new(&[fuel, limiter, food]).unwrap());
     assert_eq!(target.engine_power(), 1.05);
     for (id, active, code) in [
         (6, None, "equipment_automatic_only"),
         (6, Some(true), "equipment_not_needed"),
+        (11, None, "equipment_automatic_only"),
         (12, None, "equipment_not_needed"),
         (12, Some(false), "equipment_not_needed"),
         (7, Some(true), "equipment_not_mounted"),

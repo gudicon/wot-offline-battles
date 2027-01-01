@@ -147,7 +147,7 @@ fn interior_rays_and_burst_cones_match_the_working_adapter() {
 }
 
 fn check(state: &State, internals: &Internals, expected: &Expected) {
-    let actual = state.snapshot(internals, 1.);
+    let actual = state.snapshot(internals, 1., 0.);
     assert_eq!(actual["destroyed"], expected.destroyed);
     assert_eq!(actual["critical"], expected.critical);
     assert_eq!(actual["crew_out"], expected.crew_out);
@@ -158,7 +158,7 @@ fn check(state: &State, internals: &Internals, expected: &Expected) {
     for (name, value) in health {
         assert!((value - expected.devices[name]).abs() < 1e-6, "{name:?}");
     }
-    let f = state.factors(internals);
+    let f = state.factors(internals, 0.);
     let factors = [
         f.reload,
         f.dispersion,

@@ -2600,7 +2600,7 @@ and a toolbox was taken at 14,381 kg instead of 14,181 kg with both tracks at 1.
 drove, reversed and turned at its authored 0.942 rad/s. No track was hit in it.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v13`. Owner, generation and selected module identity are checked before
+`tank_gun_v14`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python

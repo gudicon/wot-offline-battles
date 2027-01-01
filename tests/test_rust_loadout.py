@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
-from gui.mods.offline_lan_0922 import loadout, rust_loadout
+from gui.mods.offline_lan_0922 import loadout, rust_equipment, rust_loadout
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 
 
@@ -98,7 +98,7 @@ class Tankmen:
 
     def getSkillsConfig(self):
         return Object(getSkill=lambda name: dict(
-            loader_intuition=Object(chance=.17),
+            loader_intuition=Object(chance=.17), brotherhood=Object(crewLevelIncrease=5.),
             gunner_smoothTurret=Object(shotDispersionFactorPerLevel=.00075),
             driver_smoothDriving=Object(shotDispersionFactorPerLevel=.0004),
             loader_desperado=Object(vehicleHealthFraction=.1, gunReloadTimeFactor=.909))[name])
@@ -124,7 +124,8 @@ class LoadoutTests(unittest.TestCase):
         """VehicleDescrCrew's laws for a crew at 100% and #1513's still devices."""
         self.crews.append(crew)
         self.fed = [value.name for value in equipments]
-        added = descriptor.miscAttrs.get('crewLevelIncrease', 0.)
+        added = mounted = descriptor.miscAttrs.get('crewLevelIncrease', 0.) + sum(
+            getattr(value, 'crewLevelIncrease', 0.) for value in equipments)
         skills = [man.strCD[4] for man in crew] if crew is not None else []
         if skills and all('brotherhood' in names for names in skills):
             added += 5.
@@ -141,7 +142,7 @@ class LoadoutTests(unittest.TestCase):
         repair = sum((100. + added) * (1. if index == 0 else 1.1) for index, names in
                      enumerate(skills) if 'repair' in names) / 500.
         turning = 1. + (.0005 * (100. + added) if carried('driver_virtuoso') else 0.)
-        return {'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
+        return {'crewLevelIncrease': mounted, 'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
                 'repairSpeed': .57 + .43 * repair,
                 'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
                 'turret/rotationSpeed': role, 'gun/rotationSpeed': role,
@@ -195,12 +196,28 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(names(loaded), chosen)
         # A limiter in the client's factors would work without being switched on.
         self.assertEqual(self.fed, ['lendLeaseOil'])
-        for wrong in ('ration', 'gasoline105', 'nothing'):
+        for wrong in ('gasoline105', 'nothing'):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):
                 mounted_loadout(self.vehicles, self.tankmen, {}, dict(value, consumables=[wrong]))
         with self.assertRaises(ValueError):
             mounted_loadout(self.vehicles, self.tankmen, {}, dict(
                 value, consumables=['lendLeaseOil', 'secondOil']))
+
+    def test_food_raises_the_own_crew_like_ventilation_and_brotherhood(self):
+        crew = [member('brotherhood', 'repair') for _ in range(5)]
+        value = dict(devices=['improvedVentilation_class2'], crew=crew, consumables=['ration'])
+        fed = mounted_loadout(self.vehicles, self.tankmen, {}, value)
+        self.assertEqual((fed['level_increase'], self.fed), (20., ['ration']))
+        self.assertAlmostEqual(fed['own']['reload'], 1. / (.57 + .0043 * 120. * 1.1))
+        self.assertAlmostEqual(fed['crew']['reload'], 1. / 1.043)
+        # Each carrier's share is measured with the same food.
+        self.assertAlmostEqual(fed['repair']['skill']['commanderHealth'], .43 * 1.2 / 5. / .57)
+        self.assertEqual(rust_equipment.kit_definition(
+            rust_equipment.project_equipment(fed['consumables'][0]))['kind'], 'stimulator')
+        levels = lambda *names, **changes: mounted_loadout(self.vehicles, self.tankmen, {}, dict(
+            dict(devices=[], crew=crew[:4] + [member(*names)]), **changes))['level_increase']
+        self.assertEqual((levels(), levels('brotherhood')), (0., 5.))
+        self.assertEqual(mounted_loadout(self.vehicles, self.tankmen, {})['level_increase'], 0.)
 
     def test_the_own_body_carries_its_devices_and_stronger_modules(self):
         bare = mounted_loadout(self.vehicles, self.tankmen, {})['build']

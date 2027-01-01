@@ -1,4 +1,4 @@
-//! Consumables of one vehicle: kits, extinguishers, fuel and the RPM limiter.
+//! Consumables of one vehicle: kits, extinguishers, fuel, the RPM limiter and food.
 //!
 //! Ports the working `equipment_mechanics.py`. Charges, cooldown and bonuses
 //! come from the exact client descriptors; nothing here has a default.
@@ -15,6 +15,8 @@ pub enum Kind {
     Fuel,
     /// Switched on and off; it wears the engine while it is on.
     RpmLimiter,
+    /// Food: the client's crew factors already contain it for the whole battle.
+    Stimulator,
 }
 
 /// One mounted consumable as the client descriptor defines it.
@@ -99,7 +101,7 @@ impl Slot {
             Kind::Extinguisher => state.burning(),
             Kind::Repairkit => fits(&|name| state.is_damaged(name), state.any_damaged()),
             Kind::Medkit => fits(&|name| state.is_out(name), state.any_out()),
-            Kind::Fuel | Kind::RpmLimiter => false,
+            Kind::Fuel | Kind::RpmLimiter | Kind::Stimulator => false,
         }
     }
 
@@ -109,7 +111,7 @@ impl Slot {
             Kind::Extinguisher => state.extinguish(data),
             Kind::Repairkit => state.restore_devices(data, selected),
             Kind::Medkit => state.restore_crew(selected),
-            Kind::Fuel | Kind::RpmLimiter => return,
+            Kind::Fuel | Kind::RpmLimiter | Kind::Stimulator => return,
         }
         self.uses = self.uses.map(|uses| uses - 1);
         self.cooldown_us = self.kit.cooldown_us;
@@ -183,7 +185,7 @@ impl Equipment {
     ) -> Result<(), &'static str> {
         let slot = self.0.iter_mut().find(|slot| slot.kit.id == id);
         let slot = slot.ok_or("equipment_not_mounted")?;
-        if slot.kit.automatic || slot.kit.kind == Kind::Fuel {
+        if slot.kit.automatic || matches!(slot.kit.kind, Kind::Fuel | Kind::Stimulator) {
             return Err("equipment_automatic_only");
         }
         if !slot.ready() {

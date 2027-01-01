@@ -10,7 +10,7 @@ from gui.mods.offline_lan_0922.rust_tank import _integer
 
 # The working adapter mounts these when there is no garage vehicle to ask.
 OWN_NAMES = ('smallrepairkit', 'smallmedkit', 'handextinguishers')
-KINDS = ('repairkit', 'medkit', 'extinguisher', 'fuel', 'rpm_limiter')
+KINDS = ('repairkit', 'medkit', 'extinguisher', 'fuel', 'rpm_limiter', 'stimulator')
 
 
 def kit_definition(contract):

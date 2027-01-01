@@ -76,8 +76,8 @@ def _factors(descriptor, crew=None, consumables=()):
     #1513 treats each given item as active, so a limiter stays out; the server
     owns its switch and the engine power of both.
     """
-    factors = loadout.attribute_factors(
-        descriptor, crew, [item for item in consumables if equipment_kind(item) == 'fuel'])
+    factors = loadout.attribute_factors(descriptor, crew, [
+        item for item in consumables if equipment_kind(item) in ('fuel', 'stimulator')])
     if factors is None:
         raise ValueError('client rejected the Rust crew or devices')
     return factors
@@ -124,13 +124,13 @@ def _carriers(descriptor, members, skill):
             if skill in member['skills']]
 
 
-def _alone(tankmen, descriptor, members):
+def _alone(tankmen, descriptor, members, consumables):
     """The crew's factors when at most one member keeps a skill."""
     def factors(skill, index):
         crew = [dict(member, skills=[name for name in member['skills']
                                      if name != skill or position == index])
                 for position, member in enumerate(members)]
-        return _factors(descriptor, _train(tankmen, descriptor.type, crew))
+        return _factors(descriptor, _train(tankmen, descriptor.type, crew), consumables)
     return factors
 
 
@@ -200,6 +200,17 @@ def _mobility(descriptor, factors, members=None):
     return result
 
 
+def _level_increase(tankmen, factors, members=()):
+    """Levels which VehicleDescrCrew adds to everybody.
+
+    The factor holds ventilation and food; the crew chain adds brotherhood itself.
+    """
+    result = float(factors['crewLevelIncrease'])
+    if members and all('brotherhood' in member['skills'] for member in members):
+        result += float(tankmen.getSkillsConfig().getSkill('brotherhood').crewLevelIncrease)
+    return result
+
+
 def _perks(tankmen, descriptor, members):
     config, result = tankmen.getSkillsConfig(), {}
     carriers = lambda skill: [name for unused, name in _carriers(descriptor, members, skill)]
@@ -227,7 +238,7 @@ def bare_loadout(vehicles, descriptor):
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
                 mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
-                build=_build(descriptor),
+                level_increase=_level_increase(None, factors), build=_build(descriptor),
                 consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
@@ -243,12 +254,13 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
     factors = _factors(
         descriptor, _train(tankmen, descriptor.type, value['crew']), consumables)
     sight = spotting_definition(descriptor, factors)
-    alone = _alone(tankmen, descriptor, value['crew'])
+    alone = _alone(tankmen, descriptor, value['crew'], consumables)
     _add_spotting_skills(descriptor, value['crew'], factors, sight, alone)
     result.update(descriptor=descriptor, own=_side(descriptor, factors), spotting=sight,
                   perks=_perks(tankmen, descriptor, value['crew']),
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
                   mobility=_mobility(descriptor, factors, value['crew']),
                   repair=_repair(descriptor, value['crew'], alone),
+                  level_increase=_level_increase(tankmen, factors, value['crew']),
                   build=_build(descriptor), consumables=consumables)
     return result

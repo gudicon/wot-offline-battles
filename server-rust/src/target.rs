@@ -127,6 +127,8 @@ pub struct Target {
     health: u32,
     critical: critical::State,
     equipment: Equipment,
+    /// Crew levels which ventilation, brotherhood and food add.
+    level_increase: f64,
     repair: critical::Repair,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
@@ -286,6 +288,7 @@ impl Definition {
             health: armor.max_health,
             critical: Default::default(),
             equipment: Default::default(),
+            level_increase: 0.,
             repair: Default::default(),
             revision: 1,
             shape,
@@ -595,6 +598,7 @@ impl Target {
         twin.health = twin.model.max_health;
         twin.critical = Default::default();
         twin.equipment = Default::default();
+        twin.level_increase = 0.;
         twin.repair = Default::default();
         twin
     }
@@ -628,7 +632,8 @@ impl Target {
 
     fn critical_snapshot(&self) -> Value {
         let speed = self.repair_speed();
-        self.critical.snapshot(&self.model.internals, speed)
+        self.critical
+            .snapshot(&self.model.internals, speed, self.level_increase)
     }
 
     fn repair_speed(&self) -> f64 {
@@ -638,6 +643,12 @@ impl Target {
     /// Mount the toolbox and repair skills for the rest of this generation.
     pub fn repair_with(&mut self, repair: critical::Repair) {
         self.repair = repair;
+    }
+
+    /// Raise the crew for the rest of this generation. An unconscious crewman
+    /// loses this too, so his loss weighs more than in the default crew.
+    pub fn raise_crew(&mut self, level_increase: f64) {
+        self.level_increase = level_increase;
     }
 
     /// Mount consumables for the rest of this generation.
@@ -689,7 +700,8 @@ impl Target {
     }
 
     pub fn factors(&self) -> Factors {
-        self.critical.factors(&self.model.internals)
+        self.critical
+            .factors(&self.model.internals, self.level_increase)
     }
 
     /// Consumables, fire and repairs of one tick, as far as they are visible.

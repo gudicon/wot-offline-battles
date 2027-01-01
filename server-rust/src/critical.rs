@@ -19,10 +19,8 @@ const DEVICE_REPAIR_SECONDS: f64 = 21.6;
 const FIRE_DAMAGE_FRACTION: f64 = 0.05;
 const FIRE_US: u64 = 10_000_000;
 const SECOND_US: u64 = 1_000_000;
-/// #1513 role factor: 0.57 + 0.43 of a level, a live commander adding a tenth.
-const FIT: f64 = 0.57 + 0.43 * 1.1;
+/// #1513 role factor of an unconscious crewman, whatever raises the others.
 const ROLE_OUT: f64 = 0.57;
-const COMMANDER_OUT: f64 = 1.;
 const DAMAGED: f64 = 0.5;
 const DESTROYED: f64 = 0.25;
 const MINIMUM_VISION: f64 = 0.5;
@@ -559,7 +557,12 @@ impl State {
             .any(|man| self.crew_out.contains(&man.name) && man.roles.contains(&role))
     }
 
-    pub fn factors(&self, data: &Internals) -> Factors {
+    /// #1513 role factor: 0.57 + 0.43 of a level, a live commander adding a tenth.
+    /// `level_increase` is what ventilation, brotherhood and food add to everybody.
+    pub fn factors(&self, data: &Internals, level_increase: f64) -> Factors {
+        let level = 1. + level_increase / 100.;
+        let fit = ROLE_OUT + 0.43 * (1.1 * level);
+        let commander_out = ROLE_OUT + 0.43 * level;
         let out = |role, factor| {
             if self.role_out(data, role) {
                 factor
@@ -567,8 +570,8 @@ impl State {
                 1.
             }
         };
-        let slower = |role| out(role, FIT / ROLE_OUT) * out(Role::Commander, FIT / COMMANDER_OUT);
-        let weaker = |role| out(role, ROLE_OUT / FIT) * out(Role::Commander, COMMANDER_OUT / FIT);
+        let slower = |role| out(role, fit / ROLE_OUT) * out(Role::Commander, fit / commander_out);
+        let weaker = |role| out(role, ROLE_OUT / fit) * out(Role::Commander, commander_out / fit);
         let module = |name, critical, destroyed| match self.condition(name) {
             Condition::Normal => 1.,
             Condition::Critical => critical,
@@ -581,14 +584,14 @@ impl State {
             aiming_time: aiming,
             turret_speed: weaker(Role::Gunner) * module(Extra::TurretRotator, DAMAGED, 0.),
             mobility: weaker(Role::Driver) * module(Extra::Engine, DAMAGED, 0.),
-            vision: (out(Role::Commander, ROLE_OUT / FIT)
-                * out(Role::Radioman, ROLE_OUT / FIT)
+            vision: (out(Role::Commander, ROLE_OUT / fit)
+                * out(Role::Radioman, ROLE_OUT / fit)
                 * module(Extra::SurveyingDevice, DAMAGED, DESTROYED))
             .clamp(MINIMUM_VISION, 1.),
         }
     }
 
-    pub fn snapshot(&self, data: &Internals, speed: f64) -> Value {
+    pub fn snapshot(&self, data: &Internals, speed: f64, level_increase: f64) -> Value {
         // The client shows no repair bar for the fuel tank.
         let repairs: BTreeMap<_, _> = self
             .destroyed
@@ -607,7 +610,7 @@ impl State {
             })
             .collect();
         json!({"destroyed":self.destroyed,"critical":self.critical,"crew_out":self.crew_out,
-            "burning":self.fire.is_some(),"repairs":repairs,"factors":self.factors(data)})
+            "burning":self.fire.is_some(),"repairs":repairs,"factors":self.factors(data, level_increase)})
     }
 
     /// Device health as (name, value) pairs for the source comparison.

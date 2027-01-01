@@ -122,6 +122,9 @@ pub enum Command {
         /// Toolbox and repair skills of the controlled tank.
         #[serde(default)]
         repair: crate::critical::Repair,
+        /// Crew levels which devices, brotherhood and food add to the controlled tank.
+        #[serde(default)]
+        level_increase: f64,
     },
     TankEquipment {
         request_id: u64,
@@ -399,6 +402,7 @@ impl Room {
         crew_reload_us: Option<u64>,
         [mobility, crew_mobility]: [&crate::mobility::Mobility; 2],
         repair: &crate::critical::Repair,
+        level_increase: f64,
     ) -> Result<(), &'static str> {
         let [own_kits, crew_kits] = equipment.map(crate::equipment::Equipment::new);
         let (own_kits, crew_kits) = (own_kits?, crew_kits?);
@@ -406,6 +410,9 @@ impl Room {
         mobility.validate()?;
         crew_mobility.validate()?;
         repair.validate()?;
+        if !(0. ..=100.).contains(&level_increase) {
+            return Err("invalid_level_increase");
+        }
         let crew_gun = crate::gun::Definition {
             reload_us: crew_reload_us.unwrap_or(definition.reload_us),
             ..definition.clone()
@@ -449,6 +456,7 @@ impl Room {
         if let Some(own) = &mut self.own {
             own.equip(own_kits);
             own.repair_with(repair.clone());
+            own.raise_crew(level_increase);
         }
         self.vision = own_spotting.map(|own| [own, crew_spotting.unwrap_or(own)].map(Clone::clone));
         self.loader = loader.clone();
@@ -508,7 +516,7 @@ impl Room {
             if self.tank_template.is_some() {
                 capabilities.push("tank_control_v2");
                 capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v13");
+                capabilities.push("tank_gun_v14");
                 if self.target.is_some() {
                     capabilities.push("tank_target_v7");
                 }
@@ -596,6 +604,7 @@ impl Room {
                 mobility,
                 crew_mobility,
                 repair,
+                level_increase,
                 ..
             } => {
                 match self.configure_gun(
@@ -611,6 +620,7 @@ impl Room {
                     *crew_reload_us,
                     [mobility, crew_mobility],
                     repair,
+                    *level_increase,
                 ) {
                     Ok(()) => gun_reply(request_id, self.tank.as_ref().unwrap()),
                     Err(code) => error(request_id, code),
