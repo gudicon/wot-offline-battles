@@ -22,7 +22,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{self, Read},
     sync::Arc,
 };
@@ -136,13 +136,10 @@ impl Definition {
             sum + basis[row] * f64::from(origin[row])
         });
         let construction = &mut self.initial.construction;
-        for motion in [
-            &mut construction.core_motion,
-            &mut construction.motor_motion,
-        ] {
-            motion.basis = basis.map(|row| row.0.map(|value| value as f32));
-            motion.center = (pose.position - offset).0.map(|value| value as f32);
-        }
+        let center = (pose.position - offset).0.map(|value| value as f32);
+        construction.core_motion.basis = basis.map(|row| row.0.map(|value| value as f32));
+        construction.core_motion.center = center;
+        construction.motor_motion.center = center;
         Ok(self)
     }
 
@@ -200,13 +197,17 @@ impl Definition {
             }
         }
         let initial = &self.initial;
+        // Every link turns the shaft about the world's X axis. A shaft which
+        // starts at another heading picks up a growing sideways spin.
+        let mut bodies = initial.construction.clone();
+        bodies.motor_motion.basis = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
         let construction = SelectedConstruction::read(
             &mode,
             runtime,
             GroundOwner::native_initial(),
             initial.category_factors,
             SceneGroundQueries,
-            initial.construction.clone(),
+            bodies,
         )
         .map_err(|e| format!("selected construction: {e:?}"))?;
         let world = WorldSettings::new(
@@ -290,6 +291,10 @@ impl Template {
             .map_err(|_| "tank_profile_cannot_carry_devices")
     }
 
+    pub fn has_limits(&self) -> bool {
+        self.limits.is_some()
+    }
+
     pub fn start(&self, owner: u64, generation: u64) -> Session {
         let mut template = self.clone();
         // Admission starts with an explicit neutral command; a resource's
@@ -317,6 +322,9 @@ impl Template {
         }
     }
 }
+
+/// Cosine of the steepest lean of a hull, 50 degrees.
+const TIPPING_COSINE: f64 = 0.642_787_609_686_539_3;
 
 pub struct Session {
     template: Template,
@@ -631,6 +639,7 @@ impl Session {
             self.met_scenery |= response.delta_velocity != [0.; 2];
             self.respond(response);
         }
+        self.keep_upright();
         self.debt_us -= self.template.step_us;
         self.time_us += self.template.step_us;
         self.applied_sequence = self.input_sequence;
@@ -682,16 +691,53 @@ impl Session {
         }
     }
 
+    /// A rule of our own. Only the wheels of this port stand on the ground, so a
+    /// hull on its side would sink through it. A vehicle stops tipping at the
+    /// limit and falls back on its tracks.
+    fn keep_upright(&mut self) {
+        let machine = &mut self.template.machine;
+        let helper = machine.dynamics.parent.additional.helper_index();
+        let core = &machine.state.bodies[0];
+        let up = Vec3(core.frame.basis[1].map(f64::from));
+        if up.0[1] >= TIPPING_COSINE {
+            return;
+        }
+        let pivot = Vec3(core.frame.center.map(f64::from));
+        // A hull lying exactly on its roof still gets an axis: its own length.
+        let level = (up.0[0].powi(2) + up.0[2].powi(2)).sqrt();
+        let axis = if level > 1e-6 {
+            Vec3([-up.0[2] / level, 0., up.0[0] / level])
+        } else {
+            Vec3(core.frame.basis[2].map(f64::from))
+        };
+        let tipping = axis.dot(Vec3(core.angular_velocity.map(f64::from))).min(0.);
+        let angle = up.0[1].clamp(-1., 1.).acos() - TIPPING_COSINE.acos();
+        let (sine, cosine) = angle.sin_cos();
+        let turned =
+            |v: Vec3| v * cosine + axis.cross(v) * sine + axis * (axis.dot(v) * (1. - cosine));
+        for index in (0..=WHEEL_COUNT).chain([helper]) {
+            let body = &mut machine.state.bodies[index];
+            let arm = Vec3(body.frame.center.map(f64::from)) - pivot;
+            let slowed = axis.cross(arm) * tipping;
+            body.frame.center = (pivot + turned(arm)).0.map(|value| value as f32);
+            body.frame.basis = body
+                .frame
+                .basis
+                .map(|row| turned(Vec3(row.map(f64::from))).0.map(|value| value as f32));
+            for slot in 0..3 {
+                body.linear_velocity[slot] -= slowed.0[slot] as f32;
+                body.angular_velocity[slot] -= (axis.0[slot] * tipping) as f32;
+            }
+        }
+    }
+
     pub fn met_scenery(&self) -> bool {
         self.met_scenery
     }
 
     /// Radius of the tightest turn at the present speed, by its descriptor.
     pub fn turning_radius(&self) -> f64 {
-        let traverse = self
-            .template
-            .limits
-            .map_or(0., |limits| self.traverse_limit(limits));
+        let traverse = self.traverse();
         if traverse > 0. {
             self.motion_rates()[0].abs() / traverse
         } else {
@@ -699,10 +745,21 @@ impl Session {
         }
     }
 
+    /// Present limit of the hull's yaw rate; zero in an old profile.
+    pub fn traverse(&self) -> f64 {
+        let limits = self.template.limits;
+        limits.map_or(0., |limits| self.traverse_limit(limits))
+    }
+
     /// Half length and half width of the driven footprint.
     pub fn half_extents(&self) -> [f64; 2] {
         let extents = self.template.extents;
         [(extents.front + extents.back) / 2., extents.half_width]
+    }
+
+    /// Forward speed limit of the selected vehicle; zero in an old profile.
+    pub fn full_speed(&self) -> f64 {
+        self.template.limits.map_or(0., |limits| limits.forward)
     }
 
     /// Whether this hull could drive `reach` metres along another heading.
@@ -866,29 +923,28 @@ impl Session {
     }
 }
 
-/// Advance two vehicles in lockstep and resolve their hull contact after every
+/// Advance all vehicles in lockstep and resolve their hull contacts after every
 /// physical step, so a contact never depends on room tick cadence. A faulted
 /// vehicle keeps its last pose and becomes an immovable obstacle. Returns each
 /// vehicle's new terminal fault. `contact` sees every step's touching hulls
-/// before their response, or None while they are apart.
-pub fn advance_pair(
-    pair: [&mut Session; 2],
-    shapes: [Shape; 2],
+/// before their response, by their places in `sessions`; a pair which it saw
+/// once is reported again with None when it came apart.
+pub fn advance_together(
+    sessions: &mut [(&mut Session, Shape)],
+    touching: &mut BTreeSet<[usize; 2]>,
     scene: &mut CollisionScene,
     elapsed_us: u64,
-    mut contact: impl FnMut(Option<Touch>),
-) -> [Option<String>; 2] {
-    let mut faults = [None, None];
-    let [first, second] = pair;
-    first.owe(elapsed_us);
-    second.owe(elapsed_us);
-    let steps = first
-        .template
-        .max_steps_per_tick
-        .max(second.template.max_steps_per_tick);
+    mut contact: impl FnMut([usize; 2], Option<Touch>),
+) -> Vec<Option<String>> {
+    let mut faults = vec![None; sessions.len()];
+    let mut steps = 0;
+    for (session, _) in sessions.iter_mut() {
+        session.owe(elapsed_us);
+        steps = steps.max(session.template.max_steps_per_tick);
+    }
     for _ in 0..steps {
         let mut moved = false;
-        for (session, fault) in [&mut *first, &mut *second].into_iter().zip(&mut faults) {
+        for ((session, _), fault) in sessions.iter_mut().zip(&mut faults) {
             if session.due() {
                 moved = true;
                 if let Some(reason) = session.step(scene) {
@@ -899,18 +955,44 @@ pub fn advance_pair(
         if !moved {
             break;
         }
-        let bodies = [first.hull(shapes[0]), second.hull(shapes[1])];
-        let response = hull_contact::resolve(&bodies[0], &bodies[1]);
-        contact(response.map(|_| Touch {
-            bodies,
-            poses: [first.pose(), second.pose()],
-        }));
-        if let Some([a, b]) = response {
-            first.respond(a);
-            second.respond(b);
+        let mut bodies: Vec<_> = sessions
+            .iter()
+            .map(|(session, shape)| session.hull(*shape))
+            .collect();
+        for second in 1..sessions.len() {
+            for first in 0..second {
+                let pair = [first, second];
+                let response = near(&bodies[first], &bodies[second])
+                    .then(|| hull_contact::resolve(&bodies[first], &bodies[second]))
+                    .flatten();
+                let Some([a, b]) = response else {
+                    if touching.remove(&pair) {
+                        contact(pair, None);
+                    }
+                    continue;
+                };
+                touching.insert(pair);
+                let touch = Touch {
+                    bodies: pair.map(|index| bodies[index]),
+                    poses: pair.map(|index| sessions[index].0.pose()),
+                };
+                contact(pair, Some(touch));
+                for (index, response) in [(first, a), (second, b)] {
+                    let (session, shape) = &mut sessions[index];
+                    session.respond(response);
+                    bodies[index] = session.hull(*shape);
+                }
+            }
         }
     }
     faults
+}
+
+/// Whether two hulls are close enough for the exact overlap test.
+fn near(a: &hull_contact::Body, b: &hull_contact::Body) -> bool {
+    let radius = |body: &hull_contact::Body| body.shape.half_width.hypot(body.shape.half_length);
+    let offset = [0, 2].map(|axis| a.position[axis] - b.position[axis]);
+    offset[0].hypot(offset[1]) <= radius(a) + radius(b)
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! Local steering of a server crew: a port of ai/driver.py's LocalDriver.
 //!
-//! One vehicle on the other side is its only neighbour, so formation slots,
+//! Every other vehicle is only an obstacle here, so formation slots,
 //! traffic waits and wreck avoidance are not joined. Nor is the terminal braking
 //! distance: the native drive brakes by itself once its signals are released.
 use crate::{geometry::Vec3, gunnery::wrap, navigation::distance};
@@ -82,7 +82,8 @@ pub struct Steering {
 pub struct Situation<'a> {
     pub hull: Obstacle,
     pub target: Vec3,
-    pub neighbour: Option<Obstacle>,
+    /// Nearby vehicles and wrecks.
+    pub neighbours: &'a [Obstacle],
     pub surroundings: &'a dyn Surroundings,
     /// False for a commanded hold, which is never a stuck tank.
     pub moving: bool,
@@ -143,9 +144,10 @@ impl Driver {
                         yaw: hull.yaw + side * RECOVERY_YAW * part,
                         ..hull
                     };
-                    situation.neighbour.is_some_and(|other| {
-                        other.level_with(hull.position) && turned.overlaps(&other)
-                    })
+                    situation
+                        .neighbours
+                        .iter()
+                        .any(|other| other.level_with(hull.position) && turned.overlaps(other))
                 })
                 .count()
         };
@@ -172,8 +174,9 @@ impl Driver {
             ..hull
         };
         let occupied = situation
-            .neighbour
-            .is_some_and(|other| other.level_with(hull.position) && sweep.overlaps(&other));
+            .neighbours
+            .iter()
+            .any(|other| other.level_with(hull.position) && sweep.overlaps(other));
         if !around.clear(yaw + PI, Some(escape)) || occupied {
             let fits = |side: f64| {
                 RECOVERY_SWEEP

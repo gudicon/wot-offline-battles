@@ -296,6 +296,133 @@ def engagements(rng, count=24, profiles=PROFILES, objectives=False):
     return result
 
 
+READS = ('target_nearest', 'target_priority', 'target_retaliation', 'target_human', 'crossfire',
+         'flank')
+
+
+def squads(rng, count=14):
+    """Several crews against several enemies: every team decision at once."""
+    lanes = [
+        dict(id='east', capacity=3, risk=.6, role_weights=dict(brawler=1., flanker=.3, scout=.2),
+             class_weights=dict(heavyTank=1., mediumTank=.5, lightTank=.1),
+             waypoints=[dict(x=x * 5, y=0., z=z * 5) for x, z, _ in LANE]),
+        dict(id='west', capacity=4, risk=.3, role_weights=dict(flanker=1., scout=.9, sniper=.6),
+             waypoints=[dict(x=z * 5, y=0., z=x * 5) for x, z, _ in LANE])]
+    speeds, result = (18., 7., 13.), []
+    for index in range(count):
+        planner, now = server_bot_ai.BotPlanner(), 0.
+        ids = sorted(rng.sample(range(1, 30), 5))
+        reads = dict((bot, [rng.random() < .5 for _ in READS]) for bot in ids)
+        planner._capable = lambda bot, capability, *args: (
+            capability in READS and reads[bot['id']][READS.index(capability)])
+        crews = []
+        for slot, bot in enumerate(ids):
+            kind = ARTILLERY if slot == 4 and index % 3 == 0 else PROFILES[rng.randrange(3)]
+            damage = rng.choice([40., 90., 220.])
+            profile = dict(kind, speed=speeds[PROFILES.index(kind)] if kind in PROFILES else 9.,
+                           shells=[dict(index=0, damage=damage, kind='ARMOR_PIERCING',
+                                        piercing=[100., 90.], caliber=75.)])
+            crews.append(dict(id=bot, team=2, slot=slot, profile=profile,
+                              route=lanes[rng.randrange(2)]))
+        enemies = [dict(id=40 + slot, human=slot == 0, max=rng.choice([200, 900, 1900]),
+                        tag=rng.choice(['heavyTank', 'mediumTank', 'AT-SPG']))
+                   for slot in range(4)]
+        for enemy in enemies:
+            enemy['health'] = enemy['max']
+            enemy['at'] = [round(rng.uniform(150., 500.), 3) for _ in 'xz']
+            enemy['drift'] = [round(rng.uniform(-6., 6.), 3) for _ in 'xz']
+        # Some teams start late on their lanes, so that they reach the enemy base.
+        low, high = (420., 640.) if index % 4 == 3 else (40., 400.)
+        at = dict((bot, [round(rng.uniform(low, high), 3) for _ in 'xz']) for bot in ids)
+        health, steps = dict((bot, 100) for bot in ids), []
+        alive = list(ids)
+        for step in range(50):
+            now += 1.
+            if step % 6 == 0:
+                # Long spells without any contact let the team go for the base.
+                quiet = index % 4 == 3 and step >= 12
+                seen = [not quiet and rng.random() < .7 for _ in enemies]
+                fire = [[bot for bot in ids if rng.random() < .65] for _ in enemies]
+                threat = [[bot for bot in ids if rng.random() < .5] for _ in enemies]
+                mobile = dict((bot, rng.random() < .85) for bot in ids)
+                inside = [index % 2 == 1 and rng.random() < .3 for _ in enemies]
+            hits = []
+            for bot in alive:
+                if rng.random() < .06:
+                    attacker = rng.randrange(4)
+                    if enemies[attacker]['health'] > 0:
+                        kind = 'human' if enemies[attacker]['human'] else 'bot'
+                        planner.report_damage(bot, kind, 40 + attacker, 9, now)
+                        hits.append([bot, 40 + attacker])
+                        health[bot] -= 9
+            if step == 20:
+                enemies[1]['health'] = 0
+            if step == 30:
+                alive = alive[1:]
+            for enemy in enemies:
+                if enemy['health'] > 0 and rng.random() < .2:
+                    enemy['health'] = max(1, enemy['health'] - rng.choice([30, 150]))
+            ready = dict((bot, rng.random() < .6) for bot in ids)
+            states = [dict(
+                id=bot, team=2, alive=bot in alive, x=at[bot][0], y=0., z=at[bot][1], yaw=.3,
+                speed=3., health=health[bot], max_health=100, shell_index=0, ammo_remaining=[10],
+                reload_time=0. if ready[bot] else 2., world_pose=True,
+                critical=dict(destroyed=[] if mobile[bot] else ['leftTrackHealth']))
+                for bot in ids]
+            living = [enemy for enemy in enemies if enemy['health'] > 0]
+            states += [dict(id=enemy['id'], team=1, alive=True) for enemy in living
+                       if not enemy['human']]
+            players = [dict(id=40, team=1, alive=True)]
+            known = planner.known_targets(states, players)
+            invaders = [enemy for enemy, value in zip(enemies, inside)
+                        if value and enemy['health'] > 0]
+            planner.report_contacts([dict(
+                observing_team=2, target_id=enemy['id'], target_team=1, visible=seen[slot],
+                target_kind='human' if enemy['human'] else 'bot', x=enemy['at'][0], y=0.,
+                z=enemy['at'][1], health=enemy['health'], max_health=enemy['max'],
+                class_tag=enemy['tag'], armor=50.,
+                shootable_by_bot_ids=fire[slot] if seen[slot] else [],
+                threatened_bot_ids=threat[slot] if seen[slot] else [])
+                for slot, enemy in enumerate(enemies) if enemy['health'] > 0], known, now)
+            own, other = [[dict(id='%d:0' % team, x=x, y=0., z=z)]
+                          for team, (x, z) in zip((2, 1), BASES)]
+            defence = dict(
+                bases={'1': [], '2': own if invaders else []},
+                states={'1': {}, '2': dict(points=5, invaders=len(invaders), time_left=60.)},
+                contributors={'1': [], '2': [dict(kind='human' if enemy['human'] else 'bot',
+                                                  id=enemy['id']) for enemy in invaders]},
+                capture_bases={'1': other, '2': own}, arena_bounds=None)
+            orders = dict((value['id'], value) for value in planner.build_orders(
+                crews, states, players, now, defence)['orders'])
+            steps.append(dict(
+                hits=hits, crews=[[
+                    bot, at[bot], health[bot], ready[bot], mobile[bot], orders[bot]['target_id'],
+                    orders[bot]['combat_mode'], orders[bot]['throttle_override'] == 0.,
+                    [orders[bot]['move_position'][k] for k in 'xz'], orders[bot]['route_id']]
+                    for bot in alive],
+                enemies=[[enemy['id'], list(enemy['at']), enemy['health'], enemy['max'],
+                          seen[slot], fire[slot], threat[slot], inside[slot]]
+                         for slot, enemy in enumerate(enemies) if enemy['health'] > 0]))
+            steps[-1]['crews'] = json.loads(json.dumps(steps[-1]['crews']))
+            for bot in alive:
+                order = orders[bot]
+                if order['throttle_override'] == 0. or not mobile[bot]:
+                    continue
+                delta = [order['move_position'][k] - at[bot][i] for i, k in enumerate('xz')]
+                part = min(1., 7. / max(.1, math.hypot(*delta)))
+                at[bot] = [round(at[bot][i] + delta[i] * part, 3) for i in (0, 1)]
+            for enemy in enemies:
+                enemy['at'] = [round(enemy['at'][i] + enemy['drift'][i], 3) for i in (0, 1)]
+        result.append(dict(
+            reads=[[bot] + reads[bot] for bot in ids], bases=BASES, tags=[v['tag'] for v in enemies],
+            crews=[dict(id=crew['id'], lane=lanes.index(crew['route']),
+                        speed=crew['profile']['speed'],
+                        damage=crew['profile']['shells'][0]['damage'],
+                        profile=dict((key, crew['profile'][key]) for key in ARTILLERY))
+                   for crew in crews], steps=steps))
+    return dict(lanes=lanes, battles=result)
+
+
 def compact(value):
     if isinstance(value, float):
         return round(value, 6)
@@ -314,7 +441,8 @@ def capture():
         graph=graph, shore=[index for index, value in enumerate(wet['hazards']) if value & 8],
         paths=paths(rng, grid), walks=walks(rng, wet), drives=drives(rng),
         engagements=engagements(rng) + engagements(rng, 8, [ARTILLERY]) +
-        engagements(rng, 20, PROFILES + [ARTILLERY], True)))
+        engagements(rng, 20, PROFILES + [ARTILLERY], True),
+        squads=squads(rng)))
 
 
 if __name__ == '__main__':

@@ -1,14 +1,14 @@
-//! Where a lone server crew drives and what it faces: a port of the parts of
-//! server_bot_ai.BotPlanner which one vehicle against one enemy can use.
+//! Where a server crew drives and what it faces: a port of the rules of
+//! server_bot_ai.BotPlanner which turn one crew's duty into its order.
 //!
 //! Ranges, personality, route gates, retreats and leases follow that source.
-//! Its team rules have no team here, and its cover manoeuvres are not joined.
-//! A lone crew is the whole capture squad and the only defender of its base.
+//! The team's choices come from `squad`; cover manoeuvres are not joined.
 //! Tactical skill is the regular rating's chance.
 use crate::{
     dispersion::Random,
     geometry::Vec3,
     navigation::{Key, distance},
+    squad::{Duty, SUPPORTED},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -17,8 +17,6 @@ use std::collections::BTreeMap;
 pub const DECISION_SECONDS: f64 = 1.;
 /// bot_gunnery.DEFAULT_RATING; every capability used here starts at zero.
 const CAPABILITY: f64 = 0.34;
-const CONTACT_TTL: f64 = 8.;
-const TARGET_LEASE: f64 = 2.;
 const MODE_DWELL: f64 = 2.;
 const RECENT_HIT: f64 = 6.;
 const LOW_HEALTH: f64 = 0.18;
@@ -29,8 +27,6 @@ const ROUTE_RADIUS: f64 = 13.;
 const BATTERY_RADIUS: f64 = 15.;
 const STAGING_RADIUS: f64 = 30.;
 const SCREEN_RADIUS: f64 = 15.;
-/// A defender stays this long after the last invader left.
-const BASE_CLEAR: f64 = 3.;
 
 /// planner.build_vehicle_profile of the mounted vehicle, from the client.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -68,7 +64,7 @@ impl Profile {
         self.roles.get(name).copied().unwrap_or(0.)
     }
 
-    fn desired(&self) -> f64 {
+    pub fn desired(&self) -> f64 {
         self.desired_range.max(10.)
     }
 
@@ -76,7 +72,8 @@ impl Profile {
         self.fire_range.max(self.desired())
     }
 
-    fn engagement(&self) -> f64 {
+    /// Range within which a visible enemy stops this vehicle on its way.
+    pub fn engagement(&self) -> f64 {
         if self.artillery() {
             return self.desired_range.max(40.).max(self.fire_range.min(2500.));
         }
@@ -95,6 +92,8 @@ pub struct Personality {
     pub aggression: f64,
     pub caution: f64,
     pub initiative: f64,
+    pub teamwork: f64,
+    pub adaptability: f64,
 }
 
 impl Personality {
@@ -107,6 +106,8 @@ impl Personality {
             aggression: trait_of(0.35, 0, 41),
             caution: trait_of(0.25, 8, 41),
             initiative: trait_of(0.25, 20, 61),
+            teamwork: trait_of(0.3, 12, 51),
+            adaptability: trait_of(0.3, 4, 51),
         }
     }
 }
@@ -120,6 +121,10 @@ pub enum Mode {
     Withdraw,
     LowHealth,
     UnderFire,
+    /// Out of the lanes of enemies on two sides.
+    Crossfire,
+    /// Around an enemy which another gun keeps busy.
+    Flank,
     /// Artillery on its way to its battery position, and standing there.
     Deploy,
     Battery,
@@ -140,6 +145,8 @@ impl Mode {
             Self::Withdraw => "withdraw",
             Self::LowHealth => "low_health_retreat",
             Self::UnderFire => "under_fire_withdraw",
+            Self::Crossfire => "crossfire_withdraw",
+            Self::Flank => "flank",
             Self::Deploy => "artillery_deploy",
             Self::Battery => "artillery_hold",
             Self::Capture => "base_capture",
@@ -152,6 +159,8 @@ impl Mode {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Order {
     pub mode: Mode,
+    /// The enemy to aim at.
+    pub target: Option<u32>,
     pub goal: Vec3,
     pub key: Key,
     /// Where the vehicle joined its lane, until it reaches the first gate.
@@ -162,28 +171,25 @@ pub struct Order {
     pub fire: bool,
 }
 
-/// The enemy as this crew knows it at one moment.
+/// The focus of this crew, which its team sees now.
 #[derive(Clone, Copy, Debug)]
 pub struct Sighting {
+    pub id: u32,
     pub position: Vec3,
-    pub visible: bool,
     /// The gun has a clear lane to it.
     pub shootable: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Situation {
+pub struct Situation<'a> {
     pub position: Vec3,
     pub yaw: f64,
     /// Along the hull; negative while reversing.
     pub speed: f64,
     pub health: f64,
     pub weapon_ready: bool,
-    /// Engine and both tracks still work.
-    pub mobile: bool,
-    /// A hostile vehicle stands in the circle of the own base.
-    pub invaded: bool,
-    pub enemy: Option<Sighting>,
+    pub duty: &'a Duty,
+    pub focus: Option<Sighting>,
 }
 
 struct Hit {
@@ -203,6 +209,7 @@ struct Retreat {
 }
 
 struct Anchor {
+    target: u32,
     position: Vec3,
     face: Option<Vec3>,
 }
@@ -237,20 +244,17 @@ pub struct Commander {
     battery: Option<[Vec3; 2]>,
     /// Own and enemy capture circle, on a map which has them.
     objectives: Option<[Vec3; 2]>,
-    /// This crew answers an invasion; the time is when its base became clear.
-    defence: Option<Option<f64>>,
     personality: Personality,
-    angles: bool,
+    pub(crate) angles: bool,
     mirrored: bool,
     lane: Vec<Vec3>,
     gate: Option<usize>,
     /// The gate this vehicle joined first, and from where.
     join: (usize, Vec3),
-    contact: Option<(f64, Vec3)>,
-    lease: Option<f64>,
     hit: Option<Hit>,
     retreat: Option<Retreat>,
-    range: Option<(Mode, f64)>,
+    /// The range mode against one enemy, and since when.
+    range: Option<(u32, Mode, f64)>,
     anchor: Option<Anchor>,
     previous: Option<Order>,
 }
@@ -285,7 +289,6 @@ impl Commander {
         Self {
             battery: profile.artillery().then(|| battery(&lane, enemy_base)),
             objectives,
-            defence: None,
             angles: profile.may_angle() && random.uniform() < CAPABILITY,
             profile,
             personality: Personality::of(id),
@@ -293,8 +296,6 @@ impl Commander {
             lane,
             gate: None,
             join: (0, Vec3::default()),
-            contact: None,
-            lease: None,
             hit: None,
             retreat: None,
             range: None,
@@ -351,6 +352,7 @@ impl Commander {
             } else {
                 Key::Route(index)
             },
+            target: None,
             anchor: joining.then_some(self.join.1),
             face: None,
             hold: false,
@@ -365,18 +367,10 @@ impl Commander {
             && distance(self.lane[screen], position) <= STAGING_RADIUS
     }
 
-    /// `_update_base_defense` of a team of one.
-    fn defends(&mut self, view: &Situation, now: f64) -> bool {
-        if !view.mobile {
-            self.defence = None;
-        } else if view.invaded {
-            self.defence = Some(None);
-        } else if let Some(clear) = &mut self.defence {
-            if now - *clear.get_or_insert(now) >= BASE_CLEAR {
-                self.defence = None;
-            }
-        }
-        self.defence.is_some()
+    /// The team sends this crew along another lane, or back to its own.
+    pub fn follow(&mut self, lane: Vec<Vec3>) {
+        self.lane = lane;
+        self.gate = None;
     }
 
     /// The proved way back: the join point, then the previous gate.
@@ -432,7 +426,7 @@ impl Commander {
     }
 
     /// One range mode with a small hysteresis and a dwell time.
-    fn range_mode(&mut self, range: f64, far: f64, advances: bool, now: f64) -> Mode {
+    fn range_mode(&mut self, enemy: u32, range: f64, far: f64, advances: bool, now: f64) -> Mode {
         let fire = self.profile.fire();
         let slack = (far * 0.06).clamp(8., 20.);
         let reach = |mode| {
@@ -448,8 +442,8 @@ impl Commander {
             Mode::Support
         });
         let mut preferred = if range > far { distant } else { Mode::Engage };
-        let Some((current, since)) = self.range else {
-            self.range = Some((preferred, now));
+        let Some((_, current, since)) = self.range.filter(|known| known.0 == enemy) else {
+            self.range = Some((enemy, preferred, now));
             return preferred;
         };
         let previous = reach(current);
@@ -467,13 +461,15 @@ impl Commander {
             preferred = previous;
         }
         if preferred != current {
-            self.range = Some((preferred, now));
+            self.range = Some((enemy, preferred, now));
         }
         preferred
     }
 
-    fn stand(&mut self, order: &mut Order, position: Vec3) {
+    fn stand(&mut self, order: &mut Order, target: u32, position: Vec3) {
+        self.anchor = self.anchor.take().filter(|anchor| anchor.target == target);
         let anchor = self.anchor.get_or_insert(Anchor {
+            target,
             position,
             face: None,
         });
@@ -484,12 +480,15 @@ impl Commander {
 
     /// A standing armoured hull shows one stable angle to its target.
     fn angle(&mut self, order: &mut Order, fires: bool, position: Vec3, enemy: Vec3) {
+        let Some(target) = order.target else {
+            return;
+        };
         if !self.angles
             || !order.hold
             || !fires
             || !matches!(
                 order.mode,
-                Mode::Engage | Mode::Support | Mode::LowHealth | Mode::UnderFire
+                Mode::Engage | Mode::Support | Mode::LowHealth | Mode::UnderFire | Mode::Crossfire
             )
         {
             return;
@@ -497,6 +496,7 @@ impl Commander {
         let known = self
             .anchor
             .as_ref()
+            .filter(|anchor| anchor.target == target)
             .and_then(|anchor| Some((anchor.position, anchor.face?)));
         let (place, face) = known.unwrap_or_else(|| {
             let delta = enemy - position;
@@ -512,6 +512,7 @@ impl Commander {
             (position, face)
         });
         self.anchor = Some(Anchor {
+            target,
             position: place,
             face: Some(face),
         });
@@ -526,15 +527,10 @@ impl Commander {
 
     fn order(&mut self, view: &Situation, now: f64) -> Order {
         let position = view.position;
-        let defends = self.defends(view, now);
-        let sighting = view.enemy.filter(|enemy| enemy.visible);
-        if let Some(enemy) = sighting {
-            self.contact = Some((now, enemy.position));
-        }
-        self.contact = self.contact.filter(|(seen, _)| now - seen <= CONTACT_TTL);
+        let duty = view.duty;
         let objectives = self.objectives;
-        let unopposed = objectives.filter(|_| self.contact.is_none());
-        let captures = unopposed.is_some() && view.mobile && !defends;
+        let unopposed = objectives.filter(|_| duty.unopposed);
+        let captures = unopposed.is_some() && duty.captures;
         let screens = unopposed.is_some() && !captures && !self.profile.artillery();
         let mut order = self.route(view, screens);
         let route = order;
@@ -545,19 +541,12 @@ impl Commander {
             self.lane[self.gate.unwrap_or(0).saturating_sub(1)]
         };
         self.hit = self.hit.take().filter(|hit| now - hit.at <= RECENT_HIT);
-        let shootable = sighting.is_some_and(|enemy| enemy.shootable);
-        let near =
-            |enemy: &Sighting| distance(enemy.position, position) <= self.profile.engagement();
-        let focus = sighting
-            .filter(|enemy| near(enemy) || (view.invaded && defends && shootable))
-            .filter(|_| shootable || self.lease.is_some_and(|until| now < until));
-        if focus.is_none() {
-            self.lease = None;
-        } else if shootable && (!view.weapon_ready || self.lease.is_none_or(|until| now >= until)) {
-            self.lease = Some(now + TARGET_LEASE);
-        }
+        let focus = view.focus;
+        let target = focus.map(|enemy| enemy.id);
+        let shootable = focus.is_some_and(|enemy| enemy.shootable);
         let local = |mode: Mode, goal: Vec3| Order {
             mode,
+            target,
             goal,
             key: Key::Local(mode.name()),
             anchor: None,
@@ -565,7 +554,7 @@ impl Commander {
             hold: false,
             fire: false,
         };
-        if let Some([own, _]) = objectives.filter(|_| defends) {
+        if let Some([own, _]) = objectives.filter(|_| duty.defends) {
             // Nothing of a fight stops a defender on its way.
             self.anchor = None;
             let reached = |enemy: &Sighting| {
@@ -590,6 +579,7 @@ impl Commander {
             };
             return Order {
                 mode,
+                target,
                 goal: place,
                 key: Key::Local(mode.name()),
                 anchor: None,
@@ -599,8 +589,13 @@ impl Commander {
             };
         }
         let low = view.health <= LOW_HEALTH + self.personality.caution * 0.18;
+        // A hit breaks contact when it was heavy, or when neither this gun nor
+        // enough allies can answer the vehicle which fired it.
         let withdraws = self.hit.as_ref().is_some_and(|hit| {
-            hit.withdraws && (hit.damage >= LOW_HEALTH || !(shootable && view.weapon_ready))
+            let answered = duty.threat.is_some_and(|threat| {
+                threat.shootable && view.weapon_ready || threat.support >= SUPPORTED
+            });
+            hit.withdraws && (hit.damage >= LOW_HEALTH || !answered)
         });
         let Some(focus) = focus else {
             (self.anchor, self.range) = (None, None);
@@ -610,7 +605,6 @@ impl Commander {
                 (order.mode, order.face, order.hold) = (Mode::Screen, Some(base), true);
                 return order;
             }
-            let threat = self.hit.as_ref().and(self.contact);
             if low {
                 self.withdraw(&mut order, view, Mode::LowHealth, back, route.goal, now);
             } else if withdraws {
@@ -619,32 +613,45 @@ impl Commander {
                 self.retreat = None;
             }
             if order.face.is_none() {
-                order.face = threat.map(|(_, place)| place);
+                order.face = duty.threat.map(|threat| threat.position);
+            }
+            // Without a fight of its own it still turns its gun to who hit it.
+            if let Some(threat) = duty.threat {
+                let reached = distance(threat.position, position) <= self.profile.fire();
+                (order.target, order.fire) = (Some(threat.id), threat.shootable && reached);
             }
             return order;
         };
         let enemy = focus.position;
         let range = distance(enemy, position);
         let (desired, fire) = (self.profile.desired(), self.profile.fire());
-        order.face = Some(enemy);
+        (order.target, order.face) = (target, Some(enemy));
         order.fire = shootable && range <= fire;
-        if low || withdraws {
+        if low || withdraws || duty.exposed {
             (self.anchor, self.range) = (None, None);
-            let mode = if low {
-                Mode::LowHealth
-            } else {
-                Mode::UnderFire
-            };
+            let (mut mode, mut fires, mut enemy) = (Mode::LowHealth, order.fire, enemy);
+            if !low && withdraws {
+                // It faces the vehicle which hit it. The source leaves the range
+                // of this withdrawal to the gunner.
+                (mode, fires) = (Mode::UnderFire, shootable);
+                if let Some(threat) = duty.threat {
+                    (fires, enemy) = (threat.shootable, threat.position);
+                    let reached = distance(enemy, position) <= fire;
+                    (order.target, order.face) = (Some(threat.id), Some(enemy));
+                    order.fire = fires && reached;
+                }
+            } else if !low {
+                mode = Mode::Crossfire;
+            }
             self.withdraw(&mut order, view, mode, back, enemy, now);
-            // The source leaves the range of a hit withdrawal to the gunner.
-            let fires = view.weapon_ready && if low { order.fire } else { shootable };
-            self.angle(&mut order, fires, position, enemy);
+            self.angle(&mut order, fires && view.weapon_ready, position, enemy);
             return order;
         }
         if !shootable {
             // A lane which closed a moment ago keeps the movement, not the fire.
             if let Some(previous) = self.previous.filter(|previous| {
-                matches!(previous.mode, Mode::Advance | Mode::Support | Mode::Engage)
+                previous.target == target
+                    && matches!(previous.mode, Mode::Advance | Mode::Support | Mode::Engage)
             }) {
                 return Order {
                     goal: if previous.mode == Mode::Advance {
@@ -664,9 +671,18 @@ impl Commander {
         let far = desired * (1.08 + traits.caution * 0.18);
         let close = desired * (0.48 + traits.aggression * 0.1);
         let brawler = self.profile.dominant_role == "brawler";
-        let score = traits.aggression * 0.85 + traits.initiative * 0.3 - traits.caution * 0.55;
+        let score = traits.aggression * 0.85
+            + traits.initiative * 0.3
+            + duty.support * (0.35 + traits.teamwork * 0.25)
+            - traits.caution * 0.55;
         let advances = score >= if brawler { 0.24 } else { 0.34 };
-        let mode = self.range_mode(range, far, advances, now);
+        if let Some(point) = duty.flank.filter(|_| range > close && range <= fire) {
+            (self.anchor, self.range) = (None, None);
+            (order.mode, order.goal) = (Mode::Flank, point);
+            (order.key, order.anchor) = (Key::Local(Mode::Flank.name()), None);
+            return order;
+        }
+        let mode = self.range_mode(focus.id, range, far, advances, now);
         if (range > far || mode != Mode::Engage) && mode == Mode::Advance {
             self.anchor = None;
             (order.mode, order.goal) = (mode, enemy);
@@ -679,7 +695,7 @@ impl Commander {
             (order.mode, order.goal) = (Mode::Withdraw, route_anchor);
             (order.key, order.anchor) = (Key::Local(Mode::Withdraw.name()), None);
         } else {
-            self.stand(&mut order, position);
+            self.stand(&mut order, focus.id, position);
         }
         let fires = order.fire && view.weapon_ready;
         self.angle(&mut order, fires, position, enemy);

@@ -45,7 +45,7 @@ fn circles_fill_and_lose_points_like_the_working_server() {
             }
             let result = bases.second(&vehicles);
             assert_status(bases.status(), &step[3], &at);
-            assert_eq!(bases.invaded(1), step[3][0][2] != 0, "{at}");
+            assert_eq!(!bases.invaders(1).is_empty(), step[3][0][2] != 0, "{at}");
             // The source announces the winner, the reason and the captured base.
             let expected = result.map(|team| json!([3 - team, "base captured", team]));
             assert_eq!(json!(expected), step[4], "{at}");

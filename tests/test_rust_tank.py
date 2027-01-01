@@ -10,6 +10,8 @@ tank = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tank)
 MAP = dict(client_build='wot-0.9.22.0.1-cn-1513', map='38_mannerheim_line')
 
+BATTLE = dict(generation=1, started=True, seconds_left=900.)
+
 
 def vehicle(generation=1, time_us=0, owner=7, **changes):
     result = dict(id=1, generation=generation, physics_time_us=time_us,
@@ -26,7 +28,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v15'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v16'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -56,8 +58,8 @@ class Presentation:
     def update(self, value, interval, now):
         self.updates.append((value, interval, now))
 
-    def target_updated(self, state, interval, now):
-        self.targets.append(state)
+    def vehicles_updated(self, states, own_id, interval, now):
+        self.targets.append((states, own_id))
 
     def projectile_ricocheted(self, ricochet):
         self.ricochets.append(ricochet)
@@ -137,7 +139,7 @@ class TankTests(unittest.TestCase):
         self.session = tank.TankSession(self.connection, MAP, self.presentation)
 
     def spawn(self, **changes):
-        self.connection.messages.append(dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(**changes)))
+        self.connection.messages.append(dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(**changes)))
         self.session.poll(10.)
 
     def test_a_tank_is_taken_once_with_the_body_of_its_devices(self):
@@ -222,14 +224,14 @@ class TankTests(unittest.TestCase):
 
     def test_late_snapshots_and_old_generations_never_rewind_or_recreate_a_vehicle(self):
         self.spawn()
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(time_us=100000)),
-                                    dict(type='snapshot', vehicle=vehicle(time_us=50000))]
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=100000)),
+                                    dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=50000))]
         self.session.poll(10.1)
         self.assertEqual(self.presentation.updates[-1][1], 0.1)
         self.assertEqual(len(self.presentation.updates), 2)
         self.connection.messages = [dict(type='tank_removed', generation=1),
-                                    dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle()),
-                                    dict(type='snapshot', vehicle=vehicle(time_us=200000))]
+                                    dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle()),
+                                    dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=200000))]
         self.session.poll(10.2)
         self.assertIsNone(self.session.vehicle)
         self.spawn(generation=2)
@@ -252,7 +254,7 @@ class TankTests(unittest.TestCase):
                         dict(model_origin_from_core=[0., -2., 0.])]:
             self.setUp()
             self.spawn()
-            self.connection.messages = [dict(type='snapshot', vehicle=vehicle(time_us=1, **changes))]
+            self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=1, **changes))]
             with self.assertRaises(ValueError):
                 self.session.poll(11.)
             self.assertTrue(self.connection.closed)
@@ -380,9 +382,9 @@ class Factory:
         connection, presentation = Connection(), Presentation()
         session = tank.TankSession(connection, MAP, presentation)
         connection.messages = [
-            dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle()),
+            dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle()),
             dict(type='battle_result', generation=9, result='stale'),
-            dict(type='snapshot', vehicle=vehicle(time_us=1), bases='circles')]
+            dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=1), bases='circles')]
         session.poll(0.)
         self.assertEqual(presentation.bases, 'circles')
         self.assertFalse(session.finished)
@@ -393,7 +395,7 @@ class Factory:
         session.set_movement(1)
         session.poll(.2)
         self.assertEqual(len(connection.requests), sent)
-        connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(2))]
+        connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(2))]
         session.poll(.3)
         self.assertFalse(session.finished)
 
@@ -416,7 +418,7 @@ class FactoryPresentationTests(unittest.TestCase):
         self.session = tank.TankSession(self.connection, MAP, self.presentation)
 
     def spawn(self, generation=1):
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(generation))]
+        self.connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(generation))]
         self.session.poll(10.)
         return self.presentation.entity_id
 
@@ -595,21 +597,28 @@ class FactoryPresentationTests(unittest.TestCase):
         self.assertEqual(self.factory.actors, {})
 
 
-    def test_target_and_ricochet_reach_only_the_current_generation(self):
+    def test_vehicles_and_ricochets_reach_only_the_current_generation(self):
         presentation, connection = Presentation(), Connection()
         session = tank.TankSession(connection, MAP, presentation)
         current = dict(owner_id=7, round=dict(generation=1))
         stale = dict(owner_id=7, round=dict(generation=9))
         connection.messages = [
-            dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(), target='full'),
-            dict(type='snapshot', vehicle=vehicle(time_us=1), target='hurt'),
-            dict(type='snapshot', vehicle=vehicle(time_us=1), target='late'),
-            dict(type='snapshot', vehicle=vehicle(time_us=2), target=None),
+            dict(type='tank_spawn', battle=BATTLE, vehicles=['full'], vehicle=vehicle()),
+            dict(type='snapshot', battle=BATTLE, vehicles=['hurt'], vehicle=vehicle(time_us=1)),
+            dict(type='snapshot', battle=BATTLE, vehicles=['late'], vehicle=vehicle(time_us=1)),
             dict(type='projectile_ricochet', ricochet=dict(projectile=stale)),
             dict(type='projectile_ricochet', ricochet=dict(projectile=current))]
         session.poll(1.)
-        self.assertEqual(presentation.targets, ['full', 'hurt'])
+        self.assertEqual(presentation.targets, [(['full'], 1), (['hurt'], 1)])
         self.assertEqual(presentation.ricochets, [dict(projectile=current)])
+
+    def test_a_battle_runs_with_its_remaining_time_or_waits_without_one(self):
+        for good in (BATTLE, dict(started=False, seconds_left=None)):
+            self.assertIs(tank.checked_battle(good), good)
+        for bad in (None, dict(started=True), dict(started=False, seconds_left=3.),
+                    dict(started=True, seconds_left=-1.), dict(started=1, seconds_left=3.)):
+            with self.assertRaises(ValueError):
+                tank.checked_battle(bad)
 
 
 if __name__ == '__main__':

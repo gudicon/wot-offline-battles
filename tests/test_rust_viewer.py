@@ -22,7 +22,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v15'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v16'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1, players=[dict(id=1, team=1)])]
         self.closed = False
@@ -46,10 +46,10 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, target, condition, scenery, loadout, constants):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, roster, condition, scenery, loadout, constants):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
-        self.target, self.loadout = target, loadout
+        self.roster, self.condition, self.loadout = roster, condition, loadout
         self.entity_id = None
         self.ready = self.live = self.active = False
         self.retired = False
@@ -217,13 +217,13 @@ class ViewerTests(unittest.TestCase):
                     map_identity={}, vehicle='ussr:R11_MS-1', exchange=directory), [])
             self.assertEqual(list(Path(directory).iterdir()), [])
 
-    def test_host_lobby_is_required_before_destructive_native_startup(self):
+    def test_a_lobby_with_this_player_is_required_before_destructive_native_startup(self):
         self.connection.messages = []
         self.viewer.start()
         self.viewer.poll()
         self.assertEqual(self.viewer.state, 'connecting')
         self.connection.messages = [dict(type='lobby', host_player_id=2)]
-        with self.assertRaisesRegex(ValueError, 'room host'):
+        with self.assertRaisesRegex(ValueError, 'names no team'):
             self.viewer.poll()
         self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
 
@@ -234,7 +234,7 @@ class ViewerTests(unittest.TestCase):
             self.viewer.poll()
 
     def test_wrong_map_or_existing_tank_never_retires_account(self):
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle={})]
+        self.connection.messages = [dict(type='tank_spawn', vehicle={})]
         self.viewer.start()
         with self.assertRaisesRegex(RuntimeError, 'already owns'):
             self.viewer.poll()
@@ -281,7 +281,9 @@ class ViewerTests(unittest.TestCase):
         self.connection.messages[0]['players'][0]['team'] = 2
         self.open_map()
         self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
-        self.assertEqual(self.viewer.presentation.target.team, 1)
+        self.assertEqual(self.viewer.presentation.roster.team, 2)
+        self.assertEqual(self.viewer.presentation.condition._on_kill,
+                         self.viewer.presentation.roster.killed)
 
     def test_stale_frame_callback_cannot_start_a_map_after_stop(self):
         self.viewer.start()

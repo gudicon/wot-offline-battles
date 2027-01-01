@@ -20,7 +20,7 @@ const PROXIMITY_METRES: f64 = 50.;
 const MAX_METRES: f64 = 445.;
 const MEMORY_SECONDS: f64 = 10.;
 /// SPOTTING_PROBE_SECONDS.
-const SAMPLE_SECONDS: f64 = 0.5;
+pub const SAMPLE_SECONDS: f64 = 0.5;
 const MOVING_SPEED: f64 = 0.5;
 const SHOT_SECONDS: f64 = 0.75;
 const CAMOUFLAGE_LIMIT: f64 = 0.95;
@@ -92,7 +92,7 @@ impl Definition {
                 .iter()
                 .all(|(name, share)| name.is_crew() && (0. ..=1.).contains(share))
             && self.camouflage_skill.values().sum::<f64>() <= 1.;
-        sound.then_some(()).ok_or("invalid target spotting")
+        sound.then_some(()).ok_or("invalid_vehicle_spotting")
     }
 
     /// `vision` holds the losses of modules and crew roles; a crewman who is out
@@ -217,6 +217,14 @@ pub struct Contact {
 }
 
 impl Contact {
+    /// The first look comes at this time, so that not all happen together.
+    pub fn from(next_sample: f64) -> Self {
+        Self {
+            next_sample,
+            ..Self::default()
+        }
+    }
+
     /// The target of this contact fired.
     pub fn fired(&mut self, now: f64) {
         self.fired_until = now + SHOT_SECONDS;

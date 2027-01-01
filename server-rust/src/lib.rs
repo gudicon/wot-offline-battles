@@ -7,6 +7,7 @@ pub mod additional_pose;
 pub mod additional_rows;
 pub mod armor;
 pub mod assets;
+pub mod battle;
 pub mod body;
 pub mod capture;
 pub mod chassis;
@@ -33,6 +34,7 @@ pub mod hydro_resistance;
 pub mod interior;
 pub mod loader;
 pub mod machine;
+pub mod manifest;
 pub mod material_kinds;
 pub mod material_settings;
 pub mod mobility;
@@ -66,6 +68,7 @@ pub mod slope_resistance;
 pub mod solver;
 pub mod spotting;
 pub mod spring;
+pub mod squad;
 pub mod stun;
 pub mod support;
 pub mod suspension;
@@ -89,3 +92,7 @@ pub const PROTOCOL_VERSION: u32 = 6;
 pub const CLIENT_BUILD: &str = "wot-0.9.22.0.1-cn-1513";
 pub const TICK_HZ: u32 = 30;
 pub mod selected_suspension;
+
+#[cfg(test)]
+#[path = "../tests/support/box_target.rs"]
+mod box_target;

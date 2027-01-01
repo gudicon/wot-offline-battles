@@ -42,9 +42,10 @@ fn pair(second: Pose) -> ([Session; 2], CollisionScene) {
 }
 
 fn run(tanks: &mut [Session; 2], scene: &mut CollisionScene, frames: usize) {
-    let [a, b] = tanks;
+    let mut touching = Default::default();
+    let mut tanks: Vec<_> = tanks.iter_mut().map(|tank| (tank, ms1())).collect();
     for frame in 0..frames {
-        let faults = advance_pair([a, b], [ms1(); 2], scene, 10_000, |_| ());
+        let faults = advance_together(&mut tanks, &mut touching, scene, 10_000, |_, _| ());
         assert_eq!(faults, [None, None], "frame {frame}");
     }
 }

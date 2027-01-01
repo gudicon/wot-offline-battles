@@ -1,6 +1,6 @@
-//! Development crew for the physical target. It drives with a player's own
-//! movement signals, over an explicit patrol or a lane of the baked navigation
-//! graph under `tactics`, and fires the same gun owner.
+//! One server crew. It drives with a player's own movement signals, over an
+//! explicit patrol or a lane of the baked navigation graph under `tactics`, and
+//! fires the same gun owner. Its team picks the enemy and the duty in `squad`.
 use crate::collision::{CollisionScene, Trace};
 use crate::dispersion::Random;
 use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
@@ -12,14 +12,15 @@ use crate::navigation::{
 };
 use crate::projectile::Projectiles;
 use crate::shot_geometry::Pose;
-use crate::tactics::{Commander, DECISION_SECONDS, Mode, Order, Profile, Sighting, Situation};
+use crate::squad::{Class, Duty, Member};
+use crate::tactics::{Commander, Mode, Order, Profile, Sighting, Situation};
 use crate::tank::Session;
-use crate::target::Target;
+use crate::target::{Chord, Target};
 use serde::{Deserialize, Serialize};
 use std::{f64::consts::PI, sync::Arc};
 
-/// Trusted player ids start at one, so this never names a connected player.
-pub const OWNER: u64 = 0;
+/// Player ids are counted from one, so the owner of a crew never names a player.
+const CREWS: u64 = 1 << 32;
 const FORWARD: u32 = 1;
 const BACKWARD: u32 = 2;
 const LEFT: u32 = 4;
@@ -36,6 +37,18 @@ const ARTILLERY_STANDING: f64 = 0.05;
 /// ArcProbeQueue: an arc may end early only on its last chord, near the target.
 const ARC_CHORD_SECONDS: f64 = 0.2;
 const ARC_SLOP_METRES: f64 = 7.;
+/// Steering above this share of a full turn is a bend, taken within the radius.
+const BEND: f64 = 0.3;
+const BEND_RADIUS: f64 = 9.;
+/// Cautious stopping distance of a crew which lets go of the throttle.
+const REACTION_SECONDS: f64 = 0.3;
+const BRAKING: f64 = 6.;
+/// An ally whose middle is farther than this from the gun's line is beside it.
+const ALLY_RADIUS: f64 = 8.;
+
+pub fn owner(vehicle: u32) -> u64 {
+    CREWS | u64::from(vehicle)
+}
 
 /// Scenario X/Z waypoints driven in a loop with a halt at each one.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -50,7 +63,9 @@ pub struct Patrol {
 #[serde(deny_unknown_fields)]
 pub struct Advance {
     pub team: u8,
-    pub lane: String,
+    /// Without one the team divides its lanes when the battle starts.
+    #[serde(default)]
+    pub lane: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -76,14 +91,21 @@ impl Orders {
     }
 }
 
-/// The controlled vehicle as the opponent's gunner sees it.
+/// The living enemy at which a crew aims, while its team knows the place.
+#[derive(Clone, Copy)]
 pub struct Enemy<'a> {
     pub vehicle: &'a Target,
     pub velocity: Vec3,
-    /// Known to this crew: detected now or within the spotting memory.
-    pub spotted: bool,
-    /// Inside the circle of this crew's own base.
-    pub invades: bool,
+}
+
+/// What one crew sees around it in one tick.
+#[derive(Clone, Copy, Default)]
+pub struct Around<'a> {
+    pub enemy: Option<Enemy<'a>>,
+    /// Every vehicle and wreck which its hull can meet.
+    pub neighbours: &'a [Obstacle],
+    /// Living vehicles of its own team, without itself.
+    pub allies: &'a [&'a Target],
 }
 
 struct PatrolDriver {
@@ -101,7 +123,11 @@ struct LaneDriver {
     follower: Follower,
     driver: Driver,
     clock: f64,
-    decided: Option<(f64, Order)>,
+    decided: Option<Order>,
+    /// Gates of the lane which this crew was given at the start.
+    own: Vec<Vec3>,
+    /// A lane which its team lent it.
+    lent: Option<String>,
 }
 
 enum Helm {
@@ -111,6 +137,10 @@ enum Helm {
 
 pub struct Opponent {
     helm: Helm,
+    team: u8,
+    profile: Option<Profile>,
+    /// The enemy of a patrol; on a lane the order names it.
+    focus: Option<u32>,
     /// Fires over obstacles at whatever its team sees, and only while standing.
     artillery: bool,
     gunnery: Gunnery,
@@ -122,6 +152,16 @@ pub struct Opponent {
     opening: bool,
     error: Option<(u64, AimError)>,
     shots: u64,
+}
+
+/// Whether the scenery leaves the line from one gun to another vehicle open.
+pub fn open(own: &Target, enemy: &Target, scene: &CollisionScene) -> bool {
+    own.muzzle_ray().is_ok_and(|(origin, _)| {
+        matches!(
+            scene.shell_raycast(origin, enemy.center()),
+            Ok(Trace::Clear)
+        )
+    })
 }
 
 /// Whether the scenery leaves this parabola open up to the target.
@@ -200,40 +240,18 @@ impl LaneDriver {
         seconds: f64,
         own: &Target,
         body: &Session,
-        enemy: &Enemy,
-        shootable: bool,
+        neighbours: &[Obstacle],
         bearing: Option<f64>,
         scene: &CollisionScene,
     ) -> u32 {
         self.clock += seconds;
+        let Some(order) = self.decided else {
+            return 0;
+        };
         let pose = own.pose();
         let position = pose.position;
         let velocity = body.velocity();
         let speed = velocity.0[0] * pose.yaw.sin() + velocity.0[2] * pose.yaw.cos();
-        let order = match self.decided {
-            Some((at, order)) if self.clock - at < DECISION_SECONDS => order,
-            _ => {
-                let order = self.commander.decide(
-                    &Situation {
-                        position,
-                        yaw: pose.yaw,
-                        speed,
-                        health: own.health_share(),
-                        weapon_ready: body.gun_state().is_some_and(|gun| gun.ready()),
-                        mobile: own.critical().mobile(),
-                        invaded: enemy.invades,
-                        enemy: Some(Sighting {
-                            position: enemy.vehicle.pose().position,
-                            visible: enemy.spotted,
-                            shootable,
-                        }),
-                    },
-                    self.clock,
-                );
-                self.decided = Some((self.clock, order));
-                order
-            }
-        };
         let target = self.follower.target(
             &self.graph,
             &Request {
@@ -259,12 +277,7 @@ impl LaneDriver {
             self.driver.drive(&driver::Situation {
                 hull,
                 target,
-                neighbour: Some(Obstacle {
-                    position: enemy.vehicle.pose().position,
-                    yaw: enemy.vehicle.pose().yaw,
-                    // Both vehicles mount the same selection.
-                    half: hull.half,
-                }),
+                neighbours,
                 surroundings: &Ground {
                     graph: &self.graph,
                     follower: &self.follower,
@@ -298,7 +311,39 @@ impl LaneDriver {
             Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
                 signals(0., turn)
             }
-            _ => signals(steering.throttle, turn),
+            _ => {
+                let pace = self.pace(order.mode, turn, pose, speed, body);
+                let coasts = steering.throttle > 0. && speed > pace;
+                signals(if coasts { 0. } else { steering.throttle }, turn)
+            }
+        }
+    }
+
+    /// The native drive knows only full throttle, so a crew which wants less
+    /// lets go of it above its pace. The shares are the source's throttles;
+    /// slowing down for a bend, and where the ground ends within the stopping
+    /// distance, is a rule of our own against machines which slide off the road.
+    fn pace(&self, mode: Mode, turn: f64, pose: Pose, speed: f64, body: &Session) -> f64 {
+        let share = match mode {
+            Mode::Advance => 0.72,
+            Mode::Flank => 0.78,
+            _ => 1.,
+        };
+        let full = body.full_speed();
+        let pace = if full > 0. {
+            full * share
+        } else {
+            f64::INFINITY
+        };
+        let position = pose.position;
+        let stop = speed * REACTION_SECONDS + speed * speed / (2. * BRAKING);
+        let end = position + Vec3([pose.yaw.sin(), 0., pose.yaw.cos()]) * stop;
+        let ends =
+            speed > 0. && self.graph.supports(position) && !self.graph.segment_clear(position, end);
+        if (ends || turn.abs() > BEND) && body.traverse() > 0. {
+            pace.min(BEND_RADIUS * body.traverse())
+        } else {
+            pace
         }
     }
 }
@@ -307,6 +352,7 @@ impl Opponent {
     /// `Orders::Advance` needs the profile and the graph besides its own names;
     /// a patrol takes only its class from the profile.
     pub fn new(
+        team: u8,
         orders: Orders,
         gunnery: Gunnery,
         profile: Option<Profile>,
@@ -325,9 +371,14 @@ impl Opponent {
                 closest: f64::INFINITY,
                 blocked: 0.,
             }),
-            Orders::Advance(Advance { team, lane: name }) => {
-                let (profile, graph) = profile.zip(graph).ok_or("target_profile_required")?;
+            Orders::Advance(Advance { lane: name, .. }) => {
+                let (profile, graph) = profile
+                    .clone()
+                    .zip(graph)
+                    .ok_or("target_profile_required")?;
                 profile.validate()?;
+                let name = name.or_else(|| Some(graph.lanes(team).first()?.id.clone()));
+                let name = name.ok_or("crew_requires_lane")?;
                 let lane = graph.lane(team, &name).ok_or("unknown_target_lane")?;
                 let enemy_base = graph.base(3 - team);
                 let objectives = graph.capture_stands().map(|[first, second]| {
@@ -338,6 +389,8 @@ impl Opponent {
                     }
                 });
                 Helm::Lane(Box::new(LaneDriver {
+                    own: lane.clone(),
+                    lent: None,
                     commander: Commander::new(id, profile, lane, enemy_base, objectives, random),
                     follower: Follower::new(if id % 2 == 1 { 1. } else { -1. }),
                     driver: Driver::default(),
@@ -349,6 +402,9 @@ impl Opponent {
         };
         Ok(Self {
             helm,
+            team,
+            profile,
+            focus: None,
             artillery,
             gunnery,
             bloom: Bloom::default(),
@@ -362,11 +418,99 @@ impl Opponent {
         })
     }
 
-    /// The side this crew fights for. A patrol stands against the players' first team.
-    pub fn team(orders: Option<&Orders>) -> u8 {
-        match orders {
-            Some(Orders::Advance(advance)) => advance.team,
-            _ => 2,
+    pub fn artillery(&self) -> bool {
+        self.artillery
+    }
+
+    /// The enemy at which this crew aims.
+    pub fn focus(&self) -> Option<u32> {
+        match &self.helm {
+            Helm::Lane(lane) => lane.decided.and_then(|order| order.target),
+            Helm::Patrol(_) => self.focus,
+        }
+    }
+
+    /// This crew as its team weighs it.
+    pub fn member(&self, own: &Target, body: &Session, lane: Option<usize>) -> Member {
+        let gun = body.gun_state();
+        let profile = self.profile.as_ref();
+        let class_tag = profile.map_or("", |profile| &profile.class_tag);
+        Member {
+            id: own.id,
+            position: own.pose().position,
+            health: own.health_share(),
+            speed: body.full_speed(),
+            class: Class::of(class_tag),
+            class_tag: class_tag.into(),
+            roles: profile.map_or_else(Default::default, |profile| profile.roles.clone()),
+            desired: profile.map_or(0., Profile::desired),
+            lane,
+            // A patrol keeps its route whatever happens to a base.
+            mobile: matches!(self.helm, Helm::Lane(_)) && own.critical().mobile(),
+            ready: gun.is_some_and(|gun| gun.fires()),
+            armed: gun.is_some_and(|gun| gun.armed()),
+            engagement: match (&self.helm, profile) {
+                (Helm::Lane(_), Some(profile)) => profile.engagement(),
+                _ => f64::INFINITY,
+            },
+            damage: gun.map_or(0., |gun| gun.shell().impact.damage),
+        }
+    }
+
+    /// The team has decided: take the duty and turn it into an order. `enemy` is
+    /// the place of the duty's focus, and whether this gun has a lane to it.
+    pub fn brief(
+        &mut self,
+        duty: &Duty,
+        enemy: Option<(Vec3, bool)>,
+        own: &Target,
+        body: &Session,
+    ) {
+        self.focus = duty.focus;
+        let Helm::Lane(lane) = &mut self.helm else {
+            return;
+        };
+        let pose = own.pose();
+        let velocity = body.velocity();
+        let focus = duty.focus.zip(enemy);
+        let order = lane.commander.decide(
+            &Situation {
+                position: pose.position,
+                yaw: pose.yaw,
+                speed: velocity.0[0] * pose.yaw.sin() + velocity.0[2] * pose.yaw.cos(),
+                health: own.health_share(),
+                weapon_ready: body.gun_state().is_some_and(|gun| gun.ready()),
+                duty,
+                focus: focus.map(|(id, (position, shootable))| Sighting {
+                    id,
+                    position,
+                    shootable,
+                }),
+            },
+            lane.clock,
+        );
+        lane.decided = Some(order);
+    }
+
+    /// Take a place in the line-up which the team has just divided.
+    pub fn assign(&mut self, name: &str) {
+        if let Helm::Lane(lane) = &mut self.helm {
+            if let Some(gates) = lane.graph.lane(self.team, name) {
+                lane.own = gates.clone();
+                lane.commander.follow(gates);
+            }
+        }
+    }
+
+    /// Follow a lane which the team lends, or return to the own one.
+    pub fn follow(&mut self, lent: Option<&str>) {
+        if let Helm::Lane(lane) = &mut self.helm {
+            if lane.lent.as_deref() != lent {
+                let gates = lent.and_then(|name| lane.graph.lane(self.team, name));
+                lane.commander
+                    .follow(gates.unwrap_or_else(|| lane.own.clone()));
+                lane.lent = lent.map(str::to_owned);
+            }
         }
     }
 
@@ -380,7 +524,7 @@ impl Opponent {
     /// What the tactics want now; absent for a patrol.
     pub fn order(&self) -> Option<Order> {
         match &self.helm {
-            Helm::Lane(lane) => lane.decided.map(|(_, order)| order),
+            Helm::Lane(lane) => lane.decided,
             Helm::Patrol(_) => None,
         }
     }
@@ -432,30 +576,45 @@ impl PatrolDriver {
 }
 
 impl Opponent {
-    /// Raw local gun angles for a lead shot which this gun can lay. Artillery also
-    /// needs one of its two arcs to clear the scenery.
-    fn solve(
-        &mut self,
+    /// Whether this gun could lay itself on a hostile vehicle from where it stands.
+    pub fn shoots(
+        &self,
         own: &Target,
         body: &Session,
-        enemy: &Enemy,
+        enemy: &Target,
         scene: &CollisionScene,
-        random: &mut Random,
+    ) -> bool {
+        let exact = AimError::default();
+        self.sees(own, enemy, scene)
+            && self
+                .aims(own, body, enemy, Vec3::default(), exact, scene)
+                .is_some()
+    }
+
+    /// Artillery fires over what it cannot see through.
+    fn sees(&self, own: &Target, enemy: &Target, scene: &CollisionScene) -> bool {
+        self.artillery || open(own, enemy, scene)
+    }
+
+    /// Raw local gun angles for a lead shot which this gun can lay. Artillery also
+    /// needs one of its two arcs to clear the scenery.
+    fn aims(
+        &self,
+        own: &Target,
+        body: &Session,
+        enemy: &Target,
+        velocity: Vec3,
+        error: AimError,
+        scene: &CollisionScene,
     ) -> Option<[f64; 2]> {
         let (origin, _) = own.muzzle_ray().ok()?;
         let shell = body.gun_state()?.shell();
-        let point = enemy.vehicle.center();
+        let point = enemy.center();
         let delta = point - origin;
         let flat = delta.0[0].hypot(delta.0[2]);
         if flat <= 1. {
             return None;
         }
-        let epoch = gunnery::bias_epoch(self.held);
-        let error = match self.error {
-            Some((current, error)) if current == epoch => error,
-            _ => random.aim_error(LEAD_ERROR),
-        };
-        self.error = Some((epoch, error));
         let [lateral, vertical] = error.offset(self.gunnery.dispersion_angle, delta.length());
         let aim = point
             + Vec3([
@@ -472,7 +631,7 @@ impl Opponent {
             let (aim, pitch, flight) = gunnery::intercept(
                 origin,
                 aim,
-                enemy.velocity * error.lead_scale,
+                velocity * error.lead_scale,
                 shell.speed,
                 shell.gravity,
                 arc,
@@ -492,10 +651,39 @@ impl Opponent {
                 direction * shell.speed,
                 Vec3([0., -shell.gravity, 0.]),
             ];
-            let open = || {
-                !self.artillery || arc_clear(scene, parabola, flight, enemy.vehicle.pose().position)
-            };
+            let open =
+                || !self.artillery || arc_clear(scene, parabola, flight, enemy.pose().position);
             (self.gunnery.reaches(angles) && open()).then_some(angles)
+        })
+    }
+
+    /// Whether a round along this ray, or its blast, would meet an ally first.
+    fn endangers(&self, body: &Session, ray: &Trigger, enemy: &Target, allies: &[&Target]) -> bool {
+        let Some(gun) = body.gun_state() else {
+            return false;
+        };
+        let (place, line) = (enemy.center(), enemy.center() - ray.origin);
+        let blast = gun
+            .shell()
+            .impact
+            .explosion
+            .map_or(0., |blast| blast.radius);
+        allies.iter().any(|ally| {
+            let offset = ally.center() - ray.origin;
+            let along = offset.dot(ray.direction);
+            let beside = (offset - ray.direction * along).length();
+            let crosses = !self.artillery
+                && along > 0.
+                && along < line.length() + ALLY_RADIUS
+                && beside < ALLY_RADIUS
+                && ally
+                    .first_contact(Chord {
+                        start: ray.origin,
+                        direction: ray.direction,
+                        length: line.length(),
+                    })
+                    .is_some();
+            crosses || (blast > 0. && (ally.center() - place).length() < blast + ALLY_RADIUS / 2.)
         })
     }
 
@@ -508,7 +696,7 @@ impl Opponent {
         seconds: f64,
         body: &mut Session,
         own: &mut Target,
-        enemy: Enemy,
+        around: Around,
         scene: &CollisionScene,
         random: &mut Random,
         projectiles: &mut Projectiles,
@@ -520,40 +708,36 @@ impl Opponent {
         let factors = own.factors();
         let gunnery = self.gunnery.impaired(&factors);
         let pose = own.pose();
-        let engaged = enemy.vehicle.alive();
-        let visible = engaged
-            && enemy.spotted
-            && (self.artillery
-                || own.muzzle_ray().is_ok_and(|(origin, _)| {
-                    matches!(
-                        scene.shell_raycast(origin, enemy.vehicle.center()),
-                        Ok(Trace::Clear)
-                    )
-                }));
-        let wanted = if visible {
+        let visible = around
+            .enemy
+            .filter(|enemy| self.sees(own, enemy.vehicle, scene));
+        let wanted = visible.and_then(|enemy| {
             self.held += seconds;
             self.laying += seconds;
-            self.solve(own, body, &enemy, scene, random)
-        } else {
-            None
-        };
+            let epoch = gunnery::bias_epoch(self.held);
+            let error = match self.error {
+                Some((current, error)) if current == epoch => error,
+                _ => random.aim_error(LEAD_ERROR),
+            };
+            self.error = Some((epoch, error));
+            self.aims(own, body, enemy.vehicle, enemy.velocity, error, scene)
+        });
         let shootable = wanted.is_some();
         // A gun with a narrow arc needs its hull to face what it shoots at.
         let bearing = wanted.and_then(|angles| gunnery.hull_turn(angles[0]));
         let signals = match &mut self.helm {
-            _ if !engaged => 0,
             // Driving on would turn such a gun away again before it has fired, and
             // artillery fires only while it stands.
             Helm::Patrol(_) if shootable && (gunnery.limited() || self.artillery) => {
                 bearing.map_or(0, |turn| signals(0., turn))
             }
             Helm::Patrol(patrol) => patrol.drive(pose, seconds),
-            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, shootable, bearing, scene),
+            Helm::Lane(lane) => lane.drive(seconds, own, body, around.neighbours, bearing, scene),
         };
         if self.signals != Some(signals) {
             self.sequence += 1;
             if body
-                .input(OWNER, body.generation, self.sequence, signals, true)
+                .input(body.owner, body.generation, self.sequence, signals, true)
                 .is_ok()
             {
                 self.signals = Some(signals);
@@ -603,10 +787,14 @@ impl Opponent {
         let (Ok(trigger), Some(gun)) = (self.trigger(own), body.gun_state()) else {
             return shots;
         };
+        if visible.is_some_and(|enemy| self.endangers(body, &trigger, enemy.vehicle, around.allies))
+        {
+            return shots;
+        }
         self.shots += 1;
         let selected = gun.selected();
         if let Ok(shot) = body.fire(
-            OWNER,
+            body.owner,
             body.generation,
             self.shots,
             selected,

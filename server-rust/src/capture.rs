@@ -31,6 +31,7 @@ pub struct Status {
 
 #[derive(Default)]
 struct Circle {
+    invaders: Vec<u32>,
     points: BTreeMap<u32, u32>,
     /// Whose turn it is among more invaders than can work at once.
     cursor: usize,
@@ -54,6 +55,7 @@ impl Circle {
     }
 
     fn second(&mut self, invaders: &[u32]) {
+        self.invaders = invaders.to_vec();
         self.points.retain(|id, _| invaders.contains(id));
         for &id in invaders {
             self.points.entry(id).or_default();
@@ -99,9 +101,9 @@ impl Bases {
         [self.circles[0].status, self.circles[1].status]
     }
 
-    /// Whether a hostile vehicle stood in this team's circle at the last second.
-    pub fn invaded(&self, team: u8) -> bool {
-        self.circles[usize::from(team - 1)].status.invaders > 0
+    /// Hostile vehicles which stood in this team's circle at the last second.
+    pub fn invaders(&self, team: u8) -> Vec<u32> {
+        self.circles[usize::from(team - 1)].invaders.clone()
     }
 
     /// One whole second. Returns the team whose base has just been captured.

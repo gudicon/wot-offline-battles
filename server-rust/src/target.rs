@@ -289,7 +289,7 @@ impl Definition {
         );
         Ok(Target {
             id: TARGET_ID,
-            owner: crate::opponent::OWNER,
+            owner: crate::opponent::owner(TARGET_ID),
             orders: self.orders,
             health: armor.max_health,
             critical: Default::default(),
@@ -767,6 +767,10 @@ impl Target {
             results.push(self.aftermath(cause, amount, critical));
         }
         results
+    }
+
+    pub fn health(&self) -> u32 {
+        self.health
     }
 
     pub fn max_health(&self) -> u32 {

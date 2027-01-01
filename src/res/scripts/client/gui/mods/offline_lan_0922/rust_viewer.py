@@ -10,10 +10,10 @@ from gui.mods.offline_lan_0922.rust_development import checked_scenario
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.rust_garage import ProfileRequest, garage_loadout
-from gui.mods.offline_lan_0922.rust_gun import OwnGun
+from gui.mods.offline_lan_0922.rust_gun import OwnGun, crew_arms
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
-from gui.mods.offline_lan_0922.rust_target import OwnCondition, TargetVehicle
+from gui.mods.offline_lan_0922.rust_target import OwnCondition, Roster
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.bigworld_binding import BigWorldVehicleBinding
 from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
@@ -215,9 +215,8 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                'tank_gun_v15' not in welcome.get('capabilities', ()) or
-                self._lobby.get('host_player_id') != welcome.get('player_id')):
-            raise ValueError('Rust development requires matching map, capability and room host')
+                'tank_gun_v16' not in welcome.get('capabilities', ())):
+            raise ValueError('Rust development requires a matching map and capability')
         selected = self.scenario['selection']
         # A loadout which does not fit must fail before the lobby retires.
         value = self.scenario.get('loadout')
@@ -268,14 +267,17 @@ class RustViewer(NativeBattleLifecycle):
             outfit_provider=lambda unused: '')
         properties = binding.properties_from_compact_descr(
             loadout['descriptor'].makeCompactDescr(), team, self._config['name'])
+        roster = Roster(self._runtime, self._avatar, binding,
+                        float(self._config['startupTimeoutSeconds']), team,
+                        lambda selection, descriptor: crew_arms(
+                            self._runtime.vehicles, selection, descriptor))
         self.presentation = self._presentation_type(
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),
             self._runtime.arcade_mode, constants.VEHICLE_SETTING.AUTOROTATION_ENABLED,
             gun=OwnGun(self._runtime, self._avatar, loadout),
-            target=TargetVehicle(self._runtime, self._avatar, binding,
-                                 float(self._config['startupTimeoutSeconds']), team=3 - team),
-            condition=OwnCondition(self._runtime, self._avatar, binding),
+            roster=roster,
+            condition=OwnCondition(self._runtime, self._avatar, binding, roster.killed),
             scenery=self._scenery, loadout=loadout, constants=constants)
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)

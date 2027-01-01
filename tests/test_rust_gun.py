@@ -3,10 +3,10 @@ from types import SimpleNamespace as Object
 import unittest
 
 import test_rust_own_vehicle as own
-from test_rust_tank import vehicle
+from test_rust_tank import BATTLE, vehicle
 from gui.mods.offline_lan_0922.rust_sight import OwnSight
 from gui.mods.offline_lan_0922.rust_gun import (
-    OwnGun, gun_definition, gunnery_definition)
+    OwnGun, crew_arms, gun_definition, gunnery_definition)
 from gui.mods.offline_lan_0922.rust_target import OwnCondition
 from test_rust_critical import crew, modules
 from test_rust_target import Vector, impact
@@ -41,7 +41,7 @@ GUNNERY = dict(
     rotation_factor=.13, aiming_time=2.3)
 IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., devices=36., piercing=[46., 39.])
 
-LAUNCH = dict(type='projectile_launch', burst_index=0, burst_count=1)
+LAUNCH = dict(type='projectile_launch', vehicle_id=1, burst_index=0, burst_count=1)
 
 
 def shot(key, distance=720.):
@@ -123,9 +123,9 @@ class GunTests(own.OwnVehicleTests):
         self.callbacks, self.muzzles = [], []
         bare = dict((name, 1.) for name in (
             'reload', 'turret_speed', 'gun_speed', 'dispersion', 'aiming_time'))
-        self.loadout = dict(ammunition=None, own=dict(bare), crew=dict(bare), perks={}, smoothing={},
-                            spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.),
-                            mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95),
+        self.loadout = dict(ammunition=None, own=dict(bare), perks={}, smoothing={},
+                            spotting=dict(view_range=310.),
+                            mobility=dict(resistance=.9),
                             repair=dict(device=1.25), level_increase=15., stun_resistance=[.1, 0.],
                             consumables=[ARTEFACTS[key] for key in (1, 2, 3)])
         self.presenter.loadout = self.loadout
@@ -182,7 +182,7 @@ class GunTests(own.OwnVehicleTests):
         return entity
 
     def snapshot(self, time_us, state):
-        self.connection.messages.append(dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages.append(dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=time_us, gun_state=state)))
         self.session.poll(20.)
 
@@ -195,13 +195,13 @@ class GunTests(own.OwnVehicleTests):
                          round=dict(generation=generation, shell_id=101)), **changes)
 
     def test_devices_and_crew_scale_full_reloads_and_perks_reach_the_server(self):
-        self.loadout['own']['reload'], self.loadout['crew']['reload'] = .75, .95
+        self.loadout['own']['reload'] = .75
         self.loadout['perks'] = dict(intuition=1)
         self.live()
-        sent = self.requests('tank_gun')[0][1]
+        sent = self.requests('tank_gun')[0][1]['fit']
         self.assertEqual(sent['definition']['reload_us'], 1500000)
         self.assertEqual(sent['definition']['clip_reload_us'], 0)
-        self.assertEqual((sent['crew_reload_us'], sent['loader']), (1900000, dict(intuition=1)))
+        self.assertEqual(sent['loader'], dict(intuition=1))
 
     def test_loader_intuition_shows_a_ready_shell_and_its_stock_notification(self):
         self.armed()
@@ -224,24 +224,23 @@ class GunTests(own.OwnVehicleTests):
         self.live()
         request = self.requests('tank_gun')
         self.assertEqual(len(request), 1)
-        self.assertEqual(request[0][1]['definition'], dict(
+        fit = request[0][1]['fit']
+        self.assertEqual((fit['definition'], fit['class_tag']), (dict(
             shells=[dict(id=101, ammunition=27, speed=400., gravity=9.81, max_distance=720.,
                          impact=IMPACT),
                     dict(id=102, ammunition=13, speed=400., gravity=9.81, max_distance=500.,
                          impact=IMPACT)],
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0,
-            burst=dict(count=1, interval_us=0)))
-        self.assertEqual(request[0][1]['gunnery'], GUNNERY)
+            burst=dict(count=1, interval_us=0)), 'mediumTank'))
         descriptor = self.presenter.entity.typeDescriptor
         for garage, expected, selected in (({101: 5, 999: 7}, [5, 0], 0), ({102: 3}, [0, 3], 1),
                                            ({}, [0, 0], 0)):
             value = gun_definition(descriptor, 1., garage)
             self.assertEqual(([shell['ammunition'] for shell in value['shells']],
                               value['selected']), (expected, selected))
-        own_and_crew = ('spotting', 'crew_spotting', 'mobility', 'crew_mobility', 'repair',
-                        'level_increase', 'stun_resistance')
-        self.assertEqual([request[0][1][name] for name in own_and_crew],
-                         [self.loadout[name] for name in own_and_crew])
+        mounted = ('spotting', 'mobility', 'repair', 'level_increase', 'stun_resistance')
+        self.assertEqual([fit[name] for name in mounted],
+                         [self.loadout[name] for name in mounted])
         self.assertIs(self.avatar.shoot(), False)
         self.answer('tank_gun', gun_state=gun_state(1, 1, 2000000, clip=0))
         self.assertEqual(self.avatar.ammo, {101: (27, 0), 102: (13, 0)})
@@ -282,23 +281,25 @@ class GunTests(own.OwnVehicleTests):
         self.assertEqual(presenter.stopped, [((5, [1., 0., 403.]), dict(
             explosion=('ap', 'stone', [0., -9.81, 400.]), missed=True))])
 
-    def test_vehicle_impacts_and_one_ricochet_reach_the_target_with_the_native_shot(self):
+    def test_impacts_of_one_round_reach_every_vehicle_with_the_native_shot(self):
         entity, struck = self.armed(), []
-        self.presenter.target = Object(
-            struck=lambda *args: struck.append(args), poll=lambda now: None, close=lambda: None)
+        enemy = Object(struck=lambda *args: struck.append(args))
+        self.presenter.roster = self.roster({2: enemy, 3: enemy})
         self.avatar.shoot()
-        bounce = dict(position=[1., 2., 50.], verdict='ricochet')
+        bounce = dict(vehicle_id=2, position=[1., 2., 50.], verdict='ricochet')
         reflected = self.flight(position=[1., 2., 49.], velocity=[0., 300., 0.], age_us=500000)
-        hit = dict(position=[1., 300., 49.], verdict='pierced')
+        hit = dict(vehicle_id=2, position=[1., 300., 49.], verdict='pierced')
+        splash = dict(vehicle_id=3, position=[1., 300., 49.], splash=True)
         terminal = dict(self.flight(), outcome='vehicle', age_us=1500000,
-                        position=hit['position'], impact=hit)
+                        position=hit['position'], impact=hit, others=[splash])
         self.connection.messages = [
             dict(LAUNCH, shell_id=101, projectile=self.flight()),
             dict(type='projectile_ricochet', ricochet=dict(projectile=reflected, impact=bounce)),
             dict(type='projectile_terminal', terminal=terminal)]
         self.session.poll(21.)
         presenter, native = self.gun.presenter, entity.typeDescriptor.gun.shots[0]
-        self.assertEqual(struck, [(bounce, native, 91), (hit, native, 91)])
+        self.assertEqual(struck, [(bounce, native, 91, True), (hit, native, 91, True),
+                                  (splash, native, 91, True)])
         self.assertEqual(presenter.started[1], ((
             entity.typeDescriptor, 0, [1., 2., 49.], [0., 300., 0.], 9.81, 720., 91, 5),
             dict(is_ricochet=True)))
@@ -306,6 +307,13 @@ class GunTests(own.OwnVehicleTests):
         # The vehicle effect replaces the ground explosion and the miss voice.
         self.assertEqual(presenter.stopped[1], ((5, hit['position']), dict(
             explosion=None, missed=False)))
+
+    def roster(self, vehicles, engine_ids=()):
+        ids = dict(engine_ids, **{})
+        return Object(vehicles=vehicles, engine_id=lambda identity: (
+            91 if identity == 1 else ids.get(identity, 0)), poll=lambda now: None,
+            begin=lambda session, engine_id: None, update=lambda *args: None,
+            close=lambda: None)
 
     def opponent(self, vehicle_id=92):
         """Join a drawn target and the real own-condition presenter."""
@@ -341,11 +349,11 @@ class GunTests(own.OwnVehicleTests):
         self.binding.arena_vehicle_killed = lambda *args: log.append(('killed',) + args)
         self.shooter = None if vehicle_id is None else Object(
             id=vehicle_id, showShooting=lambda *args: log.append(('enemy_muzzle',) + args))
-        self.presenter.target = Object(
-            vehicle=self.shooter, engine_id=vehicle_id, position=[0., 0., 50.],
-            struck=lambda *args: self.fail('own round expected'), server_id=2,
-            rammed=lambda *args: log.append(('target_rammed',) + args), update=lambda *args: None,
-            poll=lambda now: None, close=lambda: None)
+        self.enemy = Object(
+            vehicle=self.shooter, position=[0., 0., 50.],
+            struck=lambda *args: self.fail('own round expected'),
+            rammed=lambda *args: log.append(('target_rammed',) + args))
+        self.presenter.roster = self.roster({2: self.enemy}, [(2, vehicle_id or 0)])
         self.presenter.condition = OwnCondition(runtime, avatar, self.binding)
         original = self.binding.create_vehicle
 
@@ -371,7 +379,7 @@ class GunTests(own.OwnVehicleTests):
                     critical=critical or modules())
 
     def frame(self, time_us, health, revision, before=(), critical=None):
-        self.connection.messages = list(before) + [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = list(before) + [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=time_us, gun_state=gun_state(2, 1),
             condition=self.condition(health, revision, critical)))]
         self.session.poll(30.)
@@ -379,7 +387,9 @@ class GunTests(own.OwnVehicleTests):
     def enemy_hit(self, identity, **changes):
         flight = self.flight(identity, owner_id=0)
         hit = impact(vehicle_id=1, **changes)
-        return [dict(LAUNCH, shell_id=101, projectile=flight),
+        # The other tank mounts a gun of its own.
+        self.enemy.descriptor = Object(gun=Object(shots=(shot(301), shot(101))))
+        return [dict(LAUNCH, vehicle_id=2, shell_id=101, projectile=flight),
                 dict(type='projectile_terminal', terminal=dict(
                     flight, outcome='vehicle', age_us=500000, position=hit['position'],
                     impact=hit))]
@@ -391,7 +401,8 @@ class GunTests(own.OwnVehicleTests):
         del self.log[:]
         self.frame(3, 70, 2, self.enemy_hit(8, revision=2))
         started, unused = self.gun.presenter.started[-1]
-        self.assertEqual(started[-2:], (92, 8))
+        self.assertEqual((started[0], started[1], started[-2:]),
+                         (self.enemy.descriptor, 1, (92, 8)))
         self.assertEqual(self.muzzles, [])  # The own gun neither flashed nor waited.
         rows = [row for row in self.log if row[0] not in (
             'tracks', 'aim_echo', 'engine_mode', 'overlay')]
@@ -443,8 +454,8 @@ class GunTests(own.OwnVehicleTests):
         self.assertEqual(events, [(5, 92, 30), (6, 92, 1)])
         del self.log[:]
         burned = dict(vehicle_id=1, cause='fire', damage=70, health=0, revision=3, critical=[])
-        self.frame(5, 0, 3, [dict(type='vehicle_critical', generation=9, aftermath=burned),
-                             dict(type='vehicle_critical', generation=1, aftermath=burned)],
+        self.frame(5, 0, 3, [dict(type='vehicle_critical', generation=9, attacker_id=2, aftermath=burned),
+                             dict(type='vehicle_critical', generation=1, attacker_id=2, aftermath=burned)],
                    critical=dict(hurt, factors=modules()['factors']))
         self.assertEqual(self.health_reason, 1)
         self.assertEqual([row for row in self.log if row[0] == 'killed'], [('killed', 91, 92, 1)])
@@ -454,16 +465,11 @@ class GunTests(own.OwnVehicleTests):
     def test_consumables_fill_their_slots_and_treat_the_chosen_crewman(self):
         self.opponent()
         entity = self.armed()
-        mounted = self.requests('tank_gun')[0][1]
+        mounted = self.requests('tank_gun')[0][1]['fit']
         self.assertEqual([(kit['id'], kit['kind'], kit['uses'], kit['whole'], kit['automatic'])
-                          for kit in mounted['equipment'] + mounted['crew_equipment']], [
+                          for kit in mounted['equipment']], [
             (1, 'repairkit', 1, False, False), (2, 'medkit', 1, False, False),
-            (3, 'extinguisher', 1, False, False), (6, 'extinguisher', 1, False, True),
-            (5, 'medkit', 1, True, False), (4, 'repairkit', 1, True, False)])
-        self.assertEqual(mounted['crew_equipment'][2]['bonus'], .1)
-        self.assertEqual(sorted(mounted['crew_profile']), [
-            'armor', 'class_tag', 'desired_range', 'dominant_role', 'fire_range', 'roles'])
-        self.assertEqual(mounted['crew_profile']['class_tag'], 'mediumTank')
+            (3, 'extinguisher', 1, False, False)])
         self.assertEqual(mounted['equipment'][0]['cooldown_us'], 90000000)
         shown = lambda: [row[1:] for row in self.log if row[0] == 'consumable']
         self.charges = [charge(1), charge(2), charge(3)]
@@ -486,8 +492,8 @@ class GunTests(own.OwnVehicleTests):
         self.charges = [charge(1, None, 1500000), charge(2, 0, 89000000), charge(3)]
         treated = dict(vehicle_id=1, cause='equipment', damage=0, health=100, revision=2,
                        critical=[crew('commanderHealth', False)])
-        self.frame(4, 100, 2, [dict(type='vehicle_critical', generation=1, aftermath=treated)])
-        self.assertIn(('damage_info', 91, 8, 0, 92), self.log)
+        self.frame(4, 100, 2, [dict(type='vehicle_critical', generation=1, attacker_id=0, aftermath=treated)])
+        self.assertIn(('damage_info', 91, 8, 0, 0), self.log)
         self.assertEqual(shown(), [(1, 1, 6, 2), (2, 0, 255, 0)])
         self.assertFalse([row for row in self.log if row[0] in ('own_health', 'events')])
 
@@ -496,7 +502,7 @@ class GunTests(own.OwnVehicleTests):
         self.opponent()
         self.armed()
         self.assertEqual([(kit['kind'], kit['power'], kit['engine_wear'])
-                          for kit in self.requests('tank_gun')[0][1]['equipment']],
+                          for kit in self.requests('tank_gun')[0][1]['fit']['equipment']],
                          [('fuel', 1.05, 0.), ('rpm_limiter', 1.1, 1.5)])
         self.charges = [charge(7, None), charge(8, None)]
         self.frame(2, 100, 1)
@@ -516,7 +522,7 @@ class GunTests(own.OwnVehicleTests):
         self.loadout['consumables'] = [None, ARTEFACTS[7], None]
         self.opponent()
         self.armed()
-        self.assertEqual([kit['id'] for kit in self.requests('tank_gun')[0][1]['equipment']], [7])
+        self.assertEqual([kit['id'] for kit in self.requests('tank_gun')[0][1]['fit']['equipment']], [7])
         self.charges = [charge(7, None)]
         self.frame(2, 100, 1)
         self.frame(3, 100, 1)
@@ -536,8 +542,8 @@ class GunTests(own.OwnVehicleTests):
         rows = [row for row in self.log if row[0] in (
             'target_rammed', 'events', 'vehicle_health', 'own_health')]
         self.assertEqual(rows, [
-            ('target_rammed', losses[1], [1., 2., 3.], 8., 91), ('events', [(5, 92, 20)]),
-            ('vehicle_health', 80, 92, 2), ('own_health', 80, True)])
+            ('events', [(5, 92, 20)]), ('vehicle_health', 80, 92, 2), ('own_health', 80, True),
+            ('target_rammed', losses[1], [1., 2., 3.], 8., 91, True)])
         self.assertEqual(self.health_reason, 2)
         for broken in (None, dict(ram, vehicles=losses[:1]), dict(ram, position=[1.]),
                        dict(ram, vehicles=[losses[0], dict(losses[1], vehicle_id=3)])):
@@ -595,18 +601,18 @@ class GunTests(own.OwnVehicleTests):
         descriptor = self.live().typeDescriptor
         del descriptor.gun.shotDispersionFactors['afterShot']
         with self.assertRaises(KeyError):
-            gunnery_definition(descriptor, self.loadout['crew'])
+            gunnery_definition(descriptor, self.loadout['own'])
 
     def test_devices_and_crew_lay_each_gun_with_its_own_factors(self):
         self.loadout['own'].update(turret_speed=1.1, gun_speed=1.2, dispersion=.9, aiming_time=.8)
-        self.loadout['crew'].update(turret_speed=1.5, dispersion=.5)
         self.loadout['smoothing'] = dict(
             turret=dict(carriers=['gunner1Health'], factor=.9),
             movement=dict(carriers=['driverHealth', 'commanderHealth'], factor=.8))
         self.opponent()
         self.armed()
         self.frame(2, 100, 1)
-        sent = self.requests('tank_gun')[0][1]['gunnery']
+        sent = gunnery_definition(self.presenter.entity.typeDescriptor, dict(
+            self.loadout['own'], turret_speed=1.5, dispersion=.5))
         self.assertAlmostEqual(sent['turret_speed'], .7 * 1.5)
         self.assertAlmostEqual(sent['dispersion_angle'], .006 * .5)
         self.assertEqual(sent['turret_factor'], .11)
@@ -680,10 +686,11 @@ class GunTests(own.OwnVehicleTests):
         enemy = Object(id=92, _spot_visible=False,
                        showShooting=lambda *args: muzzles.append(args))
         round_ = dict(LAUNCH, shell_id=101, projectile=self.flight(8))
-        self.gun.launched(round_, enemy)
+        drawn = Object(vehicle=enemy, descriptor=self.presenter.entity.typeDescriptor)
+        self.gun.launched(round_, drawn)
         self.assertEqual((len(self.gun.presenter.started), muzzles), (1, []))
         enemy._spot_visible = True
-        self.gun.launched(dict(round_, projectile=self.flight(9)), enemy)
+        self.gun.launched(dict(round_, projectile=self.flight(9)), drawn)
         self.assertEqual((len(self.gun.presenter.started), muzzles), (2, [(1, False)]))
 
     def test_server_rejection_releases_the_native_guards_without_closing_the_battle(self):
@@ -733,7 +740,7 @@ class GunTests(own.OwnVehicleTests):
     def test_one_trigger_of_a_burst_gun_shows_one_muzzle_and_every_tracer(self):
         self.burst = (3, 0.2)
         self.armed()
-        definition = self.requests('tank_gun')[0][1]['definition']
+        definition = self.requests('tank_gun')[0][1]['fit']['definition']
         self.assertEqual(definition['burst'], dict(count=3, interval_us=200000))
         self.session.poll(12.)
         self.assertIsNone(self.presenter.burst_ray())
@@ -758,6 +765,23 @@ class GunTests(own.OwnVehicleTests):
         self.assertEqual(self.reloads()[-1], (2., 2.))
         self.assertIsNone(self.presenter.burst_ray())
         self.assertNotIn('trigger', self.requests('tank_aim')[-1][1])
+
+    def test_a_server_crew_gets_the_bare_vehicle_with_the_fixed_bot_kits(self):
+        from unittest import mock
+        from gui.mods.offline_lan_0922 import rust_gun
+        descriptor = self.live().typeDescriptor
+        with mock.patch.object(rust_gun, 'bare_loadout', lambda *args: self.loadout):
+            fit, gunnery, profile = crew_arms(self.gun.runtime.vehicles, 'modules', descriptor)
+        self.assertEqual(gunnery, GUNNERY)
+        self.assertEqual([(kit['id'], kit['kind'], kit['whole'], kit['automatic'])
+                          for kit in fit['equipment']], [
+            (6, 'extinguisher', False, True), (5, 'medkit', True, False),
+            (4, 'repairkit', True, False)])
+        self.assertEqual(fit['equipment'][2]['bonus'], .1)
+        self.assertEqual(sorted(profile), [
+            'armor', 'class_tag', 'desired_range', 'dominant_role', 'fire_range', 'roles'])
+        self.assertEqual((fit['selection'], fit['class_tag'], fit['spotting']),
+                         ('modules', 'mediumTank', self.loadout['spotting']))
 
     def test_refused_configuration_is_a_session_error(self):
         self.live()

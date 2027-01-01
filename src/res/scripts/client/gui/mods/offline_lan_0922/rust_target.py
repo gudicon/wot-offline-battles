@@ -1,4 +1,4 @@
-"""Present the Rust server's two armoured vehicles: the target and own damage.
+"""Present the Rust server's armoured vehicles: the others and own damage.
 
 Rust owns its motion, armour verdicts and health. This adapter reuses the native
 remote Vehicle factory and the stock hit, health, marker and kill boundaries;
@@ -29,7 +29,9 @@ def checked_target(value):
     if not isinstance(value, dict):
         raise ValueError('invalid Rust target')
     pose, motion = value.get('pose'), value.get('motion')
-    if (not _integer(value.get('id')) or not isinstance(value.get('selection'), dict) or
+    if (not _integer(value.get('id'), 1) or not isinstance(value.get('selection'), dict) or
+            value.get('team') not in (1, 2) or not isinstance(value.get('player'), bool) or
+            not isinstance(value.get('name'), type(u'')) or
             not isinstance(pose, dict) or not _vector(pose.get('position')) or
             not _vector([pose.get(name) for name in (
                 'yaw', 'pitch', 'roll', 'turret_yaw', 'gun_pitch')], 5) or
@@ -129,8 +131,9 @@ class OwnCondition(object):
     PlayerAvatar.updateVehicleHealth, which also starts postmortem, then the
     arena kill. A failed effect never changes the server result.
     """
-    def __init__(self, runtime, avatar, binding):
+    def __init__(self, runtime, avatar, binding, on_kill=None):
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
+        self._on_kill = on_kill  # Told the killer's engine id.
         self.entity = self.matrix = self.swinging = self._state = None
         self.modules = OwnModules(runtime, avatar)
         self.stun = StunTimer(runtime, 'own')
@@ -296,6 +299,8 @@ class OwnCondition(object):
         if killed:
             print('[Offline Rust] own tank destroyed by vehicle=%s' % attacker_id)
             self.binding.arena_vehicle_killed(vehicle.id, attacker_id, reason)
+            if self._on_kill is not None:
+                self._on_kill(attacker_id)
 
     def close(self):
         self.closed = True
@@ -303,14 +308,19 @@ class OwnCondition(object):
 
 
 class TargetVehicle(object):
-    """One target for one own-Avatar generation.
+    """One other vehicle for one own-Avatar generation.
 
     The native Vehicle is created only after the own Vehicle is live, so its
     asynchronous entry can never be mistaken for the player's vehicle.
     """
     def __init__(self, runtime, avatar, binding, load_timeout,
-                 factory_type=NativeRemoteVehicleFactory, team=2):
-        self.team = team
+                 factory_type=NativeRemoteVehicleFactory, ally=False, label='target',
+                 describe=None, on_kill=None):
+        self.ally, self._label = ally, label
+        self._describe = describe or (
+            lambda selection: selected_descriptor(runtime.vehicles, selection))
+        self._on_kill = on_kill
+        self.descriptor = None
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
         self._load_timeout = float(load_timeout)
         self._factory_type = factory_type
@@ -318,8 +328,8 @@ class TargetVehicle(object):
         self.engine_id = self._state = self._deadline = None
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
-        self.modules = ModuleVisuals('target')
-        self.stun = StunTimer(runtime, 'target')
+        self.modules = ModuleVisuals(label)
+        self.stun = StunTimer(runtime, label)
         self._shown = None  # Last (model, marker) given to the client.
         self._discovered = self._health_deferred = False
         self.ready = self.failed = self.closed = False
@@ -330,15 +340,15 @@ class TargetVehicle(object):
         return self._factory.get(self.engine_id) if self.ready and not self.closed else None
 
     @property
-    def server_id(self):
-        return None if self._state is None else self._state['id']
+    def state(self):
+        return self._state
 
     @property
     def position(self):
         return None if self._state is None else self._state['pose']['position']
 
     def _report(self, what, error):
-        print('[Offline Rust] target %s: %s' % (what, error))
+        print('[Offline Rust] %s %s: %s' % (self._label, what, error))
 
     def _fail(self, what, error):
         """Keep playing without this presentation; Rust keeps the vehicle."""
@@ -402,11 +412,11 @@ class TargetVehicle(object):
 
     def _create(self, now):
         state = self._state
-        descriptor = selected_descriptor(self.runtime.vehicles, state['selection'])
+        self.descriptor = descriptor = self._describe(state['selection'])
         if int(descriptor.maxHealth) != state['max_health']:
             raise ValueError('client and server maximum health differ')
         properties = self.binding.properties_from_compact_descr(
-            descriptor.makeCompactDescr(), self.team, 'Target')
+            descriptor.makeCompactDescr(), state['team'], state['name'])
         properties['health'] = state['health']
         self._health = state['health']
         world = self.runtime.bigworld
@@ -426,8 +436,8 @@ class TargetVehicle(object):
         self._move()
         self._show_modules()
         self.ready = True
-        print('[Offline Rust] target ready: vehicle=%s health=%s position=%s spotted=%s' % (
-            self.engine_id, self._health, tuple(self._state['pose']['position']),
+        print('[Offline Rust] %s ready: vehicle=%s health=%s position=%s spotted=%s' % (
+            self._label, self.engine_id, self._health, tuple(self._state['pose']['position']),
             self._state['spotted']))
         self._publish_health(0)
 
@@ -455,13 +465,14 @@ class TargetVehicle(object):
             self.binding.stop_vehicle_visual(self.engine_id, False)
         vehicle._offlineNativeMarkerVisible = shown[1]
         if self._shown is not None:
-            print('[Offline Rust] target %s' % ('spotted' if spotted else 'lost from sight'))
+            print('[Offline Rust] %s %s' % (
+                self._label, 'spotted' if spotted else 'lost from sight'))
         self._shown = shown
         if shown[1] and self._health_deferred:
             self._health_deferred = False
             self.avatar.guiSessionProvider.setVehicleHealth(
                 False, self.engine_id, self._health, 0, SHOT_REASON)
-        if spotted and not self._discovered:
+        if spotted and not self._discovered and not self.ally:
             self._discovered = True
             self._present_discovery()
 
@@ -476,16 +487,19 @@ class TargetVehicle(object):
         except Exception as error:
             self._report('spotting feedback failed', error)
 
-    def struck(self, impact, shot, attacker_id):
-        """Present one ordered direct hit, ricochet or splash of the own gun."""
+    def struck(self, impact, shot, attacker_id, mine=True):
+        """Present one ordered direct hit, ricochet or splash.
+
+        mine says that the own gun fired it and deserves its feedback.
+        """
         if self.closed:
             return
         checked_impact(impact)
         if self._state is None or impact['vehicle_id'] != self._state['id']:
             raise ValueError('Rust impact names another vehicle')
-        print('[Offline Rust] target hit: %s component=%s armor=%s effective=%s '
+        print('[Offline Rust] %s hit: %s component=%s armor=%s effective=%s '
               'piercing=%s damage=%d health=%d splash=%s modules=%s stun_us=%s' % (
-                  impact['verdict'], impact.get('component_name'), impact.get('armor'),
+                  self._label, impact['verdict'], impact.get('component_name'), impact.get('armor'),
                   impact.get('effective_armor'), impact.get('piercing'),
                   impact['damage'], impact['health'], impact.get('splash'),
                   impact['critical'], impact.get('stun_us')))
@@ -510,6 +524,8 @@ class TargetVehicle(object):
         self._present_rack(impact['critical'])
         killed = self._health > 0 and impact['health'] == 0
         self._publish_health(attacker_id)
+        if not mine or self.ally:
+            return
         try:
             self._present_feedback(impact, shot, killed)
         except Exception as error:
@@ -519,13 +535,13 @@ class TargetVehicle(object):
         if self._shown[0] and any(change['kind'] == 'ammo_rack' for change in changes):
             self.modules.rack(self.runtime.constants, self._factory.get(self.engine_id))
 
-    def suffered(self, aftermath, attacker_id):
+    def suffered(self, aftermath, attacker_id, mine=True):
         """Present fire damage, repairs or a used consumable."""
         if self._accept('%s %s' % (aftermath['cause'], aftermath['critical']), aftermath):
-            self._present_loss(aftermath, attacker_id, FIRE_REASON)
+            self._present_loss(aftermath, attacker_id, FIRE_REASON, mine)
 
-    def rammed(self, loss, position, closing_speed, attacker_id):
-        """Present the target's share of one ram and the collision itself."""
+    def rammed(self, loss, position, closing_speed, attacker_id, mine=True):
+        """Present this vehicle's share of one ram and the collision itself."""
         if not self._accept('rammed at %.1f m/s' % closing_speed, loss):
             return
         try:
@@ -534,7 +550,7 @@ class TargetVehicle(object):
                 self.runtime.math.Vector3(*position), closing_speed)
         except Exception as error:
             self._report('ram effect failed', error)
-        self._present_loss(loss, attacker_id, RAM_REASON)
+        self._present_loss(loss, attacker_id, RAM_REASON, mine)
 
     def _accept(self, what, loss):
         """Take one ordered loss; return whether the client can show it."""
@@ -542,17 +558,19 @@ class TargetVehicle(object):
             return False
         if self._state is None or loss['vehicle_id'] != self._state['id']:
             raise ValueError('Rust loss names another vehicle')
-        print('[Offline Rust] target %s: damage=%d health=%d' % (
-            what, loss['damage'], loss['health']))
+        print('[Offline Rust] %s %s: damage=%d health=%d' % (
+            self._label, what, loss['damage'], loss['health']))
         if loss['revision'] > self._revision:
             self._state = dict(self._state, health=loss['health'],
                                revision=loss['revision'])
             self._revision = loss['revision']
         return self.ready
 
-    def _present_loss(self, loss, attacker_id, reason):
+    def _present_loss(self, loss, attacker_id, reason, mine):
         killed = self._health > 0 and loss['health'] == 0
         self._publish_health(attacker_id, reason)
+        if not mine or self.ally:
+            return
         try:
             kinds, events = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE, []
             if loss['damage'] > 0:
@@ -606,6 +624,8 @@ class TargetVehicle(object):
             self._health_deferred = True  # No marker can take it yet.
         if health <= 0 < previous:
             self.binding.arena_vehicle_killed(self.engine_id, attacker_id, reason)
+            if self._on_kill is not None:
+                self._on_kill(attacker_id)
 
     def _present_feedback(self, impact, shot, killed):
         """Commander voice, damage log and ribbons for the own hit."""
@@ -651,3 +671,109 @@ class TargetVehicle(object):
                 self._factory.destroy_all()
             except Exception as error:
                 self._report('cleanup deferred to map retirement', error)
+
+
+class Roster(object):
+    """Every other vehicle of the battle, each behind its own TargetVehicle.
+
+    Only a few load at a time. The server's crews get their guns once all are
+    drawn or given up, so no battle starts before this client can show it.
+    """
+    LOADING = 4
+
+    def __init__(self, runtime, avatar, binding, load_timeout, team, arms,
+                 vehicle_type=TargetVehicle):
+        self.runtime, self.avatar, self.binding = runtime, avatar, binding
+        self.team, self._load_timeout, self._arms = team, load_timeout, arms
+        self._vehicle_type = vehicle_type
+        self.vehicles, self._descriptors, self._frags = {}, {}, {}
+        self._unarmed = None  # Vehicle ids of each selection which waits for a gun.
+        self.own_id = self._own_engine_id = self._session = None
+        self.closed = False
+
+    def describe(self, selection):
+        """One detached descriptor for all vehicles with these modules."""
+        key = repr(sorted((name, repr(value)) for name, value in selection.items()))
+        if key not in self._descriptors:
+            self._descriptors[key] = selected_descriptor(self.runtime.vehicles, selection)
+        return self._descriptors[key]
+
+    def update(self, states, own_id, interval, now):
+        if self.closed:
+            return
+        if not isinstance(states, list):
+            raise ValueError('invalid Rust roster')
+        self.own_id = own_id
+        for state in states:
+            checked_target(state)
+            if state['id'] == own_id:
+                continue
+            vehicle = self.vehicles.get(state['id'])
+            if vehicle is None:
+                vehicle = self.vehicles[state['id']] = self._vehicle_type(
+                    self.runtime, self.avatar, self.binding, self._load_timeout,
+                    ally=state['team'] == self.team, label='vehicle %d' % state['id'],
+                    describe=self.describe, on_kill=self.killed)
+            vehicle.update(state, interval, now)
+
+    def begin(self, session, engine_id):
+        """The own Vehicle is live: load the others and then arm their crews."""
+        self._session, self._own_engine_id = session, engine_id
+
+    def poll(self, now):
+        if self.closed or self._session is None:
+            return
+        loading = 0
+        for identity in sorted(self.vehicles):
+            vehicle = self.vehicles[identity]
+            if vehicle.ready or vehicle.failed:
+                continue
+            loading += 1
+            if loading <= self.LOADING or vehicle.engine_id is not None:
+                vehicle.poll(now)
+        if not loading:
+            self._arm()
+
+    def _arm(self):
+        """Send one kind of vehicle per frame."""
+        if self._unarmed is None:
+            self._unarmed, kinds = [], {}
+            for identity in sorted(self.vehicles):
+                state = self.vehicles[identity].state
+                if state['player']:
+                    continue
+                key = id(self.describe(state['selection']))
+                if key not in kinds:
+                    kinds[key] = (state['selection'], [])
+                    self._unarmed.append(kinds[key])
+                kinds[key][1].append(identity)
+        if self._unarmed:
+            selection, identities = self._unarmed.pop(0)
+            self._session.configure_crews(
+                identities, *self._arms(selection, self.describe(selection)))
+            print('[Offline Rust] crews of %s: vehicles %s' % (
+                selection['vehicle'], identities))
+
+    def engine_id(self, identity):
+        """The native id of any vehicle; zero while it loads or for nobody."""
+        if identity == self.own_id:
+            return self._own_engine_id or 0
+        vehicle = self.vehicles.get(identity)
+        return 0 if vehicle is None else vehicle.engine_id or 0
+
+    def killed(self, attacker_id):
+        """Count one victim on the stock score panel."""
+        if not attacker_id:
+            return
+        self._frags[attacker_id] = self._frags.get(attacker_id, 0) + 1
+        try:
+            self.binding.arena_vehicle_statistics(attacker_id, self._frags[attacker_id])
+        except Exception as error:
+            print('[Offline Rust] score failed: %s' % error)
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        for vehicle in self.vehicles.values():
+            vehicle.close()

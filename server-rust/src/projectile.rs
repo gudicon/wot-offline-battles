@@ -155,6 +155,9 @@ pub struct Terminal {
     /// Effect on a vehicle, struck directly or caught by the burst.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub impact: Option<Impact>,
+    /// What the same burst did to further vehicles.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Impact>,
 }
 
 /// A shell left the vehicle and flies on under the same projectile identity.
@@ -253,7 +256,7 @@ impl Projectiles {
             .collect()
     }
 
-    /// Advance every flight against the scenery and the other owner's vehicle.
+    /// Advance every flight against the scenery and every other owner's vehicle.
     /// A shooter's own shells never strike its vehicle, even after a ricochet.
     /// A shell may ricochet once and continue inside the same interval.
     pub fn advance_against(
@@ -268,11 +271,8 @@ impl Projectiles {
         let mut events = Vec::new();
         self.active.retain(|_, flight| {
             let mut remaining = dt_us;
-            let mut target = vehicles
-                .iter_mut()
-                .find(|vehicle| vehicle.owner != flight.owner_id);
             loop {
-                match flight.step(remaining, scene, target.as_mut().map(|v| &mut ***v)) {
+                match flight.step(remaining, scene, vehicles) {
                     Step::Flying => return true,
                     Step::Ricochet(ricochet, unused_us) => {
                         events.push(Event::Ricochet(ricochet));
@@ -357,6 +357,7 @@ impl Flight {
             failure,
             round: self.round,
             impact,
+            others: Vec::new(),
         })
     }
 
@@ -401,11 +402,11 @@ impl Flight {
         &mut self,
         dt_us: u64,
         scene: &mut CollisionScene,
-        mut target: Option<&mut Target>,
+        vehicles: &mut [&mut Target],
     ) -> Step {
         // Every retry has one intact object less on this shell's way.
         loop {
-            if let Some(step) = self.attempt(dt_us, scene, target.as_deref_mut()) {
+            if let Some(step) = self.attempt(dt_us, scene, vehicles) {
                 return step;
             }
         }
@@ -462,34 +463,53 @@ impl Flight {
         power.base - power.loss >= MINIMUM_PIERCING
     }
 
-    /// End on scenery, with the blast reaching a nearby vehicle.
+    /// End on scenery, with the blast reaching every nearby vehicle.
     fn land(
         &mut self,
         time: f64,
         position: Vec3,
         hit: Option<CollisionHit>,
-        target: Option<&mut Target>,
+        vehicles: &mut [&mut Target],
         scene: &CollisionScene,
     ) -> Step {
-        let impact = target.zip(self.warhead).and_then(|(target, warhead)| {
-            let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
-            target.splash(
-                &warhead.shell,
-                position,
-                velocity * (1. / velocity.length()),
-                warhead.rolled_damage,
-                scene,
-                &mut self.random,
-            )
-        });
-        self.end(
-            "hit",
-            self.age_us as f64 + time,
-            position,
-            hit,
-            None,
-            impact,
-        )
+        let mut impacts = self
+            .burst(time, position, vehicles, None, scene)
+            .into_iter();
+        let age = self.age_us as f64 + time;
+        let mut terminal = self.terminal("hit", age, position, hit, None, impacts.next());
+        terminal.others = impacts.collect();
+        Step::Ended(terminal)
+    }
+
+    /// The blast at one point, for everybody but the vehicle which it stopped on.
+    fn burst(
+        &mut self,
+        time: f64,
+        position: Vec3,
+        vehicles: &mut [&mut Target],
+        struck: Option<u32>,
+        scene: &CollisionScene,
+    ) -> Vec<Impact> {
+        let Some(warhead) = self.warhead else {
+            return Vec::new();
+        };
+        let (_, velocity) = self.point((self.age_us - self.segment_us) as f64 + time);
+        let owner = self.owner_id;
+        let reached = vehicles
+            .iter_mut()
+            .filter(|vehicle| vehicle.owner != owner && Some(vehicle.id) != struck);
+        reached
+            .filter_map(|vehicle| {
+                vehicle.splash(
+                    &warhead.shell,
+                    position,
+                    velocity * (1. / velocity.length()),
+                    warhead.rolled_damage,
+                    scene,
+                    &mut self.random,
+                )
+            })
+            .collect()
     }
 
     /// One pass over the interval, or None after flying through an object.
@@ -497,7 +517,7 @@ impl Flight {
         &mut self,
         dt_us: u64,
         scene: &mut CollisionScene,
-        target: Option<&mut Target>,
+        vehicles: &mut [&mut Target],
     ) -> Option<Step> {
         let interval_us = dt_us.min(self.lifetime_us - self.age_us);
         let result = scene.shell_ballistic(
@@ -514,12 +534,21 @@ impl Flight {
         };
         let object = self.object_contact(scene, interval_us, &result, scenery_us);
         let scenery_us = object.map(|(time, ..)| time).or(scenery_us);
-        let mut target = target.filter(|_| self.warhead.is_some());
-        if let Some(target) = target.as_deref_mut() {
-            if let Some((chord, distance, time)) =
-                self.vehicle_contact(target, interval_us, scenery_us)
-            {
-                if let Some(step) = self.strike(target, chord, distance, time, dt_us, scene) {
+        if self.warhead.is_some() {
+            let owner = self.owner_id;
+            let mut contacts: Vec<_> = vehicles
+                .iter()
+                .enumerate()
+                .filter(|(_, vehicle)| vehicle.owner != owner)
+                .filter_map(|(index, vehicle)| {
+                    let contact = self.vehicle_contact(vehicle, interval_us, scenery_us)?;
+                    Some((index, contact))
+                })
+                .collect();
+            contacts.sort_by(|(_, a), (_, b)| a.2.total_cmp(&b.2));
+            for (index, (chord, distance, time)) in contacts {
+                let struck = self.strike(vehicles, index, [distance, time], chord, dt_us, scene);
+                if let Some(step) = struck {
                     return Some(step);
                 }
             }
@@ -528,12 +557,12 @@ impl Flight {
             if self.passes(index, time, scene) {
                 return None;
             }
-            return Some(self.land(time, position, None, target, scene));
+            return Some(self.land(time, position, None, vehicles, scene));
         }
         Some(match result {
             Ok(Trace::Hit { hit }) => {
                 let time = hit.fraction() * interval_us as f64;
-                self.land(time, hit.position(), Some(hit), target, scene)
+                self.land(time, hit.position(), Some(hit), vehicles, scene)
             }
             Ok(Trace::Clear) => {
                 self.age_us += interval_us;
@@ -590,10 +619,10 @@ impl Flight {
 
     fn strike(
         &mut self,
-        target: &mut Target,
+        vehicles: &mut [&mut Target],
+        index: usize,
+        [distance, time]: [f64; 2],
         chord: Chord,
-        distance: f64,
-        time: f64,
         dt_us: u64,
         scene: &CollisionScene,
     ) -> Option<Step> {
@@ -601,7 +630,7 @@ impl Flight {
         let entry = chord.start + chord.direction * distance;
         let range = (entry - warhead.range_origin).length();
         let power = self.power(&warhead, range);
-        let strike = target.strike(
+        let strike = vehicles[index].strike(
             &warhead.shell,
             chord,
             distance,
@@ -644,14 +673,12 @@ impl Flight {
                 Some((launch, age_us, travelled, contact.accumulated_loss))
             });
         let Some((launch, age_us, travelled, loss)) = reflected else {
-            return Some(self.end(
-                "vehicle",
-                self.age_us as f64 + contact_us,
-                position,
-                None,
-                None,
-                Some(strike.impact),
-            ));
+            let struck = Some(strike.impact.vehicle_id);
+            let others = self.burst(contact_us, position, vehicles, struck, scene);
+            let (age, impact) = (self.age_us as f64 + contact_us, Some(strike.impact));
+            let mut terminal = self.terminal("vehicle", age, position, None, None, impact);
+            terminal.others = others;
+            return Some(Step::Ended(terminal));
         };
         let unused = (self.age_us + dt_us).saturating_sub(age_us);
         self.age_us = age_us;

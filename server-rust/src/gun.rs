@@ -189,6 +189,16 @@ impl State {
             && self.ammunition[self.selected] > 0
     }
 
+    /// A running burst still owns its remaining rounds.
+    pub fn fires(&self) -> bool {
+        self.ready() || self.burst.is_some()
+    }
+
+    /// This gun can fire again sooner or later.
+    pub fn armed(&self) -> bool {
+        self.ammunition.iter().any(|&rounds| rounds > 0)
+    }
+
     pub fn advance(&mut self, elapsed_us: u64) {
         if let Some(tail) = &mut self.burst {
             tail.wait_us = tail.wait_us.saturating_sub_unsigned(elapsed_us);

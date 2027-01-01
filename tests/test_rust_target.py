@@ -5,7 +5,7 @@ from unittest import mock
 
 import test_rust_own_vehicle  # noqa: F401  Installs the client import path.
 from gui.mods.offline_lan_0922 import rust_target
-from gui.mods.offline_lan_0922.rust_target import TargetVehicle
+from gui.mods.offline_lan_0922.rust_target import Roster, TargetVehicle
 from test_rust_critical import crew, device, modules, native_vehicle
 
 FLAGS = Object(VEHICLE_KILLED=1, RICOCHET=2, ATTACK_IS_DIRECT_PROJECTILE=4,
@@ -33,7 +33,8 @@ class Vector(tuple):
 
 
 def state(health=100, revision=0, **changes):
-    return dict(dict(id=2, selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
+    return dict(dict(id=2, team=2, name='Bot', player=False,
+                     selection={'vehicle': 'ussr:R11_MS-1'}, max_health=100,
                      health=health, alive=health > 0, revision=revision, spotted=True,
                      critical=modules(),
                      pose=dict(position=[1., 2., 3.], yaw=.5, pitch=.1, roll=.2,
@@ -357,6 +358,89 @@ class TargetTests(unittest.TestCase):
                     impact(vehicle_id=3)):
             with self.assertRaises(ValueError):
                 self.target.struck(bad, SHOT, 91)
+
+    def test_a_hit_by_somebody_else_or_on_an_ally_has_no_feedback_for_the_player(self):
+        self.ready()
+        self.target.struck(impact(), SHOT, 93, False)
+        self.target.rammed(dict(vehicle_id=2, damage=12, health=58, revision=2),
+                           [1., 2., 3.], 8., 93, False)
+        self.assertEqual(self.names(), ['impulse', 'effect', 'health', 'marker', 'collision',
+                                        'health', 'marker'])
+        del self.log[:]
+        self.target.ally = True
+        self.target.struck(impact(damage=58, health=0, revision=3), SHOT, 91)
+        self.assertEqual(self.names(), ['impulse', 'effect', 'health', 'crew', 'marker', 'killed'])
+
+
+class RosterTests(unittest.TestCase):
+    def setUp(self):
+        self.log = log = []
+
+        class Vehicle:
+            def __init__(self, runtime, avatar, binding, timeout, ally, label, describe, on_kill):
+                self.ally, self.label, self.describe = ally, label, describe
+                self.on_kill = on_kill
+                self.ready = self.failed = False
+                self.engine_id = self.state = None
+
+            def update(self, state, interval, now):
+                self.state = state
+
+            def poll(self, now):
+                log.append(self.state['id'])
+                self.engine_id = 90 + self.state['id']
+
+            def close(self):
+                log.append(('close', self.state['id']))
+
+        patch = mock.patch.object(
+            rust_target, 'selected_descriptor',
+            lambda vehicles, selection: log.append(('describe', selection['vehicle'])) or Object())
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.binding = Object(arena_vehicle_statistics=lambda *args: log.append(('frags',) + args))
+        self.roster = Roster(Object(vehicles=None), None, self.binding, 5., 1,
+                             lambda selection, descriptor: (selection['vehicle'], 'laying', 'traits'),
+                             Vehicle)
+        self.session = Object(configure_crews=lambda *args: log.append(('crews',) + args))
+
+    def states(self, count):
+        return [state(id=index, team=1 + index % 2, player=index == 3,
+                      selection={'vehicle': 'ab'[index // 5]}) for index in range(1, count + 1)]
+
+    def test_vehicles_load_a_few_at_a_time_and_crews_are_armed_when_all_are_drawn(self):
+        self.roster.update(self.states(8), 1, 0., 1.)
+        self.roster.poll(1.)
+        self.assertEqual(self.log, [])  # The own Vehicle comes first.
+        self.roster.begin(self.session, 50)
+        self.roster.poll(1.)
+        self.assertEqual(self.log, [2, 3, 4, 5])
+        self.assertEqual([self.roster.vehicles[index].ally for index in (2, 3)], [True, False])
+        self.assertEqual([self.roster.engine_id(index) for index in (1, 2, 8, 99)], [50, 92, 0, 0])
+        for vehicle in self.roster.vehicles.values():
+            vehicle.ready = True
+        self.roster.vehicles[8].ready, self.roster.vehicles[8].failed = False, True
+        del self.log[:]
+        for unused in range(4):
+            self.roster.poll(2.)
+        # A player brings the own gun; one request covers every equal vehicle.
+        self.assertEqual(self.log, [
+            ('describe', 'a'), ('describe', 'b'),
+            ('crews', [2, 4], 'a', 'laying', 'traits'),
+            ('crews', [5, 6, 7, 8], 'b', 'laying', 'traits')])
+
+    def test_kills_are_counted_for_their_vehicle(self):
+        for attacker in (92, 0, 92):
+            self.roster.killed(attacker)
+        self.assertEqual(self.log, [('frags', 92, 1), ('frags', 92, 2)])
+
+    def test_a_malformed_roster_is_refused_and_a_closed_one_stays_closed(self):
+        with self.assertRaises(ValueError):
+            self.roster.update(None, 1, 0., 1.)
+        self.roster.update(self.states(2), 1, 0., 1.)
+        self.roster.close()
+        self.roster.close()
+        self.assertEqual(self.log, [('close', 2)])
 
 
 if __name__ == '__main__':

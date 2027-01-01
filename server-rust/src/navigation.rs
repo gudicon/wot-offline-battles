@@ -77,6 +77,14 @@ struct Lane {
     id: String,
     /// X, Z and the source's strongpoint mark, which one crew does not use.
     waypoints: Vec<(f64, f64, bool)>,
+    #[serde(default)]
+    capacity: usize,
+    #[serde(default)]
+    risk: f64,
+    #[serde(default)]
+    role_weights: BTreeMap<String, f64>,
+    #[serde(default)]
+    class_weights: Option<BTreeMap<String, f64>>,
 }
 
 /// Fields of navgraphs/<map>.json which a crew needs.
@@ -99,6 +107,9 @@ struct Asset {
     /// Middles of the capture circles of teams 1 and 2, X and Z.
     #[serde(default)]
     objective_bases: Option<[[f64; 2]; 2]>,
+    /// Line-up of both teams: X, Y, Z and yaw of each place.
+    #[serde(default)]
+    spawn_formations: BTreeMap<String, Vec<[f64; 4]>>,
 }
 
 pub struct Graph {
@@ -256,6 +267,34 @@ impl Graph {
             Vec3([x, self.ground(point).unwrap_or(0.), z])
         };
         Some(lane.waypoints.iter().map(place).collect())
+    }
+
+    /// Every lane of one team as its squad weighs it.
+    pub fn lanes(&self, team: u8) -> Vec<crate::squad::Lane> {
+        let lanes = self.asset.routes.get(&team.to_string());
+        lanes
+            .into_iter()
+            .flatten()
+            .map(|lane| crate::squad::Lane {
+                id: lane.id.clone(),
+                gates: lane.waypoints.iter().map(|&(x, z, _)| [x, z]).collect(),
+                capacity: lane.capacity,
+                risk: lane.risk,
+                roles: lane.role_weights.clone(),
+                classes: lane.class_weights.clone(),
+            })
+            .collect()
+    }
+
+    /// Position and yaw of each place in one team's line-up.
+    pub fn formation(&self, team: u8) -> Option<Vec<(Vec3, f64)>> {
+        let places = self.asset.spawn_formations.get(&team.to_string())?;
+        let places = places.iter();
+        Some(
+            places
+                .map(|&[x, y, z, yaw]| (Vec3([x, y, z]), yaw))
+                .collect(),
+        )
     }
 
     /// The middles of the capture circles of teams 1 and 2, on the baked ground.

@@ -9,7 +9,7 @@ from gui.mods.offline_lan_0922 import rust_tank as tank
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
-from test_rust_tank import Connection, MAP, vehicle
+from test_rust_tank import BATTLE, Connection, MAP, vehicle
 
 
 class Matrix:
@@ -273,7 +273,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.presenter.finish_retired_map()
 
     def spawn(self):
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle())]
+        self.connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle())]
         self.session.poll(10.)
         return self.world.pending[91]
 
@@ -323,13 +323,36 @@ class OwnVehicleTests(unittest.TestCase):
 
     def test_snapshots_received_during_loading_prepare_latest_pose(self):
         entity = self.spawn()
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, center=[3., 4., 5.], linear_velocity=[0., 0., 2.]))]
         self.session.poll(10.1)
         self.enter(entity)
         self.assertEqual(self.compat.overlay.position, (3., 3., 5.))
         self.assertEqual(self.compat.overlay.speed, 2.)
         self.assertEqual(self.compat.overlay.acceleration, (0., 0., 20.))
+
+    def test_guns_and_the_clock_wait_until_the_server_starts_the_battle(self):
+        begun = []
+        self.presenter.roster = Object(
+            update=lambda *args: None, poll=lambda now: None, close=lambda: None,
+            begin=lambda session, engine_id: begun.append(engine_id))
+        waiting = dict(started=False, seconds_left=None)
+        entity = self.ready()
+        self.connection.messages = [dict(
+            type='snapshot', battle=waiting, vehicles=[], vehicle=vehicle(time_us=1))]
+        self.session.poll(11.5)
+        self.presenter.start_controls(True)
+        self.session.poll(12.)
+        self.assertEqual(begun, [entity.id])
+        self.assertTrue(self.avatar.isGunLocked and self.presenter.fire_lock.locked)
+        self.assertFalse([row for row in self.log if row[0] in ('period', 'targeting')])
+        self.connection.messages = [dict(
+            type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=2))]
+        self.session.poll(13.)
+        self.session.poll(14.)
+        self.assertEqual([row[0] for row in self.log if row[0] in ('period', 'targeting')],
+                         ['period', 'targeting'])
+        self.assertFalse(self.avatar.isGunLocked)
 
     def test_broken_objects_wait_for_the_live_native_space(self):
         log = []
@@ -344,7 +367,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(log[1:], ['poll'])
 
     def test_synchronous_period_movement_preserves_pending_engine_start(self):
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(engine_enabled=False))]
+        self.connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(engine_enabled=False))]
         self.session.poll(10.)
         self.enter(self.world.pending[91])
         self.session.poll(11.)
@@ -357,25 +380,25 @@ class OwnVehicleTests(unittest.TestCase):
     def test_track_speeds_use_server_wheel_motion_and_engine_gate_before_scroll(self):
         entity = self.ready()
         self.assertEqual(entity.engineMode, (1, 0))
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, track_scroll=[4., -2.]))]
         self.session.poll(11.1)
         self.assertEqual(self.log[-2:], [('engine_mode', (2, 0), True), ('tracks', 4., -2.)])
         self.assertEqual(self.compat.overlay.speed, 0.)
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=200000, track_scroll=[-1., 3.]))]
         count = self.log.count(('engine_mode', (2, 0), True))
         self.session.poll(11.2)
         self.assertEqual(self.log[-1], ('tracks', -1., 3.))
         self.assertEqual(self.log.count(('engine_mode', (2, 0), True)), count)
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=300000, engine_enabled=False))]
         self.session.poll(11.3)
         self.assertEqual(self.log[-2:], [('engine_mode', (0, 0), True), ('tracks', 0., 0.)])
 
     def test_loading_and_model_refresh_apply_latest_track_state(self):
         entity = self.spawn()
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, track_scroll=[-3., 4.]))]
         self.session.poll(10.1)
         self.assertFalse(any(row[0] == 'tracks' for row in self.log))
@@ -390,7 +413,7 @@ class OwnVehicleTests(unittest.TestCase):
 
     def test_core_speed_projections_are_separate_from_model_point_velocity(self):
         self.ready()
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, linear_velocity=[3., 0., 5.], angular_velocity=[2., 4., 6.]))]
         self.session.poll(11.1)
         self.assertEqual(self.compat.overlay.speed, 5.)
@@ -403,7 +426,7 @@ class OwnVehicleTests(unittest.TestCase):
         for time_us, output, expected in [
                 (100000, [[0.8, 0.6, 0.], [-0.6, 0.8, 0.], [0., 0., 1.]], (9., 2., 5.)),
                 (200000, [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]], (-3., -2., 5.))]:
-            self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+            self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
                 time_us=time_us, presentation_basis=output,
                 linear_velocity=[3., 0., 5.], angular_velocity=[0., 4., 0.]))]
             self.session.poll(11. + time_us / 1000000.)
@@ -426,7 +449,7 @@ class OwnVehicleTests(unittest.TestCase):
 
     def test_frame_interpolation_uses_existing_snapshots_without_prediction(self):
         self.ready()
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, center=[10., 2., 0.]))]
         self.session.poll(11.)
         self.assertEqual(self.compat.overlay.position, (0., 1., 0.))
@@ -485,7 +508,7 @@ class OwnVehicleTests(unittest.TestCase):
 
     def test_generation_replacement_requires_new_native_avatar(self):
         self.ready()
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(generation=2))]
+        self.connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(generation=2))]
         with self.assertRaisesRegex(RuntimeError, 'fresh native Avatar'):
             self.session.poll(12.)
         self.assertTrue(self.session.closed)
@@ -509,7 +532,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertIsNone(self.compat._external_vehicle_motion)
 
     def test_spectator_cannot_create_the_native_own_vehicle(self):
-        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(owner=8))]
+        self.connection.messages = [dict(type='tank_spawn', battle=BATTLE, vehicles=[], vehicle=vehicle(owner=8))]
         with self.assertRaisesRegex(RuntimeError, 'admitted Rust owner'):
             self.session.poll(10.)
         self.assertEqual(self.world.pending, {})
@@ -620,7 +643,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(self.connection.requests[-1]['gun_angles'], (0.4, -0.2))
         echoes = [v for v in self.log if v[0] == 'aim_echo']
         self.assertEqual(echoes[-1][1:], (91, 0., 0.4, -0.2))
-        self.connection.messages = [dict(type='snapshot', vehicle=vehicle(
+        self.connection.messages = [dict(type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(
             time_us=100000, aim_sequence=1, gun_angles=[0.1, 0.]))]
         self.session.poll(13.)
         self.assertEqual(self.avatar.gunRotator.turretYaw, 0.4)

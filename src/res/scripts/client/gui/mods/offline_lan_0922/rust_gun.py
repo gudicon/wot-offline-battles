@@ -2,7 +2,8 @@
 
 The exact client supplies its mounted descriptor and gun ray. Rust owns
 ammunition, reload, dispersion and flight; stock HUD, muzzle effect and
-ProjectileMover only present its answers. Hit vehicles belong to rust_target.
+ProjectileMover only present its answers, for every gun of the battle. Hit
+vehicles belong to rust_target.
 """
 from __future__ import print_function
 
@@ -14,6 +15,7 @@ from gui.mods.offline_lan_0922.entities.remote_vehicle import (
     _RemoteShotPresenter, shot_visual_start, surface_effect_material)
 from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
 from gui.mods.offline_lan_0922.rust_equipment import OwnEquipment, crew_kits
+from gui.mods.offline_lan_0922.rust_loadout import bare_loadout
 from gui.mods.offline_lan_0922.rust_sight import OwnSight, checked_sight
 from gui.mods.offline_lan_0922.rust_tank import _vector
 
@@ -127,6 +129,23 @@ def crew_profile(descriptor):
         'class_tag', 'dominant_role', 'roles', 'desired_range', 'fire_range', 'armor'))
 
 
+def _fit(selection, definition, loadout, kits, class_tag):
+    """What the server needs to know of one mounted vehicle."""
+    return dict(selection=selection, definition=definition, spotting=loadout['spotting'],
+                equipment=list(kits), loader=loadout['perks'], mobility=loadout['mobility'],
+                repair=loadout['repair'], level_increase=loadout['level_increase'],
+                stun_resistance=list(loadout['stun_resistance']), class_tag=class_tag)
+
+
+def crew_arms(vehicles, selection, descriptor):
+    """Fit, laying data and traits of a server crew in this vehicle."""
+    loadout, profile = bare_loadout(vehicles, descriptor), crew_profile(descriptor)
+    definition = gun_definition(descriptor, loadout['own']['reload'])
+    return (_fit(selection, definition, loadout, crew_kits(vehicles.g_cache),
+                 profile['class_tag']),
+            gunnery_definition(descriptor, loadout['own']), profile)
+
+
 class OwnGun(object):
     """One generation of native gun presentation for one own Vehicle.
 
@@ -140,7 +159,7 @@ class OwnGun(object):
         self._presenter_type = presenter_type
         self.session = self.entity = self.presenter = self.equipment = None
         self.sight = None
-        self.definition = self._shots = None
+        self.definition = None
         self.armed = self.closed = False
         self._state = self._ammo = self._cycle = None
         self._reload = (0., 0.)
@@ -154,22 +173,14 @@ class OwnGun(object):
         descriptor, loadout = entity.typeDescriptor, self.loadout
         self.definition = gun_definition(
             descriptor, loadout['own']['reload'], loadout['ammunition'])
-        self._shots = tuple(descriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)
         self.equipment = OwnEquipment(
             self.runtime, self.avatar, entity, session, loadout['consumables'])
         self.sight = OwnSight(self.avatar, entity)
-        session.configure_gun(selection, self.definition,
-                              gunnery_definition(descriptor, loadout['crew']),
-                              loadout['spotting'],
-                              self.equipment.kits, crew_kits(self.runtime.vehicles.g_cache),
-                              crew_profile(descriptor), loadout['perks'],
-                              _microseconds(
-                                  descriptor.gun.reloadTime * loadout['crew']['reload']),
-                              loadout['crew_spotting'], loadout['mobility'],
-                              loadout['crew_mobility'], loadout['repair'],
-                              loadout['level_increase'], loadout['stun_resistance'])
+        session.configure_gun(_fit(
+            selection, self.definition, loadout, self.equipment.kits,
+            crew_profile(descriptor)['class_tag']))
         print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
             self.definition['reload_us'] / 1000000.0, loadout['own']['reload'],
             sorted(loadout['perks'])))
@@ -300,12 +311,12 @@ class OwnGun(object):
             self.present(message.get('gun_state'))
             if message.get('intuition') is True:
                 self._present_intuition()
-        elif kind != 'tank_gun':
+        elif kind not in ('tank_gun', 'crew_gun'):
             print('[Offline Rust] %s rejected: %s' % (kind, message.get('code')))
             if kind == 'tank_gun_setting' and self._state is not None:
                 # Stock already selected the refused shell in its own HUD.
                 self.present(self._state, force=True)
-        return accepted or kind != 'tank_gun'
+        return accepted or kind not in ('tank_gun', 'crew_gun')
 
     def _present_intuition(self):
         """Play the stock notification of a shell which was already loaded."""
@@ -320,23 +331,25 @@ class OwnGun(object):
     # Admitted projectile presentation. Rust keeps every collision verdict.
 
     def launched(self, message, shooter=None):
-        """Start one round of the own gun, or of another vehicle's same gun.
+        """Start one round of the own gun, or of another drawn vehicle.
 
-        Both vehicles mount one selection, so this descriptor and shell list
-        describe either of them. shooter is None for the own Vehicle. Retail
-        draws the tracer of an unseen vehicle, but none of its muzzle effects.
+        shooter is None for the own Vehicle. Retail draws the tracer of an
+        unseen vehicle, but none of its muzzle effects.
         """
         if self.closed or self.presenter is None:
             return
         flight = message['projectile']
-        index = [shell['id'] for shell in self.definition['shells']].index(
+        entity = self.entity if shooter is None else shooter.vehicle
+        descriptor = self.entity.typeDescriptor if shooter is None else shooter.descriptor
+        shots = tuple(descriptor.gun.shots)
+        index = [int(_field(_field(shot, 'shell'), 'compactDescr')) for shot in shots].index(
             message['shell_id'])
-        entity = self.entity if shooter is None else shooter
-        self._flights[flight['id']] = (index, flight, entity.id)
+        self._flights[flight['id']] = (
+            descriptor, index, flight, entity.id, message['vehicle_id'])
         self.presenter.play_canonical(
-            self.entity.typeDescriptor, index, flight['position'],
+            descriptor, index, flight['position'],
             flight['velocity'], -flight['acceleration'][1],
-            self.definition['shells'][index]['max_distance'], entity.id,
+            float(_field(shots[index], 'maxDistance')), entity.id,
             flight['id'], visual_start=shot_visual_start(
                 getattr(self.runtime, 'cameras', None), self.runtime.math,
                 entity, flight['position']))
@@ -352,37 +365,43 @@ class OwnGun(object):
                 self.avatar.cancelWaitingForShot()
 
     def ricocheted(self, ricochet):
-        """Replace the first tracer by its reflection; return the native shot."""
+        """Replace the first tracer by its reflection.
+
+        Return the native shot and the server id of its shooter.
+        """
         flight = ricochet['projectile']
         admitted = self._flights.get(flight['id'])
         if self.closed or admitted is None:
             return None
-        index, unused, attacker_id = admitted
-        self._flights[flight['id']] = (index, flight, attacker_id)
+        descriptor, index, unused, attacker_id, shooter = admitted
+        self._flights[flight['id']] = (descriptor, index, flight, attacker_id, shooter)
+        shot = tuple(descriptor.gun.shots)[index]
         self.presenter.stop_canonical(flight['id'], ricochet['impact']['position'])
         self.presenter.play_canonical(
-            self.entity.typeDescriptor, index, flight['position'],
+            descriptor, index, flight['position'],
             flight['velocity'], -flight['acceleration'][1],
-            self.definition['shells'][index]['max_distance'], attacker_id,
+            float(_field(shot, 'maxDistance')), attacker_id,
             flight['id'], is_ricochet=True)
-        return self._shots[index]
+        return shot, shooter
 
     def ended(self, terminal):
-        """Retire the tracer and return the native shot behind it."""
+        """Retire the tracer; return its native shot and its shooter."""
         admitted = self._flights.pop(terminal['id'], None)
         if self.closed or admitted is None:
             return None
+        descriptor, index, flight, unused, shooter = admitted
+        shot = tuple(descriptor.gun.shots)[index]
         self.presenter.stop_canonical(
             terminal['id'], terminal['position'],
-            explosion=(self._explosion(terminal, *admitted[:2])
+            explosion=(self._explosion(terminal, shot, flight)
                        if terminal['outcome'] == 'hit' else None),
             missed=(terminal['outcome'] in ('hit', 'expired') and
                     terminal.get('impact') is None))
-        return self._shots[admitted[0]]
+        return shot, shooter
 
-    def _explosion(self, terminal, index, flight):
+    def _explosion(self, terminal, shot, flight):
         vector = self.runtime.math.Vector3
-        effects = _field(_field(self._shots[index], 'shell'), 'effectsIndex')
+        effects = _field(_field(shot, 'shell'), 'effectsIndex')
         material = surface_effect_material(
             getattr(self.runtime, 'effect_material_calculation', None),
             getattr(self.runtime, 'material_kinds', None),

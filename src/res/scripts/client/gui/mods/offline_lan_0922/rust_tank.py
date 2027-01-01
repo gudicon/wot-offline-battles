@@ -43,11 +43,6 @@ def checked_gun_state(value):
     return value
 
 
-OWN_ID = 1  # Server identity of the controlled tank.
-# Server crews own rounds under this id; player ids start at one.
-OPPONENT_OWNER = 0
-
-
 def checked_ram(value):
     """Return one ram's losses by server vehicle identity."""
     vehicles = value.get('vehicles') if isinstance(value, dict) else None
@@ -63,10 +58,14 @@ def checked_ram(value):
     return dict((loss['vehicle_id'], loss) for loss in vehicles)
 
 
-def checked_battle_seconds(value):
-    if not _integer(value) or value <= 0:
-        raise ValueError('invalid Rust battle length')
-    return float(value)
+def checked_battle(value):
+    """Validate whether this battle runs yet, and its remaining seconds."""
+    if (not isinstance(value, dict) or not isinstance(value.get('started'), bool) or
+            (value.get('seconds_left') is not None) != value['started'] or
+            (value['started'] and (not _vector((value['seconds_left'],), 1) or
+                                   value['seconds_left'] < 0.))):
+        raise ValueError('invalid Rust battle state')
+    return value
 
 
 def checked_broken(items):
@@ -97,7 +96,7 @@ def checked_condition(value):
 
 
 def checked_vehicle(value, map_identity):
-    if (not isinstance(value, dict) or not _integer(value.get('id'), 1) or value.get('id') != 1 or
+    if (not isinstance(value, dict) or not _integer(value.get('id'), 1) or
             not _integer(value.get('generation'), 1) or
             not _integer(value.get('owner_id'), 1) or
             not _integer(value.get('physics_time_us')) or
@@ -149,7 +148,7 @@ class TankSession(object):
         self._gun_requests = {}
         self.closed = False
         self.finished = False  # The server announced how this battle ended.
-        self.battle_seconds = 0.
+        self.battle = dict(started=False, seconds_left=None)
         self.errors = []
 
     @property
@@ -200,26 +199,17 @@ class TankSession(object):
         self._gun_requests[request_id] = kind
         return request_id
 
-    def configure_gun(self, selection, definition, gunnery, spotting, equipment=(),
-                      crew_equipment=(), crew_profile=None, loader=None,
-                      crew_reload_us=None, crew_spotting=None, mobility=None,
-                      crew_mobility=None, repair=None, level_increase=0.,
-                      stun_resistance=(0., 0.)):
+    def configure_gun(self, fit):
+        """Arm the own tank with its mounted gun, devices and crew."""
         self._ready()
-        if 'tank_gun_v15' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v16' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
-        return self._gun_request('tank_gun', selection=selection, definition=definition,
-                                 gunnery=gunnery, spotting=spotting,
-                                 equipment=list(equipment),
-                                 crew_equipment=list(crew_equipment),
-                                 crew_profile=crew_profile, loader=loader or {},
-                                 crew_reload_us=crew_reload_us,
-                                 crew_spotting=crew_spotting,
-                                 mobility=mobility or dict(resistance=1.),
-                                 crew_mobility=crew_mobility or dict(resistance=1.),
-                                 repair=repair or dict(device=1.),
-                                 level_increase=level_increase,
-                                 stun_resistance=list(stun_resistance))
+        return self._gun_request('tank_gun', fit=fit)
+
+    def configure_crews(self, vehicle_ids, fit, gunnery, profile):
+        """Arm the server's crews in these equal vehicles."""
+        return self._gun_request('crew_gun', vehicle_ids=list(vehicle_ids), fit=fit,
+                                 gunnery=gunnery, profile=profile)
 
     def use_equipment(self, equipment_id, selected, active=None):
         """Use a consumable, or switch one which stays on."""
@@ -267,18 +257,19 @@ class TankSession(object):
                     self._gun_requests = {}
                     self._take_request = None
                     self.finished = False
-                    self.battle_seconds = checked_battle_seconds(message.get('battle_seconds'))
+                    self.battle = checked_battle(message.get('battle'))
                     self.vehicle = vehicle
                     self.presentation.spawn(vehicle)
                     self.presentation.update(vehicle, 0.0, now)
-                    if message.get('target') is not None:
-                        self.presentation.target_updated(message['target'], 0.0, now)
+                    self.presentation.vehicles_updated(
+                        message.get('vehicles'), vehicle['id'], 0.0, now)
                 elif kind == 'snapshot' and message.get('vehicle') is not None:
                     vehicle = checked_vehicle(message['vehicle'], self.map_identity)
                     if (self.vehicle is None or vehicle['generation'] != self._generation
                             or vehicle['physics_time_us'] <= self._time_us):
                         continue
                     if (vehicle['owner_id'] != self.vehicle['owner_id'] or
+                            vehicle['id'] != self.vehicle['id'] or
                             vehicle['selection'] != self.vehicle['selection'] or
                             vehicle['model_origin_from_core'] !=
                             self.vehicle['model_origin_from_core']):
@@ -287,8 +278,9 @@ class TankSession(object):
                     self.presentation.update(vehicle, interval, now)
                     self.vehicle = vehicle
                     self._time_us = vehicle['physics_time_us']
-                    if message.get('target') is not None:
-                        self.presentation.target_updated(message['target'], interval, now)
+                    self.battle = checked_battle(message.get('battle'))
+                    self.presentation.vehicles_updated(
+                        message.get('vehicles'), vehicle['id'], interval, now)
                     if message.get('bases') is not None:
                         self.presentation.bases_updated(message['bases'])
                 elif kind == 'tank_removed' and message.get('generation') == self._generation:
@@ -317,7 +309,8 @@ class TankSession(object):
                 elif kind == 'vehicle_critical':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
-                        self.presentation.vehicle_suffered(message.get('aftermath'))
+                        self.presentation.vehicle_suffered(
+                            message.get('aftermath'), message.get('attacker_id'))
                 elif kind == 'battle_result':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
@@ -374,11 +367,10 @@ class TankSession(object):
             raise
 
     def _shown_round(self, value):
-        """Accept this generation's own rounds and those of the server crew."""
+        """Accept the rounds of this generation, whoever fired them."""
         identity = value.get('round') if isinstance(value, dict) else None
         return (self.vehicle is not None and isinstance(identity, dict) and
-                identity.get('generation') == self._generation and
-                value.get('owner_id') in (self.vehicle['owner_id'], OPPONENT_OWNER))
+                identity.get('generation') == self._generation)
 
     def _gun_reply(self, message):
         """Return whether the owner settled this answer without an error."""
@@ -527,14 +519,14 @@ class BindingPresentation(object):
     def vehicles_rammed(self, ram):
         """Both sides of a ram belong to the native own presentation."""
 
-    def vehicle_suffered(self, aftermath):
+    def vehicle_suffered(self, aftermath, attacker):
         """Fire damage and repairs belong to the native own presentation."""
 
     def scenery_broken(self, items):
         """Map objects belong to the native own presentation."""
 
-    def target_updated(self, state, interval, now):
-        """The damageable target belongs to the native own presentation."""
+    def vehicles_updated(self, states, own_id, interval, now):
+        """Other vehicles belong to the native own presentation."""
 
     def gun_replied(self, kind, message):
         return message.get('ok') is True

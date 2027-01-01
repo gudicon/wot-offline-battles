@@ -13,8 +13,8 @@ from gui.mods.offline_lan_0922.entities.native_remote_vehicle import present_sho
 from gui.mods.offline_lan_0922.rust_bases import BaseCapture
 from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, OPPONENT_OWNER, OWN_ID,
-    checked_ram, integer_types, _vector)
+    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, checked_ram,
+    integer_types, _integer, _vector)
 
 
 def _native_vector(values):
@@ -83,12 +83,13 @@ class OwnVehiclePresentation(BindingPresentation):
     Build AvatarServerBridge with this object as lan_sender, prepare as
     on_vehicle_enter and initial_period=None. Then attach(bridge, session,
     spawn_snapshot), where session.presentation is this object. Poll through
-    TankSession on each frame. start_controls explicitly publishes PERIOD
-    only after native readiness, source binding and the firing lock succeed.
+    TankSession on each frame. start_controls arms the gun only after native
+    readiness, source binding and the firing lock succeed. The stock arena stays
+    in its initial WAITING period until the server starts the battle.
     """
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
-                 target=None, condition=None, scenery=None, loadout=None,
+                 roster=None, condition=None, scenery=None, loadout=None,
                  constants=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
@@ -108,7 +109,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.matrix = self.entity = self.claim = self.input = None
         self.fire_lock = None
         # Without a gun owner this Avatar can aim, but its trigger stays gated.
-        self.gun, self.target = gun, target
+        self.gun, self.roster = gun, roster  # The roster owns all other vehicles.
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
         self.bases = None if constants is None else BaseCapture(constants, avatar, binding)
@@ -125,6 +126,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self._snapshot = self._token = self._deadline = None
         self._overlay = self._sources_bound = self._model_dirty = False
         self._ready_published = self.ready = self.live = self.retired = False
+        self.begun = False  # The server started this battle's clock.
         self._error = None
         self.finished = False
         self._previous_velocity = self._previous_time_us = None
@@ -172,7 +174,7 @@ class OwnVehiclePresentation(BindingPresentation):
                 if not _vector(point):
                     raise ValueError('invalid native tracking point')
                 angles = None
-            if self.live:
+            if self.begun:
                 self._sample_aim(angles)
             return True
         if kind == 'shoot' and self.gun is not None:
@@ -193,55 +195,79 @@ class OwnVehiclePresentation(BindingPresentation):
     def projectile_launched(self, message):
         if self.live and self.gun is not None:
             self._check_entity()
+            identity = message.get('vehicle_id')
+            if not _integer(identity, 1):
+                raise ValueError('Rust round names no vehicle')
             shooter = None
-            if message['projectile']['owner_id'] == OPPONENT_OWNER:
-                shooter = None if self.target is None else self.target.vehicle
-                if shooter is None:
+            if identity != self._snapshot['id']:
+                shooter = None if self.roster is None else self.roster.vehicles.get(identity)
+                if shooter is None or shooter.vehicle is None:
                     return  # Its round still damages; only the drawing is absent.
             self.gun.launched(message, shooter)
 
     def projectile_ricocheted(self, ricochet):
         if self.live and self.gun is not None:
-            self._present_impact(self.gun.ricocheted(ricochet), ricochet,
-                                 ricochet['projectile']['owner_id'])
+            self._present_impacts(self.gun.ricocheted(ricochet), [ricochet.get('impact')])
 
     def projectile_ended(self, terminal):
         if self.live and self.gun is not None:
-            self._present_impact(self.gun.ended(terminal), terminal, terminal['owner_id'])
+            self._present_impacts(self.gun.ended(terminal),
+                                  [terminal.get('impact')] + list(terminal.get('others', ())))
 
-    def _present_impact(self, shot, event, owner_id):
-        if shot is None or self.target is None or event.get('impact') is None:
+    def _present_impacts(self, admitted, impacts):
+        """Show what one drawn round did to every vehicle which it reached."""
+        if admitted is None or self.roster is None:
             return
-        if owner_id != OPPONENT_OWNER:
-            self.target.struck(event['impact'], shot, self.entity_id)
-        elif self.condition is not None:
-            self._check_entity()
-            self.condition.struck(event['impact'], shot, self.target.engine_id or 0,
-                                  self.target.position, self._current_pose[0])
+        shot, shooter = admitted
+        own = self._snapshot['id']
+        attacker = self.roster.engine_id(shooter)
+        for impact in impacts:
+            if impact is None:
+                continue
+            victim = self.roster.vehicles.get(impact.get('vehicle_id'))
+            if victim is not None:
+                victim.struck(impact, shot, attacker, shooter == own)
+            elif self.condition is not None:
+                self._check_entity()
+                enemy = self.roster.vehicles.get(shooter)
+                self.condition.struck(impact, shot, attacker,
+                                      None if enemy is None else enemy.position,
+                                      self._current_pose[0])
 
     def vehicles_rammed(self, ram):
         """Present one ordered ram on both sides."""
         losses = checked_ram(ram)
-        if not self.live or self.target is None or self.condition is None:
+        if not self.live or self.roster is None or self.condition is None:
             return
         self._check_entity()
-        target = self.target.server_id
-        if set(losses) != set((OWN_ID, target)):
+        own = self._snapshot['id']
+        if set(losses) - set(self.roster.vehicles) - set((own,)):
             raise ValueError('Rust ram names another vehicle')
-        self.target.rammed(losses[target], ram['position'], ram['closing_speed'],
-                           self.entity_id)
-        self.condition.rammed(losses[OWN_ID], self.target.engine_id or 0)
+        for identity, other in zip(sorted(losses), sorted(losses, reverse=True)):
+            attacker = self.roster.engine_id(other)
+            if identity == own:
+                self.condition.rammed(losses[identity], attacker)
+            else:
+                self.roster.vehicles[identity].rammed(
+                    losses[identity], ram['position'], ram['closing_speed'], attacker,
+                    other == own)
 
-    def vehicle_suffered(self, aftermath):
+    def vehicle_suffered(self, aftermath, attacker):
         """Present ordered fire damage and repairs of one vehicle."""
         checked_aftermath(aftermath)
-        if not self.live or self.target is None or self.condition is None:
+        if not _integer(attacker):
+            raise ValueError('invalid Rust attacker')
+        if not self.live or self.roster is None or self.condition is None:
             return
         self._check_entity()
-        if aftermath['vehicle_id'] == OWN_ID:
-            self.condition.suffered(aftermath, self.target.engine_id or 0)
+        own, engine_id = self._snapshot['id'], self.roster.engine_id(attacker)
+        if aftermath['vehicle_id'] == own:
+            self.condition.suffered(aftermath, engine_id)
+        elif aftermath['vehicle_id'] in self.roster.vehicles:
+            self.roster.vehicles[aftermath['vehicle_id']].suffered(
+                aftermath, engine_id, attacker == own)
         else:
-            self.target.suffered(aftermath, self.entity_id)
+            raise ValueError('Rust aftermath names another vehicle')
 
     def bases_updated(self, value):
         if self.bases is not None:
@@ -260,9 +286,9 @@ class OwnVehiclePresentation(BindingPresentation):
         if self.scenery is not None:
             self.scenery.broken(items)
 
-    def target_updated(self, state, interval, now):
-        if self.target is not None:
-            self.target.update(state, interval, now)
+    def vehicles_updated(self, states, own_id, interval, now):
+        if self.roster is not None:
+            self.roster.update(states, own_id, interval, now)
 
     def gun_replied(self, kind, message):
         if not self.live or self.gun is None:
@@ -425,7 +451,8 @@ class OwnVehiclePresentation(BindingPresentation):
                 self._publish_tracks()
             if self.live and self.condition is not None:
                 self.condition.update(snapshot.get('condition'))
-                if not self.destroyed and self._targeting_factors() != self._targeting:
+                if (self.begun and not self.destroyed and
+                        self._targeting_factors() != self._targeting):
                     self._publish_targeting()
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
@@ -471,7 +498,7 @@ class OwnVehiclePresentation(BindingPresentation):
             # Stock death stopped the rotator; only the trigger gate remains.
             self.fire_lock.locked = True
             return
-        locked = not self.live
+        locked = not (self.live and self.begun)
         changed = bool(self.avatar.isGunLocked) != locked
         self.avatar.isGunLocked = locked
         if changed or self._rotation_locked != locked:
@@ -479,7 +506,7 @@ class OwnVehiclePresentation(BindingPresentation):
             self._rotation_locked = locked
         if self.fire_lock is not None:
             self.fire_lock.locked = not (
-                self.live and not self.finished and self.gun is not None and self.gun.armed)
+                self.live and self.begun and not self.finished and self.gun is not None and self.gun.armed)
 
     def _targeting_factors(self):
         """Turret and gun speed, dispersion, aiming time, then the three blooms.
@@ -591,7 +618,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self._configure_gun_access()
         self._control_mode = mode
         self._model_dirty = False
-        if self.live:
+        if self.begun:
             self._publish_targeting()
 
     def _bind_wreck(self):
@@ -638,10 +665,12 @@ class OwnVehiclePresentation(BindingPresentation):
                 self._bind_sources()
             self._configure_gun_access()
             if self.live:
-                if not self.destroyed:
+                if not self.begun and self.session.battle['started']:
+                    self._begin()
+                if self.begun and not self.destroyed:
                     self._sample_aim()
-                if self.target is not None:
-                    self.target.poll(now)
+                if self.roster is not None:
+                    self.roster.poll(now)
                 if self.scenery is not None:
                     self.scenery.poll()
             return
@@ -670,24 +699,33 @@ class OwnVehiclePresentation(BindingPresentation):
         self.live = True  # PERIOD can synchronously re-enter moveVehicle.
         self._configure_gun_access()
         try:
-            self.binding.arena_period('battle', self.session.battle_seconds)
-            self._publish_targeting()
-            self._configure_gun_access()
             if self.condition is not None:
                 self.condition.bind(self.entity, self.matrix, self.swinging)
                 self.condition.update(self._snapshot.get('condition'))
             if self.gun is not None:
                 self.gun.configure(self.session, self.entity, self.selection)
-            print('[Offline Rust] native targeting initialized: started=%s' %
-                  getattr(self.avatar.gunRotator, '_VehicleGunRotator__isStarted', None))
+            if self.roster is not None:
+                self.roster.begin(self.session, self.entity_id)
+            if self.session.battle['started']:
+                self._begin()
         except Exception:
             self.session.close()
             raise
 
+    def _begin(self):
+        """Everybody is ready: the server's clock runs and guns are free."""
+        self.begun = True
+        self._configure_gun_access()
+        self.binding.arena_period('battle', self.session.battle['seconds_left'])
+        self._publish_targeting()
+        self._configure_gun_access()
+        print('[Offline Rust] native targeting initialized: started=%s' %
+              getattr(self.avatar.gunRotator, '_VehicleGunRotator__isStarted', None))
+
     def remove(self):
         if not self.active and self.entity_id is None and self.claim is None:
             return
-        self.active = self.ready = self.live = False
+        self.active = self.ready = self.live = self.begun = False
         self._previous_velocity = self._previous_time_us = None
         self._previous_origin_offset = self._camera_acceleration = None
         self.retired, self._token = True, None
@@ -706,8 +744,8 @@ class OwnVehiclePresentation(BindingPresentation):
         self._configure_gun_access()
         if self.condition is not None:
             self.condition.close()
-        if self.target is not None:
-            self.target.close()
+        if self.roster is not None:
+            self.roster.close()
         if self.gun is not None:
             self.gun.close()
         if self.fire_lock is not None:
@@ -751,8 +789,8 @@ class OwnVehiclePresentation(BindingPresentation):
         claim = self.compatibility._external_vehicle_motion
         if claim is not None and claim['token'] is self.claim:
             raise RuntimeError('Rust own motion claim has not retired')
-        # Its entity left with the map; close() never runs against a dead space.
-        self.target = self.condition = None
+        # Their entities left with the map; close() never runs against a dead space.
+        self.roster = self.condition = None
         if self.gun is not None:
             self.gun.close()
             self.gun = None

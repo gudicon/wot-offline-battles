@@ -301,7 +301,7 @@ impl Bloom {
 }
 
 /// One frozen gunner error for one aiming epoch.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct AimError {
     /// Truncated half-normal in 0..=1 and its direction around the line of sight.
     pub radius: f64,

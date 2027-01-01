@@ -25,7 +25,18 @@ from gui.mods.offline_lan_0922.rust_development import checked_scenario, scenari
 from gui.mods.offline_lan_0922.rust_garage import ProfileRequest
 
 
+def read_battle(args):
+    """Take the client's tank from the first seat of the manifest."""
+    path = Path(args.battle).resolve()
+    seats = [entry for entry in json.loads(path.read_bytes())['vehicles'] if entry.get('player')]
+    if not seats:
+        raise ValueError('the battle has no place for a player')
+    args.profile = str(path.parent / seats[0]['profile'])
+
+
 def prepare(args, exchange=None):
+    if args.battle is not None:
+        read_battle(args)
     root = Path(args.game_root).resolve()
     inspect_client(root)
     if not core.inspect_game_root(str(root))['mod_installed']:
@@ -36,6 +47,7 @@ def prepare(args, exchange=None):
                      (args.generator, args.runtime, Path(args.exports) / 'vehicles.json',
                       Path(args.exports) / 'physics.json')) + (
                      () if args.target is None else (args.target,)) + (
+                     () if args.battle is None else (args.battle,)) + (
                      () if args.destructibles is None else (args.destructibles,)) + (
                      () if args.foliage is None else (args.foliage,)) + (
                      () if args.navigation is None else (args.navigation,)):
@@ -51,8 +63,8 @@ def prepare(args, exchange=None):
         if 'res/scripts/client/gui/mods/offline_lan_0922/rust_viewer.pyc' not in archive.namelist():
             raise ValueError('installed client package predates the Rust development entry')
         tank_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_tank.pyc'
-        if tank_module not in archive.namelist() or b'tank_gun_v15' not in archive.read(tank_module):
-            raise ValueError('installed client package predates Rust modules and crew')
+        if tank_module not in archive.namelist() or b'tank_gun_v16' not in archive.read(tank_module):
+            raise ValueError('installed client package predates battles of many Rust tanks')
         if b'destructibles_broken' not in archive.read(tank_module):
             raise ValueError('installed client package predates Rust destructibles')
         garage_module = 'res/scripts/client/gui/mods/offline_lan_0922/rust_garage.pyc'
@@ -86,8 +98,11 @@ def profile_scenario(args):
 def server_command(args):
     server = [str(Path(args.server).resolve()), '--bind', '127.0.0.1:%d' % args.port,
               '--collision', str(Path(args.collision).resolve()),
-              '--environment', str(Path(args.environment).resolve()),
-              '--tank-profile', str(Path(args.profile).resolve())]
+              '--environment', str(Path(args.environment).resolve())]
+    if args.battle is not None:
+        server += ['--battle', str(Path(args.battle).resolve())]
+    else:
+        server += ['--tank-profile', str(Path(args.profile).resolve())]
     if args.target is not None:
         server += ['--target', str(Path(args.target).resolve())]
     if args.destructibles is not None:
@@ -118,7 +133,7 @@ def reply_garage(exchange, reply):
     path.with_suffix('.new').rename(path)
 
 
-def await_server(server, scenario, port, timeout=30., target=False):
+def await_server(server, scenario, port, timeout=30., enemies=False):
     deadline, connection = time.monotonic() + timeout, None
     try:
         while time.monotonic() < deadline:
@@ -138,8 +153,8 @@ def await_server(server, scenario, port, timeout=30., target=False):
                 if (welcome.get('map_identity') != scenario['map_identity'] or
                         'tank_control_v2' not in welcome.get('capabilities', ()) or
                         'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                        'tank_gun_v15' not in welcome.get('capabilities', ()) or
-                        (target and 'tank_target_v8' not in welcome.get('capabilities', ()))):
+                        'tank_gun_v16' not in welcome.get('capabilities', ()) or
+                        (enemies and 'battle_roster_v1' not in welcome.get('capabilities', ()))):
                     raise RuntimeError('Rust server has a different map or tank capability')
                 return
             time.sleep(.01)
@@ -158,6 +173,7 @@ def main(argv=None):
     tank.add_argument('--garage-vehicle', metavar='NATION:NAME',
                       help='garage vehicle; its profile is built for the mounted modules')
     target = ROOT / 'server-rust/target'
+    tank.add_argument('--battle', help='manifest of all vehicles; the client takes its first seat')
     parser.add_argument('--generator', default=str(
         target / 'release/examples' / ('selected_ms1_profile' + ('.exe' if os.name == 'nt' else ''))),
         help='built selected_ms1_profile example, for --garage-vehicle')
@@ -174,6 +190,8 @@ def main(argv=None):
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)
+    if args.battle is not None and args.target is not None:
+        parser.error('--battle already names every vehicle')
     if args.garage_vehicle is not None:
         if args.runtime is None or args.loadout is not None:
             parser.error('--garage-vehicle needs --runtime and takes no --loadout')
@@ -200,7 +218,8 @@ def run(parser, args, exchange=None):
         owned = subprocess.Popen(server_command(args), stdout=log,
                                  stderr=subprocess.STDOUT, creationflags=flags)
         try:
-            await_server(owned, scenario, args.port, target=args.target is not None)
+            await_server(owned, scenario, args.port,
+                         enemies=args.target is not None or args.battle is not None)
         except BaseException:
             stop_server(owned)
             raise

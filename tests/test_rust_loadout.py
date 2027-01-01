@@ -178,14 +178,12 @@ class LoadoutTests(unittest.TestCase):
         value = dict(devices=list(devices), crew=crew or [member() for _ in range(5)])
         return mounted_loadout(self.vehicles, self.tankmen, {}, value)
 
-    def test_without_a_loadout_both_tanks_have_the_default_full_crew(self):
+    def test_without_a_loadout_the_tank_has_the_default_full_crew(self):
         value = mounted_loadout(self.vehicles, self.tankmen, {})
         for name in ('reload', 'dispersion', 'aiming_time'):
             self.assertAlmostEqual(value['own'][name], 1. / 1.043)
         for name in ('turret_speed', 'gun_speed'):
             self.assertAlmostEqual(value['own'][name], 1.043)
-        self.assertEqual((value['own'], value['spotting'], value['mobility']),
-                         (value['crew'], value['crew_spotting'], value['crew_mobility']))
         self.assertEqual(list(value['mobility']), ['resistance'])
         self.assertAlmostEqual(value['mobility']['resistance'], 1. / 1.043)
         self.assertEqual((value['perks'], value['smoothing'], self.crews), ({}, {}, [None]))
@@ -194,7 +192,7 @@ class LoadoutTests(unittest.TestCase):
             self.assertAlmostEqual(actual, base * .57)
         self.assertEqual(sorted(value['spotting']), ['camouflage', 'shot_factor', 'view_range'])
 
-    def test_devices_and_brotherhood_change_only_the_own_tank(self):
+    def test_devices_and_brotherhood_change_the_own_tank(self):
         value = self.load(('mediumCaliberTankRammer', 'improvedVentilation_class2',
                            'enhancedAimDrives'), [member('brotherhood') for _ in range(5)])
         role = .57 + .0043 * 110. * 1.1
@@ -202,7 +200,6 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(value['own']['aiming_time'], .91 / role)
         self.assertAlmostEqual(value['own']['dispersion'], 1. / role)
         self.assertAlmostEqual(value['own']['turret_speed'], role)
-        self.assertAlmostEqual(value['crew']['reload'], 1. / 1.043)
         self.assertEqual([device.name for device in value['descriptor'].optionalDevices], [
             'mediumCaliberTankRammer', 'improvedVentilation_class2', 'enhancedAimDrives'])
         self.assertEqual(self.tankmen.made[3], (
@@ -232,7 +229,6 @@ class LoadoutTests(unittest.TestCase):
         fed = mounted_loadout(self.vehicles, self.tankmen, {}, value)
         self.assertEqual((fed['level_increase'], self.fed), (20., ['ration']))
         self.assertAlmostEqual(fed['own']['reload'], 1. / (.57 + .0043 * 120. * 1.1))
-        self.assertAlmostEqual(fed['crew']['reload'], 1. / 1.043)
         # Each carrier's share is measured with the same food.
         self.assertAlmostEqual(fed['repair']['skill']['commanderHealth'], .43 * 1.2 / 5. / .57)
         self.assertEqual(rust_equipment.kit_definition(
@@ -271,7 +267,6 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(sight['camouflage'][1], .3 * .57)
         self.assertAlmostEqual(sight['net']['value'], .1)
         self.assertEqual([sight[name]['delay_seconds'] for name in ('stereoscope', 'net')], [3., 3.])
-        self.assertNotIn('stereoscope', value['crew_spotting'])
 
     def test_every_carrier_owns_a_share_of_the_spotting_skills(self):
         crew = [member('commander_eagleEye', 'camouflage'), member('camouflage'), member(),
@@ -302,7 +297,6 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(value['mobility']['resistance'], 1. / (.57 + .0043 * 105. * 1.1))
         self.assertEqual(turning['carriers'], ['driverHealth'])
         self.assertAlmostEqual(turning['factor'], 1.0525)
-        self.assertNotIn('turning', value['crew_mobility'])
 
     def test_every_repairman_owns_a_share_and_a_toolbox_multiplies(self):
         crew = [member('repair'), member('repair'), member(), member(), member('repair')]

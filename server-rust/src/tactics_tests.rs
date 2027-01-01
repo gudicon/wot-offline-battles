@@ -1,6 +1,7 @@
 //! Parity with the working Python BotPlanner for one vehicle and one enemy.
 use super::*;
 use crate::navigation::tests::{corpus, flat, number};
+use crate::squad::{Base, Class, Field, Hostile, Member, Squad};
 use std::collections::BTreeSet;
 
 #[test]
@@ -27,6 +28,9 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
         let mut commander =
             Commander::new(id, profile, lane, base, objectives, &mut Random::default());
         commander.angles = angles;
+        let artillery = commander.profile.artillery();
+        let engagement = commander.profile.engagement();
+        let mut squad = Squad::default();
         for (step, row) in case["steps"].as_array().unwrap().iter().enumerate() {
             let now = (step + 1) as f64;
             let damage = number(&row[8]);
@@ -36,8 +40,56 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
                     damage: damage / 100.,
                     withdraws: case["withdraws"] == true,
                 });
+                squad.wounded(id, 99, now);
             }
             let position = flat(&row[0][0], &row[0][1]);
+            let invaded = row.get(14).is_some_and(|value| value == true);
+            let member = Member {
+                id,
+                position,
+                health: number(&row[3]) / 100.,
+                class: if artillery {
+                    Class::Artillery
+                } else {
+                    Class::Other
+                },
+                mobile: row.get(15).is_none_or(|value| value == true),
+                ready: row[4] == true,
+                armed: true,
+                engagement,
+                ..Member::default()
+            };
+            let shootable = row[7] == true;
+            let enemy = Hostile {
+                id: 99,
+                position: flat(&row[5][0], &row[5][1]),
+                health: 100,
+                max_health: 100,
+                shooters: shootable.then_some(id).into_iter().collect(),
+                invades: invaded,
+                ..Hostile::default()
+            };
+            let hostile = if row[6] == true {
+                vec![enemy.clone()]
+            } else {
+                Vec::new()
+            };
+            let duties = squad.decide(
+                &Field {
+                    members: &[member],
+                    hostiles: &hostile,
+                    living: &[99].into(),
+                    base: objectives.map(|[place, _]| Base {
+                        place,
+                        invaders: usize::from(invaded),
+                        time_left: 90.,
+                    }),
+                    enemy_base: objectives.map(|[_, place]| place),
+                    now,
+                },
+                &mut Random::default(),
+            );
+            let duty = &duties[&id];
             let order = commander.decide(
                 &Situation {
                     position,
@@ -45,12 +97,11 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
                     speed: number(&row[2]),
                     health: number(&row[3]) / 100.,
                     weapon_ready: row[4] == true,
-                    invaded: row.get(14).is_some_and(|value| value == true),
-                    mobile: row.get(15).is_none_or(|value| value == true),
-                    enemy: Some(Sighting {
-                        position: flat(&row[5][0], &row[5][1]),
-                        visible: row[6] == true,
-                        shootable: row[7] == true,
+                    duty,
+                    focus: duty.focus.map(|id| Sighting {
+                        id,
+                        position: enemy.position,
+                        shootable,
                     }),
                 },
                 now,

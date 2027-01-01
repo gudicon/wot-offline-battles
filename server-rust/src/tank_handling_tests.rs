@@ -148,3 +148,69 @@ fn flat_turns(mut profile: Definition) {
         "excessive flat turn roll: {roll_peaks:?}"
     );
 }
+
+#[test]
+fn a_tank_placed_at_any_heading_keeps_its_drive_shaft_on_one_axis() {
+    let bytes = include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice();
+    let profile = Definition::read(bytes).unwrap();
+    for yaw in [0.9, -2.3] {
+        let pose = crate::shot_geometry::Pose {
+            position: crate::geometry::Vec3([25., 0., 25.]),
+            yaw,
+            pitch: 0.,
+            roll: 0.,
+            turret_yaw: 0.,
+            gun_pitch: 0.,
+        };
+        let template = profile.clone().placed(pose).unwrap().build().unwrap();
+        let mut scene = flat_scene(&profile);
+        let mut session = template.start(7, 1);
+        for (sequence, signals) in [(1, 1), (2, 5), (3, 8)] {
+            session.input(7, 1, sequence, signals, true).unwrap();
+            for _ in 0..60 {
+                assert_eq!(session.advance(&mut scene, 33_333), None);
+            }
+            let shaft = session.template.machine.state.bodies[crate::machine::WHEEL_COUNT + 1]
+                .angular_velocity;
+            assert!(shaft[1].hypot(shaft[2]) < 1e-3, "{yaw}: {shaft:?}");
+        }
+    }
+}
+
+#[test]
+fn a_tipping_tank_falls_back_on_its_tracks_and_never_sinks() {
+    let bytes = include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice();
+    let pose = crate::shot_geometry::Pose {
+        position: crate::geometry::Vec3([25., 0.1, 25.]),
+        yaw: 0.,
+        pitch: 0.,
+        roll: 0.,
+        turret_yaw: 0.,
+        gun_pitch: 0.,
+    };
+    let profile = Definition::read(bytes).unwrap().placed(pose).unwrap();
+    for spin in [[0., 0., 9.], [0., 0., -9.], [9., 0., 0.]] {
+        let mut scene = flat_scene(&profile);
+        let mut session = profile.build().unwrap().start(7, 1);
+        for _ in 0..30 {
+            assert_eq!(session.advance(&mut scene, 33_333), None);
+        }
+        let level = session.pose().position.0[1];
+        let bodies = &mut session.template.machine.state.bodies;
+        for body in &mut bodies[..=crate::machine::WHEEL_COUNT] {
+            body.angular_velocity = spin;
+            body.linear_velocity[1] += 7.;
+        }
+        let mut leaned = 1_f32;
+        for _ in 0..150 {
+            assert_eq!(session.advance(&mut scene, 33_333), None);
+            let up = session.template.machine.state.bodies[0].frame.basis[1][1];
+            leaned = leaned.min(up);
+            assert!(up > 0.63, "{spin:?}: {up}");
+        }
+        assert!(leaned < 0.75, "{spin:?}: {leaned}");
+        let pose = session.pose();
+        assert!((pose.position.0[1] - level).abs() < 0.1, "{pose:?}");
+        assert!(pose.roll.abs().max(pose.pitch.abs()) < 0.05, "{pose:?}");
+    }
+}

@@ -273,16 +273,15 @@ def bare_loadout(vehicles, descriptor):
     factors = _factors(descriptor)
     side, sight = _side(descriptor, factors), spotting_definition(descriptor, factors)
     driving = _mobility(descriptor, factors)
-    return dict(descriptor=descriptor, ammunition=None, own=side, crew=side, perks={}, smoothing={},
-                spotting=sight, crew_spotting=sight,
-                mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
+    return dict(descriptor=descriptor, ammunition=None, own=side, perks={}, smoothing={},
+                spotting=sight, mobility=driving, repair=_repair(descriptor),
                 level_increase=_level_increase(None, descriptor, factors), build=_build(descriptor),
                 stun_resistance=_stun_resistance(descriptor),
                 consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
 def mounted_loadout(vehicles, tankmen, selection, value=None):
-    """Return the own tank with its devices and crew, and a bare target crew."""
+    """Return the own tank with its devices and crew."""
     result = bare_loadout(vehicles, selected_descriptor(vehicles, selection))
     if value is None:
         return result

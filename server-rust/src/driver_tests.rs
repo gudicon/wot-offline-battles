@@ -50,7 +50,7 @@ fn steering_avoidance_and_recovery_follow_the_adapter() {
                     half: [3.5, 1.7],
                 },
                 target,
-                neighbour: Some(other),
+                neighbours: &[other],
                 surroundings: &surroundings,
                 moving: row[3] == true,
                 turning: 0.,

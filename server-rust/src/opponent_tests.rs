@@ -2,6 +2,7 @@
 use super::*;
 use crate::{
     navigation::tests::corpus,
+    squad::{Base, Field, Hostile, Squad},
     tank::{
         Definition,
         handling_tests::{flat_scene, instance_scene},
@@ -11,8 +12,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::fs::File;
 
-#[path = "../tests/support/box_target.rs"]
-mod box_target;
+use crate::box_target;
 
 struct Trial {
     crew: Opponent,
@@ -24,6 +24,10 @@ struct Trial {
     shells: Projectiles,
     /// The player stands in the circle of the crew's base.
     invades: bool,
+    squad: Squad,
+    stands: Option<[Vec3; 2]>,
+    clock: f64,
+    decides: f64,
 }
 
 impl Trial {
@@ -46,19 +50,21 @@ impl Trial {
         let traits = serde_json::from_value(json!({"class_tag":"mediumTank",
             "dominant_role":"brawler","roles":{"brawler":0.46,"flanker":0.4},
             "desired_range":72.,"fire_range":160.,"armor":16.}));
-        let mut body = body.start(OWNER, 1);
+        let mut body = body.start(owner(2), 1);
         let gun = json!({"shells":[{"id":101,"ammunition":60,"speed":400.,"gravity":9.81,
             "max_distance":720.,"impact":{"kind":"ARMOR_PIERCING","caliber":37.,"damage":30.,
                 "devices":30.,"piercing":[60.,60.]}}],
             "selected":0,"clip_size":1,"reload_us":2_500_000,"clip_reload_us":1,"burst":{"count":1,"interval_us":0}});
         let gun = serde_json::from_value(gun).unwrap();
-        body.configure_gun(OWNER, 1, &profile.selection, &gun)
+        body.configure_gun(owner(2), 1, &profile.selection, &gun)
             .unwrap();
         let mut random = Random::seeded(7);
+        let (squad, stands) = (Squad::new(graph.lanes(2)), graph.capture_stands());
         let crew = Opponent::new(
+            2,
             Orders::Advance(Advance {
                 team: 2,
-                lane: lane.into(),
+                lane: Some(lane.into()),
             }),
             gunnery.unwrap(),
             Some(traits.unwrap()),
@@ -75,6 +81,10 @@ impl Trial {
             random,
             shells: Projectiles::default(),
             invades: false,
+            squad,
+            stands,
+            clock: 0.,
+            decides: 0.,
         }
     }
 
@@ -85,22 +95,77 @@ impl Trial {
         let mut pose = self.player.pose();
         pose.position = player;
         self.player.place(pose);
-        let enemy = Enemy {
+        let visible = spotted && self.player.alive();
+        self.clock += 0.05;
+        if self.clock >= self.decides {
+            self.decides += crate::tactics::DECISION_SECONDS;
+            self.decide(visible);
+        }
+        let enemy = (visible && self.crew.focus() == Some(self.player.id)).then_some(Enemy {
             vehicle: &self.player,
             velocity: Vec3::default(),
-            spotted,
-            invades: self.invades,
+        });
+        let half = self.body.half_extents();
+        let beside = Obstacle {
+            position: player,
+            yaw: 0.,
+            half,
         };
         self.crew.advance(
             0.05,
             &mut self.body,
             &mut self.own,
-            enemy,
+            Around {
+                enemy,
+                neighbours: &[beside],
+                allies: &[],
+            },
             &self.scene,
             &mut self.random,
             &mut self.shells,
         );
         self.own.pose().position
+    }
+
+    /// The team pass of a battle with one crew and one enemy.
+    fn decide(&mut self, visible: bool) {
+        let clear = self
+            .crew
+            .shoots(&self.own, &self.body, &self.player, &self.scene);
+        let ids = |clear: bool| clear.then_some(self.own.id).into_iter().collect();
+        let place = self.player.pose().position;
+        let hostile = Hostile {
+            id: self.player.id,
+            human: true,
+            position: place,
+            health: self.player.health(),
+            max_health: self.player.max_health(),
+            class: Class::Other,
+            shooters: ids(clear),
+            threatens: ids(open(&self.player, &self.own, &self.scene)),
+            invades: self.invades,
+        };
+        let hostiles = Vec::from_iter(visible.then_some(hostile));
+        let stands = self.stands;
+        let members = [self.crew.member(&self.own, &self.body, Some(0))];
+        let duties = self.squad.decide(
+            &Field {
+                members: &members,
+                hostiles: &hostiles,
+                living: &[self.player.id].into(),
+                base: stands.map(|[_, own]| Base {
+                    place: own,
+                    invaders: usize::from(self.invades),
+                    time_left: 100.,
+                }),
+                enemy_base: stands.map(|[enemy, _]| enemy),
+                now: self.clock,
+            },
+            &mut self.random,
+        );
+        let sighting = visible.then_some((place, clear));
+        self.crew
+            .brief(&duties[&self.own.id], sighting, &self.own, &self.body);
     }
 }
 
@@ -298,10 +363,10 @@ fn howitzer(trial: &mut Trial, profile: &Definition) {
         "burst":{"count":1,"interval_us":0}});
     let gun: crate::gun::Definition = serde_json::from_value(gun).unwrap();
     let body = profile.clone().placed(trial.own.pose()).unwrap();
-    trial.body = body.build().unwrap().start(OWNER, 1);
+    trial.body = body.build().unwrap().start(owner(2), 1);
     trial
         .body
-        .configure_gun(OWNER, 1, &profile.selection, &gun)
+        .configure_gun(owner(2), 1, &profile.selection, &gun)
         .unwrap();
 }
 
