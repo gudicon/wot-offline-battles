@@ -62,6 +62,26 @@ fn slew_limits_and_dispersion_follow_the_descriptor() {
 }
 
 #[test]
+fn only_a_gun_outside_its_arc_turns_the_hull() {
+    let corpus = corpus();
+    let mut gunnery: Gunnery =
+        serde_json::from_value(corpus["guns"][0]["definition"].clone()).unwrap();
+    let mut turns = 0;
+    for case in corpus["hull_turns"].as_array().unwrap() {
+        gunnery.yaw_limits = Some(numbers(&case["limits"]));
+        let actual = gunnery.hull_turn(number(&case["wanted"]));
+        assert_eq!(actual.is_none(), case["expected"].is_null(), "{case}");
+        if let Some(turn) = actual {
+            turns += 1;
+            assert!((turn - number(&case["expected"])).abs() < 1e-12, "{case}");
+        }
+    }
+    assert!((30..90).contains(&turns), "{turns}");
+    gunnery.yaw_limits = None;
+    assert_eq!(gunnery.hull_turn(3.), None);
+}
+
+#[test]
 fn the_regular_gunner_reacts_lays_and_misses_like_the_adapter() {
     let corpus = corpus();
     assert_eq!(LEAD_ERROR, number(&corpus["lead_error"]));

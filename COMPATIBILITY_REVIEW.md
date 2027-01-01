@@ -2797,6 +2797,15 @@ drove a Tiger I, which took penetrations, a ricochet and track damage. A Tiger 1
 its twin three times for 639 health without an interior hit, as it has no decoded interior.
 A T28 only started and drove: neither side fired.
 
+`Gunnery::hull_turn` ports `combat_hull_aim` of ai/driver.py: when the target lies outside
+the yaw arc of a limited gun, less 0.04 rad on each side, the crew stops and turns the hull
+towards it, unless its driver is getting clear of an obstacle. One difference: the yaw is
+that of the gun solution instead of the bearing from the hull centre, so a muzzle beside or
+ahead of the centre cannot leave the gun waiting just outside its arc. On a patrol, a rule
+of our own keeps such a vehicle standing while it has a shot; driving on would turn the gun
+away again. In an installed-client session of 2027-01-01 a T28 on patrol stopped and fired
+after every reload, where it had not fired before. Its four rounds did not penetrate.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |

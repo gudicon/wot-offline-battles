@@ -169,6 +169,8 @@ impl Surroundings for Ground<'_> {
 }
 
 impl LaneDriver {
+    /// `bearing` is the turn which the gun needs from the hull, if any.
+    #[allow(clippy::too_many_arguments)]
     fn drive(
         &mut self,
         seconds: f64,
@@ -176,6 +178,7 @@ impl LaneDriver {
         body: &Session,
         enemy: &Enemy,
         shootable: bool,
+        bearing: Option<f64>,
         scene: &CollisionScene,
     ) -> u32 {
         self.clock += seconds;
@@ -263,7 +266,13 @@ impl LaneDriver {
             Some(point) => driver::face(pose.yaw, position, point),
             None => 0.,
         };
-        signals(steering.throttle, turn)
+        // A hull getting itself clear of something does not turn for its gun.
+        match bearing {
+            Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
+                signals(0., turn)
+            }
+            _ => signals(steering.throttle, turn),
+        }
     }
 }
 
@@ -463,10 +472,16 @@ impl Opponent {
             None
         };
         let shootable = wanted.is_some();
+        // A gun with a narrow arc needs its hull to face what it shoots at.
+        let bearing = wanted.and_then(|angles| gunnery.hull_turn(angles[0]));
         let signals = match &mut self.helm {
             _ if !engaged => 0,
+            // Driving on would turn such a gun away again before it has fired.
+            Helm::Patrol(_) if shootable && gunnery.limited() => {
+                bearing.map_or(0, |turn| signals(0., turn))
+            }
             Helm::Patrol(patrol) => patrol.drive(pose, seconds),
-            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, shootable, scene),
+            Helm::Lane(lane) => lane.drive(seconds, own, body, &enemy, shootable, bearing, scene),
         };
         if self.signals != Some(signals) {
             self.sequence += 1;

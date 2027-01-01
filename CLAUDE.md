@@ -358,6 +358,10 @@ temporary output and diff it before replacing tracked catalogs.
   These port server_bot_ai.py, ai/navigation.py and ai/driver.py for one vehicle
   against one enemy. Shootable means a clear line AND a pitch inside the gun limits.
   Turning in place inside the turning circle is the one law without a source.
+  `gunnery.hull_turn` ports combat_hull_aim: a crew with a limited gun stops and turns its
+  hull until the gun bears. A patrolling one stands while it has a shot, a rule of our own.
+  A 2027-01-01 installed-client session showed this on a patrolling T28; on a lane it has
+  local tests only.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
   met the player, halted at 141 m and won. Withdrawal has no native run. Not
   joined: cover, base capture, artillery, team rules and partial throttle.

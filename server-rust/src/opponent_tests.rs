@@ -211,6 +211,76 @@ fn an_enemy_beyond_the_gun_elevation_is_no_reason_to_stop() {
     assert!(distance(position, start) > 10., "{position:?}");
 }
 
+/// A tank destroyer's gun: 0.1 rad to each side.
+fn casemate(trial: &mut Trial) {
+    trial.crew.gunnery.yaw_limits = Some([-0.1, 0.1]);
+}
+
+#[test]
+fn a_patrolling_casemate_stands_to_face_its_target_and_then_drives_on() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    casemate(&mut trial);
+    let start = trial.own.pose();
+    let away = |angle: f64, metres: f64| {
+        let yaw = start.yaw + angle;
+        start.position + Vec3([yaw.sin(), 0., yaw.cos()]) * metres
+    };
+    let goal = away(0., 30.);
+    trial.crew.helm = Helm::Patrol(PatrolDriver {
+        patrol: Patrol {
+            route: vec![[goal.0[0], goal.0[2]]],
+            halt_seconds: 1.,
+        },
+        waypoint: 0,
+        halt: 0.,
+        closest: f64::INFINITY,
+        blocked: 0.,
+    });
+    for side in [2., -2.5] {
+        let (player, shots) = (away(side, 60.), trial.crew.shots);
+        let stand = trial.own.pose().position;
+        for _ in 0..300 {
+            trial.tick(player, true);
+        }
+        let pose = trial.own.pose();
+        let bearing = player - pose.position;
+        let error = wrap(bearing.0[0].atan2(bearing.0[2]) - pose.yaw);
+        assert!(error.abs() < 0.12, "{side}: {error}");
+        assert!(
+            trial.crew.shots >= shots + 2,
+            "{side}: {}",
+            trial.crew.shots
+        );
+        assert!(distance(stand, pose.position) < 2., "{side}");
+    }
+    let stand = trial.own.pose().position;
+    for _ in 0..200 {
+        trial.tick(away(2., 60.), false);
+    }
+    assert!(distance(trial.own.pose().position, stand) > 10.);
+}
+
+#[test]
+fn a_casemate_on_its_lane_turns_to_a_player_beside_it() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    casemate(&mut trial);
+    let start = trial.own.pose();
+    let yaw = start.yaw + 2.;
+    let player = start.position + Vec3([yaw.sin(), 0., yaw.cos()]) * 60.;
+    for _ in 0..400 {
+        trial.tick(player, true);
+    }
+    let pose = trial.own.pose();
+    let bearing = player - pose.position;
+    let error = wrap(bearing.0[0].atan2(bearing.0[2]) - pose.yaw);
+    assert!(error.abs() < 0.12, "{error} {:?}", trial.crew.order());
+    assert!(trial.crew.shots >= 2, "{}", trial.crew.shots);
+}
+
 #[test]
 fn a_heading_into_a_wall_is_refused_and_the_way_beside_it_is_not() {
     let profile = profile();

@@ -4,10 +4,14 @@
 //! that project's product choice, not retail data. The client sends the values
 //! of the default full crew; module damage and crew losses come from critical.rs.
 use crate::critical::Factors;
+use crate::driver::FULL_TURN;
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
 
+/// Slack of a full traverse, and how far inside its arc a gun counts as bearing.
+const FULL_ARC_SLACK: f64 = 0.1;
+const ARC_MARGIN: f64 = 0.04;
 const MAX_FLIGHT_SECONDS: f64 = 20.;
 const AIM_BIAS_SECONDS: f64 = 1.5;
 const VERTICAL_BIAS_SHARE: f64 = 0.45;
@@ -106,6 +110,21 @@ impl Gunnery {
     pub fn reaches(&self, [yaw, pitch]: [f64; 2]) -> bool {
         let [low, high] = self.pitch_limits(yaw);
         (low - 0.0001..=high + 0.0001).contains(&pitch)
+    }
+
+    /// A gun which cannot follow a target all around its hull.
+    pub fn limited(&self) -> bool {
+        self.yaw_limits
+            .is_some_and(|[low, high]| low > FULL_ARC_SLACK - PI || high < PI - FULL_ARC_SLACK)
+    }
+
+    /// `combat_hull_aim`: the turn of a standing hull whose gun cannot bear on
+    /// this local yaw; None while the gun reaches it alone.
+    pub fn hull_turn(&self, wanted: f64) -> Option<f64> {
+        let [low, high] = self.yaw_limits.filter(|_| self.limited())?;
+        let relative = wrap(wanted);
+        (!(low + ARC_MARGIN..=high - ARC_MARGIN).contains(&relative))
+            .then(|| (relative / FULL_TURN).clamp(-1., 1.))
     }
 
     /// Move the turret, then the gun, toward one raw local solution.
