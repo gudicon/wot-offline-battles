@@ -2843,6 +2843,23 @@ and the trigger ray carried its elevation: a shell aimed at 782 m landed 779 m a
 2.8 s. A hit at 95 m took 115 of 140 health, its fire the rest. The second view by the G
 key aimed and fired too, and the arcade view returned. The client log had no exception.
 
+Base capture follows `_update_capture`, `_drop_capture_for_vehicle` and the result of
+`lan_battle_server.py`; `tools/audit_rust_capture.py` runs that source and `tests/capture.rs`
+repeats its cases. The crew's capture, defence and screening orders come from
+`server_bot_ai.py` through `tools/audit_rust_tactics.py`. The stock
+`ArenaTeamBasesListener` reads `arena.onTeamBasePointsUpdate(team, baseID, points, timeLeft,
+invadersCnt, capturingStopped)` and `onTeamBaseCaptured(team, baseID)`, and removes its bars
+when the period becomes AFTERBATTLE. One difference: a crew stands on the drivable cell
+nearest to the middle of the circle, at most 8 m away on all 41 maps, because the middle of
+38_mannerheim_line's second base has no drivable ground.
+
+In installed-client sessions of 2027-01-02 an MS-1 drove into the enemy circle: the stock bar
+counted one point a second with its time left, 100 points brought the stock victory screen
+with "base captured", and the client was in the garage five seconds later. An MS-1 crew
+captured the player's base the same way. Another crew turned back from 260 m when its base
+was invaded and fired on the move; every hit, also one without a loss of health, dropped
+the player's points to zero.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |

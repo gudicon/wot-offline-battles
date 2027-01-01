@@ -383,7 +383,19 @@ temporary output and diff it before replacing tracked catalogs.
   782 m reticle and destroyed a parked target. The full-traverse guns have no native run.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
   met the player, halted at 141 m and won. Withdrawal has no native run. Not
-  joined: cover, base capture, team rules and partial throttle.
+  joined: cover, team rules and partial throttle.
+  `capture` (`base_capture_v1`) ports `_update_capture` of lan_battle_server.py for the two
+  circles of `objective_bases`, so it needs `--navigation`. Room keeps one `Bases` and one
+  `result`. The player's tank takes team 1, or the side which the target's lane leaves free;
+  the lobby names it. After `battle_result` both engines stop, nobody fires and
+  `RustViewer` leaves after five seconds. Destroying the target or a timeout does not end a
+  battle yet. A crew goes to `Graph::capture_stands`, never to the exact middle: that is
+  often a flagpole without drivable ground, and a crew sent there kept circling beside it.
+  2027-01-02 installed-client sessions showed a capture by the player and one by a crew with
+  the stock bar, result and return to the garage, and a crew which drove 220 m back to its
+  invaded base and dropped the player's points with every hit; a team 1 crew put the
+  player on side 2 with its own base and bar. Leaving the circle, several
+  invaders and an immobile crew screening its base have local tests only.
   `critical` ports critical_damage.py/device_damage.py over the decoded interior
   surfaces (`interior`, exported by the v2 armour format): device and crew
   rolls, ammunition detonation, fire and field repair. `Target` owns it for both

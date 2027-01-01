@@ -546,11 +546,23 @@ player it can hit, holds at its engagement range and withdraws after hits or at
 low health. `navigation`, `driver` and `tactics` port the working Bot path
 search, local driver and planner decisions for one vehicle and one enemy;
 `tank_gun` then also carries `crew_profile`, the planner's traits of the live
-descriptor. Cover, base capture and team rules are not joined. A self-propelled
+descriptor. Cover and team rules are not joined. A self-propelled
 gun takes a position near its own base instead and shells any spotted player,
 over obstacles when one of its two arcs clears them.
 Regenerate the reference with `python -B tools/audit_rust_tactics.py
 server-rust/tests/fixtures/tactics-reference.json`.
+
+`--navigation` also brings the capture circles of the map (`base_capture_v1`).
+`capture` ports the working server's law: 50 m, one point a second for each
+invader and at most three, 100 points to win. Leaving, dying or taking damage
+loses the points of that vehicle alone; an owner in its own circle stops nothing.
+The player's tank fights for team 1, or for the side which the target's lane
+leaves free. A crew with a lane captures a base which nobody known defends and
+returns to its own while it is invaded. A capture ends the battle: both tanks
+stop, no gun fires, and the client shows the result for five seconds before it
+returns to the garage. Destroying the target does not end the battle yet.
+Regenerate the reference with `python -B tools/audit_rust_capture.py
+server-rust/tests/fixtures/capture-reference.json`.
 
 The controlled tank uses the target's armour table and full health for incoming
 rounds, reported as `condition` in its snapshot. At zero health its engine, gun
