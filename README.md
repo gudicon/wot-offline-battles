@@ -395,6 +395,16 @@ start stops in the lobby when that vehicle is missing, has an empty crew slot or
 modules than the profile. Skills, devices and consumables without an effect here do not
 stop it: the client log names them under `ignored`. Camouflage and emblems are not taken.
 
+`--garage-vehicle ussr:R04_T-34` instead of `--profile` and `--garage` also builds the
+profile, for whatever modules that vehicle mounts. It needs `--runtime <observed globals
+JSON>`, the exported `vehicles.json` and `physics.json` in `--exports` (by default
+`server-rust/target`) and the built generator: `cargo build --manifest-path
+server-rust/Cargo.toml --release --example selected_ms1_profile`. The client opens the
+garage first and names the modules; the server starts when the profile is ready, about two
+seconds later. A `--target` file keeps its place and orders, and its tank gets the same
+modules. A refused vehicle leaves the client in the garage. The reason is in the client log;
+a failed build also prints it in the console.
+
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
 coated optics, `stereoscope`, `camouflageNet`, toolboxes, reinforced suspensions,
@@ -1506,7 +1516,8 @@ scenarios; `cargo run --example selected_ms1_profile -- <export directory>
 <observed globals JSON> <new profile JSON>` prepares the MS-1 resource bundle.
 Another single-turret vehicle takes two more arguments: a selection file and the
 prefix of its exports, `<prefix>-descriptor-geometry.json` and
-`<prefix>-hull-aiming.json`. A BT-7 with a burst gun was prepared this way.
+`<prefix>-hull-aiming.json`. A sixth argument names another map's environment file. A BT-7
+with a burst gun was prepared this way.
 Speed limits, traverse and pivot kind come from the vehicle itself; export
 `vehicles.json` again if it lacks `rotation_is_around_center`, and regenerate older
 profiles, which drive with shared default limits.

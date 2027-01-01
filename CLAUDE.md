@@ -314,6 +314,12 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-01 installed-client sessions read a prepared save this way and refused the
   default MS-1 for its other gun. Use a temporary `APPDATA` with a copied
   `account_state.json` for such tests, never the player's saves.
+  `--garage-vehicle NATION:NAME` instead of `--profile` builds the profile for the mounted
+  modules: the client names them in the lobby (`rust_garage.ProfileRequest`, two files in a
+  directory of that run), `tools/garage_tank_profile_0922.py` runs the exporters and the
+  generator, and only then does the server start. Do not decode the save in the tool: the
+  client alone knows the mounted modules. `--target` then gives place and orders only.
+  2027-01-01 installed-client sessions started the default MS-1, T-34 and Tiger II.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.

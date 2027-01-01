@@ -2778,6 +2778,18 @@ commander's 40% repair gave a share of 0.2263, which is 0.43 * 60 / 200 / 0.57. 
 garage mounts the 45 mm gun and was refused in the lobby for a 37 mm profile. A crewman
 trained for another vehicle has local tests only.
 
+`--garage-vehicle` builds the profile from the modules which the client reports. Of the 680
+exported vehicles, each with its last listed modules, 663 give a profile, and all 663 pass
+the flat-ground trials of `tank::handling_tests`. The other 17 are refused: seven retired
+placeholders, four Swedish siege-mode tanks whose packed `useHullZ` the exporter does not read, three without
+one turret position, two with BSP bounds outside the reviewed layout and one without its
+chassis model. 634 of the 663 can also be a target: 23 have no decoded interior, the three
+Tiger I variants declare an armour material `transmission` which is not in
+`material_kinds.xml`, and three have a repeated `drivingWheels` field. In installed-client
+sessions of 2027-01-01 the default MS-1 (45 mm gun), T-34 and Tiger II started this way with
+their own shells, mass and health, and the target of the same type hit them. Driving and
+firing by the player were not exercised in these three sessions.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |
