@@ -305,8 +305,15 @@ temporary output and diff it before replacing tracked catalogs.
   A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
   hit on a reinforced module has no native run.
   Not joined: vehicleByChassisDamageFactor (no known law), signal effects, grousers and
-  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, and the garage's own
-  crew, devices and shell layout.
+  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, and the garage's
+  camouflage.
+  `--garage` takes crew, devices, consumables and shells from the saved garage vehicle
+  (`rust_garage`), read before the lobby retires. Its modules must equal the profile's
+  selection. Unjoined skills and devices stay mounted and are logged as `ignored`; do not
+  refuse them. Empty consumable slots are published as item 0, which keeps the stock keys.
+  2027-01-01 installed-client sessions read a prepared save this way and refused the
+  default MS-1 for its other gun. Use a temporary `APPDATA` with a copied
+  `account_state.json` for such tests, never the player's saves.
   `--target` (tank_target_v7) adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.

@@ -2764,6 +2764,20 @@ sessions of 2027-01-01 an MS-1 with ventilation, brotherhood and `ration` reload
 fell to 0.501 of its mobility when its driver was knocked out. The ration filled stock
 slot 4 and its key did nothing. A lost commander with an increase has local tests only.
 
+`--garage` reads `IItemsCache.items.getVehicles(REQ_CRITERIA.INVENTORY)` in the ready
+lobby and picks the profile's vehicle by type name. Each crewman is rebuilt from
+`TankmanDescr` (`vehicleTypeID`, `roleLevel`, `skills`, `lastSkillLevel`), so the client
+applies its own penalty for another vehicle and the level of an incomplete skill. The
+perks among the joined skills count only when complete, as #1513's `PERKS` do. An empty
+slot of `regularConsumables.getIntCDs(0)` is published as item 0:
+`PlayerAvatar.updateVehicleAmmo` sends it to the equipment controller, whose
+`setEquipment` appends an empty slot. In installed-client sessions of 2027-01-01 with a
+prepared save an MS-1 started with 40, 0 and 12 shells, a ration on key 4, an empty key 5
+and a repair kit on key 6, weighed 4,959 kg with ventilation and a toolbox, and its
+commander's 40% repair gave a share of 0.2263, which is 0.43 * 60 / 200 / 0.57. The default
+garage mounts the 45 mm gun and was refused in the lobby for a 37 mm profile. A crewman
+trained for another vehicle has local tests only.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |
