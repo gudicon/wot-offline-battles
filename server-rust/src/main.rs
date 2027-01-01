@@ -19,6 +19,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut destructibles = None;
     let mut foliage = None;
     let mut navigation = None;
+    let mut battle_seconds = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
@@ -29,6 +30,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--foliage" => foliage = Some(args.next().ok_or("--foliage requires a path")?),
             "--navigation" => navigation = Some(args.next().ok_or("--navigation requires a path")?),
+            "--battle-seconds" => {
+                battle_seconds = Some(
+                    args.next()
+                        .ok_or("--battle-seconds requires a number")?
+                        .parse()?,
+                )
+            }
             "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
                 vehicle_geometry = Some(args.next().ok_or("--vehicle-geometry requires a path")?)
@@ -53,6 +61,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Optional --destructibles <destructibles JSON> lets tanks and shells break map objects.\n\
                     Optional --foliage <foliage JSON> lets bushes and felled crowns hide vehicles.\n\
                     Optional --navigation <navgraphs JSON> lets a target crew with a lane find its way.\n\
+                    Optional --battle-seconds <60..14400> changes the battle length of 900 seconds.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -122,6 +131,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         physics,
         vehicle_geometry,
     )?;
+    if let Some(seconds) = battle_seconds {
+        room = room.with_battle_seconds(seconds)?;
+    }
     let breakable = destructibles.is_some();
     if let Some(path) = destructibles {
         room = room.with_destructibles(wot_offline_server::destructibles::Destructibles::read(

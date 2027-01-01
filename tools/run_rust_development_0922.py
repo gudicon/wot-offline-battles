@@ -96,6 +96,8 @@ def server_command(args):
         server += ['--foliage', str(Path(args.foliage).resolve())]
     if args.navigation is not None:
         server += ['--navigation', str(Path(args.navigation).resolve())]
+    if args.battle_seconds is not None:
+        server += ['--battle-seconds', str(args.battle_seconds)]
     return server
 
 
@@ -168,6 +170,7 @@ def main(argv=None):
     parser.add_argument('--foliage', help='foliage/<map>.json; omit for a map without soft cover')
     parser.add_argument('--loadout', help='optional devices, crew and consumables JSON of the own tank')
     parser.add_argument('--garage', action='store_true', help='take crew, devices, consumables and shells from the saved garage')
+    parser.add_argument('--battle-seconds', type=int, help='battle length, 60..14400; 900 by default')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)

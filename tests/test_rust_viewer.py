@@ -234,7 +234,7 @@ class ViewerTests(unittest.TestCase):
             self.viewer.poll()
 
     def test_wrong_map_or_existing_tank_never_retires_account(self):
-        self.connection.messages = [dict(type='tank_spawn', vehicle={})]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle={})]
         self.viewer.start()
         with self.assertRaisesRegex(RuntimeError, 'already owns'):
             self.viewer.poll()

@@ -63,6 +63,12 @@ def checked_ram(value):
     return dict((loss['vehicle_id'], loss) for loss in vehicles)
 
 
+def checked_battle_seconds(value):
+    if not _integer(value) or value <= 0:
+        raise ValueError('invalid Rust battle length')
+    return float(value)
+
+
 def checked_broken(items):
     """Validate one ordered batch of destroyed map objects."""
     if not isinstance(items, list):
@@ -143,6 +149,7 @@ class TankSession(object):
         self._gun_requests = {}
         self.closed = False
         self.finished = False  # The server announced how this battle ended.
+        self.battle_seconds = 0.
         self.errors = []
 
     @property
@@ -260,6 +267,7 @@ class TankSession(object):
                     self._gun_requests = {}
                     self._take_request = None
                     self.finished = False
+                    self.battle_seconds = checked_battle_seconds(message.get('battle_seconds'))
                     self.vehicle = vehicle
                     self.presentation.spawn(vehicle)
                     self.presentation.update(vehicle, 0.0, now)

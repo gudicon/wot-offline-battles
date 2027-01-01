@@ -273,7 +273,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.presenter.finish_retired_map()
 
     def spawn(self):
-        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle())]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle())]
         self.session.poll(10.)
         return self.world.pending[91]
 
@@ -344,7 +344,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual(log[1:], ['poll'])
 
     def test_synchronous_period_movement_preserves_pending_engine_start(self):
-        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(engine_enabled=False))]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(engine_enabled=False))]
         self.session.poll(10.)
         self.enter(self.world.pending[91])
         self.session.poll(11.)
@@ -485,7 +485,7 @@ class OwnVehicleTests(unittest.TestCase):
 
     def test_generation_replacement_requires_new_native_avatar(self):
         self.ready()
-        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(generation=2))]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(generation=2))]
         with self.assertRaisesRegex(RuntimeError, 'fresh native Avatar'):
             self.session.poll(12.)
         self.assertTrue(self.session.closed)
@@ -509,7 +509,7 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertIsNone(self.compat._external_vehicle_motion)
 
     def test_spectator_cannot_create_the_native_own_vehicle(self):
-        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(owner=8))]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(owner=8))]
         with self.assertRaisesRegex(RuntimeError, 'admitted Rust owner'):
             self.session.poll(10.)
         self.assertEqual(self.world.pending, {})

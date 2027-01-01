@@ -670,7 +670,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.live = True  # PERIOD can synchronously re-enter moveVehicle.
         self._configure_gun_access()
         try:
-            self.binding.arena_period('battle', 0.)
+            self.binding.arena_period('battle', self.session.battle_seconds)
             self._publish_targeting()
             self._configure_gun_access()
             if self.condition is not None:

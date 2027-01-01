@@ -4,7 +4,9 @@ from __future__ import print_function
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 
 FULL = 100
-REASON = 'base captured'
+# Each server reason and its name in constants.FINISH_REASON.
+REASONS = {'base captured': 'BASE', 'team_eliminated': 'EXTERMINATION',
+           'battle_timeout': 'TIMEOUT'}
 
 
 def checked_bases(value):
@@ -59,18 +61,22 @@ class BaseCapture(object):
                 team, self.BASE, *state))
 
     def finish(self, result):
-        if (not isinstance(result, dict) or result.get('reason') != REASON or
-                result.get('winner') not in (1, 2) or
-                result.get('base_team') != 3 - result['winner']):
+        if (not isinstance(result, dict) or result.get('reason') not in REASONS or
+                not _integer(result.get('winner')) or result['winner'] not in (0, 1, 2) or
+                result.get('base_team') != (
+                    3 - result['winner'] if result['reason'] == 'base captured' else 0) or
+                result['base_team'] == 3):
             raise ValueError('invalid Rust battle result')
         if self.result is not None:
             return
         self.result = result
         winner, base = result['winner'], result['base_team']
-        reason = self.constants.FINISH_REASON.BASE
-        print('[Offline Rust] battle finished: winner=%d, base %d captured' % (winner, base))
-        self._present('captured base',
-                      lambda: self.avatar.arena.onTeamBaseCaptured(base, self.BASE))
+        reason = getattr(self.constants.FINISH_REASON, REASONS[result['reason']])
+        print('[Offline Rust] battle finished: winner=%d, %s%s' % (
+            winner, result['reason'], ' %d' % base if base else ''))
+        if base:
+            self._present('captured base',
+                          lambda: self.avatar.arena.onTeamBaseCaptured(base, self.BASE))
         self._present('afterbattle period', lambda: self.binding.arena_period(
             'afterbattle', winner_team=winner, finish_reason=int(reason)))
         self._present('round end', lambda: self.avatar.onRoundFinished(winner, reason))

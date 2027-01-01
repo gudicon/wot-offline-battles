@@ -20,6 +20,9 @@ const REQUEST_HISTORY: usize = 32;
 const MAX_PLAYER_PROJECTILES: usize = 64;
 /// Broken objects in one message to a late client.
 const BROKEN_BATCH: usize = 512;
+/// The working server's battle length and its bounds.
+const BATTLE_SECONDS: u64 = 900;
+const BATTLE_SECONDS_RANGE: std::ops::RangeInclusive<u64> = 60..=14_400;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -247,6 +250,9 @@ pub struct Room {
     random: crate::dispersion::Random,
     /// Capture circles of this map, if its navigation graph has them.
     bases: Option<crate::capture::Bases>,
+    battle_us: u64,
+    /// When time runs out; the battle starts with the controlled gun.
+    ends_us: Option<u64>,
     /// How the battle of this generation ended; nothing moves afterwards.
     result: Option<Outcome>,
 }
@@ -295,8 +301,18 @@ impl Room {
             own_contact: Default::default(),
             random: crate::dispersion::Random::default(),
             bases: None,
+            battle_us: BATTLE_SECONDS * 1_000_000,
+            ends_us: None,
             result: None,
         })
+    }
+
+    pub fn with_battle_seconds(mut self, seconds: u64) -> Result<Self, &'static str> {
+        if !BATTLE_SECONDS_RANGE.contains(&seconds) {
+            return Err("battle length must be 60..14400 seconds");
+        }
+        self.battle_us = seconds * 1_000_000;
+        Ok(self)
     }
 
     pub fn with_destructibles(
@@ -495,6 +511,7 @@ impl Room {
         }
         self.vision = own_spotting.map(|own| [own, crew_spotting.unwrap_or(own)].map(Clone::clone));
         self.loader = loader.clone();
+        self.ends_us.get_or_insert(self.time_us + self.battle_us);
         Ok(())
     }
 
@@ -596,7 +613,8 @@ impl Room {
             if self.tank.is_some() {
                 peer.send(
                     json!({"type":"tank_spawn","vehicle":self.vehicle_snapshot(),
-                    "target":self.target_snapshot()}),
+                    "target":self.target_snapshot(),
+                    "battle_seconds":self.battle_us / 1_000_000}),
                 );
                 let generation = self.tank.as_ref().map(|tank| tank.generation);
                 for items in self.scene.broken().chunks(BROKEN_BATCH) {
@@ -776,7 +794,8 @@ impl Room {
                         }
                         self.broadcast(
                             json!({"type":"tank_spawn","vehicle":self.vehicle_snapshot(),
-                            "target":self.target_snapshot()}),
+                            "target":self.target_snapshot(),
+                            "battle_seconds":self.battle_us / 1_000_000}),
                         );
                         json!({"type":"reply","request_id":request_id,"ok":true,"generation":generation})
                     } else {
@@ -1157,12 +1176,58 @@ impl Room {
         }
         self.disable_wrecks();
         self.impair();
+        self.end_by_time_or_elimination();
         self.advance_capture();
+    }
+
+    /// The working server's order: lost teams, then the clock, then a capture.
+    fn end_by_time_or_elimination(&mut self) {
+        let Some(ends_us) = self.ends_us else {
+            return;
+        };
+        if let (Some(own), Some(target)) = (&self.own, &self.target) {
+            let (crew, player) = (self.crew_team(), 3 - self.crew_team());
+            let winner = match (own.alive(), target.alive()) {
+                (true, true) => None,
+                (true, false) => Some(player),
+                (false, true) => Some(crew),
+                (false, false) => Some(0),
+            };
+            if let Some(winner) = winner {
+                return self.finish(winner, "team_eliminated", 0);
+            }
+        }
+        if self.time_us >= ends_us {
+            self.finish(0, "battle_timeout", 0);
+        }
+    }
+
+    /// Nobody fights on and every shell in the air gets its terminal.
+    fn finish(&mut self, winner: u8, reason: &'static str, base_team: u8) {
+        let outcome = Outcome {
+            winner,
+            reason,
+            base_team,
+        };
+        self.result = Some(outcome);
+        for body in [&mut self.tank, &mut self.target_tank]
+            .into_iter()
+            .flatten()
+        {
+            body.disable();
+        }
+        for terminal in self.projectiles.cancel("battle_finished") {
+            self.broadcast(json!({"type":"projectile_terminal",
+                "server_tick":self.tick, "terminal":terminal}));
+        }
+        let generation = self.tank.as_ref().map(|tank| tank.generation);
+        self.broadcast(json!({"type":"battle_result", "server_tick":self.tick,
+            "generation":generation, "result":outcome}));
     }
 
     /// The battle, and with it every capture, starts with the controlled gun.
     fn advance_capture(&mut self) {
-        if self.tick % u64::from(crate::TICK_HZ) != 0 {
+        if self.result.is_some() || self.tick % u64::from(crate::TICK_HZ) != 0 {
             return;
         }
         let crew_team = self.crew_team();
@@ -1190,21 +1255,7 @@ impl Room {
             }
         }
         if let Some(base_team) = bases.second(&vehicles) {
-            let outcome = Outcome {
-                winner: 3 - base_team,
-                reason: "base captured",
-                base_team,
-            };
-            self.result = Some(outcome);
-            let generation = tank.generation;
-            for body in [&mut self.tank, &mut self.target_tank]
-                .into_iter()
-                .flatten()
-            {
-                body.disable();
-            }
-            self.broadcast(json!({"type":"battle_result", "server_tick":self.tick,
-                "generation":generation, "result":outcome}));
+            self.finish(3 - base_team, "base captured", base_team);
         }
     }
 
@@ -1441,6 +1492,7 @@ impl Room {
         self.ramming = Default::default();
         self.own = None;
         self.opponent = None;
+        self.ends_us = None;
         self.result = None;
         if let Some(bases) = &mut self.bases {
             bases.reset();

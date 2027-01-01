@@ -23,7 +23,7 @@ class BaseCaptureTests(unittest.TestCase):
                              onRoundFinished=lambda *args: log.append(('finished',) + args))
         self.binding = Object(arena_period=lambda *args, **more: log.append((args, more)))
         self.owner = rust_bases.BaseCapture(
-            Object(FINISH_REASON=Object(BASE=2)), self.avatar, self.binding)
+            Object(FINISH_REASON=Object(EXTERMINATION=1, BASE=2, TIMEOUT=3)), self.avatar, self.binding)
 
     def test_only_changes_of_a_live_battle_reach_the_stock_panel(self):
         self.owner.update(bases(3, 97., 1), False)
@@ -43,6 +43,14 @@ class BaseCaptureTests(unittest.TestCase):
             ('captured', 2, 0),
             (('afterbattle',), dict(winner_team=1, finish_reason=2)), ('finished', 1, 2)])
 
+    def test_lost_teams_and_the_clock_end_a_battle_without_a_base(self):
+        self.owner.finish(dict(winner=0, reason='battle_timeout', base_team=0))
+        self.assertEqual(self.log, [
+            (('afterbattle',), dict(winner_team=0, finish_reason=3)), ('finished', 0, 3)])
+        another = rust_bases.BaseCapture(self.owner.constants, self.avatar, self.binding)
+        another.finish(dict(winner=2, reason='team_eliminated', base_team=0))
+        self.assertEqual(self.log[-1], ('finished', 2, 1))
+
     def test_a_broken_stock_panel_does_not_hide_the_outcome(self):
         del self.avatar.arena.onTeamBaseCaptured
         self.owner.finish(dict(RESULT))
@@ -52,7 +60,8 @@ class BaseCaptureTests(unittest.TestCase):
         for changes in (dict(points=101), dict(time_left=-1.), dict(invaders=True)):
             with self.assertRaises(ValueError):
                 self.owner.update(bases(**changes), True)
-        for changes in (dict(winner=2), dict(reason='luck'), dict(base_team=0)):
+        for changes in (dict(winner=2), dict(reason='luck'), dict(base_team=0),
+                        dict(winner=0, base_team=3), dict(reason='team_eliminated')):
             with self.assertRaises(ValueError):
                 self.owner.finish(dict(RESULT, **changes))
         lobby = dict(players=[dict(id=4, team=2)])

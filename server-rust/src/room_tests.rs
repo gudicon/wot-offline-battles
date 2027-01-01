@@ -124,3 +124,30 @@ fn a_capture_is_interrupted_by_damage_and_ends_the_battle_when_full() {
     assert!(room.result.is_none());
     assert_eq!(room.bases.as_ref().unwrap().status()[1].points, 0);
 }
+
+#[test]
+fn the_clock_starts_with_the_gun_and_ends_a_battle_without_a_winner() {
+    let (mut room, peer) = battle();
+    assert_eq!(room.ends_us, Some(room.time_us + 900_000_000));
+    let shell = Launch {
+        position: Vec3([25., 50., 25.]),
+        velocity: Vec3([0., 100., 0.]),
+        acceleration: Vec3([0., -9.81, 0.]),
+        lifetime_us: 5_000_000,
+    };
+    room.projectiles.launch(7, 3, shell).unwrap();
+    room.ends_us = Some(room.time_us + 100_000);
+    room.tick();
+    assert!(room.result.is_none() && room.projectiles.snapshot().len() == 1);
+    for _ in 0..4 {
+        room.tick();
+    }
+    let told = peer.waiting();
+    let told = &told[told.len() - 2..];
+    assert_eq!(told[0]["terminal"]["outcome"], "battle_finished");
+    assert_eq!(
+        told[1]["result"],
+        json!({"winner":0,"reason":"battle_timeout","base_team":0})
+    );
+    assert!(room.projectiles.snapshot().is_empty());
+}

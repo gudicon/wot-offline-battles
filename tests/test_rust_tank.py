@@ -137,7 +137,7 @@ class TankTests(unittest.TestCase):
         self.session = tank.TankSession(self.connection, MAP, self.presentation)
 
     def spawn(self, **changes):
-        self.connection.messages.append(dict(type='tank_spawn', vehicle=vehicle(**changes)))
+        self.connection.messages.append(dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(**changes)))
         self.session.poll(10.)
 
     def test_a_tank_is_taken_once_with_the_body_of_its_devices(self):
@@ -228,7 +228,7 @@ class TankTests(unittest.TestCase):
         self.assertEqual(self.presentation.updates[-1][1], 0.1)
         self.assertEqual(len(self.presentation.updates), 2)
         self.connection.messages = [dict(type='tank_removed', generation=1),
-                                    dict(type='tank_spawn', vehicle=vehicle()),
+                                    dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle()),
                                     dict(type='snapshot', vehicle=vehicle(time_us=200000))]
         self.session.poll(10.2)
         self.assertIsNone(self.session.vehicle)
@@ -380,7 +380,7 @@ class Factory:
         connection, presentation = Connection(), Presentation()
         session = tank.TankSession(connection, MAP, presentation)
         connection.messages = [
-            dict(type='tank_spawn', vehicle=vehicle()),
+            dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle()),
             dict(type='battle_result', generation=9, result='stale'),
             dict(type='snapshot', vehicle=vehicle(time_us=1), bases='circles')]
         session.poll(0.)
@@ -393,7 +393,7 @@ class Factory:
         session.set_movement(1)
         session.poll(.2)
         self.assertEqual(len(connection.requests), sent)
-        connection.messages = [dict(type='tank_spawn', vehicle=vehicle(2))]
+        connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(2))]
         session.poll(.3)
         self.assertFalse(session.finished)
 
@@ -416,7 +416,7 @@ class FactoryPresentationTests(unittest.TestCase):
         self.session = tank.TankSession(self.connection, MAP, self.presentation)
 
     def spawn(self, generation=1):
-        self.connection.messages = [dict(type='tank_spawn', vehicle=vehicle(generation))]
+        self.connection.messages = [dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(generation))]
         self.session.poll(10.)
         return self.presentation.entity_id
 
@@ -601,7 +601,7 @@ class FactoryPresentationTests(unittest.TestCase):
         current = dict(owner_id=7, round=dict(generation=1))
         stale = dict(owner_id=7, round=dict(generation=9))
         connection.messages = [
-            dict(type='tank_spawn', vehicle=vehicle(), target='full'),
+            dict(type='tank_spawn', battle_seconds=900, vehicle=vehicle(), target='full'),
             dict(type='snapshot', vehicle=vehicle(time_us=1), target='hurt'),
             dict(type='snapshot', vehicle=vehicle(time_us=1), target='late'),
             dict(type='snapshot', vehicle=vehicle(time_us=2), target=None),

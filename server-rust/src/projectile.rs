@@ -242,6 +242,17 @@ impl Projectiles {
         self.active.values().collect()
     }
 
+    /// End every flight where it is, as the end of a battle does.
+    pub fn cancel(&mut self, outcome: &'static str) -> Vec<Terminal> {
+        let flights = std::mem::take(&mut self.active).into_values();
+        flights
+            .map(|flight| {
+                let age = flight.age_us as f64;
+                *flight.terminal(outcome, age, flight.position, None, None, None)
+            })
+            .collect()
+    }
+
     /// Advance every flight against the scenery and the other owner's vehicle.
     /// A shooter's own shells never strike its vehicle, even after a ricochet.
     /// A shell may ricochet once and continue inside the same interval.
@@ -323,7 +334,19 @@ impl Flight {
         failure: Option<&'static str>,
         impact: Option<Impact>,
     ) -> Step {
-        Step::Ended(Box::new(Terminal {
+        Step::Ended(self.terminal(outcome, age_us, position, hit, failure, impact))
+    }
+
+    fn terminal(
+        &self,
+        outcome: &'static str,
+        age_us: f64,
+        position: Vec3,
+        hit: Option<CollisionHit>,
+        failure: Option<&'static str>,
+        impact: Option<Impact>,
+    ) -> Box<Terminal> {
+        Box::new(Terminal {
             id: self.id,
             owner_id: self.owner_id,
             request_id: self.request_id,
@@ -334,7 +357,7 @@ impl Flight {
             failure,
             round: self.round,
             impact,
-        }))
+        })
     }
 
     /// First vehicle contact before `limit_us` of this interval, as its chord
