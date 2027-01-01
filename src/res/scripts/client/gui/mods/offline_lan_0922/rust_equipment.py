@@ -29,15 +29,21 @@ def kit_definition(contract):
 
 
 def mounted_consumables(cache, descriptor, names=None):
-    """Return the client's consumables by name, as its garage would accept them."""
+    """Return the client's consumables by name, as its garage would accept them.
+
+    None is an empty slot.
+    """
     named = dict((item.name.lower(), item) for item in cache.equipments().values())
     mounted = []
     for name in OWN_NAMES if names is None else names:
+        if name is None:
+            mounted.append(None)
+            continue
         item = named.get(name.lower())
         if item is None or equipment_kind(item) not in KINDS:
             raise ValueError('Rust server has no effect for consumable %s' % name)
         if (not item.checkCompatibilityWithVehicle(descriptor)[0] or not all(
-                item.checkCompatibilityWithOther(other) for other in mounted)):
+                item.checkCompatibilityWithOther(other) for other in mounted if other is not None)):
             raise ValueError('client refuses consumable %s' % name)
         mounted.append(item)
     return mounted
@@ -66,10 +72,12 @@ class OwnEquipment(object):
     def __init__(self, runtime, avatar, entity, session, consumables):
         self.avatar, self.entity, self.session = avatar, entity, session
         self._stages = runtime.constants.EQUIPMENT_STAGES
-        contracts = [project_equipment(item) for item in consumables]
+        contracts = [project_equipment(item) for item in consumables if item is not None]
+        self._empty = [slot for slot, item in enumerate(consumables) if item is None]
         self.kits = [kit_definition(contract) for contract in contracts]
         self._mounted = dict((contract['id'], contract) for contract in contracts)
         self._shown = {}
+        self._slots = 0  # Stock appends each first update to its panel.
 
     def _echo(self, row):
         """The stock (quantity, stage, seconds) of one server charge."""
@@ -82,16 +90,25 @@ class OwnEquipment(object):
             return 1, int(self._stages.COOLDOWN), int(math.ceil(row['cooldown_us'] / 1000000.))
         return 1, int(self._stages.READY), 0
 
+    def _publish_empty_slots(self):
+        while self._slots in self._empty:
+            self.avatar.updateVehicleAmmo(self.entity.id, 0, 0, 0, 0)
+            self._slots += 1
+
     def present(self, rows):
         """Publish transitions only: stock counts the seconds down itself, and
         an identical update resets its open device selector."""
         for row in checked_equipment(rows):
+            if row['id'] not in self._shown:
+                self._publish_empty_slots()
+                self._slots += 1
             quantity, stage, seconds = self._echo(row)
             if self._shown.get(row['id']) == (quantity, stage):
                 continue
             compact = self._mounted[row['id']]['compactDescr']
             self.avatar.updateVehicleAmmo(self.entity.id, compact, quantity, stage, seconds)
             self._shown[row['id']] = (quantity, stage)
+        self._publish_empty_slots()
 
     def activate(self, code):
         """Send one stock activation code: equipment ID and chosen extra."""

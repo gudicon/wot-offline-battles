@@ -95,7 +95,7 @@ class Avatar(StockAvatar):
 
     def updateVehicleAmmo(self, vehicle_id, key, quantity, in_clip, seconds):
         self.ammo[key] = (quantity, in_clip)
-        if key % 256 == 11:
+        if not key or key % 256 == 11:
             self.log.append(('consumable', key >> 8, quantity, in_clip, seconds))
 
     def updateVehicleSetting(self, vehicle_id, code, value):
@@ -511,6 +511,17 @@ class GunTests(own.OwnVehicleTests):
                          [(8, None, True), (8, None, False)])
         self.assertEqual([row[1:] for row in self.log if row[0] == 'consumable'],
                          [(7, 1, 3, 0), (8, 1, 3, 0), (8, 1, 4, 0)])
+
+    def test_empty_slots_keep_every_consumable_on_its_key(self):
+        self.loadout['consumables'] = [None, ARTEFACTS[7], None]
+        self.opponent()
+        self.armed()
+        self.assertEqual([kit['id'] for kit in self.requests('tank_gun')[0][1]['equipment']], [7])
+        self.charges = [charge(7, None)]
+        self.frame(2, 100, 1)
+        self.frame(3, 100, 1)
+        self.assertEqual([row[1:] for row in self.log if row[0] == 'consumable'],
+                         [(0, 0, 0, 0), (7, 1, 3, 0), (0, 0, 0, 0)])
 
     def test_ram_reports_both_losses_with_the_ram_reason(self):
         self.opponent()

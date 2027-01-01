@@ -36,17 +36,21 @@ def garage_loadout(items, vehicles, selection):
         raise ValueError('the garage vehicle has no complete crew')
     crew = [_member(tankman) for tankman in crew]
     devices = list(item.descriptor.optionalDevices)
-    consumables = [loadout._artefact(value, vehicles)
-                   for value in item.equipment.regularConsumables.getInstalledItems()]
-    if None in consumables:
+    # An empty slot reads back as 0 and keeps its place on the panel.
+    compacts = [int(value) for value in item.equipment.regularConsumables.getIntCDs(0)]
+    consumables = [loadout._artefact(value, vehicles) for value in compacts]
+    if any(compact and value is None for compact, value in zip(compacts, consumables)):
         raise ValueError('a mounted garage consumable is unavailable')
+    unjoined = [value for value in consumables
+                if value is not None and equipment_kind(value) not in KINDS]
     ignored = ([name for member in crew for name in member['skills'] if name not in SKILLS] +
                [device.name for device in devices
                 if device is not None and not has_effect(device)] +
-               [value.name for value in consumables if equipment_kind(value) not in KINDS])
+               [value.name for value in unjoined])
     return dict(
         garage=True, crew=crew,
         devices=[None if device is None else device.name for device in devices],
-        consumables=[value.name for value in consumables if equipment_kind(value) in KINDS],
+        consumables=[None if value is None or value in unjoined else value.name
+                     for value in consumables],
         ammunition=dict((int(shell.intCD), max(0, int(shell.count))) for shell in item.shells),
         ignored=sorted(set(ignored)))

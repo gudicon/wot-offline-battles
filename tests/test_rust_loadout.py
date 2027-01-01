@@ -118,12 +118,11 @@ def garage_item(crew, devices=(), consumables=(), shells=(), vehicle='ussr:R11_M
     for slot, compact in enumerate(devices):
         if compact is not None:
             descriptor.installOptionalDevice(compact, slot)
-    mounted = [Object(descriptor=Object(updateVehicleAttrFactors=None, **vars(CONSUMABLES[key])))
-               for key in consumables]
     return Object(
         descriptor=descriptor, crew=list(reversed(list(enumerate(crew)))),
         shells=[Object(intCD=key, count=count) for key, count in shells],
-        equipment=Object(regularConsumables=Object(getInstalledItems=lambda: mounted)))
+        equipment=Object(regularConsumables=Object(getIntCDs=lambda default: [
+            default if key is None else key for key in consumables])))
 
 
 def member(*skills, **changes):
@@ -134,7 +133,8 @@ class LoadoutTests(unittest.TestCase):
     def setUp(self):
         self.tankmen, self.crews = Tankmen(), []
         self.vehicles = Object(g_cache=Object(
-            optionalDevices=lambda: DEVICES, equipments=lambda: CONSUMABLES))
+            optionalDevices=lambda: DEVICES, equipments=lambda: CONSUMABLES),
+            getItemByCompactDescr=lambda key: CONSUMABLES[key])
         patches = [mock.patch.object(rust_loadout, 'selected_descriptor',
                                      lambda vehicles, selection: Descriptor()),
                    mock.patch.object(loadout, 'attribute_factors', self.factors)]
@@ -319,16 +319,18 @@ class LoadoutTests(unittest.TestCase):
         value = self.garage(garage_item(
             [tankman('commander_sixthSense', 'repair', lastSkillLevel=40), tankman(),
              tankman(vehicleTypeID=9, roleLevel=75), tankman(), tankman('repair')],
-            devices=(None, 12, 15), consumables=(8, 1), shells=((101, 20), (102, 0))))
+            devices=(None, 12, 15), consumables=(8, None, 1), shells=((101, 20), (102, 0))))
         self.assertEqual(value['crew'][0], dict(
             level=100, vehicle=4, skills=['commander_sixthSense', 'repair'], last_level=40))
         self.assertEqual(value['devices'], [None, 'improvedVentilation_class2', 'grousers'])
-        self.assertEqual(value['consumables'], ['ration', 'smallRepairkit'])
+        self.assertEqual(value['consumables'], ['ration', None, 'smallRepairkit'])
         self.assertEqual(value['ammunition'], {101: 20, 102: 0})
         self.assertEqual(value['ignored'], ['commander_sixthSense', 'grousers'])
         mounted = mounted_loadout(self.vehicles, self.tankmen, {}, value)
         self.assertEqual([device and device.name for device in mounted['descriptor'].optionalDevices],
                          value['devices'])
+        self.assertEqual([item and item.name for item in mounted['consumables']],
+                         value['consumables'])
         self.assertEqual((mounted['level_increase'], mounted['ammunition']),
                          (15., {101: 20, 102: 0}))
         # The client gets every crewman as trained, for the vehicle he knows.

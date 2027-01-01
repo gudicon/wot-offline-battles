@@ -99,7 +99,8 @@ def _factors(descriptor, crew=None, consumables=()):
     owns its switch and the engine power of both.
     """
     factors = loadout.attribute_factors(descriptor, crew, [
-        item for item in consumables if equipment_kind(item) in ('fuel', 'stimulator')])
+        item for item in consumables
+        if item is not None and equipment_kind(item) in ('fuel', 'stimulator')])
     if factors is None:
         raise ValueError('client rejected the Rust crew or devices')
     return factors

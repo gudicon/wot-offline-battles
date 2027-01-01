@@ -389,6 +389,12 @@ default both tanks have the client's default full crew and no devices. `--loadou
 
 `consumables` is optional; it is described with the consumables below.
 
+`--garage` instead of `--loadout` takes the crew, devices, consumables and shells of the
+saved garage vehicle which the profile names. Change them in the ordinary garage first. The
+start stops in the lobby when that vehicle is missing, has an empty crew slot or mounts other
+modules than the profile. Skills, devices and consumables without an effect here do not
+stop it: the client log names them under `ignored`. Camouflage and emblems are not taken.
+
 `crew` has one entry per crew slot of the vehicle, in client order; learned skills
 are complete. Accepted devices are rammers, ventilation, aim drives, stabilisers,
 coated optics, `stereoscope`, `camouflageNet`, toolboxes, reinforced suspensions,
