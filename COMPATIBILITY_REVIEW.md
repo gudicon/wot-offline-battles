@@ -2783,12 +2783,19 @@ exported vehicles, each with its last listed modules, 663 give a profile, and al
 the flat-ground trials of `tank::handling_tests`. The other 17 are refused: seven retired
 placeholders, four Swedish siege-mode tanks whose packed `useHullZ` the exporter does not read, three without
 one turret position, two with BSP bounds outside the reviewed layout and one without its
-chassis model. 634 of the 663 can also be a target: 23 have no decoded interior, the three
-Tiger I variants declare an armour material `transmission` which is not in
-`material_kinds.xml`, and three have a repeated `drivingWheels` field. In installed-client
+chassis model. All 663 can also be a target, and `development_target` accepts each of them.
+`material_kinds.xml` stores `transmission` (32) and `fuelTank` (29) as packed base64 words;
+Tiger I needs the first. A repeated `drivingWheels` field reads as its first value, as
+`DataSection.readString` does. 23 vehicles have no decoded interior. They get no interior
+zones, the working server's rule: outer devices such as tracks and gun keep their own
+contacts, but nothing inside is hit. Two of them, the AMX 13 F3 AM and the T28, have a
+retained reconstruction in the working server which is not exported. In installed-client
 sessions of 2027-01-01 the default MS-1 (45 mm gun), T-34 and Tiger II started this way with
 their own shells, mass and health, and the target of the same type hit them. Driving and
-firing by the player were not exercised in these three sessions.
+firing by the player were not exercised in these three sessions. Later sessions fired and
+drove a Tiger I, which took penetrations, a ricochet and track damage. A Tiger 131 pierced
+its twin three times for 639 health without an interior hit, as it has no decoded interior.
+A T28 only started and drove: neither side fired.
 
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 

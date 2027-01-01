@@ -1,12 +1,14 @@
 """Armour export contracts that must not depend on an installed client."""
 import base64
+import contextlib
+import io
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from bake_vehicle_armor_0922 import (
-    FLAGS, component_materials, crew_roles, material_kind_ids, track_zones)
+    FLAGS, component_materials, crew_roles, interior, material_kind_ids, track_zones)
 from packed_xml import (
     PackedElement, PackedValue, TYPE_COMPRESSED_STRING, TYPE_ELEMENT, TYPE_STRING)
 
@@ -27,11 +29,16 @@ def material(factor, **flags):
 
 
 class VehicleArmorBakerTests(unittest.TestCase):
-    def test_kinds_keep_ascii_armour_names_and_reject_ambiguity(self):
+    def test_kinds_read_every_armour_name_and_reject_ambiguity(self):
         def kind(identity, name):
             return ('kind', element(('id', identity), ('desc', name)))
-        root = element(kind(51, 'armor_1'), kind(9, b'\xb2\xdd'), kind(52, 'armor_2'))
-        self.assertEqual(material_kind_ids(root), {'armor_1': 51, 'armor_2': 52})
+        root = element(kind(51, 'armor_1'), kind(52, 'armor_2'))
+        # The packer stores base64-shaped names as raw bytes; Tiger I needs this one.
+        root.children.append((b'kind', PackedValue(TYPE_ELEMENT, PackedElement(
+            value=None, children=[(b'id', text(32)), (b'desc', PackedValue(
+                TYPE_COMPRESSED_STRING, base64.b64decode('transmission')))]))))
+        self.assertEqual(material_kind_ids(root),
+                         {'armor_1': 51, 'armor_2': 52, 'transmission': 32})
         with self.assertRaisesRegex(ValueError, 'ambiguous'):
             material_kind_ids(element(kind(51, 'armor_1'), kind(52, 'armor_1')))
 
@@ -83,6 +90,17 @@ class VehicleArmorBakerTests(unittest.TestCase):
         self.assertLess(zones['rear'], 0.)
         with self.assertRaisesRegex(ValueError, 'two driving wheels'):
             track_zones(chassis('WD_L0'))
+        repeated = chassis('WD_L0 WD_L1')
+        repeated.children.append(repeated.children[0])
+        self.assertEqual(track_zones(repeated), zones)
+
+    def test_a_vehicle_without_decoded_interior_gets_no_invented_zones(self):
+        roles = (('commander', 'radioman'), ('driver',))
+        with contextlib.redirect_stdout(io.StringIO()) as note:
+            for vehicle in ('germany:G136_Tiger_131', 'usa:A39_T28'):
+                self.assertEqual(interior(vehicle, roles, {}, {}, {}),
+                                 (['commander', 'driver'], [], [], []))
+        self.assertIn('A39_T28; its retained reconstruction', note.getvalue())
 
     def test_unknown_or_missing_armour_is_an_error(self):
         defaults, kinds = element(('armor_1', material(1.))), {'armor_1': 51}

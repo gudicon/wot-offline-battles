@@ -82,10 +82,7 @@ def material_kind_ids(root):
         if name != 'kind' or value.value_type != TYPE_ELEMENT:
             continue
         identity = int(scalar(value.value, 'id'))
-        description, = [v.value for k, v in value.value.children if k == b'desc']
-        if not isinstance(description, bytes) or not description.isascii():
-            continue  # Localised scenery kinds are never vehicle armour names.
-        description = description.decode('ascii')
+        description = word(value.value, 'desc')
         if result.setdefault(description, identity) != identity:
             raise ValueError('ambiguous material kind: ' + description)
     return result
@@ -136,7 +133,9 @@ def device_health(element):
 
 def track_zones(chassis):
     """Driving-wheel bounds and the middle-run divisor of the track law."""
-    names = scalar(chassis, 'drivingWheels').split()
+    # A repeated field: DataSection.readString returns the first one.
+    names, = {text(v) for k, v in chassis.children if k == b'drivingWheels'}
+    names = names.split()
     radii = {}
     for kind, value in entries(section(chassis, 'wheels')):
         if kind == 'wheel':
@@ -157,9 +156,8 @@ def interior(vehicle, roles, components, models, bounds):
     layouts = internal_hit_layouts
     unused_key, compiled = layouts._compiled_profile(vehicle)
     profile = layouts._profile_record(compiled)
-    if profile is None or not profile['source_id'].startswith('decoded_collision_surfaces'):
-        raise ValueError('vehicle has no decoded interior')
-    if profile['crew_roles'] != roles:
+    decoded = profile is not None and profile['source_id'].startswith('decoded_collision_surfaces')
+    if decoded and profile['crew_roles'] != roles:
         raise ValueError('decoded interior belongs to another crew')
     descriptor = SimpleNamespace(type=SimpleNamespace(crewRoles=roles), **{
         name: dict(models=dict(undamaged=models[name]), materials={
@@ -169,6 +167,12 @@ def interior(vehicle, roles, components, models, bounds):
     crew, errors = layouts.crew_entities(descriptor)
     if errors:
         raise ValueError('invalid crew roles')
+    if not decoded:
+        # critical_damage.py: a missing source must not fabricate a compartment
+        # hit. Tracks, gun and the other outer devices keep their own contacts.
+        print('No decoded interior for %s%s' % (
+            vehicle, '' if profile is None else '; its retained reconstruction is not exported'))
+        return [item['entity'] for item in crew], [], [], []
     found, unavailable, rejections = layouts._decoded_candidates(
         descriptor, profile, crew, bounds, layouts._official_geometry_bindings(descriptor, crew))
     zones = []
