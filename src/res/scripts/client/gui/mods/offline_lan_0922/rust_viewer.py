@@ -206,6 +206,7 @@ class RustViewer(NativeBattleLifecycle):
             elif self._result_deadline is not None and now >= self._result_deadline:
                 print('[Offline Rust] battle finished: back to the garage')
                 self.state = 'leaving'
+                return
         if self.state != 'live' and now >= self._deadline:
             raise RuntimeError('Rust development startup timed out')
 

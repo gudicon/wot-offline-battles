@@ -269,6 +269,7 @@ class ViewerTests(unittest.TestCase):
         self.viewer.poll()
         self.runtime.bigworld.now += rust_viewer.RESULT_SECONDS - .1
         self.viewer.poll()
+        self.viewer._deadline = self.runtime.bigworld.now  # A long battle outlives the startup.
         self.assertEqual(self.viewer.state, 'live')
         self.runtime.bigworld.now += .2
         self.viewer.poll()
