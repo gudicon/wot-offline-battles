@@ -36,12 +36,12 @@ def _impact(shot):
     return result
 
 
-def gun_definition(descriptor, reload_factor):
+def gun_definition(descriptor, reload_factor, garage=None):
     """Project one mounted gun.
 
     reload_factor is the complete multiplier of devices and crew on the full
-    reload; the interval inside a clip has none. The detached development selection
-    has no garage shell layout, so ammunition uses GunState's maxAmmo split.
+    reload; the interval inside a clip has none. garage maps shells to their
+    loaded counts; without it ammunition uses GunState's maxAmmo split.
     """
     gun = descriptor.gun
     shots = tuple(gun.shots)
@@ -54,6 +54,12 @@ def gun_definition(descriptor, reload_factor):
     selected = int(descriptor.activeGunShotIndex)
     if not 0 <= selected < len(shells):
         raise ValueError('mounted gun has no active shell')
+    if garage is not None:
+        for shell in shells:
+            shell['ammunition'] = garage.get(shell['id'], 0)
+        if not shells[selected]['ammunition']:  # The first shell which is carried.
+            selected = ([index for index, shell in enumerate(shells)
+                         if shell['ammunition']] or [selected])[0]
     count, interval = descriptor_burst(gun)
     return dict(shells=shells, selected=selected, clip_size=int(gun.clip[0]),
                 reload_us=_microseconds(gun.reloadTime * reload_factor),
@@ -118,7 +124,8 @@ class OwnGun(object):
             raise RuntimeError('Rust own gun is already configured')
         self.session, self.entity = session, entity
         descriptor, loadout = entity.typeDescriptor, self.loadout
-        self.definition = gun_definition(descriptor, loadout['own']['reload'])
+        self.definition = gun_definition(
+            descriptor, loadout['own']['reload'], loadout['ammunition'])
         self._shots = tuple(descriptor.gun.shots)
         self.presenter = self._presenter_type(
             self.runtime.bigworld, self.runtime.math, None, self.avatar.spaceID)

@@ -54,7 +54,7 @@ def prepare(args):
     if len(raw) > 1048576:
         raise ValueError('development profile exceeds resource limit')
     loadout = None if args.loadout is None else json.loads(Path(args.loadout).read_bytes())
-    scenario = scenario_from_profile(json.loads(raw), loadout)
+    scenario = scenario_from_profile(json.loads(raw), loadout, args.garage)
     if not 1 <= args.port <= 65535:
         raise ValueError('port must be 1..65535')
     server = [str(Path(args.server).resolve()), '--bind', '127.0.0.1:%d' % args.port,
@@ -113,6 +113,7 @@ def main(argv=None):
     parser.add_argument('--navigation', help='navgraphs/<map>.json; needed by a target crew with a lane')
     parser.add_argument('--foliage', help='foliage/<map>.json; omit for a map without soft cover')
     parser.add_argument('--loadout', help='optional devices, crew and consumables JSON of the own tank')
+    parser.add_argument('--garage', action='store_true', help='take crew, devices, consumables and shells from the saved garage')
     parser.add_argument('--port', type=int, default=28783)
     parser.add_argument('--check', action='store_true', help='validate inputs and print commands without launching')
     args = parser.parse_args(argv)

@@ -8,6 +8,7 @@ from gui.mods.offline_lan_0922.rust_client import RustConnection
 from gui.mods.offline_lan_0922.rust_development import checked_scenario
 from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
+from gui.mods.offline_lan_0922.rust_garage import garage_loadout
 from gui.mods.offline_lan_0922.rust_gun import OwnGun
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
@@ -38,7 +39,9 @@ def _runtime():
     from helpers import EffectMaterialCalculation
     from helpers import dependency
     from skeletons.gui.game_control import IBrowserController
+    from skeletons.gui.shared import IItemsCache
     from gui.shared.utils import HangarSpace
+    from gui.shared.utils.requesters import REQ_CRITERIA
     from items import tankmen, vehicles
     from vehicle_systems.tankStructure import TankPartNames
     from gui.mods.offline_lan_0922.compat import g_compatibility
@@ -65,6 +68,8 @@ def _runtime():
     result.tank_part_names = TankPartNames
     result.vehicles, result.encode_gun_angles = vehicles, encodeGunAngles
     result.tankmen = tankmen
+    result.garage_vehicles = lambda: dependency.instance(
+        IItemsCache).items.getVehicles(REQ_CRITERIA.INVENTORY).values()
     result.account_commands, result.arcade_mode = AccountCommands, AvatarInputHandler._CTRL_MODE.ARCADE
     return result
 
@@ -188,8 +193,13 @@ class RustViewer(NativeBattleLifecycle):
             raise ValueError('Rust development requires matching map, capability and room host')
         selected = self.scenario['selection']
         # A loadout which does not fit must fail before the lobby retires.
-        loadout = mounted_loadout(self._runtime.vehicles, self._runtime.tankmen,
-                                  selected, self.scenario.get('loadout'))
+        value = self.scenario.get('loadout')
+        if self.scenario.get('garage'):
+            value = garage_loadout(
+                self._runtime.garage_vehicles(), self._runtime.vehicles, selected)
+            print('[Offline Rust] garage loadout: %s' % (value,))
+        loadout = mounted_loadout(
+            self._runtime.vehicles, self._runtime.tankmen, selected, value)
         map_name = self.scenario['map_identity']['map']
         candidates = [a for a in self._runtime.arena_cache.values()
                       if a.geometryName.replace('\\', '/').rsplit('/', 1)[-1] == map_name

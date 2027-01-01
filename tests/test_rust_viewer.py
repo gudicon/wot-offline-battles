@@ -162,6 +162,20 @@ class ViewerTests(unittest.TestCase):
         for owner in (self.viewer.presentation, self.viewer.presentation.gun):
             self.assertIs(owner.loadout, self.mounted_loadout.return_value)
 
+    def test_the_garage_is_read_before_the_lobby_retires(self):
+        self.viewer.scenario['garage'] = True
+        self.runtime.garage_vehicles = lambda: ['vehicles']
+        with mock.patch.object(rust_viewer, 'garage_loadout',
+                               side_effect=ValueError('other modules')) as read:
+            self.viewer.start()
+            with self.assertRaises(ValueError):
+                self.viewer.poll()
+            self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
+            read.side_effect, read.return_value = None, 'from the garage'
+            self.viewer.poll()
+        read.assert_called_with(['vehicles'], self.runtime.vehicles, SCENARIO['selection'])
+        self.assertEqual(self.mounted_loadout.call_args[0][3], 'from the garage')
+
     def test_host_lobby_is_required_before_destructive_native_startup(self):
         self.connection.messages = []
         self.viewer.start()
@@ -337,6 +351,11 @@ class ScenarioTests(unittest.TestCase):
         crew = [dict(level=100, skills=['brotherhood']), dict(level=50, skills=[])]
         value = dict(SCENARIO, loadout=dict(devices=['deluxRammer'], crew=crew))
         self.assertEqual(development.checked_scenario(value), value)
+        garage = dict(SCENARIO, garage=True)
+        self.assertEqual(development.checked_scenario(garage), garage)
+        for wrong in (dict(value, garage=True), dict(SCENARIO, garage=1)):
+            with self.assertRaises(ValueError):
+                development.checked_scenario(wrong)
         value['loadout']['consumables'] = ['lendLeaseOil']
         self.assertEqual(development.checked_scenario(value), value)
         for change in (dict(consumables=['a'] * 2), dict(consumables='a'),

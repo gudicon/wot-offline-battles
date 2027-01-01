@@ -123,7 +123,7 @@ class GunTests(own.OwnVehicleTests):
         self.callbacks, self.muzzles = [], []
         bare = dict((name, 1.) for name in (
             'reload', 'turret_speed', 'gun_speed', 'dispersion', 'aiming_time'))
-        self.loadout = dict(own=dict(bare), crew=dict(bare), perks={}, smoothing={},
+        self.loadout = dict(ammunition=None, own=dict(bare), crew=dict(bare), perks={}, smoothing={},
                             spotting=dict(view_range=310.), crew_spotting=dict(view_range=300.),
                             mobility=dict(resistance=.9), crew_mobility=dict(resistance=.95),
                             repair=dict(device=1.25), level_increase=15.,
@@ -232,6 +232,12 @@ class GunTests(own.OwnVehicleTests):
             selected=0, clip_size=1, reload_us=2000000, clip_reload_us=0,
             burst=dict(count=1, interval_us=0)))
         self.assertEqual(request[0][1]['gunnery'], GUNNERY)
+        descriptor = self.presenter.entity.typeDescriptor
+        for garage, expected, selected in (({101: 5, 999: 7}, [5, 0], 0), ({102: 3}, [0, 3], 1),
+                                           ({}, [0, 0], 0)):
+            value = gun_definition(descriptor, 1., garage)
+            self.assertEqual(([shell['ammunition'] for shell in value['shells']],
+                              value['selected']), (expected, selected))
         own_and_crew = ('spotting', 'crew_spotting', 'mobility', 'crew_mobility', 'repair',
                         'level_increase')
         self.assertEqual([request[0][1][name] for name in own_and_crew],

@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
-from gui.mods.offline_lan_0922 import loadout, rust_equipment, rust_loadout
+from gui.mods.offline_lan_0922 import loadout, rust_equipment, rust_garage, rust_loadout
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 
 
@@ -102,6 +102,28 @@ class Tankmen:
             gunner_smoothTurret=Object(shotDispersionFactorPerLevel=.00075),
             driver_smoothDriving=Object(shotDispersionFactorPerLevel=.0004),
             loader_desperado=Object(vehicleHealthFraction=.1, gunReloadTimeFactor=.909))[name])
+
+
+SELECTION = dict(vehicle='ussr:R11_MS-1', engine='GAZ-M1')
+
+
+def tankman(*skills, **changes):
+    return Object(descriptor=Object(**dict(dict(
+        roleLevel=100, vehicleTypeID=4, skills=list(skills), lastSkillLevel=100), **changes)))
+
+
+def garage_item(crew, devices=(), consumables=(), shells=(), vehicle='ussr:R11_MS-1'):
+    descriptor = Descriptor()
+    descriptor.type.name = vehicle
+    for slot, compact in enumerate(devices):
+        if compact is not None:
+            descriptor.installOptionalDevice(compact, slot)
+    mounted = [Object(descriptor=Object(updateVehicleAttrFactors=None, **vars(CONSUMABLES[key])))
+               for key in consumables]
+    return Object(
+        descriptor=descriptor, crew=list(reversed(list(enumerate(crew)))),
+        shells=[Object(intCD=key, count=count) for key, count in shells],
+        equipment=Object(regularConsumables=Object(getInstalledItems=lambda: mounted)))
 
 
 def member(*skills, **changes):
@@ -287,6 +309,58 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(self.load(crew=crew)['perks'], dict(
             intuition=dict(carriers=['radioman1Health', 'loader1Health'], chance=.17),
             desperado=dict(carriers=['loader1Health'], health_share=.1, reload_factor=.909)))
+
+    def garage(self, item, mounted=SELECTION):
+        other = garage_item([], vehicle='ussr:R19_IS-3')
+        with mock.patch.object(rust_garage, 'descriptor_selection', lambda unused: mounted):
+            return rust_garage.garage_loadout([other, item], self.vehicles, SELECTION)
+
+    def test_the_garage_vehicle_brings_its_crew_devices_consumables_and_shells(self):
+        value = self.garage(garage_item(
+            [tankman('commander_sixthSense', 'repair', lastSkillLevel=40), tankman(),
+             tankman(vehicleTypeID=9, roleLevel=75), tankman(), tankman('repair')],
+            devices=(None, 12, 15), consumables=(8, 1), shells=((101, 20), (102, 0))))
+        self.assertEqual(value['crew'][0], dict(
+            level=100, vehicle=4, skills=['commander_sixthSense', 'repair'], last_level=40))
+        self.assertEqual(value['devices'], [None, 'improvedVentilation_class2', 'grousers'])
+        self.assertEqual(value['consumables'], ['ration', 'smallRepairkit'])
+        self.assertEqual(value['ammunition'], {101: 20, 102: 0})
+        self.assertEqual(value['ignored'], ['commander_sixthSense', 'grousers'])
+        mounted = mounted_loadout(self.vehicles, self.tankmen, {}, value)
+        self.assertEqual([device and device.name for device in mounted['descriptor'].optionalDevices],
+                         value['devices'])
+        self.assertEqual((mounted['level_increase'], mounted['ammunition']),
+                         (15., {101: 20, 102: 0}))
+        # The client gets every crewman as trained, for the vehicle he knows.
+        self.assertEqual(self.tankmen.made[0][1:], (
+            4, 'commander', 100, ['commander_sixthSense', 'repair'], 40))
+        self.assertEqual(self.tankmen.made[2][1:4], (9, 'driver', 75))
+        self.assertEqual(sorted(mounted['repair']['skill']), ['commanderHealth', 'loader1Health'])
+        # Without repair his other skill is complete.
+        self.assertIn(['commander_sixthSense'], [made[4] for made in self.tankmen.made
+                                                 if made[2] == 'commander' and made[5] == 100])
+
+    def test_incomplete_perks_wait_and_skills_work_at_their_level(self):
+        value = self.garage(garage_item([
+            tankman('brotherhood'), tankman('brotherhood', 'gunner_smoothTurret', lastSkillLevel=50),
+            tankman('brotherhood', 'loader_intuition'), tankman('brotherhood', 'loader_intuition'),
+            tankman('loader_desperado', 'brotherhood', lastSkillLevel=99)]))
+        mounted = mounted_loadout(self.vehicles, self.tankmen, {}, value)
+        self.assertEqual(mounted['level_increase'], 0.)
+        # A driver cannot use a loader's perk.
+        self.assertEqual(mounted['perks']['intuition']['carriers'], ['radioman1Health'])
+        self.assertEqual(mounted['perks']['desperado']['carriers'], ['loader1Health'])
+        self.assertAlmostEqual(mounted['smoothing']['turret']['factor'], 1. - 50 * .00075)
+
+    def test_a_garage_vehicle_which_differs_from_the_profile_is_refused(self):
+        crew = [tankman() for _ in range(5)]
+        for item, mounted, message in (
+                (garage_item(crew, vehicle='ussr:R03_BT-7'), SELECTION, 'no ussr:R11_MS-1'),
+                (garage_item(crew), dict(SELECTION, engine='old'), "engine 'old' instead of 'GAZ-M1'"),
+                (garage_item(crew[:4] + [None]), SELECTION, 'complete crew'),
+                (garage_item(crew[:4]), SELECTION, 'complete crew')):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.garage(item, mounted)
 
     def test_what_has_no_effect_or_does_not_fit_is_refused(self):
         crew = [member() for _ in range(5)]

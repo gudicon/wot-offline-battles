@@ -247,7 +247,7 @@ def rust_development_command(game_root):
 def rust_development_environment(scenario, host=LOCAL_HOST, port=28783,
                                  environment=None):
     """The installed launcher never selects this opt-in development helper."""
-    if not isinstance(scenario, dict) or set(scenario) - {"loadout"} != {
+    if not isinstance(scenario, dict) or set(scenario) - {"loadout", "garage"} != {
             "map_identity", "selection"}:
         raise LauncherError("An explicit Rust development scenario is required.")
     raw = json.dumps(scenario, allow_nan=False, separators=(",", ":"))

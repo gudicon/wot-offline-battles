@@ -12,7 +12,7 @@ MODE = 'rust_development'
 SCENARIO_ENV = 'OFFLINE_LAN_0922_RUST_SCENARIO'
 
 
-def scenario_from_profile(profile, loadout=None):
+def scenario_from_profile(profile, loadout=None, garage=False):
     if (not isinstance(profile, dict) or
             profile.get('format') != 'wot-selected-tank-profile-v1' or
             profile.get('client_build') != CLIENT_BUILD or
@@ -22,6 +22,8 @@ def scenario_from_profile(profile, loadout=None):
                     selection=profile.get('selection'))
     if loadout is not None:
         scenario['loadout'] = loadout
+    if garage:
+        scenario['garage'] = True
     return checked_scenario(scenario)
 
 
@@ -73,6 +75,10 @@ def checked_scenario(value):
     if 'loadout' in value:
         _checked_loadout(value['loadout'])
         result['loadout'] = value['loadout']
+    if 'garage' in value:
+        if value['garage'] is not True or 'loadout' in value:
+            raise ValueError('a Rust scenario takes either the garage or a loadout')
+        result['garage'] = True
     return copy.deepcopy(result)
 
 
@@ -81,6 +87,16 @@ def load_scenario(environ):
     if not raw or len(raw) > 16384:
         raise ValueError('bounded process-local Rust scenario required')
     return checked_scenario(json.loads(raw))
+
+
+def descriptor_selection(descriptor):
+    """Name the mounted modules, including both members of every turret slot."""
+    return dict(vehicle=descriptor.type.name,
+                chassis=descriptor.chassis.name, engine=descriptor.engine.name,
+                fuel_tank=descriptor.fuelTank.name, radio=descriptor.radio.name,
+                turrets=[dict(turret=_mounted_component(descriptor, 'turret', i).name,
+                              gun=_mounted_component(descriptor, 'gun', i).name)
+                         for i in range(len(descriptor.type.turrets))])
 
 
 def selected_descriptor(vehicles, selection):
@@ -113,13 +129,7 @@ def selected_descriptor(vehicles, selection):
         _require_installed(None, descriptor, turret, 'turret', position)
         _require_installed(None, descriptor, gun, 'gun', position)
     # Later installation may rebuild descriptor components. Check the final
-    # selected names, including both members of every turret slot.
-    actual = dict(vehicle=descriptor.type.name,
-                  chassis=descriptor.chassis.name, engine=descriptor.engine.name,
-                  fuel_tank=descriptor.fuelTank.name, radio=descriptor.radio.name,
-                  turrets=[dict(turret=_mounted_component(descriptor, 'turret', i).name,
-                                gun=_mounted_component(descriptor, 'gun', i).name)
-                           for i in range(len(selection['turrets']))])
-    if actual != selection:
+    # selected names.
+    if descriptor_selection(descriptor) != selection:
         raise ValueError('final client fitting differs from Rust selection')
     return descriptor

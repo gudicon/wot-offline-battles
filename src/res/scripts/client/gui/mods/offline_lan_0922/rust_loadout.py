@@ -28,6 +28,8 @@ SKILLS = {  # The role which learns a skill, or None for everybody.
     'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
     'driver_smoothDriving': 'driver', 'driver_virtuoso': 'driver',
     'commander_eagleEye': 'commander', 'radioman_finder': 'radioman'}
+# #1513 PERKS work only when they are complete.
+PERKS = ('brotherhood', 'loader_intuition', 'loader_desperado')
 VIEW_SKILLS = ('commander_eagleEye', 'radioman_finder')
 
 
@@ -36,13 +38,26 @@ class _Member(object):
         self.strCD = compact
 
 
-def _mount(vehicles, descriptor, names):
+def has_effect(device):
+    return bool(set(DEVICES).intersection(
+        set(device.tags) | set((device.name, type(device).__name__))))
+
+
+def _level(member, skill):
+    """Trained level; only the skill learned last can be incomplete."""
+    if skill not in member['skills']:
+        return 0
+    return member.get('last_level', 100) if skill == member['skills'][-1] else 100
+
+
+def _mount(vehicles, descriptor, names, garage=False):
     named = dict((device.name, device)
                  for device in vehicles.g_cache.optionalDevices().values())
     for slot, name in enumerate(names):
+        if name is None:
+            continue
         device = named.get(name)
-        if device is None or not set(DEVICES).intersection(
-                set(device.tags) | set((name, type(device).__name__))):
+        if device is None or not (garage or has_effect(device)):
             raise ValueError('Rust server has no effect for device %s' % name)
         allowed, reason = descriptor.mayInstallOptionalDevice(device.compactDescr, slot)
         if not allowed:
@@ -51,22 +66,29 @@ def _mount(vehicles, descriptor, names):
 
 
 def _train(tankmen, vehicle_type, members):
-    """Build one tankman per crew slot like items.utils.generateDefaultCrew."""
+    """Build one tankman per crew slot like items.utils.generateDefaultCrew.
+
+    A garage member also names the vehicle he is trained for and the level of
+    his last skill; the client ignores a skill which does not fit his slot.
+    """
     nation, vehicle = vehicle_type.id
     if len(members) != len(vehicle_type.crewRoles):
         raise ValueError('Rust crew needs %d members' % len(vehicle_type.crewRoles))
     crew = []
     for member, roles in zip(members, vehicle_type.crewRoles):
-        for skill in member['skills']:
+        garage = 'vehicle' in member
+        for skill in () if garage else member['skills']:
             if skill not in SKILLS:
                 raise ValueError('Rust server has no effect for skill %s' % skill)
             if SKILLS[skill] is not None and SKILLS[skill] not in roles:
                 raise ValueError('%s needs a %s' % (skill, SKILLS[skill]))
-        if member['skills'] and member['level'] != tankmen.MAX_SKILL_LEVEL:
+        if not garage and member['skills'] and member['level'] != tankmen.MAX_SKILL_LEVEL:
             raise ValueError('only a fully trained tankman learns skills')
         crew.append(_Member(tankmen.stripNonBattle(tankmen.generateCompactDescr(
-            (nation, False, False, 0, 0, 0), vehicle, roles[0], member['level'],
-            [str(skill) for skill in member['skills']], tankmen.MAX_SKILL_LEVEL))))
+            (nation, False, False, 0, 0, 0), member.get('vehicle', vehicle), roles[0],
+            member['level'], [str(skill) for skill in member['skills']],
+            _level(member, member['skills'][-1]) if member['skills'] else
+            tankmen.MAX_SKILL_LEVEL))))
     return crew
 
 
@@ -119,16 +141,20 @@ def spotting_definition(descriptor, factors):
 
 
 def _carriers(descriptor, members, skill):
-    return [(index, name + 'Health')
-            for index, (name, member) in enumerate(zip(_crew_roster(descriptor), members))
-            if skill in member['skills']]
+    rows = zip(_crew_roster(descriptor), members, descriptor.type.crewRoles)
+    return [(index, name + 'Health') for index, (name, member, roles) in enumerate(rows)
+            if _level(member, skill) >= (100 if skill in PERKS else 1) and
+            (SKILLS[skill] is None or SKILLS[skill] in roles)]
 
 
 def _alone(tankmen, descriptor, members, consumables):
     """The crew's factors when at most one member keeps a skill."""
     def factors(skill, index):
-        crew = [dict(member, skills=[name for name in member['skills']
-                                     if name != skill or position == index])
+        crew = [member if position == index or skill not in member['skills'] else dict(
+                    member, skills=[name for name in member['skills'] if name != skill],
+                    # The skills left before an incomplete one are complete.
+                    last_level=100 if skill == member['skills'][-1] else _level(
+                        member, member['skills'][-1]))
                 for position, member in enumerate(members)]
         return _factors(descriptor, _train(tankmen, descriptor.type, crew), consumables)
     return factors
@@ -177,15 +203,18 @@ def _add_spotting_skills(descriptor, members, factors, result, alone):
 def _smoothing(tankmen, descriptor, members):
     """Bloom skills which #1513's crew chain leaves to the server.
 
-    The working adapter applies them at full level without any crew bonus.
+    The working adapter applies them at full level without any crew bonus. Here
+    the best trained crewmen count with the level they have.
     """
     config, result = tankmen.getSkillsConfig(), {}
     for name, skill in (('turret', 'gunner_smoothTurret'), ('movement', 'driver_smoothDriving')):
         carriers = _carriers(descriptor, members, skill)
         if carriers:
+            level = max(_level(members[index], skill) for index, unused in carriers)
             result[name] = dict(
-                carriers=[carrier for unused, carrier in carriers],
-                factor=1. - tankmen.MAX_SKILL_LEVEL * float(
+                carriers=[carrier for index, carrier in carriers
+                          if _level(members[index], skill) == level],
+                factor=1. - level * float(
                     config.getSkill(skill).shotDispersionFactorPerLevel))
     return result
 
@@ -208,7 +237,7 @@ def _level_increase(tankmen, descriptor, factors, members=()):
     """
     result = float(descriptor.miscAttrs.get('crewLevelIncrease', 0.) +
                    factors['crewLevelIncrease'])
-    if members and all('brotherhood' in member['skills'] for member in members):
+    if members and len(_carriers(descriptor, members, 'brotherhood')) == len(members):
         result += float(tankmen.getSkillsConfig().getSkill('brotherhood').crewLevelIncrease)
     return result
 
@@ -237,7 +266,7 @@ def bare_loadout(vehicles, descriptor):
     factors = _factors(descriptor)
     side, sight = _side(descriptor, factors), spotting_definition(descriptor, factors)
     driving = _mobility(descriptor, factors)
-    return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
+    return dict(descriptor=descriptor, ammunition=None, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
                 mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
                 level_increase=_level_increase(None, descriptor, factors), build=_build(descriptor),
@@ -251,14 +280,14 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
         return result
     value = copy.deepcopy(value)
     descriptor = selected_descriptor(vehicles, selection)
-    _mount(vehicles, descriptor, value['devices'])
+    _mount(vehicles, descriptor, value['devices'], value.get('garage', False))
     consumables = mounted_consumables(vehicles.g_cache, descriptor, value.get('consumables'))
     factors = _factors(
         descriptor, _train(tankmen, descriptor.type, value['crew']), consumables)
     sight = spotting_definition(descriptor, factors)
     alone = _alone(tankmen, descriptor, value['crew'], consumables)
     _add_spotting_skills(descriptor, value['crew'], factors, sight, alone)
-    result.update(descriptor=descriptor, own=_side(descriptor, factors), spotting=sight,
+    result.update(descriptor=descriptor, ammunition=value.get('ammunition'), own=_side(descriptor, factors), spotting=sight,
                   perks=_perks(tankmen, descriptor, value['crew']),
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
                   mobility=_mobility(descriptor, factors, value['crew']),
