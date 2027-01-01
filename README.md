@@ -433,7 +433,23 @@ flies on its own; the reload follows the last. While `gun_state.burst` is set, t
 client adds its present gun ray to `tank_aim`, and later rounds leave along it. A
 launch names its place as `burst_index` of `burst_count`.
 
-`--target <file>` adds one physical, damageable enemy (`tank_target_v8`). Its
+`--battle <file>` starts a battle of up to 30 vehicles (`battle_roster_v1`) instead of
+`--tank-profile`. The manifest names each vehicle's exported profile and armour; paths are
+relative to it. `player` marks a seat, `parked` a vehicle without a crew. Without `pose` a
+vehicle takes the next place of its team's line-up in the navigation graph, and without
+`orders` its team gives it a lane:
+
+```json
+{"format": "wot-development-battle-v1", "vehicles": [
+  {"profile": "bt7-profile.json", "target": "bt7-target.json", "team": 1, "player": true},
+  {"profile": "bt7-profile.json", "target": "bt7-target.json", "team": 2, "name": "B0"}]}
+```
+
+A team shares its sightings, divides the lanes and concentrates its fire. The battle starts
+once the client has sent the guns of all crews, and ends by capture, by the loss of a whole
+side or after `--battle-seconds` (900).
+
+`--target <file>` adds one physical, damageable enemy to `--tank-profile`. Its
 file joins a placement with the authored collision triangles and armour table of
 one vehicle; both outputs stay under the ignored `server-rust/target/`:
 
@@ -546,7 +562,7 @@ player it can hit, holds at its engagement range and withdraws after hits or at
 low health. `navigation`, `driver` and `tactics` port the working Bot path
 search, local driver and planner decisions for one vehicle and one enemy;
 `tank_gun` then also carries `crew_profile`, the planner's traits of the live
-descriptor. Cover and team rules are not joined. A self-propelled
+descriptor. Cover is not joined. A self-propelled
 gun takes a position near its own base instead and shells any spotted player,
 over obstacles when one of its two arcs clears them.
 Regenerate the reference with `python -B tools/audit_rust_tactics.py
@@ -560,7 +576,7 @@ The player's tank fights for team 1, or for the side which the target's lane
 leaves free. A crew with a lane captures a base which nobody known defends and
 returns to its own while it is invaded. A capture ends the battle: both tanks
 stop, no gun fires, and the client shows the result for five seconds before it
-returns to the garage. Destroying the target does not end the battle yet.
+returns to the garage.
 Regenerate the reference with `python -B tools/audit_rust_capture.py
 server-rust/tests/fixtures/capture-reference.json`.
 
@@ -1597,7 +1613,7 @@ resources. `NativeBattleLifecycle` shares the existing GUI, Account retirement,
 stock map creation, visibility, identity and retained-space cleanup boundaries
 with the playable runtime; it owns no simulation. The profile's complete named
 module selection is installed into a detached client descriptor and checked
-before retiring the lobby. The Rust room must identify this client as host.
+before retiring the lobby.
 Leaving retires the native map before deferred Account restoration. Failed
 cleanup retains ownership for retry and cannot retire a replacement player.
 Keyboard updates preserve a pending explicit engine command across synchronous

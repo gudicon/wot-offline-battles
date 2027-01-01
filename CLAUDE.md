@@ -246,7 +246,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v15. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v16. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -322,7 +322,26 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-01 installed-client sessions started the default MS-1, T-34 and Tiger II.
   Every profile's vehicle also exports as a target. One without a decoded interior gets no
   zones, as in critical_damage.py; never borrow another vehicle's interior for it.
-  `--target` (tank_target_v8) adds one physical damageable vehicle. `armor`
+  `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
+  from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
+  `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`
+  with `--target` is the same battle of two. The client sends `tank_gun {fit}` for itself and
+  `crew_gun {vehicle_ids, fit}` once per distinct selection. Nobody fires before every crew has
+  its fit and every connected seat is armed, or 90 s after the first armed player.
+  `squad` ports the team pass of server_bot_ai.py: lanes, focus and base defence; sightings
+  belong to the team. Lines of fire of all pairs are cached and refreshed for 1/30 of the crews
+  a tick, and the teams decide on different ticks: all of it in one tick took 210 ms.
+  Wrecks block a line of fire like scenery does.
+  Two rules are our own and have no source: `Session::keep_upright` limits the lean of a hull
+  to 50 degrees, because only wheels touch the ground and a rolled tank fell through the map;
+  `opponent::pace` coasts to hold partial speed and brakes before the drivable ground ends.
+  The drive shaft body keeps its identity basis at every heading: its links act on world X.
+  `rust_target.Roster` loads four vehicles at a time and arms the crews; the stock arena
+  waits until the server's `battle.started`. Hits of others never raise the player's feedback.
+  2027-01-02 installed-client sessions fought 15 against 15 BT-7 on 38_mannerheim_line for
+  70 s: 107 to 109 fps with the window in the background, markers, minimap, kill log and
+  score shown, no client error. That is no comparison with the old server.
+  `--target` adds one physical damageable vehicle. `armor`
   ports combat_rules.py, `target` owns its pose/health/revision and
   `Projectiles::advance_against` resolves it against map contacts first.
   Every shell must send `impact`; direct stops use outcome `vehicle`, splash is
@@ -383,13 +402,15 @@ temporary output and diff it before replacing tracked catalogs.
   782 m reticle and destroyed a parked target. The full-traverse guns have no native run.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
   met the player, halted at 141 m and won. Withdrawal has no native run. Not
-  joined: cover, team rules and partial throttle.
+  joined: cover.
   `capture` (`base_capture_v1`) ports `_update_capture` of lan_battle_server.py for the two
   circles of `objective_bases`, so it needs `--navigation`. Room keeps one `Bases` and one
   `result`. The player's tank takes team 1, or the side which the target's lane leaves free;
   the lobby names it. After `battle_result` both engines stop, nobody fires and
-  `RustViewer` leaves after five seconds. Destroying the target or a timeout does not end a
-  battle yet. A crew goes to `Graph::capture_stands`, never to the exact middle: that is
+  `RustViewer` leaves after five seconds. A battle also ends when
+  one side has no living vehicle, and by time (`--battle-seconds`, 900) as a draw. 2027-01-02
+  installed-client sessions showed the own death, the time and the last enemy destroyed by
+  the player. A crew goes to `Graph::capture_stands`, never to the exact middle: that is
   often a flagpole without drivable ground, and a crew sent there kept circling beside it.
   2027-01-02 installed-client sessions showed a capture by the player and one by a crew with
   the stock bar, result and return to the garage, and a crew which drove 220 m back to its
