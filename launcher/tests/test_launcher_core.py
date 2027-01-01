@@ -1765,7 +1765,8 @@ class ServerImportTest(unittest.TestCase):
             # The Windows 7 build runs Python 3.8; the 3.11 CI run still
             # covers this static check.
             self.skipTest("sys.stdlib_module_names needs Python 3.10+")
-        declared = set(server_imports.SERVER_STDLIB_MODULES)
+        declared = {name.split('.')[0]
+                    for name in server_imports.SERVER_STDLIB_MODULES}
         for port_version in core.SUPPORTED_PORTS:
             external = self._closure(port_version)
             required = {name for name in external

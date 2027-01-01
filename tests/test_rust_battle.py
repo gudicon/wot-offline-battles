@@ -1,0 +1,311 @@
+"""The waiting room hands its battle to a Rust server and settles it afterwards."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import types
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'server'))
+
+import lan_battle_server as lan  # noqa: E402
+import rust_battle  # noqa: E402
+from test_port_0922_server_team_size import _Connection, _hello  # noqa: E402
+
+
+def selection(vehicle='ussr:R11_MS-1'):
+    return dict(vehicle=vehicle, chassis='chassis', engine='engine', fuel_tank='fuel',
+                radio='radio', turrets=[dict(turret='turret', gun='gun')])
+
+
+class Process:
+    """A Rust server which tells whatever the test wrote."""
+    made = []
+
+    def __init__(self, command, port):
+        self.command, self.port = command, port
+        self.ready, self.told, self.stopped, self.error = False, None, False, None
+        self.made.append(self)
+
+    def poll(self):
+        if self.error:
+            raise RuntimeError(self.error)
+        self.ready = True
+
+    def stop(self):
+        self.stopped = True
+
+
+class Workshop:
+    root = None
+    error = None
+
+    def prepare(self, map_name, places, folder, log):
+        self.places = places
+        if self.error:
+            raise ValueError(self.error)
+        return dict.fromkeys(('battle', 'collision', 'environment', 'destructibles',
+                              'navigation', 'foliage'), 'file')
+
+
+def told(started=True, result=None, **rows):
+    row = dict(shots=0, shells={}, equipment=[], received=0, potential=0, capture_points=0,
+               dropped_points=0, ally_damage=0, ally_kills=0, killer=0, death=None, targets={})
+    return dict(battle=dict(started=started), result=result,
+                health={str(index): [100, 100] for index in range(1, 5)},
+                statistics={key[1:]: dict(row, **value) for key, value in rows.items()})
+
+
+class RustLobbyTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        Process.made = []
+        settings = mock.Mock(server='server.exe')
+        kind = type('State', (rust_battle.RustLobby, lan.BattleState), dict(
+            rust_settings=settings, rust_authority=lan.SIMULATION_WORKER_AUTHORITY_ID,
+            rust_devices=lan.CRIT_DEVICE_INDICES, rust_crew=lan.CRIT_TANKMAN_INDICES,
+            rust_log=staticmethod(lambda *unused: None), rust_process=Process))
+        self.state = kind(team_size=2, receipt_state_path=os.path.join(folder.name, 'receipts'))
+        self.state.rust_workshop = self.workshop = Workshop()
+        self.workshop.root = folder.name
+        self.players = [self.join(index) for index in (1, 2)]
+
+    def join(self, index, *dropped):
+        hello = _hello(index, team=index)
+        hello['account_key'] = 'account-%d' % index
+        hello['capabilities'] = [name for name in hello['capabilities'] + [
+            rust_battle.CAPABILITY] if name not in dropped]
+        player, error = self.state.add_player(_Connection(), ('10.0.0.%d' % index, 1000), hello)
+        self.assertIsNone(error)
+        player.offer_reliable = mock.Mock(return_value=True)
+        return player
+
+    def sent(self, player, kind):
+        return [call.args[0] for call in player.offer_reliable.call_args_list
+                if call.args[0]['type'] == kind]
+
+    def start(self):
+        message, error = self.state.request_start(self.players[0].player_id, '01_karelia', 600)
+        self.assertIsNone(error)
+        self.state.publish_start(message)
+        return message
+
+    def fit(self, player, message, **changes):
+        answer = dict(round_id=message['round_id'], selection=selection(), shells=[11, 22])
+        if player is self.players[0]:
+            answer['bots'] = [dict(id=bot['id'], selection=selection('ussr:R04_T-34'))
+                              for bot in message['bots']]
+        return self.state.accept_rust_fit(player.player_id, dict(answer, **changes))
+
+    def advance(self, until):
+        deadline = time.monotonic() + 5.
+        while not until():
+            self.assertLess(time.monotonic(), deadline)
+            self.state.tick_once(1. / 30.)
+            time.sleep(.001)
+
+    def run_battle(self):
+        message = self.start()
+        for player in self.players:
+            self.assertTrue(self.fit(player, message))
+        self.advance(lambda: self.sent(self.players[1], 'battle_start'))
+        return Process.made[0]
+
+    def test_a_battle_waits_for_every_client_and_names_each_seat(self):
+        message = self.start()
+        self.assertEqual(message['type'], 'rust_prepare')
+        self.assertEqual(self.sent(self.players[1], 'rust_prepare'), [message])
+        self.assertTrue(self.fit(self.players[0], message))
+        self.state.tick_once(1. / 30.)
+        self.assertEqual(self.state.rust_round.stage, 'fitting')
+        self.assertTrue(self.fit(self.players[1], message))
+        self.advance(lambda: self.sent(self.players[1], 'battle_start'))
+        start = self.sent(self.players[1], 'battle_start')[0]
+        self.assertEqual(start['rust']['map_identity']['map'], '01_karelia')
+        self.assertEqual(start['rust']['vehicles'],
+                         {str(player.player_id): 1 + 2 * index
+                          for index, player in enumerate(self.players)})
+        self.assertEqual(start['bot_authority_id'], lan.SIMULATION_WORKER_AUTHORITY_ID)
+        self.assertEqual([(place['team'], place['player']) for place in self.workshop.places],
+                         [(1, True), (1, False), (2, True), (2, False)])
+        command = Process.made[0].command
+        self.assertEqual(command[command.index('--battle-seconds') + 1], '600')
+        self.assertIn('--until-stdin-closes', command)
+
+    def test_the_result_pays_by_the_rows_of_the_rust_server(self):
+        process = self.run_battle()
+        process.told = told()
+        self.advance(lambda: self.state.phase == 'battle')
+        deed = dict(hits=3, pierced=2, resisted=1, damage=90, killed='fire', spotted=True,
+                    crits=[['engineHealth', 'destroyed'], ['driverHealth', 'out']])
+        end = told(result=dict(winner=1, reason='team_eliminated', base_team=0),
+                   v1=dict(shots=4, shells={'22': 4}, equipment=[77], targets={'3': deed}),
+                   v3=dict(received=90, killer=1, death='fire'))
+        end['health']['3'] = [0, 100]
+        process.told = end
+        self.advance(lambda: self.state.battle_result is not None)
+        receipts = [self.sent(player, 'battle_receipt')[0] for player in self.players]
+        self.assertEqual([receipt['finish_reason'] for receipt in receipts], [1, 1])
+        stats = receipts[0]['stats']
+        self.assertEqual([stats[name] for name in ('shots', 'direct_hits', 'damage', 'kills')],
+                         [4, 3, 90, 1])
+        self.assertEqual(receipts[0]['shells_fired'], {'1': 4})
+        self.assertEqual(receipts[0]['equipment_used'], [77])
+        row = receipts[0]['interactions'][0]
+        self.assertEqual((row['crits'], row['target_kills'], row['death_reason']),
+                         (1 << 12 | 1 << 25, 1, 1))
+        self.assertEqual(receipts[1]['death_reason'], 1)
+        self.assertEqual(receipts[1]['stats']['damage_received'], 90)
+        self.assertGreater(receipts[0]['rewards']['xp'], receipts[1]['rewards']['xp'])
+        self.advance(lambda: self.state.phase == 'waiting')
+        self.assertTrue(process.stopped)
+        self.assertEqual(self.sent(self.players[0], 'roster')[-1]['phase'], 'waiting')
+
+    def test_the_last_leaving_player_ends_and_settles_the_battle(self):
+        process = self.run_battle()
+        process.told = told(v2=dict(shots=1))
+        process.told['health']['2'] = [0, 100]
+        self.advance(lambda: self.state.phase == 'battle')
+        for player in self.players:
+            self.assertIsNone(self.state.battle_result)
+            self.state.leave_battle(player.player_id, dict(round_id=self.state.round_id))
+        self.assertEqual(self.state.battle_result['winner'], 2)
+        receipt = self.sent(self.players[1], 'battle_receipt')[0]
+        self.assertTrue(receipt['premature_leave'])
+
+    def test_a_failure_returns_the_room_without_a_receipt(self):
+        for stage in ('client', 'vehicle', 'server'):
+            with self.subTest(stage):
+                message = self.start()
+                round_id = message['round_id']
+                if stage == 'client':
+                    self.fit(self.players[0], message, error='no such vehicle')
+                else:
+                    self.workshop.error = 'no profile' if stage == 'vehicle' else None
+                    for player in self.players:
+                        self.fit(player, message)
+                if stage == 'server':
+                    self.advance(lambda: self.sent(self.players[0], 'battle_start'))
+                    Process.made[-1].error = 'the Rust server exited'
+                self.advance(lambda: self.state.phase == 'waiting')
+                denied = self.sent(self.players[1], 'start_denied')[-1]
+                self.assertEqual((denied['round_id'], denied['code']),
+                                 (round_id, 'rust_battle_failed'))
+                self.assertEqual(self.sent(self.players[0], 'battle_receipt'), [])
+        self.assertTrue(Process.made[-1].stopped)
+
+    def test_an_answer_must_describe_the_players_own_vehicle_and_all_crews(self):
+        message = self.start()
+        other = selection('ussr:R04_T-34')
+        for changes in (dict(selection=other), dict(shells=[]), dict(bots=[])):
+            self.state.rust_round.error = None
+            self.assertFalse(self.fit(self.players[0], message, **changes))
+            self.assertTrue(self.state.rust_round.error)
+        self.assertFalse(self.fit(self.players[0], dict(message, round_id=99)))
+
+    def test_an_older_client_cannot_start(self):
+        self.players[1].capabilities = frozenset()
+        message, error = self.state.request_start(self.players[0].player_id)
+        self.assertEqual((message, error), (None, 'missing_rust_battle_capability'))
+
+
+class WorkshopTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        self.calls = []
+
+        class Now:
+            """An executor which works at once in this process."""
+            def submit(self, function, *args):
+                job = types.SimpleNamespace(result=lambda unused: function(*args))
+                return job
+
+        settings = mock.Mock(cache=folder.name, navigation='navgraphs', foliage='foliage')
+        settings.version.return_value = '0' * 16
+        os.makedirs(os.path.join(folder.name, 'f' * 16))
+        self.workshop = rust_battle.Workshop(settings, Now())
+        for name in ('build_map', 'build_template', 'build_vehicle'):
+            patch = mock.patch.object(rust_battle, name, side_effect=getattr(self, name))
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def build_map(self, settings, map_name, folder):
+        self.calls.append(map_name)
+        os.makedirs(folder, exist_ok=True)
+
+    def build_template(self, settings, folder):
+        self.calls.append('template')
+        os.makedirs(folder, exist_ok=True)
+
+    def build_vehicle(self, settings, value, template, folder):
+        self.calls.append(value['vehicle'])
+        if value['vehicle'] == 'usa:broken':
+            raise ValueError('no armour')
+        os.makedirs(folder)
+        for name in ('tank-profile', 'target'):
+            Path(folder, name + '.json').write_text(json.dumps(dict(map_identity='old', name=name)))
+
+    def prepare(self, *vehicles):
+        places = [dict(team=1 + index % 2, player=not index, name='N%d' % index,
+                       selection=selection(name)) for index, name in enumerate(vehicles)]
+        return self.workshop.prepare('01_karelia', places, os.path.join(self.folder, 'battle'),
+                                     lambda *unused: None)
+
+    def test_files_are_built_once_and_name_the_battles_map(self):
+        self.assertFalse(os.path.exists(os.path.join(self.folder, 'f' * 16)))
+        files = self.prepare('ussr:A', 'ussr:B', 'ussr:A')
+        self.assertEqual(sorted(self.calls),
+                         ['01_karelia', 'template', 'ussr:A', 'ussr:B'])
+        manifest = json.loads(Path(files['battle']).read_text())
+        self.assertEqual([row['player'] for row in manifest['vehicles']], [True, False, False])
+        profile = Path(files['battle']).parent / manifest['vehicles'][0]['profile']
+        self.assertEqual(json.loads(profile.read_text())['map_identity']['map'], '01_karelia')
+        self.prepare('ussr:B', 'ussr:A')
+        self.assertEqual(len(self.calls), 4)
+
+    def test_a_crew_changes_an_unusable_vehicle_but_a_player_cannot(self):
+        files = self.prepare('ussr:A', 'usa:broken', 'ussr:B')
+        names = [row['target'] for row in json.loads(Path(files['battle']).read_text())['vehicles']]
+        self.assertEqual(names[1], names[2])
+        with self.assertRaisesRegex(ValueError, 'usa:broken'):
+            self.prepare('usa:broken', 'ussr:A')
+
+
+class ProcessTests(unittest.TestCase):
+    def test_statistics_of_a_battle_outlive_its_last_player(self):
+        connection = mock.Mock(closed=False, welcome={})
+        connection.request.side_effect = range(1, 9)
+        owned = mock.Mock()
+        owned.poll.return_value = None
+        clock = mock.Mock(side_effect=[0., 1., 2., 3.])
+        process = rust_battle.Process(['server'], 1, popen=lambda *a, **k: owned,
+                                      connect=lambda *a, **k: connection, clock=clock)
+        for index, started in enumerate((None, False, True, False)):
+            connection.poll.return_value = [] if started is None else [
+                dict(type='reply', request_id=index, battle=dict(started=started))]
+            process.poll()
+        self.assertEqual(process.told['request_id'], 2)
+        owned.poll.return_value = 1
+        with self.assertRaisesRegex(RuntimeError, 'exited'):
+            process.poll()
+
+    def test_settings_name_the_missing_file(self):
+        names = [field.name for field in rust_battle.fields(rust_battle.Settings)]
+        raw = json.dumps(dict.fromkeys(names, 'nowhere'))
+        settings = rust_battle.Settings.from_environment({rust_battle.SETTINGS_ENV: raw})
+        with self.assertRaisesRegex(ValueError, 'nowhere'):
+            settings.check()
+        self.assertIsNone(rust_battle.Settings.from_environment({}))
+        with self.assertRaises(ValueError):
+            rust_battle.Settings.from_environment({rust_battle.SETTINGS_ENV: '{}'})
+
+
+if __name__ == '__main__':
+    unittest.main()

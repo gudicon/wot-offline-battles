@@ -125,6 +125,7 @@ _ZH = {
     'The LAN server does not offer the selected map.': u'服务器不支持所选地图。',
     'Only the LAN room host can choose the map and start.': u'只有房主可以选择地图并开始战斗。',
     'Battle could not start (%s). LAN session stopped.': u'无法开始战斗（%s），局域网会话已停止。',
+    'The server is preparing the battle...': u'服务器正在准备战斗……',
     'The LAN server refused the battle start (%s).': u'服务器拒绝开始战斗（%s）。',
     'Only the LAN room host can change team sizes.': u'只有房主可以更改队伍人数。',
     'Team %s is full. Choose the other team or Random.': u'队伍 %s 已满，请选择另一队或随机。',

@@ -3,7 +3,10 @@ use std::fs::File;
 use std::net::TcpListener;
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use wot_offline_server::{environment::Environment, geometry::World, manifest, transport};
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,6 +25,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut foliage = None;
     let mut navigation = None;
     let mut battle_seconds = None;
+    let mut owned = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--tank-profile" => {
@@ -39,6 +43,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         .parse()?,
                 )
             }
+            "--until-stdin-closes" => owned = true,
             "--battle" => battle = Some(args.next().ok_or("--battle requires a path")?),
             "--target" => target = Some(args.next().ok_or("--target requires a path")?),
             "--vehicle-geometry" => {
@@ -66,6 +71,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Optional --foliage <foliage JSON> lets bushes and felled crowns hide vehicles.\n\
                     Optional --navigation <navgraphs JSON> lets a target crew with a lane find its way.\n\
                     Optional --battle-seconds <60..14400> changes the battle length of 900 seconds.\n\
+                    Optional --until-stdin-closes ends the server together with the program which started it.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
                 );
@@ -180,7 +186,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "Rust development server listening on {}; triangles={count}; protocol=6; gameplay_ready=false",
         listener.local_addr()?
     );
-    transport::serve_room(listener, room, Arc::new(AtomicBool::new(false)))?;
+    let stop = Arc::new(AtomicBool::new(false));
+    if owned {
+        let stop = stop.clone();
+        std::thread::spawn(move || {
+            let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+            stop.store(true, Ordering::Release);
+        });
+    }
+    transport::serve_room(listener, room, stop)?;
     Ok(())
 }
 

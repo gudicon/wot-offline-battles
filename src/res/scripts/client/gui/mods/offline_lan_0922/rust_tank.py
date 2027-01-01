@@ -168,12 +168,13 @@ class TankSession(object):
                 or welcome.get('map_identity') != self.map_identity):
             raise ValueError('matching standalone tank capability is not ready')
 
-    def take(self, build=None):
-        """Take the profile's tank, with the body of its mounted devices if given."""
+    def take(self, build=None, vehicle_id=None):
+        """Take the named or a free tank, with the body of its mounted devices if given."""
         self._ready()
         if self._take_request is None and self.vehicle is None:
             self._take_request = self.connection.request(
-                'take_tank', **({} if build is None else dict(build=build)))
+                'take_tank', **dict((name, value) for name, value in (
+                    ('build', build), ('vehicle_id', vehicle_id)) if value is not None))
         return self._take_request
 
     def set_controls(self, signals, engine_enabled=None):

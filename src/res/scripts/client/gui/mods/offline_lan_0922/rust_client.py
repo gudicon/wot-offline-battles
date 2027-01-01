@@ -36,7 +36,7 @@ class RustConnection(object):
     inspect the welcome's capabilities before using a development operation.
     Queued requests are admitted only after the exact protocol/build handshake.
     """
-    def __init__(self, connection, name):
+    def __init__(self, connection, name, observer=False):
         self._socket = connection
         self._socket.setblocking(False)
         self._incoming = b''
@@ -45,14 +45,15 @@ class RustConnection(object):
         self.welcome = None
         self.closed = False
         self._queue(dict(type='hello', protocol=PROTOCOL_VERSION,
-                         client_build=CLIENT_BUILD, name=name))
+                         client_build=CLIENT_BUILD, name=name,
+                         **(dict(observer=True) if observer else {})))
 
     @classmethod
-    def connect(cls, address, name, timeout=2.0):
+    def connect(cls, address, name, timeout=2.0, observer=False):
         connection = socket.create_connection(address, timeout)
         try:
             connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            return cls(connection, name)
+            return cls(connection, name, observer)
         except Exception:
             connection.close()
             raise

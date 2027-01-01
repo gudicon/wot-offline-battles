@@ -404,9 +404,15 @@ impl Battle {
         self.result.is_some()
     }
 
-    /// What every vehicle did so far.
+    /// What every vehicle did so far, its health and how the battle stands.
     pub fn statistics(&self) -> Value {
-        json!(self.tally.rows())
+        let health = self.actors.iter().filter_map(|actor| {
+            let hull = actor.hull.as_ref()?;
+            let health = if actor.alive() { hull.health() } else { 0 };
+            Some((actor.id, json!([health, hull.max_health()])))
+        });
+        json!({"statistics":self.tally.rows(), "battle":self.status(), "result":self.result,
+            "health":health.collect::<BTreeMap<_, _>>()})
     }
 
     /// Messages for everybody since the last call.
@@ -1282,8 +1288,7 @@ impl Battle {
         }
         self.outbox
             .push(json!({"type":"battle_result", "server_tick":self.tick,
-            "generation":self.generation, "result":outcome,
-            "statistics":self.tally.rows()}));
+            "generation":self.generation, "result":outcome}));
     }
 
     fn advance_capture(&mut self) {

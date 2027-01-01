@@ -304,7 +304,10 @@ fn the_result_names_what_each_vehicle_did() {
     }
     let end = told.iter().find(|v| v["type"] == "battle_result").unwrap();
     assert_eq!(end["result"]["winner"], 1);
-    let (own, enemy) = (&end["statistics"]["1"], &end["statistics"]["2"]);
+    let told = battle.statistics();
+    assert_eq!(told["result"], end["result"]);
+    assert_eq!(told["health"]["2"][0], 0);
+    let (own, enemy) = (&told["statistics"]["1"], &told["statistics"]["2"]);
     let deed = &own["targets"]["2"];
     assert_eq!(deed["damage"], enemy["received"]);
     assert_eq!(

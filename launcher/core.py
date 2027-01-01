@@ -63,6 +63,7 @@ SERVER_BOT_LINEUP_ENV_0922 = "WOT_0922_BOT_LINEUP"
 SERVER_BOT_EXCLUDED_VEHICLES_ENV_0922 = "WOT_0922_BOT_EXCLUDED_VEHICLES"
 SERVER_LOOPBACK_ONLY_ENV_0922 = "WOT_0922_LOOPBACK_ONLY"
 SERVER_VEHICLE_OVERLAY_ROOT_ENV_0922 = "WOT_0922_VEHICLE_OVERLAY_ROOT"
+SERVER_RUST_BATTLES_ENV_0922 = "WOT_0922_RUST_BATTLES"
 VEHICLE_OVERLAY_CAPABILITY = "vehicle_overlay_v1"
 CLIENT_SERVER_HOST_ENV_0922 = "OFFLINE_LAN_0922_SERVER_HOST"
 CLIENT_SERVER_PORT_ENV_0922 = "OFFLINE_LAN_0922_SERVER_PORT"
@@ -1673,6 +1674,39 @@ def server_script(port_version, base_dir=None):
         server_root(base_dir), _BUNDLED_SERVER_ENTRY_0_9_22)
 
 
+def rust_battle_settings(game_root, base_dir=None):
+    """Name the files of Rust battles, or None when this build has none.
+
+    A launcher for Windows 7 carries no Rust server, because the Rust standard
+    library needs Windows 10.
+    """
+    suffix = ".exe" if os.name == "nt" else ""
+    if base_dir is None and not getattr(sys, "_MEIPASS", None):
+        root = repository_root()
+        rust = os.path.join(root, "server-rust")
+        release = os.path.join(rust, "target", "release")
+        generator = os.path.join(release, "examples", "selected_ms1_profile" + suffix)
+        runtime = os.path.join(rust, "tests", "fixtures", "live-dynamics-player-20261227.json")
+    else:
+        root = os.path.join(server_root(base_dir), PORT_0_9_22)
+        rust = release = os.path.join(root, "rust")
+        generator = os.path.join(rust, "selected_ms1_profile" + suffix)
+        runtime = os.path.join(rust, "live-dynamics-player-20261227.json")
+    data = os.path.join(os.path.abspath(game_root), "mods", "configs", "offline_lan_0922")
+    files = {
+        "server": os.path.join(release, "wot-offline-server" + suffix),
+        "generator": generator, "runtime": runtime,
+        "physics": os.path.join(rust, "physics-parameters.json"),
+    }
+    if not all(os.path.isfile(path) for path in files.values()):
+        return None
+    return dict(
+        files, tools=os.path.join(root, "tools"), client=os.path.abspath(game_root),
+        navigation=os.path.join(data, "navgraphs"), foliage=os.path.join(data, "foliage"),
+        cache=os.path.join(
+            os.path.dirname(os.path.abspath(settings_path())), "rust-battles"))
+
+
 def server_argv(port_version, base_dir=None):
     script = server_script(port_version, base_dir)
     if script is None:
@@ -1683,7 +1717,7 @@ def server_argv(port_version, base_dir=None):
 def server_environment(port_version, game_root, environment=None,
                        team_size=DEFAULT_TEAM_SIZE, loopback_only=False,
                        team1_size=None, team2_size=None, bot_lineup=None,
-                       bot_excluded_vehicles=None):
+                       bot_excluded_vehicles=None, rust_battles=None):
     """Build the endpoint and roster environment for one LAN server."""
     environment = dict(os.environ if environment is None else environment)
     if port_version == PORT_0_9_22:
@@ -1703,6 +1737,11 @@ def server_environment(port_version, game_root, environment=None,
             list(bot_excluded_vehicles or ()), separators=(",", ":"))
         environment[SERVER_VEHICLE_OVERLAY_ROOT_ENV_0922] = os.path.abspath(
             game_root)
+        if rust_battles:
+            environment[SERVER_RUST_BATTLES_ENV_0922] = json.dumps(
+                rust_battles, sort_keys=True, separators=(",", ":"))
+        else:
+            environment.pop(SERVER_RUST_BATTLES_ENV_0922, None)
         if loopback_only:
             environment[SERVER_LOOPBACK_ONLY_ENV_0922] = "1"
         else:

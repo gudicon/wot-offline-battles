@@ -124,12 +124,12 @@ def _request_windows_firewall_rule(rule_name, executable_path, port,
     return int(result or 0) > 32
 
 
-def _ensure_windows_firewall_rule(port):
+def _ensure_windows_firewall_rule(port, executable=None):
     """Request one inbound rule only for the packaged Windows executable."""
     if not _is_frozen_windows_executable():
         return False
 
-    executable_path = os.path.abspath(sys.executable)
+    executable_path = os.path.abspath(executable or sys.executable)
     rule_name = _windows_firewall_rule_name(executable_path, port)
     try:
         if _windows_firewall_rule_exists(rule_name):
@@ -206,6 +206,13 @@ def _loopback_only_from_environment(environment=None):
     return environment.get(SERVER_LOOPBACK_ONLY_ENV) == "1"
 
 
+def _rust_battle_settings():
+    """Return the settings and the port of Rust battles, if this room has them."""
+    import rust_battle
+    settings = rust_battle.Settings.from_environment()
+    return settings and (settings, rust_battle.PORT)
+
+
 def _bot_lineup_from_environment(environment=None):
     """Load the launcher-owned exact lineup without silent fallback."""
     environment = os.environ if environment is None else environment
@@ -277,6 +284,10 @@ def main():
         vehicle_overlay_root = _vehicle_overlay_root_from_environment()
         if not loopback_only:
             _ensure_windows_firewall_rule(SERVER_PORT)
+            rust_battles = _rust_battle_settings()
+            if rust_battles is not None:
+                _ensure_windows_firewall_rule(
+                    rust_battles[1], rust_battles[0].server)
         run_server(
             server_host, SERVER_PORT, default_map, SERVER_MAX_PLAYERS,
             team_size=SERVER_TEAM_SIZE,

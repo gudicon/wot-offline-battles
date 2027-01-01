@@ -43,6 +43,7 @@ PLAYER_FIRE_INTENT_CAPABILITY = 'player_fire_intent_v6'
 PLAYER_ENVIRONMENT_CAPABILITY = 'player_environment_v2'
 EFFECTIVE_PARAMS_CAPABILITY = effective_params_wire.CAPABILITY
 SIMULATION_WORKER_CAPABILITY = 'simulation_worker_v1'
+RUST_BATTLE_CAPABILITY = 'rust_battle_v1'
 CLIENT_CAPABILITIES = (
     PROJECTILE_LEDGER_CAPABILITY,
     RICOCHET_CONTINUATION_CAPABILITY,
@@ -53,6 +54,7 @@ CLIENT_CAPABILITIES = (
     PLAYER_FIRE_INTENT_CAPABILITY,
     PLAYER_ENVIRONMENT_CAPABILITY,
     EFFECTIVE_PARAMS_CAPABILITY,
+    RUST_BATTLE_CAPABILITY,
 )
 WORKER_AUTHORITY_ID = -1
 POLL_INTERVAL = 1.0 / 60.0
@@ -2030,6 +2032,12 @@ class LANClient(object):
         return (self.ready and self.phase == 'waiting' and
                 self.player_id is not None and
                 self.player_id == self.host_player_id)
+
+    def send_rust_fit(self, round_id, **answer):
+        """Answer the room which modules a battle of the Rust server needs."""
+        if not self.ready:
+            return False
+        return self._send(dict(answer, type='rust_fit', round_id=round_id))
 
     def leave_battle(self):
         """Retire this player from the current round without closing TCP."""

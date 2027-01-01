@@ -87,12 +87,14 @@ class RustViewer(NativeBattleLifecycle):
     """
     def __init__(self, config, scenario, runtime=None, clock=None,
                  connect=None, presentation_type=OwnVehiclePresentation,
-                 session_type=TankSession, binding_type=BigWorldVehicleBinding):
+                 session_type=TankSession, binding_type=BigWorldVehicleBinding, owner=None):
         self._config, self.scenario = dict(config), checked_scenario(scenario)
         self._runtime, self._clock = runtime or _runtime(), clock or time.time
         self._connect = connect or RustConnection.connect
         self._presentation_type, self._session_type = presentation_type, session_type
         self._binding_type = binding_type
+        # A waiting room, which ends the battle and hears how it went here.
+        self._owner = owner
         self.state, self.error = 'idle', None
         self.connection = self.session = self.presentation = self._server = None
         self._avatar = self._arena_type = None
@@ -150,15 +152,36 @@ class RustViewer(NativeBattleLifecycle):
             except Exception as error:
                 self.error = str(error)
                 print('[Offline Rust] startup/frame failed: %s' % error)
-                self.stop()
+                self._fail()
         self._callback_id = self._runtime.bigworld.callback(0., tick)
+
+    @property
+    def restoring(self):
+        """Whether the lobby returns at the next frame boundary."""
+        return self._restore_callback is not None
+
+    def _leave(self):
+        if self._owner is None:
+            self.stop()
+        else:
+            self._owner.left()
+
+    def _fail(self):
+        if self._owner is None:
+            self.stop()
+            return
+        try:
+            self.stop()
+        finally:
+            if not self.restoring:
+                self._owner.failed(self.error, self.state == 'stopped')
 
     def poll(self):
         if self._token is None:
             return
         now = self._clock()
         if self.state == 'leaving':
-            self.stop()
+            self._leave()
             return
         if self.state == 'profiling':
             prepared = self._profile_request.poll()
@@ -184,7 +207,7 @@ class RustViewer(NativeBattleLifecycle):
             if self.session.closed:
                 raise RuntimeError('Rust tank connection closed')
             if self.presentation.retired:
-                self.stop()
+                self._leave()
                 return
             if self.session.vehicle is not None and self.session.vehicle['status'] != 'active':
                 raise RuntimeError('Rust tank entered a terminal fault')
@@ -201,7 +224,9 @@ class RustViewer(NativeBattleLifecycle):
                 print('[Offline Rust] native controls live: map=%s vehicle=%s' % (
                     self.scenario['map_identity']['map'], self.presentation.entity_id))
             self._maintain_standard_space_visibility(now)
-            if self.session.finished and self._result_deadline is None:
+            if self._owner is not None:
+                pass  # The room shows the result as long as it wants to.
+            elif self.session.finished and self._result_deadline is None:
                 self._result_deadline = now + RESULT_SECONDS
             elif self._result_deadline is not None and now >= self._result_deadline:
                 print('[Offline Rust] battle finished: back to the garage')
@@ -233,7 +258,7 @@ class RustViewer(NativeBattleLifecycle):
         if len(candidates) != 1:
             raise ValueError('exact standard Rust arena is missing or ambiguous')
         self._arena_type = candidates[0]
-        team = own_team(self._lobby, welcome['player_id'])
+        team = self._config.get('team') or own_team(self._lobby, welcome['player_id'])
         boundary = self._preflight_lobby_retirement()
         constants, compatibility = self._runtime.constants, self._runtime.compatibility
         compatibility.set_battle_network_client(None)
@@ -293,7 +318,7 @@ class RustViewer(NativeBattleLifecycle):
             radio_player_getter=self._runtime.bigworld.player)
         self.presentation.attach(self._server, self.session, dict(properties=properties))
         print('[Offline Rust] own body: %s' % (loadout['build'],))
-        self.session.take(loadout['build'])
+        self.session.take(loadout['build'], self._config.get('vehicle_id'))
         self.state = 'loading'
 
     def _request_leave(self, *unused):
@@ -385,7 +410,11 @@ class RustViewer(NativeBattleLifecycle):
                 except Exception as error:
                     self.error, self.state = 'Rust lobby restore failed: %s' % error, 'failed'
                     print('[Offline Rust] %s' % self.error)
+                    if self._owner is not None:
+                        self._owner.failed(self.error, False)
                     return
                 self._restore_needed = False
                 self._retired_owners = None
+                if self._owner is not None and self.error:
+                    self._owner.failed(self.error, True)
             self._restore_callback = world.callback(0., restore)

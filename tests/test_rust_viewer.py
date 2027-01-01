@@ -78,8 +78,8 @@ class Session:
         self.vehicle = None
         self.taken = False
 
-    def take(self, build):
-        self.taken = build
+    def take(self, build, vehicle_id=None):
+        self.taken, self.vehicle_id = build, vehicle_id
 
     def poll(self, now):
         pass

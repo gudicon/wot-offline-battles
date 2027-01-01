@@ -41,11 +41,23 @@ def build_profile(client, exports, runtime, environment, generator, selection, d
          str(Path(runtime).resolve()), str(output), str(directory / 'tank-selection.json'),
          # An absolute prefix keeps these exports out of the shared directory.
          str(directory / 'tank'), str(Path(environment).resolve())],
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+        # A launcher without a console must not open one for every vehicle.
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if done.returncode:
         raise ValueError('the tank profile generator refused %s: %s' % (
             selection['vehicle'], done.stderr.decode('utf-8', 'replace').strip()))
     return output
+
+
+def build_target(client, selection, directory):
+    """Write the armour of `selection`; a battle's manifest gives it its place."""
+    pose = dict.fromkeys(('yaw', 'pitch', 'roll', 'turret_yaw', 'gun_pitch'), 0.)
+    identity = dict(client_build='wot-0.9.22.0.1-cn-1513', map='38_mannerheim_line')
+    return _write_target(client, dict(
+        format='wot-development-target-v1', map_identity=identity,
+        state_scope='controlled_development_scenario',
+        pose=dict(pose, position=[0., 0., 0.])), selection, directory)
 
 
 def retarget(client, template, selection, directory):
@@ -56,6 +68,10 @@ def retarget(client, template, selection, directory):
     target = json.loads(Path(template).read_bytes())
     if target.get('format') != 'wot-development-target-v1':
         raise ValueError('a controlled development target is required')
+    return _write_target(client, target, selection, directory)
+
+
+def _write_target(client, target, selection, directory):
     packages = Path(client) / 'res/packages'
     with zipfile.ZipFile(packages / 'misc.pkg') as misc:
         kinds = material_kind_ids(read_packed_xml(misc.read('system/data/material_kinds.xml')))

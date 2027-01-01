@@ -1540,3 +1540,44 @@ fn mixed_map_resources_fail_before_accepting_a_room() {
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidData);
 }
+
+#[test]
+fn an_observing_lobby_gets_statistics_without_a_seat() {
+    let server = Server::start_tank();
+    let mut lobby = Client(BufReader::new(TcpStream::connect(server.address).unwrap()));
+    lobby
+        .0
+        .get_mut()
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    lobby.send(
+        json!({"type":"hello","protocol":6,"client_build":CLIENT_BUILD,
+        "name":"Lobby","observer":true}),
+    );
+    let welcome = lobby.until(|v| v["type"] == "welcome");
+    assert_eq!(welcome["capabilities"], json!(["battle_statistics_v1"]));
+
+    let (mut player, _) = Client::connect(&server, "Player");
+    player.send(json!({"type":"take_tank","request_id":1}));
+    assert_eq!(player.until(|v| v["type"] == "reply")["ok"], true);
+    player.send(json!({"type":"statistics","request_id":2}));
+    assert_eq!(
+        player.until(|v| v["type"] == "reply")["code"],
+        "observers_only"
+    );
+
+    lobby.send(json!({"type":"statistics","request_id":1}));
+    // Neither snapshots nor the lobby's players come before the answer.
+    let mut line = String::new();
+    lobby.0.read_line(&mut line).unwrap();
+    let reply: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        (&reply["type"], &reply["request_id"], &reply["result"]),
+        (&json!("reply"), &json!(1), &Value::Null)
+    );
+    lobby.send(json!({"type":"take_tank","request_id":2}));
+    assert_eq!(
+        lobby.until(|v| v["type"] == "error")["code"],
+        "observer_only_watches"
+    );
+}

@@ -1,0 +1,153 @@
+"""The waiting room starts, ends and hears about battles of the Rust viewer."""
+from pathlib import Path
+import sys
+from types import SimpleNamespace as Object
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
+from gui.mods.offline_lan_0922 import lan_session, rust_lan, rust_viewer
+import test_rust_viewer
+from test_rust_viewer import SCENARIO, Binding, Connection, Presentation, Session
+
+
+def message():
+    return dict(
+        type='battle_start', round_id=4, map='01_karelia',
+        players=[dict(id=7, name='Driver', team=2, slot=0, vehicle='ussr:R11_MS-1')],
+        rust=dict(port=28783, map_identity=SCENARIO['map_identity'], vehicles={'7': 16}))
+
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.runtime = test_rust_viewer._runtime()
+        self.runtime.arena_cache[1].id = 1
+        self.runtime.arcade_mode, self.runtime.tankmen = 'arcade', object()
+        self.runtime.constants.VEHICLE_SETTING.AUTOROTATION_ENABLED = 2
+        item = Object(descriptor=Object(type=Object(name='ussr:R11_MS-1')))
+        self.runtime.garage_vehicles = lambda: [item]
+        self.connection = Connection()
+        self.connection.messages = [dict(type='lobby', host_player_id=1, players=[])]
+        self.addresses = []
+
+        def viewer(config, scenario, runtime, owner):
+            return rust_viewer.RustViewer(
+                config, scenario, runtime=runtime, clock=lambda: runtime.bigworld.now,
+                connect=lambda *args: self.addresses.append(args) or self.connection,
+                presentation_type=Presentation, session_type=Session, binding_type=Binding,
+                owner=owner)
+        self.battles = rust_lan.RustBattleRuntime(self.runtime, viewer)
+        self.client = Object(player_id=7, on_event=mock.Mock())
+        self.left = mock.Mock()
+        loadout = dict(build=dict(mass_kg=4759., health={}),
+                       descriptor=Object(makeCompactDescr=lambda: b'exact'))
+        for target, name, value in (
+                (rust_viewer, 'mounted_loadout', loadout), (rust_viewer, 'garage_loadout', {}),
+                (rust_lan, 'descriptor_selection', SCENARIO['selection'])):
+            patch = mock.patch.object(target, name, return_value=value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.assertTrue(self.battles.start(
+            dict(host='10.0.0.1', port=28782, name='ignored', startupTimeoutSeconds=30.),
+            message=message(), lan_client=self.client, on_local_leave=self.left))
+        self.viewer = self.battles._viewer
+        self.addCleanup(lambda: self.battles.stop(restore_account=False))
+
+    def frame(self):
+        """Run the viewer's own callback like one rendered frame."""
+        self.runtime.bigworld.callbacks[-1]()
+
+    def test_the_named_seat_and_team_come_from_the_room(self):
+        self.viewer.poll()
+        self.assertEqual(self.addresses, [(('10.0.0.1', 28783), 'Driver')])
+        self.assertEqual(self.viewer.session.vehicle_id, 16)
+        self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
+
+    def test_the_room_keeps_the_result_and_hears_about_a_leave_first(self):
+        self.viewer.poll()
+        self.viewer.state = 'live'
+        self.viewer.session.finished = True
+        self.runtime.bigworld.now += 60.
+        self.viewer.poll()
+        self.assertEqual(self.viewer.state, 'live')
+        self.viewer._request_leave()
+        self.viewer.poll()
+        self.left.assert_called_once_with()
+        self.assertIsNotNone(self.runtime.bigworld.player())
+        self.battles.stop()
+        self.assertTrue(self.battles.lobby_restore_pending())
+        self.assertFalse(self.battles.start({}, message=message(), lan_client=self.client))
+        self.runtime.bigworld.callbacks[-1]()
+        self.assertFalse(self.battles.lobby_restore_pending())
+        self.client.on_event.assert_not_called()
+
+    def test_a_failure_is_told_after_the_lobby_is_back(self):
+        self.viewer.poll()
+        self.viewer.session.errors = [dict(code='frame_budget_exceeded')]
+        self.viewer.error = 'broken'
+        self.viewer._fail()
+        self.client.on_event.assert_not_called()
+        self.runtime.bigworld.callbacks[-1]()
+        kind, told = self.client.on_event.call_args[0]
+        self.assertEqual((kind, told), ('battle_failed', dict(
+            message='broken', round_id=4, lobby_restored=True)))
+
+    def test_a_failure_before_the_map_keeps_the_intact_lobby(self):
+        self.viewer.error = 'no server'
+        self.viewer._fail()
+        self.assertTrue(self.client.on_event.call_args[0][1]['lobby_restored'])
+
+
+class DescriptionTests(unittest.TestCase):
+    def test_only_the_host_describes_the_crews(self):
+        gun = Object(shots=[Object(shell=Object(compactDescr=value)) for value in (30, 20)])
+        descriptor = Object(type=Object(name='ussr:R11_MS-1'), gun=gun)
+        runtime = Object(garage_vehicles=lambda: [Object(descriptor=descriptor)])
+        prepared = dict(message(), host_player_id=7, bots=[dict(id=1, team=1, slot=0)])
+        with mock.patch.object(rust_lan, 'descriptor_selection', return_value='modules'), \
+                mock.patch.object(rust_lan._Lineup, 'selections', return_value='crews'):
+            self.assertEqual(
+                rust_lan.describe_battle(prepared, Object(player_id=7), runtime),
+                dict(selection='modules', shells=[30, 20], bots='crews'))
+            prepared['host_player_id'] = 8
+            self.assertNotIn('bots', rust_lan.describe_battle(
+                prepared, Object(player_id=7), runtime))
+
+    def test_every_crew_gets_a_vehicle_with_its_top_modules(self):
+        made = []
+
+        def describe(typeName):
+            made.append(typeName)
+            return Object(type=Object(name=typeName))
+        runtime = Object(vehicles=Object(VehicleDescr=describe))
+        bots = [dict(id=index, team=1, slot=index) for index in (1, 2, 3)]
+        lineup = rust_lan._Lineup(runtime, None, dict(bots=bots))
+
+        def assign(own):
+            lineup._bot_vehicle_assignments = {(1, 1): 'ussr:T-34', (1, 2): 'ussr:T-34'}
+        lineup._prepare_bot_vehicle_assignments = assign
+        with mock.patch.object(rust_lan.vehicle_configuration, 'install_top_modules') as fit, \
+                mock.patch.object(rust_lan, 'descriptor_selection',
+                                  side_effect=lambda value: value.type.name):
+            rows = lineup.selections(Object(type=Object(name='ussr:R11_MS-1')))
+        self.assertEqual([row['selection'] for row in rows],
+                         ['ussr:T-34', 'ussr:T-34', 'ussr:R11_MS-1'])
+        self.assertEqual((made, fit.call_count), (['ussr:T-34', 'ussr:R11_MS-1'], 2))
+
+
+class SessionTests(unittest.TestCase):
+    def test_the_session_answers_with_modules_or_with_the_reason(self):
+        session = lan_session.LANSession.__new__(lan_session.LANSession)
+        session._stopped, session._on_event_callback = False, None
+        session._status_notifier, session.client = mock.Mock(), mock.Mock()
+        with mock.patch.object(lan_session, '_load_rust_battle_runtime') as load:
+            load.return_value.describe.return_value = dict(shells=[1])
+            session._on_event('rust_prepare', dict(round_id=3))
+            session.client.send_rust_fit.assert_called_with(3, shells=[1])
+            load.return_value.describe.side_effect = ValueError('no such vehicle')
+            session._on_event('rust_prepare', dict(round_id=3))
+            session.client.send_rust_fit.assert_called_with(3, error='no such vehicle')
+
+
+if __name__ == '__main__':
+    unittest.main()

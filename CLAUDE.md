@@ -322,6 +322,26 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-01 installed-client sessions started the default MS-1, T-34 and Tiger II.
   Every profile's vehicle also exports as a target. One without a decoded interior gets no
   zones, as in critical_damage.py; never borrow another vehicle's interior for it.
+  IN PROGRESS, resume here: the usual waiting room starts Rust battles. Only local tests
+  cover this join; it has never run with the real executable, the game or two clients.
+  The Python lobby (`lan_battle_server.py`, protocol 5) stays and replaces only the worker and
+  its simulation: `server/rust_battle.py` freezes the roster, sends `rust_prepare`, collects
+  every client's modules (`rust_fit`), builds map, vehicle and manifest files in a cache and
+  starts one Rust process per battle on port 28783. It watches that process as an `observer`
+  (no seat, `statistics` only) and settles receipts from it. `battle_start` then carries
+  `rust`, and the client's `rust_lan.RustBattleRuntime` runs one `RustViewer` with an owner.
+  The launcher option "New battle server" chooses it and is off by default until it has
+  native evidence. An edited vehicle profile always uses the worker.
+  Next, in this order: run `Workshop.prepare` with real files; one battle by the usual button;
+  two clients over LAN (check battle messages that arrive before the own `tank_spawn`); then
+  decide the default. Packaging is unfinished: `stage_rust` copies the server, generator and
+  exporters when they are built, but the workflow does not build Rust, the executables need a
+  static C runtime (`-C target-feature=+crt-static`), and the packager needs Pillow (a test
+  pins `requirements-windows-build.txt`). No package with it was built.
+  Not joined in such battles: old Bot skill mode, assist ribbons, team chat and commands, the
+  ten-second countdown, medals that need distance, speed or streaks.
+  After that: crews' cover, soft ground, the remaining skills and devices, garage camouflage,
+  stun circles, the native checks named as missing below, and FPS against the old server.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
   `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`

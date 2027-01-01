@@ -7,6 +7,7 @@ authority, and can run a persistent LAN server explicitly.
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -65,8 +66,10 @@ _CHINESE = {
     "Single player": "单人游戏",
     "Online": "联网游戏",
     "Player name": "玩家名",
-    "The launcher starts the private server and hidden simulation client "
-    "automatically.": "启动游戏时会自动运行隐藏服务器和模拟客户端。",
+    "The launcher starts everything that a battle needs.":
+        "启动器会自动启动战斗所需的一切。",
+    "New battle server (no hidden game client)":
+        "新战斗服务器（无需隐藏的游戏客户端）",
     "Start single-player battle": "开始单人战斗",
     "Server address": "服务器地址",
     "Test connection": "测试连接",
@@ -335,6 +338,7 @@ _CHINESE = {
 COLLECT_CRASH_REPORTS_SETTING = "collect_crash_reports"
 FULL_CRASH_DUMPS_SETTING = "full_crash_dumps"
 PROCDUMP_CONSENT_SETTING = "procdump_download_consent"
+RUST_BATTLES_SETTING = "rust_battles"
 PROCDUMP_PATH_ENV = "WOT_OFFLINE_PROCDUMP_PATH"
 CRASH_DUMP_PATH_ENV = "WOT_OFFLINE_CRASH_DUMP_PATH"
 EXCEPTION_TRAIL_PATH_ENV = "WOT_OFFLINE_EXCEPTION_TRAIL_PATH"
@@ -683,6 +687,8 @@ class LauncherWindow(object):
         if not isinstance(saved_full_dumps, bool):
             saved_full_dumps = False
         self.full_crash_dumps = tk.BooleanVar(value=saved_full_dumps)
+        self.rust_battles = tk.BooleanVar(
+            value=settings.get(RUST_BATTLES_SETTING) is True)
 
         saved_mode = settings.get("mode", core.MODE_SINGLE)
         # Older launchers exposed Host and Join separately. Both now open the
@@ -1080,6 +1086,11 @@ class LauncherWindow(object):
             command=self._full_crash_dumps_toggled, anchor="w")
         self.full_crash_dump_check.grid(
             row=3, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        self.rust_battles_check = tk.Checkbutton(
+            self.repair_panel, text="", variable=self.rust_battles,
+            command=self._save_settings, anchor="w")
+        self.rust_battles_check.grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(2, 0))
         self.repair_panel.grid_columnconfigure(0, weight=1)
         self.repair_panel.grid_columnconfigure(1, weight=1)
 
@@ -1178,14 +1189,15 @@ class LauncherWindow(object):
             text=self._t("Collect a report if the game crashes"))
         self.full_crash_dump_check.config(text=self._t(
             "Collect full-memory crash dumps (very large files)"))
+        self.rust_battles_check.config(text=self._t(
+            "New battle server (no hidden game client)"))
         self.battle_tabs.tab(
             self.single_panel, text=self._t("Single player"))
         self.battle_tabs.tab(self.network_panel, text=self._t("Online"))
         self.single_player_name_label.config(text=self._t("Player name"))
         self.network_player_name_label.config(text=self._t("Player name"))
         self.single_help_label.config(text=self._t(
-            "The launcher starts the private server and hidden simulation "
-            "client automatically."))
+            "The launcher starts everything that a battle needs."))
         self.server_address_label.config(text=self._t("Server address"))
         self.test_button.config(text=self._t("Test connection"))
         self.network_help_label.config(text=self._t(
@@ -1387,6 +1399,7 @@ class LauncherWindow(object):
                    self._selected_client == core.PORT_0_9_22 and
                    not self._busy and not self._maintenance_busy
                    else "disabled"))
+        self.rust_battles_check.config(state=maintenance_state)
         profile_state = (
             "readonly" if maintenance_state == "normal" and
             self.mode.get() in (core.MODE_SINGLE, core.MODE_JOIN)
@@ -2427,7 +2440,24 @@ class LauncherWindow(object):
                 bool(self.full_crash_dumps.get()),
             PROCDUMP_CONSENT_SETTING:
                 bool(self._procdump_download_consent),
+            RUST_BATTLES_SETTING: bool(self.rust_battles.get()),
         })
+
+    def _rust_battle_settings(self, game_root, vehicle_profile):
+        """Choose the Rust server for battles which this launcher starts."""
+        if not self.rust_battles.get():
+            return None
+        if vehicle_profile:
+            self._log(
+                "The new battle server reads original vehicle data only; "
+                "the hidden simulation client runs this vehicle profile.")
+            return None
+        settings = core.rust_battle_settings(game_root)
+        if settings is None:
+            self._log(
+                "This launcher has no new battle server; the hidden "
+                "simulation client is used.")
+        return settings
 
     def _start_maintenance(self, action):
         if self._busy or self._maintenance_busy:
@@ -2753,11 +2783,15 @@ class LauncherWindow(object):
                         "botExcludedVehicles"]
                 if bot_lineup:
                     start_options["bot_lineup"] = bot_lineup
+                rust_battles = self._rust_battle_settings(
+                    status["path"], profile_name)
+                if rust_battles:
+                    start_options["rust_battles"] = rust_battles
                 started = self._start_server(
                     status["path"], status["client"], **start_options)
-                if started and self._start_worker(
+                if started and (rust_battles or self._start_worker(
                         status["path"], core.LOCAL_HOST,
-                        core.DEFAULT_SERVER_PORT, room_owned=True):
+                        core.DEFAULT_SERVER_PORT, room_owned=True)):
                     self.root.after(0, self._use_local_server_address)
                 else:
                     if started:
@@ -2828,9 +2862,13 @@ class LauncherWindow(object):
     def _run_session(self, game_root, session, name):
         host = session["host"]
         port = session["tcp_port"]
-        needs_worker = (
+        single_0922 = (
             session["client"] == core.PORT_0_9_22 and
             session["mode"] == core.MODE_SINGLE)
+        rust_battles = (self._rust_battle_settings(
+            game_root, session.get("vehicle_profile"))
+            if single_0922 else None)
+        needs_worker = single_0922 and not rust_battles
         server_loopback_only = (
             session["client"] == core.PORT_0_9_22 and
             session["mode"] == core.MODE_SINGLE)
@@ -2919,6 +2957,8 @@ class LauncherWindow(object):
                 if session.get("bot_excluded_vehicles"):
                     start_options["bot_excluded_vehicles"] = session[
                         "bot_excluded_vehicles"]
+                if rust_battles:
+                    start_options["rust_battles"] = rust_battles
                 started = self._start_server(
                     game_root, session["client"], **start_options)
                 if not started:
@@ -3145,7 +3185,7 @@ class LauncherWindow(object):
     def _start_server(self, game_root, port_version,
                       loopback_only=False, persistent=False,
                       bot_lineup=None, require_owned=False,
-                      bot_excluded_vehicles=None):
+                      bot_excluded_vehicles=None, rust_battles=None):
         requested_context = {
             "game_root": os.path.normcase(os.path.realpath(
                 os.path.abspath(game_root))),
@@ -3153,11 +3193,13 @@ class LauncherWindow(object):
             "loopback_only": bool(loopback_only),
             "bot_lineup": list(bot_lineup or ()),
             "bot_excluded_vehicles": sorted(set(bot_excluded_vehicles or ())),
+            "rust_battles": rust_battles or None,
         }
         if self._server_is_running():
             current_context = dict(self._server_context or {})
             current_context.setdefault("bot_lineup", [])
             current_context.setdefault("bot_excluded_vehicles", [])
+            current_context.setdefault("rust_battles", None)
             if current_context != requested_context:
                 self._log(
                     "The launcher-owned LAN server uses a different game "
@@ -3197,7 +3239,8 @@ class LauncherWindow(object):
         environment = core.server_environment(
             port_version, game_root, loopback_only=loopback_only,
             bot_lineup=bot_lineup,
-            bot_excluded_vehicles=bot_excluded_vehicles)
+            bot_excluded_vehicles=bot_excluded_vehicles,
+            rust_battles=rust_battles)
         server_log_path = core.server_log_path()
         report_session = self._active_report_session
         if report_session is not None:
@@ -3661,6 +3704,8 @@ def _serve(argv):
 
 
 def main(argv=None):
+    # The bundled server prepares battles in child processes of this program.
+    multiprocessing.freeze_support()
     argv = list(sys.argv[1:] if argv is None else argv)
     if core.SERVE_FLAG in argv:
         return _serve(argv)

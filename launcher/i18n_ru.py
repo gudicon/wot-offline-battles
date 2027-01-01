@@ -55,6 +55,8 @@ LAUNCHER = {
         "Собирать отчёт при вылете игры",
     "Collect full-memory crash dumps (very large files)":
         "Собирать полные дампы памяти (очень большие файлы)",
+    "New battle server (no hidden game client)":
+        "Новый сервер боёв (без скрытого клиента игры)",
     "Could not create the error report: %s":
         "Не удалось создать отчёт об ошибке: %s",
     "Could not delete the declined crash report: %s":
@@ -253,9 +255,8 @@ LAUNCHER = {
     "earlier session was included.":
         "Последний игровой сеанс ещё не записал диагностических логов. "
         "Более ранние сеансы не включены.",
-    "The launcher starts the private server and hidden simulation client "
-    "automatically.":
-        "Лаунчер сам запускает локальный сервер и скрытый клиент-симулятор.",
+    "The launcher starts everything that a battle needs.":
+        "Лаунчер сам запускает всё, что нужно для боя.",
     "The local vehicle data could not be verified: %s":
         "Не удалось проверить локальные данные техники: %s",
     "The local vehicle profile could not be removed: %s":

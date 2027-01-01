@@ -24,6 +24,9 @@ pub enum Command {
         protocol: u32,
         client_build: String,
         name: String,
+        /// A lobby which only asks for statistics: no seat and no snapshots.
+        #[serde(default)]
+        observer: bool,
     },
     Ping {
         request_id: u64,
@@ -197,6 +200,7 @@ pub struct Room {
     physics: Option<Parameters>,
     vehicle_geometry: Option<GeometryCatalogue>,
     players: BTreeMap<u64, Player>,
+    observers: BTreeMap<u64, Peer>,
     host_id: Option<u64>,
     tick: u64,
     time_us: u64,
@@ -216,6 +220,7 @@ impl Room {
             physics,
             vehicle_geometry,
             players: BTreeMap::new(),
+            observers: BTreeMap::new(),
             host_id: None,
             tick: 0,
             time_us: 0,
@@ -284,9 +289,10 @@ impl Room {
             protocol,
             client_build,
             name,
+            observer,
         } = command
         {
-            if self.players.contains_key(&id) {
+            if self.players.contains_key(&id) || self.observers.contains_key(&id) {
                 peer.send(json!({"type":"error", "code":"already_joined"}));
                 return;
             }
@@ -299,7 +305,7 @@ impl Room {
                 || name.chars().any(char::is_control)
             {
                 Some("invalid_name")
-            } else if self.players.len() >= MAX_PLAYERS {
+            } else if self.players.len() >= MAX_PLAYERS && !observer {
                 Some("room_full")
             } else {
                 None
@@ -308,6 +314,14 @@ impl Room {
                 peer.send_and_close(
                     json!({"type":"error", "code":code, "protocol":PROTOCOL_VERSION}),
                 );
+                return;
+            }
+            if observer {
+                self.observers.insert(id, peer.clone());
+                peer.send(json!({"type":"welcome", "protocol":PROTOCOL_VERSION,
+                    "client_build":CLIENT_BUILD, "player_id":id, "simulation":"rust",
+                    "gameplay_ready":false, "capabilities":["battle_statistics_v1"],
+                    "map_identity":self.battle.scene.world().identity()}));
                 return;
             }
             let team = self.free_team();
@@ -368,6 +382,18 @@ impl Room {
             );
             self.broadcast(self.lobby());
             return;
+        }
+        if self.observers.contains_key(&id) {
+            return match command {
+                Command::Statistics { request_id } => {
+                    let mut reply = self.battle.statistics();
+                    reply["type"] = json!("reply");
+                    reply["request_id"] = json!(request_id);
+                    reply["ok"] = json!(true);
+                    peer.send(reply);
+                }
+                _ => peer.send(json!({"type":"error", "code":"observer_only_watches"})),
+            };
         }
         let Some(player) = self.players.get_mut(&id) else {
             peer.send_and_close(json!({"type":"error", "code":"hello_required"}));
@@ -467,10 +493,7 @@ impl Room {
                     }
                 }
             }
-            Command::Statistics { .. } => {
-                json!({"type":"reply","request_id":request_id,"ok":true,
-                    "statistics":self.battle.statistics()})
-            }
+            Command::Statistics { .. } => error(request_id, "observers_only"),
             Command::TakeTank {
                 build, vehicle_id, ..
             } => {
@@ -721,6 +744,7 @@ impl Room {
     }
 
     pub fn disconnect(&mut self, id: u64) {
+        self.observers.remove(&id);
         if self.players.remove(&id).is_none() {
             return;
         }
