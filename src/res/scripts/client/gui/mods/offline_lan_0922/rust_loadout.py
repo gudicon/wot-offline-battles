@@ -200,12 +200,14 @@ def _mobility(descriptor, factors, members=None):
     return result
 
 
-def _level_increase(tankmen, factors, members=()):
+def _level_increase(tankmen, descriptor, factors, members=()):
     """Levels which VehicleDescrCrew adds to everybody.
 
-    The factor holds ventilation and food; the crew chain adds brotherhood itself.
+    Ventilation is a miscAttrs entry of the descriptor and the factor holds food
+    only; the crew chain adds brotherhood itself.
     """
-    result = float(factors['crewLevelIncrease'])
+    result = float(descriptor.miscAttrs.get('crewLevelIncrease', 0.) +
+                   factors['crewLevelIncrease'])
     if members and all('brotherhood' in member['skills'] for member in members):
         result += float(tankmen.getSkillsConfig().getSkill('brotherhood').crewLevelIncrease)
     return result
@@ -238,7 +240,7 @@ def bare_loadout(vehicles, descriptor):
     return dict(descriptor=descriptor, own=side, crew=side, perks={}, smoothing={},
                 spotting=sight, crew_spotting=sight,
                 mobility=driving, crew_mobility=driving, repair=_repair(descriptor),
-                level_increase=_level_increase(None, factors), build=_build(descriptor),
+                level_increase=_level_increase(None, descriptor, factors), build=_build(descriptor),
                 consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
@@ -261,6 +263,7 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   smoothing=_smoothing(tankmen, descriptor, value['crew']),
                   mobility=_mobility(descriptor, factors, value['crew']),
                   repair=_repair(descriptor, value['crew'], alone),
-                  level_increase=_level_increase(tankmen, factors, value['crew']),
+                  level_increase=_level_increase(
+                      tankmen, descriptor, factors, value['crew']),
                   build=_build(descriptor), consumables=consumables)
     return result

@@ -124,8 +124,9 @@ class LoadoutTests(unittest.TestCase):
         """VehicleDescrCrew's laws for a crew at 100% and #1513's still devices."""
         self.crews.append(crew)
         self.fed = [value.name for value in equipments]
-        added = mounted = descriptor.miscAttrs.get('crewLevelIncrease', 0.) + sum(
-            getattr(value, 'crewLevelIncrease', 0.) for value in equipments)
+        # The client's own factor holds food only, never the ventilation.
+        food = sum(getattr(value, 'crewLevelIncrease', 0.) for value in equipments)
+        added = descriptor.miscAttrs.get('crewLevelIncrease', 0.) + food
         skills = [man.strCD[4] for man in crew] if crew is not None else []
         if skills and all('brotherhood' in names for names in skills):
             added += 5.
@@ -142,7 +143,7 @@ class LoadoutTests(unittest.TestCase):
         repair = sum((100. + added) * (1. if index == 0 else 1.1) for index, names in
                      enumerate(skills) if 'repair' in names) / 500.
         turning = 1. + (.0005 * (100. + added) if carried('driver_virtuoso') else 0.)
-        return {'crewLevelIncrease': mounted, 'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
+        return {'crewLevelIncrease': food, 'chassis/terrainResistance': [1. / role] * 3, 'vehicle/rotationSpeed': turning,
                 'repairSpeed': .57 + .43 * repair,
                 'gun/reloadTime': 1. / role, 'gun/aimingTime': 1. / role,
                 'turret/rotationSpeed': role, 'gun/rotationSpeed': role,
