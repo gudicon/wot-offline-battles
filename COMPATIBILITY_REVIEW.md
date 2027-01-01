@@ -2819,6 +2819,12 @@ of 2027-01-01 an M7 Priest hit the player from 110 m on a patrol, and another on
 from its base to its gate, turned and hit from there. Both used the low arc; the high arc
 has only local tests, over a wall which stops the low one.
 
+The player's artillery needed no change. In an installed-client session of 2027-01-01 the
+stock key opened the strategic view of an M7 Priest, the native rotator followed the mouse
+and the trigger ray carried its elevation: a shell aimed at 782 m landed 779 m away after
+2.8 s. A hit at 95 m took 115 of 140 health, its fire the rest. The second view by the G
+key aimed and fired too, and the arcade view returned. The client log had no exception.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |

@@ -367,6 +367,9 @@ temporary output and diff it before replacing tracked catalogs.
   gate which `tactics::battery` picks. The scattered path is not proven before the shot.
   2027-01-01 installed-client sessions showed an M7 Priest on a patrol and on a lane turn,
   fire and hit along the low arc; the high arc has local tests only. Stun is not joined.
+  The player's own M7 Priest works through the stock strategic view and its second view by
+  the G key: another session of that day aimed by mouse, landed a shell 779 m away under a
+  782 m reticle and destroyed a parked target. The full-traverse guns have no native run.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
   met the player, halted at 141 m and won. Withdrawal has no native run. Not
   joined: cover, base capture, team rules and partial throttle.
