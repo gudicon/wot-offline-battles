@@ -322,6 +322,29 @@ fn a_crew_holds_its_fire_while_an_ally_stands_before_its_gun() {
     assert!(shots([60., 45.]) > 3);
 }
 
+#[test]
+fn a_crew_does_not_waste_its_rounds_on_a_wreck_before_its_enemy() {
+    let shots = |wreck: [f64; 2]| {
+        let mut dead = entry(1, pose(wreck, 0.), None);
+        dead.player = false;
+        let mut battle = taken(vec![
+            entry(1, pose([25., 150.], 0.), None),
+            entry(2, pose([25., 25.], 0.), Some(guard(25., 25.))),
+            dead,
+        ]);
+        let fit = fit(500_000);
+        battle.arm(PLAYER, 1, &fit).unwrap();
+        arm_crews_of(&mut battle, &[2, 3], &fit);
+        battle.actors[2].hull.as_mut().unwrap().rammed(100_000, 1.);
+        let told = run(&mut battle, 240);
+        assert_eq!(battle.status()["started"], true);
+        let launched = |v: &&Value| v["projectile"]["owner_id"] == opponent::owner(2);
+        told.iter().filter(launched).count()
+    };
+    assert_eq!(shots([25., 45.]), 0);
+    assert!(shots([60., 45.]) > 1);
+}
+
 fn arm_crews_of(battle: &mut Battle, ids: &[u32], fit: &Fit) {
     battle
         .arm_crews(PLAYER, 1, ids, fit, &gunnery(), Some(&traits()))

@@ -106,6 +106,8 @@ pub struct Around<'a> {
     pub neighbours: &'a [Obstacle],
     /// Living vehicles of its own team, without itself.
     pub allies: &'a [&'a Target],
+    /// Dead vehicles, which stop every round.
+    pub wrecks: &'a [&'a Target],
 }
 
 struct PatrolDriver {
@@ -155,13 +157,37 @@ pub struct Opponent {
 }
 
 /// Whether the scenery leaves the line from one gun to another vehicle open.
-pub fn open(own: &Target, enemy: &Target, scene: &CollisionScene) -> bool {
+pub fn open(own: &Target, enemy: &Target, scene: &CollisionScene, wrecks: &[&Target]) -> bool {
     own.muzzle_ray().is_ok_and(|(origin, _)| {
-        matches!(
+        let line = enemy.center() - origin;
+        let length = line.length();
+        let clear = matches!(
             scene.shell_raycast(origin, enemy.center()),
             Ok(Trace::Clear)
-        )
+        );
+        clear && length > 0. && {
+            let direction = line * (1. / length);
+            !wrecks
+                .iter()
+                .any(|wreck| crosses(wreck, origin, direction, length))
+        }
     })
+}
+
+/// Whether a straight round of this length meets the vehicle.
+fn crosses(vehicle: &Target, start: Vec3, direction: Vec3, length: f64) -> bool {
+    let offset = vehicle.center() - start;
+    let along = offset.dot(direction);
+    along > 0.
+        && along < length + ALLY_RADIUS
+        && (offset - direction * along).length() < ALLY_RADIUS
+        && vehicle
+            .first_contact(Chord {
+                start,
+                direction,
+                length,
+            })
+            .is_some()
 }
 
 /// Whether the scenery leaves this parabola open up to the target.
@@ -583,17 +609,24 @@ impl Opponent {
         body: &Session,
         enemy: &Target,
         scene: &CollisionScene,
+        wrecks: &[&Target],
     ) -> bool {
         let exact = AimError::default();
-        self.sees(own, enemy, scene)
+        self.sees(own, enemy, scene, wrecks)
             && self
                 .aims(own, body, enemy, Vec3::default(), exact, scene)
                 .is_some()
     }
 
     /// Artillery fires over what it cannot see through.
-    fn sees(&self, own: &Target, enemy: &Target, scene: &CollisionScene) -> bool {
-        self.artillery || open(own, enemy, scene)
+    fn sees(
+        &self,
+        own: &Target,
+        enemy: &Target,
+        scene: &CollisionScene,
+        wrecks: &[&Target],
+    ) -> bool {
+        self.artillery || open(own, enemy, scene, wrecks)
     }
 
     /// Raw local gun angles for a lead shot which this gun can lay. Artillery also
@@ -669,21 +702,9 @@ impl Opponent {
             .explosion
             .map_or(0., |blast| blast.radius);
         allies.iter().any(|ally| {
-            let offset = ally.center() - ray.origin;
-            let along = offset.dot(ray.direction);
-            let beside = (offset - ray.direction * along).length();
-            let crosses = !self.artillery
-                && along > 0.
-                && along < line.length() + ALLY_RADIUS
-                && beside < ALLY_RADIUS
-                && ally
-                    .first_contact(Chord {
-                        start: ray.origin,
-                        direction: ray.direction,
-                        length: line.length(),
-                    })
-                    .is_some();
-            crosses || (blast > 0. && (ally.center() - place).length() < blast + ALLY_RADIUS / 2.)
+            let crossed =
+                !self.artillery && crosses(ally, ray.origin, ray.direction, line.length());
+            crossed || (blast > 0. && (ally.center() - place).length() < blast + ALLY_RADIUS / 2.)
         })
     }
 
@@ -710,7 +731,7 @@ impl Opponent {
         let pose = own.pose();
         let visible = around
             .enemy
-            .filter(|enemy| self.sees(own, enemy.vehicle, scene));
+            .filter(|enemy| self.sees(own, enemy.vehicle, scene, around.wrecks));
         let wanted = visible.and_then(|enemy| {
             self.held += seconds;
             self.laying += seconds;

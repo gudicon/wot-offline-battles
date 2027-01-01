@@ -119,6 +119,7 @@ impl Trial {
                 enemy,
                 neighbours: &[beside],
                 allies: &[],
+                wrecks: &[],
             },
             &self.scene,
             &mut self.random,
@@ -131,7 +132,7 @@ impl Trial {
     fn decide(&mut self, visible: bool) {
         let clear = self
             .crew
-            .shoots(&self.own, &self.body, &self.player, &self.scene);
+            .shoots(&self.own, &self.body, &self.player, &self.scene, &[]);
         let ids = |clear: bool| clear.then_some(self.own.id).into_iter().collect();
         let place = self.player.pose().position;
         let hostile = Hostile {
@@ -142,7 +143,7 @@ impl Trial {
             max_health: self.player.max_health(),
             class: Class::Other,
             shooters: ids(clear),
-            threatens: ids(open(&self.player, &self.own, &self.scene)),
+            threatens: ids(open(&self.player, &self.own, &self.scene, &[])),
             invades: self.invades,
         };
         let hostiles = Vec::from_iter(visible.then_some(hostile));

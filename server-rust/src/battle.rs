@@ -268,6 +268,11 @@ impl Actor {
     }
 }
 
+fn wrecks(actors: &[Actor]) -> Vec<&Target> {
+    let hulls = actors.iter().filter_map(|actor| actor.hull.as_ref());
+    hulls.filter(|hull| !hull.alive()).collect()
+}
+
 impl Battle {
     pub fn new(scene: CollisionScene) -> Self {
         Self {
@@ -1053,6 +1058,7 @@ impl Battle {
             && actor.alive()
             && other.alive()
             && other.contact.known(now);
+        let wrecks = wrecks(&self.actors);
         let line = (|| {
             let (crew, hull, body) = (
                 actor.crew.as_ref()?,
@@ -1067,8 +1073,9 @@ impl Battle {
                 LINE_METRES
             };
             Some(Line {
-                shoots: range <= reach && crew.shoots(hull, body, target, &self.scene),
-                threatened: range <= LINE_METRES && opponent::open(target, hull, &self.scene),
+                shoots: range <= reach && crew.shoots(hull, body, target, &self.scene, &wrecks),
+                threatened: range <= LINE_METRES
+                    && opponent::open(target, hull, &self.scene, &wrecks),
             })
         })();
         match line {
@@ -1106,6 +1113,7 @@ impl Battle {
                 .filter_map(|other| other.hull.as_ref().filter(|hull| hull.alive()))
                 .collect();
             let actors = &self.actors;
+            let wrecks = wrecks(actors);
             let enemy = crew.focus().and_then(|id| {
                 let enemy = actors.iter().find(|other| other.id == id)?;
                 (enemy.alive() && enemy.contact.known(now)).then_some(Enemy {
@@ -1121,6 +1129,7 @@ impl Battle {
                     enemy,
                     neighbours: &neighbours,
                     allies: &allies,
+                    wrecks: &wrecks,
                 },
                 &self.scene,
                 &mut self.random,
