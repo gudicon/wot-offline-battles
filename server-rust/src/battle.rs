@@ -14,11 +14,12 @@ use crate::{
     hull_contact::Shape,
     navigation::Graph,
     opponent::{self, Around, Enemy, Opponent, Orders},
-    projectile::{Event, Projectiles},
+    projectile::{Event, Projectiles, RoundIdentity},
     ram::{Episode, Ram},
     spotting,
     squad::{self, Class, Field, Hostile, Squad},
     tactics::{DECISION_SECONDS, Profile},
+    tally::{Damage, Tally},
     tank::{Build, Session, Template},
     target::{Aftermath, Impact, Target},
     vehicle::Selection,
@@ -170,6 +171,7 @@ pub struct Battle {
     lines: BTreeMap<[u32; 2], Line>,
     result: Option<Outcome>,
     outbox: Vec<Value>,
+    tally: Tally,
 }
 
 fn side(team: u8) -> usize {
@@ -296,6 +298,7 @@ impl Battle {
             lines: BTreeMap::new(),
             result: None,
             outbox: Vec::new(),
+            tally: Tally::default(),
         }
     }
 
@@ -401,6 +404,11 @@ impl Battle {
         self.result.is_some()
     }
 
+    /// What every vehicle did so far.
+    pub fn statistics(&self) -> Value {
+        json!(self.tally.rows())
+    }
+
     /// Messages for everybody since the last call.
     pub fn take_messages(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.outbox)
@@ -429,13 +437,14 @@ impl Battle {
         self.actors[self.index_of(player)?].body.as_ref()
     }
 
-    /// Give a player the next free place. The first one starts a generation.
+    /// Give a player the named place or the next free one. The first one starts a generation.
     pub fn take(
         &mut self,
         player: u64,
         team: u8,
         name: &str,
         build: Option<&Build>,
+        vehicle: Option<u32>,
     ) -> Result<u64, &'static str> {
         if self.actors.is_empty() {
             return Err("tank_profile_not_loaded");
@@ -447,12 +456,15 @@ impl Battle {
             return Err("battle_in_progress");
         }
         let free = |actor: &Actor| actor.entry.player && actor.body.is_none();
-        let index = self
-            .actors
-            .iter()
-            .position(|actor| free(actor) && actor.entry.team == team)
-            .or_else(|| self.actors.iter().position(free))
-            .ok_or("tank_already_owned")?;
+        let places = &self.actors;
+        let index = match vehicle {
+            Some(id) => places.iter().position(|v| free(v) && v.id == id),
+            None => places
+                .iter()
+                .position(|actor| free(actor) && actor.entry.team == team)
+                .or_else(|| places.iter().position(free)),
+        };
+        let index = index.ok_or("tank_already_owned")?;
         if !self.running {
             // Nothing of a refused body may start a generation.
             if let Some(build) = build {
@@ -490,6 +502,7 @@ impl Battle {
         }
         self.actors.iter_mut().for_each(Actor::clear);
         self.rams.clear();
+        self.tally = Tally::default();
         self.running = false;
         (self.armed_us, self.ends_us, self.result) = (None, None, None);
         if let Some(bases) = &mut self.bases {
@@ -764,6 +777,8 @@ impl Battle {
         let hull = self.seat(player, generation)?.hull.as_mut();
         let hull = hull.ok_or("equipment_not_mounted")?;
         let aftermath = hull.use_equipment(id, selected, active)?;
+        let vehicle = aftermath.vehicle_id;
+        self.tally.row(vehicle).equipment.insert(id);
         self.publish_aftermath(aftermath);
         Ok(())
     }
@@ -793,7 +808,14 @@ impl Battle {
             let [first, second] = &ram.vehicles;
             for (loss, other) in [(first, second), (second, first)] {
                 if loss.damage > 0 {
-                    self.interrupt_capture(loss.vehicle_id);
+                    self.interrupt_capture(loss.vehicle_id, other.vehicle_id);
+                    self.count_damage(
+                        other.vehicle_id,
+                        loss.vehicle_id,
+                        loss.damage,
+                        loss.health == 0,
+                        "ram",
+                    );
                     if let Some(index) = self.place(loss.vehicle_id) {
                         let team = self.actors[index].entry.team;
                         self.squads[side(team)].wounded(loss.vehicle_id, other.vehicle_id, now);
@@ -917,17 +939,25 @@ impl Battle {
             let Some((hidden, position, speed)) = &looks[index] else {
                 continue;
             };
+            let (known, mut watchers) = (actor.contact.known(now), None);
             actor.contact.observe(now, |fired| {
                 let seen = spotting::Seen {
                     position: *position,
                     speed: *speed,
                     fired,
                 };
-                let mut eyes = looks.iter().zip(&teams).filter_map(|(look, team)| {
-                    (*team != teams[index]).then_some(look.as_ref()).flatten()
-                });
-                eyes.any(|(view, eye, _)| spotting::detects(scene, (view, *eye), (hidden, seen)))
+                // Everybody who sees it, because each of them earns an assist.
+                let eyes = looks.iter().zip(&teams).enumerate();
+                watchers = Some(Vec::from_iter(eyes.filter_map(|(other, (look, team))| {
+                    let (view, eye, _) = look.as_ref().filter(|_| *team != teams[index])?;
+                    let sees = spotting::detects(scene, (view, *eye), (hidden, seen));
+                    sees.then_some(other as u32 + 1)
+                })));
+                watchers.as_ref().is_some_and(|seen| !seen.is_empty())
             });
+            if let Some(watchers) = watchers {
+                self.tally.watched(actor.id, watchers, known);
+            }
         }
     }
 
@@ -1158,13 +1188,14 @@ impl Battle {
         for event in events {
             let message = match &event {
                 Event::Ricochet(ricochet) => {
-                    self.report_wound(ricochet.projectile.owner_id, &ricochet.impact);
+                    let flight = &ricochet.projectile;
+                    self.report_wound(flight.owner_id, flight.round.as_ref(), &ricochet.impact);
                     json!({"type":"projectile_ricochet", "server_tick":self.tick,
                         "ricochet":ricochet})
                 }
                 Event::Terminal(terminal) => {
                     for impact in terminal.impact.iter().chain(&terminal.others) {
-                        self.report_wound(terminal.owner_id, impact);
+                        self.report_wound(terminal.owner_id, terminal.round.as_ref(), impact);
                     }
                     json!({"type":"projectile_terminal", "server_tick":self.tick,
                         "terminal":terminal})
@@ -1175,12 +1206,10 @@ impl Battle {
     }
 
     /// Crews and their team react to rounds which took health.
-    fn report_wound(&mut self, shooter: u64, impact: &Impact) {
-        if impact.damage > 0 || !impact.critical.is_empty() {
-            self.interrupt_capture(impact.vehicle_id);
-        }
+    fn report_wound(&mut self, shooter: u64, round: Option<&RoundIdentity>, impact: &Impact) {
         let now = self.seconds();
         let attacker = self.index_of(shooter);
+        self.count_hit(attacker, round, impact);
         let attacker = attacker.map(|index| (self.actors[index].id, self.actors[index].entry.team));
         let lit = |change: &crate::critical::Change| {
             matches!(change, crate::critical::Change::Fire { burning: true })
@@ -1241,6 +1270,9 @@ impl Battle {
             base_team,
         };
         self.result = Some(outcome);
+        for (id, points) in self.bases.iter().flat_map(Bases::earned) {
+            self.tally.row(id).capture_points += points;
+        }
         for body in self.actors.iter_mut().filter_map(|v| v.body.as_mut()) {
             body.disable();
         }
@@ -1250,7 +1282,8 @@ impl Battle {
         }
         self.outbox
             .push(json!({"type":"battle_result", "server_tick":self.tick,
-            "generation":self.generation, "result":outcome}));
+            "generation":self.generation, "result":outcome,
+            "statistics":self.tally.rows()}));
     }
 
     fn advance_capture(&mut self) {
@@ -1281,10 +1314,77 @@ impl Battle {
     }
 
     /// Damage to a vehicle costs it what it had captured.
-    fn interrupt_capture(&mut self, vehicle: u32) {
-        if let Some(bases) = &mut self.bases {
-            bases.hurt(vehicle);
+    fn interrupt_capture(&mut self, vehicle: u32, attacker: u32) {
+        let lost = self.bases.as_mut().map_or(0, |bases| bases.hurt(vehicle));
+        if lost > 0 && attacker > 0 && !self.allied(vehicle, attacker) {
+            self.tally.row(attacker).dropped_points += lost;
         }
+    }
+
+    fn allied(&self, one: u32, other: u32) -> bool {
+        let team = |id| self.place(id).map(|index| self.actors[index].entry.team);
+        team(one) == team(other)
+    }
+
+    fn count_hit(
+        &mut self,
+        attacker: Option<usize>,
+        round: Option<&RoundIdentity>,
+        impact: &Impact,
+    ) {
+        let id = attacker.map_or(0, |index| self.actors[index].id);
+        if impact.damage > 0 || !impact.critical.is_empty() {
+            self.interrupt_capture(impact.vehicle_id, id);
+        }
+        let shells = attacker
+            .and_then(|index| self.actors[index].body.as_ref()?.gun_state())
+            .map(|gun| gun.definition().shells.as_slice());
+        let shell = shells.unwrap_or_default().iter();
+        let shell = shell
+            .clone()
+            .find(|v| round.is_some_and(|round| round.shell_id == v.id));
+        let shell = shell.map_or((0., false), |v| {
+            (v.impact.damage, v.impact.explosion.is_some())
+        });
+        let allies = self.allied(id, impact.vehicle_id);
+        // Who threw the track before this hit earns an assist for its damage.
+        self.count_damage(
+            id,
+            impact.vehicle_id,
+            impact.damage,
+            impact.health == 0,
+            "shot",
+        );
+        self.tally.hit(id, impact, allies, shell);
+    }
+
+    fn count_damage(
+        &mut self,
+        attacker: u32,
+        target: u32,
+        amount: u32,
+        destroyed: bool,
+        cause: &'static str,
+    ) {
+        if amount == 0 {
+            return;
+        }
+        let hull = self
+            .place(target)
+            .and_then(|index| self.actors[index].hull.as_ref());
+        let (immobile, stunned) = hull.map_or((false, false), |hull| {
+            (!hull.critical().mobile(), hull.stunned())
+        });
+        self.tally.damage(Damage {
+            attacker,
+            target,
+            allies: self.allied(attacker, target),
+            amount,
+            destroyed,
+            cause,
+            immobile,
+            stunned,
+        });
     }
 
     /// Clients must remove an object before they see what happens behind it.
@@ -1303,7 +1403,18 @@ impl Battle {
         let results: Vec<_> = hulls.flat_map(|hull| hull.recover(elapsed_us)).collect();
         for aftermath in results {
             if aftermath.damage > 0 {
-                self.interrupt_capture(aftermath.vehicle_id);
+                let vehicle = aftermath.vehicle_id;
+                let igniter = self
+                    .place(vehicle)
+                    .map_or(0, |index| self.actors[index].igniter);
+                self.interrupt_capture(vehicle, igniter);
+                self.count_damage(
+                    igniter,
+                    vehicle,
+                    aftermath.damage,
+                    aftermath.health == 0,
+                    aftermath.cause,
+                );
             }
             self.publish_aftermath(aftermath);
         }
@@ -1368,6 +1479,7 @@ impl Battle {
     }
 
     fn publish_shot(&mut self, vehicle: u32, shot: &Shot) {
+        self.tally.shot(vehicle, shot.shell_id);
         self.outbox
             .push(json!({"type":"projectile_launch","time_us":self.time_us,
             "generation":self.generation,"vehicle_id":vehicle,"shell_id":shot.shell_id,

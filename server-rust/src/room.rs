@@ -81,6 +81,13 @@ pub enum Command {
         /// Absent for the bare vehicle of the profile.
         #[serde(default)]
         build: Option<crate::tank::Build>,
+        /// The place which the lobby kept for this player; absent for any.
+        #[serde(default)]
+        vehicle_id: Option<u32>,
+    },
+    /// What every vehicle did so far, for a lobby which settles the battle.
+    Statistics {
+        request_id: u64,
     },
     TankGun {
         request_id: u64,
@@ -161,6 +168,7 @@ impl Command {
             | Self::ChassisProbeQuery { request_id, .. }
             | Self::LaunchQuery { request_id, .. }
             | Self::TakeTank { request_id, .. }
+            | Self::Statistics { request_id }
             | Self::TankGun { request_id, .. }
             | Self::CrewGun { request_id, .. }
             | Self::TankFire { request_id, .. }
@@ -459,9 +467,18 @@ impl Room {
                     }
                 }
             }
-            Command::TakeTank { build, .. } => {
+            Command::Statistics { .. } => {
+                json!({"type":"reply","request_id":request_id,"ok":true,
+                    "statistics":self.battle.statistics()})
+            }
+            Command::TakeTank {
+                build, vehicle_id, ..
+            } => {
                 let (team, name) = (player.team, player.name.clone());
-                match self.battle.take(id, team, &name, build.as_ref()) {
+                match self
+                    .battle
+                    .take(id, team, &name, build.as_ref(), *vehicle_id)
+                {
                     Ok(generation) => {
                         // A full side leaves a place on the other one.
                         let team = self.battle.team_of(id).unwrap();

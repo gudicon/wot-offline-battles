@@ -782,6 +782,10 @@ impl Target {
         f64::from(self.health) / f64::from(self.max_health())
     }
 
+    pub fn stunned(&self) -> bool {
+        self.stun.present().is_some()
+    }
+
     pub fn alive(&self) -> bool {
         self.health > 0
     }

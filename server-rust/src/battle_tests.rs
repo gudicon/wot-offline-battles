@@ -89,7 +89,7 @@ fn taken(entries: Vec<Entry>) -> Battle {
     for entry in entries {
         battle.enlist(entry).unwrap();
     }
-    assert_eq!(battle.take(PLAYER, 1, "Player", None), Ok(1));
+    assert_eq!(battle.take(PLAYER, 1, "Player", None, None), Ok(1));
     battle
 }
 
@@ -158,7 +158,7 @@ fn a_capture_is_interrupted_by_damage_and_ends_the_battle_when_full() {
     seconds(&mut battle, 40);
     assert_eq!(points(&battle), 40);
     assert_eq!(battle.bases_snapshot().unwrap()["2"]["time_left"], 60.);
-    battle.interrupt_capture(1);
+    battle.interrupt_capture(1, 0);
     assert_eq!(points(&battle), 0);
     seconds(&mut battle, 99);
     assert!(!battle.finished());
@@ -188,7 +188,7 @@ fn a_capture_is_interrupted_by_damage_and_ends_the_battle_when_full() {
     battle.release(PLAYER, 1).unwrap();
     assert!(!battle.finished());
     assert_eq!(points(&battle), 0);
-    assert_eq!(battle.take(PLAYER, 1, "Player", None), Ok(2));
+    assert_eq!(battle.take(PLAYER, 1, "Player", None, None), Ok(2));
 }
 
 #[test]
@@ -222,9 +222,12 @@ fn a_battle_waits_for_every_connected_player_but_not_for_ever() {
         entry(2, pose([150., 150.], 0.), None),
     ]);
     assert_eq!(battle.seats(), [1, 1]);
-    assert_eq!(battle.take(8, 1, "Other", None), Ok(1));
+    assert_eq!(battle.take(8, 1, "Other", None, None), Ok(1));
     assert_eq!(battle.team_of(8), Some(2));
-    assert_eq!(battle.take(9, 1, "Third", None), Err("tank_already_owned"));
+    assert_eq!(
+        battle.take(9, 1, "Third", None, None),
+        Err("tank_already_owned")
+    );
     battle.arm(PLAYER, 1, &fit(1000)).unwrap();
     let wait = |battle: &mut Battle, ticks: u64| {
         for _ in 0..ticks {
@@ -275,6 +278,55 @@ fn a_round_hits_the_first_vehicle_on_its_way_and_never_its_own() {
     assert_eq!(impact["vehicle_id"], 2);
     let health = |index: usize| battle.actors[index].hull.as_ref().unwrap().health_share();
     assert!(health(0) == 1. && health(1) < 1. && health(2) == 1.);
+    // A round into an ally earns nothing but is remembered.
+    let row = &battle.tally.rows()[&1];
+    assert!(row.shots == 1 && row.ally_damage > 0 && !row.targets.contains_key(&2));
+}
+
+#[test]
+fn the_result_names_what_each_vehicle_did() {
+    let mut battle = taken(vec![
+        entry(1, pose([25., 25.], 0.), None),
+        entry(2, pose([25., 60.], 0.), Some(guard(25., 60.))),
+    ]);
+    let mut slow = fit(60_000_000);
+    slow.spotting.as_mut().unwrap().view_range = 1.;
+    arm_crews(&mut battle, &slow);
+    battle.arm(PLAYER, 1, &fit(1000)).unwrap();
+    run(&mut battle, 30);
+    let mut told = Vec::new();
+    for request in 1..40 {
+        if battle.finished() {
+            break;
+        }
+        let _ = battle.fire(PLAYER, 1, request, 0, trigger([25., 20.]));
+        told.extend(run(&mut battle, 15));
+    }
+    let end = told.iter().find(|v| v["type"] == "battle_result").unwrap();
+    assert_eq!(end["result"]["winner"], 1);
+    let (own, enemy) = (&end["statistics"]["1"], &end["statistics"]["2"]);
+    let deed = &own["targets"]["2"];
+    assert_eq!(deed["damage"], enemy["received"]);
+    assert_eq!(
+        (&deed["killed"], &enemy["death"]),
+        (&json!("shot"), &json!("shot"))
+    );
+    assert_eq!(enemy["killer"], 1);
+    assert_eq!(deed["spotted"], true);
+    assert!(own["shots"].as_u64() >= deed["hits"].as_u64());
+    assert_eq!(own["shells"].as_object().unwrap().len(), 1);
+}
+
+#[test]
+fn a_named_place_belongs_to_one_player() {
+    let mut battle = Battle::new(flat_scene(&profile()));
+    for x in [25., 60.] {
+        battle.enlist(entry(1, pose([x, 25.], 0.), None)).unwrap();
+    }
+    assert_eq!(battle.take(PLAYER, 1, "Player", None, Some(2)), Ok(1));
+    let taken = battle.take(8, 1, "Other", None, Some(2));
+    assert_eq!(taken, Err("tank_already_owned"));
+    assert_eq!(battle.take(8, 1, "Other", None, Some(1)), Ok(1));
 }
 
 #[test]
@@ -407,7 +459,7 @@ fn crews_without_a_lane_divide_those_of_their_team_when_the_battle_starts() {
     battle
         .enlist(entry(2, place(300.), Some(json!({"team":2,"lane":"lane"}))))
         .unwrap();
-    battle.take(PLAYER, 1, "Player", None).unwrap();
+    battle.take(PLAYER, 1, "Player", None, None).unwrap();
     battle.arm(PLAYER, 1, &fit(1000)).unwrap();
     arm_crews(&mut battle, &fit(1000));
     assert_eq!(battle.actors[1].lane, None);
@@ -433,7 +485,7 @@ fn two_full_teams_fight_over_an_exported_map() {
     for entry in roster {
         battle.enlist(entry).unwrap();
     }
-    battle.take(PLAYER, 1, "Player", None).unwrap();
+    battle.take(PLAYER, 1, "Player", None, None).unwrap();
     let mut gun = fit(3_000_000);
     gun.selection = battle.actors[0].entry.template.selection.clone();
     gun.spotting.as_mut().unwrap().camouflage = [0.25, 0.3];

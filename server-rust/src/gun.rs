@@ -177,6 +177,10 @@ impl State {
         self.selected
     }
 
+    pub fn definition(&self) -> &Definition {
+        &self.definition
+    }
+
     pub fn shell(&self) -> &Shell {
         &self.definition.shells[self.selected]
     }

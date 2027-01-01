@@ -24,6 +24,7 @@ from gui.mods.offline_lan_0922.battle_runtime import (
     FRAME_SECONDS, _FrameDiagnostics, _LANInputSender,
     _MOVEMENT_BACKWARD, _MOVEMENT_FORWARD, _MOVEMENT_ROTATE_LEFT,
     _MOVEMENT_ROTATE_RIGHT, _engine_rotation)
+from gui.mods.offline_lan_0922 import bot_lineup
 from gui.mods.offline_lan_0922 import battle_runtime as \
     battle_runtime_module
 from gui.mods.offline_lan_0922 import battle_feedback, bot_runtime, \
@@ -32027,7 +32028,7 @@ class UnusableVehicleTests(unittest.TestCase):
 
     def test_baked_blacklist_keeps_an_unloadable_type_out_of_the_lineup(self):
         name = sorted(
-            battle_runtime_module.vehicle_blacklist.UNUSABLE_VEHICLES)[0]
+            bot_lineup.vehicle_blacklist.UNUSABLE_VEHICLES)[0]
         entry = types.SimpleNamespace(name=name, level=8, tags=('heavyTank',))
 
         self.assertTrue(BattleRuntime._vehicle_excluded(entry))

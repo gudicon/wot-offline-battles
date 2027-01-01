@@ -33,6 +33,8 @@ pub struct Status {
 struct Circle {
     invaders: Vec<u32>,
     points: BTreeMap<u32, u32>,
+    /// Every point a vehicle ever earned here, also the lost ones.
+    earned: BTreeMap<u32, u32>,
     /// Whose turn it is among more invaders than can work at once.
     cursor: usize,
     status: Status,
@@ -67,10 +69,9 @@ impl Circle {
             let first = self.cursor % invaders.len();
             let budget = invaders.len().min(WORKING).min((FULL - points) as usize);
             for turn in first..first + budget {
-                *self
-                    .points
-                    .get_mut(&invaders[turn % invaders.len()])
-                    .unwrap() += 1;
+                let id = invaders[turn % invaders.len()];
+                *self.points.get_mut(&id).unwrap() += 1;
+                *self.earned.entry(id).or_default() += 1;
             }
             self.cursor = (first + budget) % invaders.len();
         }
@@ -127,14 +128,22 @@ impl Bases {
         None
     }
 
-    /// A hit took health, a module or a crewman of this vehicle.
-    pub fn hurt(&mut self, id: u32) {
+    /// Points which each vehicle has earned, whether or not it kept them.
+    pub fn earned(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        let circles = self.circles.iter();
+        circles.flat_map(|circle| circle.earned.iter().map(|(&id, &points)| (id, points)))
+    }
+
+    /// A hit took health, a module or a crewman of this vehicle. Returns what it lost.
+    pub fn hurt(&mut self, id: u32) -> u32 {
+        let mut lost = 0;
         for circle in &mut self.circles {
-            circle.points.remove(&id);
+            lost += circle.points.remove(&id).unwrap_or(0);
             if circle.points.is_empty() {
                 circle.cursor = 0;
             }
             circle.publish(circle.status.invaders);
         }
+        lost
     }
 }

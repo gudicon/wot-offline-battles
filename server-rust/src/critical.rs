@@ -80,7 +80,7 @@ impl Extra {
         self >= Self::Commander
     }
 
-    fn is_track(self) -> bool {
+    pub fn is_track(self) -> bool {
         matches!(self, Self::LeftTrack | Self::RightTrack)
     }
 }
