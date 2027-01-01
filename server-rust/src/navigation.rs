@@ -45,6 +45,8 @@ const FAILED_PATH_SECONDS: f64 = 8.;
 /// BAKED_MOTION_LOOKAHEAD_SECONDS and the direct approach of _navigation_target.
 const LOOKAHEAD_SECONDS: f64 = 1.5;
 pub const DIRECT_METRES: f64 = 15.;
+/// How far beside the middle of a capture circle its crew may stand.
+const CAPTURE_STAND_CELLS: i32 = 4;
 /// driver.FIRST_CANDIDATE_OFFSET.
 const ESCAPE_OFFSET: f64 = 0.42;
 
@@ -263,6 +265,17 @@ impl Graph {
             Vec3([x, ground.unwrap_or(0.), z])
         };
         self.asset.objective_bases.map(|bases| bases.map(place))
+    }
+
+    /// Where a vehicle can stand nearest to the middle of each capture circle.
+    /// The middle itself is often a flagpole without drivable ground.
+    pub fn capture_stands(&self) -> Option<[Vec3; 2]> {
+        let stand = |middle: Vec3| {
+            let cell = self.nearest(self.cell_for(middle), CAPTURE_STAND_CELLS)?;
+            Some(self.point_for(cell, self.height(cell)?))
+        };
+        let [first, second] = self.objectives()?;
+        stand(first).zip(stand(second)).map(Into::into)
     }
 
     /// The middle of the points where the lanes of one team start.

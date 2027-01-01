@@ -22,6 +22,8 @@ struct Trial {
     player: Target,
     random: Random,
     shells: Projectiles,
+    /// The player stands in the circle of the crew's base.
+    invades: bool,
 }
 
 impl Trial {
@@ -72,6 +74,7 @@ impl Trial {
             own,
             random,
             shells: Projectiles::default(),
+            invades: false,
         }
     }
 
@@ -86,7 +89,7 @@ impl Trial {
             vehicle: &self.player,
             velocity: Vec3::default(),
             spotted,
-            invades: false,
+            invades: self.invades,
         };
         self.crew.advance(
             0.05,
@@ -396,4 +399,71 @@ fn a_crew_drives_every_lane_of_an_exported_map() {
         let mut trial = Trial::new(&profile, scene.unwrap(), read(), lane);
         drive_lane(&mut trial, &gates, 400.);
     }
+}
+
+/// The synthetic graph with the capture circles of both teams.
+fn based_graph() -> Graph {
+    let mut asset = corpus()["graph"].clone();
+    let lanes = Graph::read(asset.to_string().as_bytes()).unwrap();
+    let gates = lanes.lane(2, "lane").unwrap();
+    let place = |point: Vec3| json!([point.0[0] + 1., point.0[2] - 2.]);
+    asset["objective_bases"] = json!([place(gates[gates.len() - 1]), place(gates[0])]);
+    asset["routes"]["1"] = json!([{"id":"back","waypoints":gates.iter().rev()
+        .map(|gate| json!([gate.0[0], gate.0[2], false])).collect::<Vec<_>>()}]);
+    Graph::read(asset.to_string().as_bytes()).unwrap()
+}
+
+#[test]
+fn a_crew_captures_an_undefended_base_and_returns_to_its_own_invaded_one() {
+    let profile = profile();
+    let gates = based_graph().lane(2, "lane").unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), based_graph(), "lane");
+    let far = Vec3([-4000., 0., -4000.]);
+    let mut position = gates[0];
+    for _ in 0..2400 {
+        position = trial.tick(far, false);
+    }
+    let [enemy, own] = based_graph().capture_stands().unwrap();
+    assert!(distance(position, enemy) < 3., "{enemy:?} {position:?}");
+    // The capture order needs the last gate before the base nearby.
+    let mode = trial.crew.order().unwrap().mode.name();
+    assert!(["base_capture", "route"].contains(&mode), "{mode}");
+    trial.invades = true;
+    trial.tick(far, false);
+    for _ in 0..2600 {
+        position = trial.tick(far, false);
+        assert!(matches!(
+            trial.crew.order().unwrap().mode.name(),
+            "base_defense" | "base_capture" | "route"
+        ));
+    }
+    assert_eq!(trial.crew.order().unwrap().mode.name(), "base_defense");
+    assert!(distance(position, own) < 3., "{own:?} {position:?}");
+    let stand = position;
+    for _ in 0..40 {
+        position = trial.tick(far, false);
+    }
+    assert!(distance(stand, position) < 0.1, "{stand:?} {position:?}");
+}
+
+#[test]
+fn every_map_has_ground_to_stand_on_in_both_circles() {
+    let mut maps = 0;
+    for entry in std::fs::read_dir("../navgraphs").unwrap() {
+        let path = entry.unwrap().path();
+        if path.ends_with("manifest.json") {
+            continue;
+        }
+        let graph = Graph::read(std::fs::File::open(&path).unwrap()).unwrap();
+        let middles = graph.objectives().unwrap();
+        for (stand, middle) in graph.capture_stands().unwrap().into_iter().zip(middles) {
+            assert!(graph.supports(stand), "{path:?}");
+            assert!(
+                distance(stand, middle) < 8.,
+                "{path:?} {stand:?} {middle:?}"
+            );
+        }
+        maps += 1;
+    }
+    assert_eq!(maps, 41);
 }

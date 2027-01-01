@@ -330,7 +330,7 @@ impl Opponent {
                 profile.validate()?;
                 let lane = graph.lane(team, &name).ok_or("unknown_target_lane")?;
                 let enemy_base = graph.base(3 - team);
-                let objectives = graph.objectives().map(|[first, second]| {
+                let objectives = graph.capture_stands().map(|[first, second]| {
                     if team == 1 {
                         [first, second]
                     } else {
