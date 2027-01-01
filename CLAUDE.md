@@ -366,7 +366,18 @@ temporary output and diff it before replacing tracked catalogs.
   the high arc (`gunnery::Arc`), fires standing and exactly laid, and on a lane holds the
   gate which `tactics::battery` picks. The scattered path is not proven before the shot.
   2027-01-01 installed-client sessions showed an M7 Priest on a patrol and on a lane turn,
-  fire and hit along the low arc; the high arc has local tests only. Stun is not joined.
+  fire and hit along the low arc; the high arc has local tests only.
+  `stun` ports the later upstream `stun_mechanics.py` (commit 513e5435, not in this tree):
+  the shell's stun component and the 11 factors come from the client's `items.stun`, never
+  from caliber. Only shells of about 140 mm and more carry it; the M7 Priest's does not.
+  `Target` owns it for both tanks, also for a splash which takes no health, and
+  `Target::factors` multiplies it into the losses. A later-ending stun replaces the present
+  one; a first aid kit, its end or death clears it. `rust_critical.StunTimer` only sets the
+  native `stunInfo`. 2027-01-01 installed-client sessions of an FV3805 whose armour was
+  probe data of 130 mm stunned the own tank for 18.5 s until the stock key used the kit,
+  and the target for 18.8 s with its marker. A splash stun, the end of a stun by itself on
+  the own tank, a crew's own kit and resistances have local tests only. The damage which
+  allies do to a stunned vehicle and the stun circles of the map are not joined.
   The player's own M7 Priest works through the stock strategic view and its second view by
   the G key: another session of that day aimed by mouse, landed a shell 779 m away under a
   782 m reticle and destroyed a parked target. The full-traverse guns have no native run.

@@ -573,6 +573,11 @@ Each `impact` lists its `critical` changes, `vehicle_critical` events carry fire
 damage and repairs, and snapshots carry the state of both tanks. The client's
 `rust_critical.py` shows them through the stock damage panel, voices and effects.
 
+`stun` stuns the crew hit by a high-explosive artillery shell, or by its splash. The
+client's shell and `items/stun` data give duration and losses; a first aid kit ends
+it. Regenerate the reference with `python -B tools/audit_rust_stun.py
+server-rust/tests/fixtures/stun-reference.json`.
+
 `equipment` adds repair kits, first aid kits and fire extinguishers with the
 working `equipment_mechanics.py` laws. `tank_gun` mounts them from the client's
 own descriptors: a small repair kit, a small first aid kit and a hand

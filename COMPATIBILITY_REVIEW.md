@@ -2814,10 +2814,28 @@ within 1e-7 rad. `tactics::battery` selects the gate of its lane by `_artillery_
 Differences: the arc is queried whole on every tick, without the render-frame queue, its
 cached answers and its re-leading after a late one; the scattered path is not proven,
 because the gun owner rolls the scatter at admission; and a gun still driving to its
-position does not stop to turn its hull. Stun is not joined. In installed-client sessions
+position does not stop to turn its hull. In installed-client sessions
 of 2027-01-01 an M7 Priest hit the player from 110 m on a patrol, and another one drove
 from its base to its gate, turned and hit from there. Both used the low arc; the high arc
 has only local tests, over a wall which stops the low one.
+
+Stun follows `stun_mechanics.py` of upstream commit 513e5435. `tools/audit_rust_stun.py`
+reads that file from Git history and exports 80 synthetic cases, which `src/stun.rs` repeats
+within 1e-6. #1513 supplies the data: `items.vehicles` gives a shell with `hasStun` a
+`shell.stun` component, and `items.stun.g_cfg` holds the minimum duration and eleven factors
+at full strength. Duration is `stunDuration * (guaranteed + damage share * coefficient)`,
+less the resistance of linings and unspent first aid kits. `VehicleDescrCrew` of the client
+confirms how reload, aiming, dispersion and both gun speeds take their factors; the client
+has no law for the duration, so that one is the working adapter's. Speed limits scale with
+their engine targets, as the native half-speed cruise does. Stock `Vehicle.updateStunInfo`
+subtracts `BigWorld.serverTime()` from `stunInfo` and feeds both the own countdown and the
+marker. The stock medkit item names the commander when it treats only a stun.
+
+In installed-client sessions of 2027-01-01 an FV3805 with 130 mm probe armour lost 293 of
+450 health to its twin and was stunned for 18.5 s: the stock panel counted down, marked the
+worsened characteristics and offered the kit, whose key ended the stun. Its own shell then
+took 308 health from a parked twin and stunned it for 18.8 s under the stock marker. With
+its real armour the same vehicle died from one direct hit, so it was never stunned.
 
 The player's artillery needed no change. In an installed-client session of 2027-01-01 the
 stock key opened the strategic view of an M7 Priest, the native rotator followed the mouse
