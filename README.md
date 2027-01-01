@@ -535,7 +535,7 @@ the same `gun` owner as the player, so `tank_gun` also carries `gunnery`: the
 live descriptor's traverse, pitch limits and dispersion factors. A crewed target
 rejects a gun without it. `gunnery` ports the working Bot gunner (ballistic
 lead, slew, dispersion clock and the regular tier's reaction and error).
-`opponent` holds fire without a clear line to the player's hull or when the gun
+`opponent` holds fire (artillery aside) without a clear line to the player's hull or when the gun
 limits cannot reach it. Regenerate its reference with
 `python -B tools/audit_rust_gunnery.py
 server-rust/tests/fixtures/gunnery-reference.json`.
@@ -546,7 +546,9 @@ player it can hit, holds at its engagement range and withdraws after hits or at
 low health. `navigation`, `driver` and `tactics` port the working Bot path
 search, local driver and planner decisions for one vehicle and one enemy;
 `tank_gun` then also carries `crew_profile`, the planner's traits of the live
-descriptor. Artillery, cover, base capture and team rules are not joined.
+descriptor. Cover, base capture and team rules are not joined. A self-propelled
+gun takes a position near its own base instead and shells any spotted player,
+over obstacles when one of its two arcs clears them.
 Regenerate the reference with `python -B tools/audit_rust_tactics.py
 server-rust/tests/fixtures/tactics-reference.json`.
 

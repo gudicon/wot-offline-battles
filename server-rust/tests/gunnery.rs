@@ -2,7 +2,7 @@
 use serde_json::Value;
 use wot_offline_server::{
     geometry::Vec3,
-    gunnery::{AimError, Bloom, Gunnery, LEAD_ERROR, bias_epoch, intercept, may_fire},
+    gunnery::{AimError, Arc, Bloom, Gunnery, LEAD_ERROR, bias_epoch, intercept, may_fire},
 };
 
 fn corpus() -> Value {
@@ -20,7 +20,13 @@ fn numbers<const N: usize>(value: &Value) -> [f64; N] {
 #[test]
 fn intercepts_lead_moving_targets_or_report_no_solution() {
     let mut solved = 0;
-    for case in corpus()["intercepts"].as_array().unwrap() {
+    let corpus = corpus();
+    for (case, arc, expected) in corpus["intercepts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|v| [(v, Arc::Low, &v["expected"]), (v, Arc::High, &v["high"])])
+    {
         let point = |name: &str| Vec3(numbers(&case[name]));
         let actual = intercept(
             point("origin"),
@@ -28,8 +34,8 @@ fn intercepts_lead_moving_targets_or_report_no_solution() {
             point("velocity"),
             number(&case["speed"]),
             number(&case["gravity"]),
+            arc,
         );
-        let expected = &case["expected"];
         assert_eq!(actual.is_none(), expected.is_null(), "{case}");
         if let Some((aim, pitch, seconds)) = actual {
             solved += 1;
@@ -38,7 +44,7 @@ fn intercepts_lead_moving_targets_or_report_no_solution() {
             assert!((seconds - number(&expected[2])).abs() < 1e-12);
         }
     }
-    assert!((20..80).contains(&solved), "{solved}");
+    assert!((60..160).contains(&solved), "{solved}");
 }
 
 #[test]

@@ -6,13 +6,13 @@ use crate::dispersion::Random;
 use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
 use crate::geometry::Vec3;
 use crate::gun::{Shot, Trigger};
-use crate::gunnery::{self, AimError, Bloom, Gunnery, LEAD_ERROR, wrap};
+use crate::gunnery::{self, AimError, Arc as Parabola, Bloom, Gunnery, LEAD_ERROR, wrap};
 use crate::navigation::{
     self, DEEP_WATER, Follower, Graph, MOTION_HAZARDS, Request, SHALLOW, distance,
 };
 use crate::projectile::Projectiles;
 use crate::shot_geometry::Pose;
-use crate::tactics::{Commander, DECISION_SECONDS, Order, Profile, Sighting, Situation};
+use crate::tactics::{Commander, DECISION_SECONDS, Mode, Order, Profile, Sighting, Situation};
 use crate::tank::Session;
 use crate::target::Target;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,12 @@ const STEER_ERROR: f64 = 0.05;
 const BLOCKED_SECONDS: f64 = 4.;
 /// bot_runtime's gun_aligned tolerances.
 const ALIGNED: [f64; 2] = [0.06, 0.04];
+/// `_spg_exact_aligned` and the speed below which artillery counts as standing.
+const ARTILLERY_ALIGNED: [f64; 2] = [1e-7; 2];
+const ARTILLERY_STANDING: f64 = 0.05;
+/// ArcProbeQueue: an arc may end early only on its last chord, near the target.
+const ARC_CHORD_SECONDS: f64 = 0.2;
+const ARC_SLOP_METRES: f64 = 7.;
 
 /// Scenario X/Z waypoints driven in a loop with a halt at each one.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -103,6 +109,8 @@ enum Helm {
 
 pub struct Opponent {
     helm: Helm,
+    /// Fires over obstacles at whatever its team sees, and only while standing.
+    artillery: bool,
     gunnery: Gunnery,
     bloom: Bloom,
     signals: Option<u32>,
@@ -112,6 +120,20 @@ pub struct Opponent {
     opening: bool,
     error: Option<(u64, AimError)>,
     shots: u64,
+}
+
+/// Whether the scenery leaves this parabola open up to the target.
+fn arc_clear(scene: &CollisionScene, arc: [Vec3; 3], seconds: f64, target: Vec3) -> bool {
+    let [origin, velocity, acceleration] = arc;
+    match scene.shell_ballistic(origin, velocity, acceleration, seconds) {
+        Ok(Trace::Clear) => true,
+        Ok(Trace::Hit { hit }) => {
+            let chords = (seconds / ARC_CHORD_SECONDS).ceil();
+            hit.fraction() * chords >= chords - 1.
+                && (hit.position() - target).length() <= ARC_SLOP_METRES
+        }
+        _ => false,
+    }
 }
 
 /// Side and pace signals; the native drive has no partial throttle.
@@ -266,8 +288,9 @@ impl LaneDriver {
             Some(point) => driver::face(pose.yaw, position, point),
             None => 0.,
         };
-        // A hull getting itself clear of something does not turn for its gun.
-        match bearing {
+        // A hull getting itself clear of something does not turn for its gun, and
+        // artillery takes its position before it fights.
+        match bearing.filter(|_| order.mode != Mode::Deploy) {
             Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
                 signals(0., turn)
             }
@@ -277,16 +300,19 @@ impl LaneDriver {
 }
 
 impl Opponent {
-    /// `lane` carries what `Orders::Advance` needs besides its own names.
+    /// `Orders::Advance` needs the profile and the graph besides its own names;
+    /// a patrol takes only its class from the profile.
     pub fn new(
         orders: Orders,
         gunnery: Gunnery,
-        lane: Option<(Profile, Arc<Graph>)>,
+        profile: Option<Profile>,
+        graph: Option<Arc<Graph>>,
         id: u32,
         random: &mut Random,
     ) -> Result<Self, &'static str> {
         orders.validate()?;
         gunnery.validate()?;
+        let artillery = profile.as_ref().is_some_and(Profile::artillery);
         let helm = match orders {
             Orders::Patrol(patrol) => Helm::Patrol(PatrolDriver {
                 patrol,
@@ -296,11 +322,12 @@ impl Opponent {
                 blocked: 0.,
             }),
             Orders::Advance(Advance { team, lane: name }) => {
-                let (profile, graph) = lane.ok_or("target_profile_required")?;
+                let (profile, graph) = profile.zip(graph).ok_or("target_profile_required")?;
                 profile.validate()?;
                 let lane = graph.lane(team, &name).ok_or("unknown_target_lane")?;
+                let enemy_base = graph.base(3 - team);
                 Helm::Lane(Box::new(LaneDriver {
-                    commander: Commander::new(id, profile, lane, random),
+                    commander: Commander::new(id, profile, lane, enemy_base, random),
                     follower: Follower::new(if id % 2 == 1 { 1. } else { -1. }),
                     driver: Driver::default(),
                     graph,
@@ -311,6 +338,7 @@ impl Opponent {
         };
         Ok(Self {
             helm,
+            artillery,
             gunnery,
             bloom: Bloom::default(),
             signals: None,
@@ -385,12 +413,14 @@ impl PatrolDriver {
 }
 
 impl Opponent {
-    /// Raw local gun angles for a lead shot which this gun can lay.
+    /// Raw local gun angles for a lead shot which this gun can lay. Artillery also
+    /// needs one of its two arcs to clear the scenery.
     fn solve(
         &mut self,
         own: &Target,
         body: &Session,
         enemy: &Enemy,
+        scene: &CollisionScene,
         random: &mut Random,
     ) -> Option<[f64; 2]> {
         let (origin, _) = own.muzzle_ray().ok()?;
@@ -414,24 +444,40 @@ impl Opponent {
                 vertical,
                 -delta.0[0] / flat * lateral,
             ]);
-        let (aim, pitch, flight) = gunnery::intercept(
-            origin,
-            aim,
-            enemy.velocity * error.lead_scale,
-            shell.speed,
-            shell.gravity,
-        )?;
-        if shell.speed * flight > shell.max_distance {
-            return None;
-        }
-        let yaw = (aim.0[0] - origin.0[0]).atan2(aim.0[2] - origin.0[2]);
-        let direction = Vec3([
-            yaw.sin() * pitch.cos(),
-            -pitch.sin(),
-            yaw.cos() * pitch.cos(),
-        ]);
-        let angles = own.pose().local_angles(direction).ok()?;
-        self.gunnery.reaches(angles).then_some(angles)
+        let arcs: &[Parabola] = if self.artillery {
+            &[Parabola::Low, Parabola::High]
+        } else {
+            &[Parabola::Low]
+        };
+        arcs.iter().find_map(|&arc| {
+            let (aim, pitch, flight) = gunnery::intercept(
+                origin,
+                aim,
+                enemy.velocity * error.lead_scale,
+                shell.speed,
+                shell.gravity,
+                arc,
+            )?;
+            if shell.speed * flight > shell.max_distance {
+                return None;
+            }
+            let yaw = (aim.0[0] - origin.0[0]).atan2(aim.0[2] - origin.0[2]);
+            let direction = Vec3([
+                yaw.sin() * pitch.cos(),
+                -pitch.sin(),
+                yaw.cos() * pitch.cos(),
+            ]);
+            let angles = own.pose().local_angles(direction).ok()?;
+            let parabola = [
+                origin,
+                direction * shell.speed,
+                Vec3([0., -shell.gravity, 0.]),
+            ];
+            let open = || {
+                !self.artillery || arc_clear(scene, parabola, flight, enemy.vehicle.pose().position)
+            };
+            (self.gunnery.reaches(angles) && open()).then_some(angles)
+        })
     }
 
     /// One room tick after physics: steer, lay the gun and perhaps fire. Several
@@ -458,16 +504,17 @@ impl Opponent {
         let engaged = enemy.vehicle.alive();
         let visible = engaged
             && enemy.spotted
-            && own.muzzle_ray().is_ok_and(|(origin, _)| {
-                matches!(
-                    scene.shell_raycast(origin, enemy.vehicle.center()),
-                    Ok(Trace::Clear)
-                )
-            });
+            && (self.artillery
+                || own.muzzle_ray().is_ok_and(|(origin, _)| {
+                    matches!(
+                        scene.shell_raycast(origin, enemy.vehicle.center()),
+                        Ok(Trace::Clear)
+                    )
+                }));
         let wanted = if visible {
             self.held += seconds;
             self.laying += seconds;
-            self.solve(own, body, &enemy, random)
+            self.solve(own, body, &enemy, scene, random)
         } else {
             None
         };
@@ -476,8 +523,9 @@ impl Opponent {
         let bearing = wanted.and_then(|angles| gunnery.hull_turn(angles[0]));
         let signals = match &mut self.helm {
             _ if !engaged => 0,
-            // Driving on would turn such a gun away again before it has fired.
-            Helm::Patrol(_) if shootable && gunnery.limited() => {
+            // Driving on would turn such a gun away again before it has fired, and
+            // artillery fires only while it stands.
+            Helm::Patrol(_) if shootable && (gunnery.limited() || self.artillery) => {
                 bearing.map_or(0, |turn| signals(0., turn))
             }
             Helm::Patrol(patrol) => patrol.drive(pose, seconds),
@@ -519,8 +567,14 @@ impl Opponent {
         let Some(wanted) = wanted else {
             return shots;
         };
-        if wrap(wanted[0] - angles[0]).abs() > ALIGNED[0]
-            || (wanted[1] - angles[1]).abs() > ALIGNED[1]
+        let aligned = if self.artillery {
+            ARTILLERY_ALIGNED
+        } else {
+            ALIGNED
+        };
+        if wrap(wanted[0] - angles[0]).abs() > aligned[0]
+            || (wanted[1] - angles[1]).abs() > aligned[1]
+            || (self.artillery && speed.abs() > ARTILLERY_STANDING)
             || !gunnery::may_fire(self.held, self.laying, self.bloom.factor, self.opening)
             || !body.gun_state().is_some_and(|gun| gun.ready())
             || self.order().is_some_and(|order| !order.fire)

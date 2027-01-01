@@ -182,8 +182,16 @@ pub fn wrap(angle: f64) -> f64 {
     if value > PI { value - TAU } else { value }
 }
 
-/// Low-arc `(pitch, flight seconds)`; negative pitch raises the barrel.
-fn low_arc(origin: Vec3, target: Vec3, speed: f64, gravity: f64) -> Option<(f64, f64)> {
+/// The two parabolas through one point; a gunner tries the low one first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arc {
+    Low,
+    High,
+}
+
+/// `(pitch, flight seconds)` of one arc; negative pitch raises the barrel. When
+/// only one of the two stays within the flight limit, it answers for both.
+fn solve_arc(origin: Vec3, target: Vec3, speed: f64, gravity: f64, arc: Arc) -> Option<(f64, f64)> {
     let delta = target - origin;
     let distance = delta.0[0].hypot(delta.0[2]);
     if speed <= 1. || gravity <= 0.01 || distance <= 0.1 {
@@ -195,9 +203,17 @@ fn low_arc(origin: Vec3, target: Vec3, speed: f64, gravity: f64) -> Option<(f64,
     if discriminant < 0. {
         return None;
     }
-    let elevation = ((squared - discriminant.sqrt()) / (gravity * distance)).atan();
-    let seconds = distance / (speed * elevation.cos());
-    (seconds > 0. && seconds <= MAX_FLIGHT_SECONDS).then_some((-elevation, seconds))
+    let root = discriminant.sqrt();
+    let solution = |numerator: f64| {
+        let elevation = (numerator / (gravity * distance)).atan();
+        let seconds = distance / (speed * elevation.cos());
+        (seconds > 0. && seconds <= MAX_FLIGHT_SECONDS).then_some((-elevation, seconds))
+    };
+    let low = solution(squared - root);
+    match arc {
+        Arc::Low => low,
+        Arc::High => solution(squared + root).or(low),
+    }
 }
 
 /// Lead a constant-velocity target on the real parabola with the adapter's
@@ -208,13 +224,14 @@ pub fn intercept(
     velocity: Vec3,
     speed: f64,
     gravity: f64,
+    arc: Arc,
 ) -> Option<(Vec3, f64, f64)> {
     let mut aim = target;
     for _ in 0..4 {
-        let (_, seconds) = low_arc(origin, aim, speed, gravity)?;
+        let (_, seconds) = solve_arc(origin, aim, speed, gravity, arc)?;
         aim = target + velocity * seconds;
     }
-    let (pitch, seconds) = low_arc(origin, aim, speed, gravity)?;
+    let (pitch, seconds) = solve_arc(origin, aim, speed, gravity, arc)?;
     Some((aim, pitch, seconds))
 }
 

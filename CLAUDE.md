@@ -362,9 +362,14 @@ temporary output and diff it before replacing tracked catalogs.
   hull until the gun bears. A patrolling one stands while it has a shot, a rule of our own.
   A 2027-01-01 installed-client session showed this on a patrolling T28; on a lane it has
   local tests only.
+  A crew of class SPG is artillery: it needs only a spotted player, tries the low and then
+  the high arc (`gunnery::Arc`), fires standing and exactly laid, and on a lane holds the
+  gate which `tactics::battery` picks. The scattered path is not proven before the shot.
+  2027-01-01 installed-client sessions showed an M7 Priest on a patrol and on a lane turn,
+  fire and hit along the low arc; the high arc has local tests only. Stun is not joined.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
   met the player, halted at 141 m and won. Withdrawal has no native run. Not
-  joined: cover, base capture, artillery, team rules and partial throttle.
+  joined: cover, base capture, team rules and partial throttle.
   `critical` ports critical_damage.py/device_damage.py over the decoded interior
   surfaces (`interior`, exported by the v2 armour format): device and crew
   rolls, ammunition detonation, fire and field repair. `Target` owns it for both

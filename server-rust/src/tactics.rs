@@ -2,8 +2,8 @@
 //! server_bot_ai.BotPlanner which one vehicle against one enemy can use.
 //!
 //! Ranges, personality, route gates, retreats and leases follow that source.
-//! Its team rules have no team here, and its cover manoeuvres, base capture and
-//! artillery are not joined. Tactical skill is the regular rating's chance.
+//! Its team rules have no team here, and its cover manoeuvres and base capture
+//! are not joined. Tactical skill is the regular rating's chance.
 use crate::{
     dispersion::Random,
     geometry::Vec3,
@@ -25,6 +25,7 @@ const RETREAT_RADIUS: f64 = 6.;
 const RETREAT_PROGRESS: f64 = 2.;
 const RETREAT_TIMEOUT: f64 = 10.;
 const ROUTE_RADIUS: f64 = 13.;
+const BATTERY_RADIUS: f64 = 15.;
 
 /// planner.build_vehicle_profile of the mounted vehicle, from the client.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -43,7 +44,7 @@ impl Profile {
         let numbers = [self.desired_range, self.fire_range, self.armor];
         if !matches!(
             self.class_tag.as_str(),
-            "heavyTank" | "mediumTank" | "lightTank" | "AT-SPG"
+            "heavyTank" | "mediumTank" | "lightTank" | "AT-SPG" | "SPG"
         ) || !numbers
             .iter()
             .chain(self.roles.values())
@@ -52,6 +53,10 @@ impl Profile {
             return Err("invalid_crew_profile");
         }
         Ok(())
+    }
+
+    pub fn artillery(&self) -> bool {
+        self.class_tag == "SPG"
     }
 
     fn role(&self, name: &str) -> f64 {
@@ -67,6 +72,9 @@ impl Profile {
     }
 
     fn engagement(&self) -> f64 {
+        if self.artillery() {
+            return self.desired_range.max(40.).max(self.fire_range.min(2500.));
+        }
         let mobility = self.role("scout").max(self.role("flanker"));
         (self.desired_range.max(40.) * 2. + mobility * 300.).clamp(340., 560.)
     }
@@ -107,6 +115,9 @@ pub enum Mode {
     Withdraw,
     LowHealth,
     UnderFire,
+    /// Artillery on its way to its battery position, and standing there.
+    Deploy,
+    Battery,
 }
 
 impl Mode {
@@ -119,6 +130,8 @@ impl Mode {
             Self::Withdraw => "withdraw",
             Self::LowHealth => "low_health_retreat",
             Self::UnderFire => "under_fire_withdraw",
+            Self::Deploy => "artillery_deploy",
+            Self::Battery => "artillery_hold",
         }
     }
 }
@@ -177,8 +190,34 @@ struct Anchor {
     face: Option<Vec3>,
 }
 
+/// `_artillery_anchor`: the gate of the own lane which suits a battery best, a
+/// little before the own base. Returns it and the enemy base to face.
+fn battery(lane: &[Vec3], enemy_base: Option<Vec3>) -> [Vec3; 2] {
+    let (own, end) = (lane[0], lane[lane.len() - 1]);
+    let enemy = enemy_base
+        .filter(|&base| distance(base, own) >= 1.)
+        .unwrap_or(end);
+    let axis = enemy - own;
+    let length = distance(enemy, own).max(1.);
+    let radius = (length * 0.16).clamp(35., 120.);
+    let score = |gate: &Vec3| {
+        let offset = *gate - own;
+        let away = distance(*gate, own);
+        let progress = (offset.0[0] * axis.0[0] + offset.0[2] * axis.0[2]) / (length * length);
+        let outside = (progress - 0.3).max(-0.12 - progress).max(0.);
+        outside * length * 8.
+            + (radius * 0.35 - away).max(0.) * 5.
+            + (away - radius).abs()
+            + (progress - 0.12).abs() * length * 0.2
+    };
+    let gate = lane.iter().min_by(|a, b| score(a).total_cmp(&score(b)));
+    [*gate.unwrap(), enemy]
+}
+
 pub struct Commander {
     profile: Profile,
+    /// Position and facing of artillery.
+    battery: Option<[Vec3; 2]>,
     personality: Personality,
     angles: bool,
     mirrored: bool,
@@ -214,8 +253,15 @@ fn passed(position: Vec3, lane: &[Vec3], index: usize) -> bool {
 }
 
 impl Commander {
-    pub fn new(id: u32, profile: Profile, lane: Vec<Vec3>, random: &mut Random) -> Self {
+    pub fn new(
+        id: u32,
+        profile: Profile,
+        lane: Vec<Vec3>,
+        enemy_base: Option<Vec3>,
+        random: &mut Random,
+    ) -> Self {
         Self {
+            battery: profile.artillery().then(|| battery(&lane, enemy_base)),
             angles: profile.may_angle() && random.uniform() < CAPABILITY,
             profile,
             personality: Personality::of(id),
@@ -456,6 +502,23 @@ impl Commander {
             self.lease = None;
         } else if shootable && (!view.weapon_ready || self.lease.is_none_or(|until| now >= until)) {
             self.lease = Some(now + TARGET_LEASE);
+        }
+        if let Some([place, face]) = self.battery {
+            // Artillery neither answers hits nor leaves its place for an enemy.
+            let arrived = distance(place, position) <= BATTERY_RADIUS;
+            let mode = if arrived { Mode::Battery } else { Mode::Deploy };
+            let reached = |enemy: &Sighting| {
+                shootable && distance(enemy.position, position) <= self.profile.fire()
+            };
+            return Order {
+                mode,
+                goal: place,
+                key: Key::Local(mode.name()),
+                anchor: None,
+                face: Some(focus.map_or(face, |enemy| enemy.position)),
+                hold: arrived,
+                fire: focus.as_ref().is_some_and(reached),
+            };
         }
         let low = view.health <= LOW_HEALTH + self.personality.caution * 0.18;
         let withdraws = self.hit.as_ref().is_some_and(|hit| {

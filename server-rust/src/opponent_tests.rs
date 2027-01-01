@@ -59,7 +59,8 @@ impl Trial {
                 lane: lane.into(),
             }),
             gunnery.unwrap(),
-            Some((traits.unwrap(), Arc::new(graph))),
+            Some(traits.unwrap()),
+            Some(Arc::new(graph)),
             2,
             &mut random,
         );
@@ -279,6 +280,82 @@ fn a_casemate_on_its_lane_turns_to_a_player_beside_it() {
     let error = wrap(bearing.0[0].atan2(bearing.0[2]) - pose.yaw);
     assert!(error.abs() < 0.12, "{error} {:?}", trial.crew.order());
     assert!(trial.crew.shots >= 2, "{}", trial.crew.shots);
+}
+
+/// A howitzer on its battery, which shoots over what it cannot see through.
+fn howitzer(trial: &mut Trial, profile: &Definition) {
+    trial.crew.artillery = true;
+    trial.crew.gunnery.minimum_pitch = vec![[0., -1.5], [std::f64::consts::TAU, -1.5]];
+    let gun = json!({"shells":[{"id":101,"ammunition":60,"speed":60.,"gravity":9.81,
+        "max_distance":1200.,"impact":{"kind":"HIGH_EXPLOSIVE","caliber":150.,"damage":300.,
+            "devices":100.,"piercing":[75.,75.],"explosion":{"radius":5.,"damage_factor":1.,
+            "absorption_factor":1.,"edge_damage_factor":0.15}}}],
+        "selected":0,"clip_size":1,"reload_us":2_500_000,"clip_reload_us":1,
+        "burst":{"count":1,"interval_us":0}});
+    let gun: crate::gun::Definition = serde_json::from_value(gun).unwrap();
+    let body = profile.clone().placed(trial.own.pose()).unwrap();
+    trial.body = body.build().unwrap().start(OWNER, 1);
+    trial
+        .body
+        .configure_gun(OWNER, 1, &profile.selection, &gun)
+        .unwrap();
+}
+
+/// A wall of one height across the line from the crew to a player 120 m away.
+fn walled(profile: &Definition, height: f32) -> (Trial, Vec3) {
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let gates = graph.lane(2, "lane").unwrap();
+    let wall = [
+        [-200., -1., 60., 400., height, 60., 400., -1., 60.],
+        [-200., -1., 60., -200., height, 60., 400., height, 60.],
+    ];
+    let scene = instance_scene(profile, &wall.map(|face| (face, 1, 0)));
+    let mut trial = Trial::new(profile, scene, graph, "lane");
+    howitzer(&mut trial, profile);
+    let stand = trial.own.pose().position;
+    trial.crew.helm = Helm::Patrol(PatrolDriver {
+        patrol: Patrol {
+            route: vec![[gates[0].0[0], gates[0].0[2]]],
+            halt_seconds: 60.,
+        },
+        waypoint: 0,
+        halt: 0.,
+        closest: f64::INFINITY,
+        blocked: 0.,
+    });
+    (trial, stand + Vec3([0., 0., 120.]))
+}
+
+#[test]
+fn artillery_lobs_its_shell_over_a_wall_which_stops_the_flat_arc() {
+    let profile = profile();
+    // The low arc rises about 5 m at this range and the high arc above 170 m.
+    for (height, steep, fires) in [(0.5, false, true), (40., true, true), (400., true, false)] {
+        let (mut trial, player) = walled(&profile, height);
+        for _ in 0..200 {
+            trial.tick(player, true);
+        }
+        assert_eq!(trial.crew.shots > 0, fires, "wall of {height} m");
+        if fires {
+            let pitch = -trial.own.pose().gun_pitch;
+            assert_eq!(pitch > 0.8, steep, "wall of {height} m: {pitch}");
+        }
+    }
+}
+
+#[test]
+fn artillery_neither_fires_at_an_unseen_enemy_nor_without_an_arc_in_range() {
+    let profile = profile();
+    let (mut trial, player) = walled(&profile, 0.5);
+    for _ in 0..100 {
+        trial.tick(player, false);
+    }
+    assert_eq!(trial.crew.shots, 0);
+    // 60 m/s carries a shell 367 m at most.
+    for _ in 0..100 {
+        trial.tick(player + Vec3([0., 0., 400.]), true);
+    }
+    assert_eq!(trial.crew.shots, 0);
 }
 
 #[test]

@@ -430,12 +430,12 @@ impl Room {
         let crew = match (orders, &mut self.target_tank) {
             (Some(orders), Some(body)) => {
                 let gunnery = gunnery.ok_or("target_gunnery_required")?;
-                let lane = profile.cloned().zip(self.navigation.clone());
                 let random = &mut self.random;
                 let opponent = Opponent::new(
                     orders,
                     gunnery.clone(),
-                    lane,
+                    profile.cloned(),
+                    self.navigation.clone(),
                     crate::target::TARGET_ID,
                     random,
                 )?;

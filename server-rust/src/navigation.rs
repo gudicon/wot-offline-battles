@@ -252,6 +252,16 @@ impl Graph {
         Some(lane.waypoints.iter().map(place).collect())
     }
 
+    /// The middle of the points where the lanes of one team start.
+    pub fn base(&self, team: u8) -> Option<Vec3> {
+        let lanes = self.asset.routes.get(&team.to_string())?;
+        let starts = lanes.iter().filter_map(|lane| lane.waypoints.first());
+        let (sum, count) = starts.fold((Vec3::default(), 0.), |(sum, count), &(x, z, _)| {
+            (sum + Vec3([x, 0., z]), count + 1.)
+        });
+        (count > 0.).then(|| sum * (1. / count))
+    }
+
     pub fn cell_size(&self) -> f64 {
         self.asset.cell_size
     }

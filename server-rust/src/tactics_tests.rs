@@ -18,8 +18,10 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
         let gates = case["lane"].as_array().unwrap();
         let lane = gates.iter().map(|gate| flat(&gate[0], &gate[1])).collect();
         let id = case["id"].as_u64().unwrap() as u32;
+        let base = &case["enemy_base"];
+        let base = (!base.is_null()).then(|| flat(&base[0], &base[1]));
         let angles = case["angles"] == true && profile.may_angle();
-        let mut commander = Commander::new(id, profile, lane, &mut Random::default());
+        let mut commander = Commander::new(id, profile, lane, base, &mut Random::default());
         commander.angles = angles;
         for (step, row) in case["steps"].as_array().unwrap().iter().enumerate() {
             let now = (step + 1) as f64;
@@ -69,13 +71,13 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
             seen.insert((order.mode.name(), order.hold));
         }
     }
-    assert_eq!(seen.len(), 9, "{seen:?}");
+    assert_eq!(seen.len(), 11, "{seen:?}");
 }
 
 #[test]
-fn a_profile_without_direct_fire_is_refused() {
+fn a_profile_of_an_unknown_class_is_refused() {
     let mut profile: Profile =
         serde_json::from_value(corpus()["engagements"][0]["profile"].clone()).unwrap();
-    profile.class_tag = "SPG".into();
+    profile.class_tag = "observer".into();
     assert_eq!(profile.validate(), Err("invalid_crew_profile"));
 }

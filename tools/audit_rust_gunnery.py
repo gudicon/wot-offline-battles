@@ -47,8 +47,10 @@ def capture():
                     velocity=[rng.uniform(-12, 12) for _ in range(3)],
                     speed=rng.choice([60., 420., 900.]), gravity=rng.uniform(5., 60.))
         found = ballistics.ballistic_intercept(*case.values())
-        result['intercepts'].append(dict(case, expected=found and [
-            list(found[0]), found[1], found[2]]))
+        high = ballistics.ballistic_intercept(*case.values(), prefer_high=True)
+        result['intercepts'].append(dict(
+            case, expected=found and [list(found[0]), found[1], found[2]],
+            high=high and [list(high[0]), high[1], high[2]]))
     result['guns'] = []
     for index in range(6):
         definition = dict(

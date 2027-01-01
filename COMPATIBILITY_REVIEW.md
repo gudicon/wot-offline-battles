@@ -2806,6 +2806,19 @@ of our own keeps such a vehicle standing while it has a shot; driving on would t
 away again. In an installed-client session of 2027-01-01 a T28 on patrol stopped and fired
 after every reload, where it had not fired before. Its four rounds did not penetrate.
 
+Artillery ports artillery_controller.py and the SPG branch of server_bot_ai.py. The crew
+solves the low arc, then the high one, for a spotted player; the gun must reach it, its
+path must fit the shell range, and `shell_ballistic` must find it open or blocked only
+within its last 0.2 s and 7 m of the player. It fires below 0.05 m/s with the gun laid
+within 1e-7 rad. `tactics::battery` selects the gate of its lane by `_artillery_anchor`.
+Differences: the arc is queried whole on every tick, without the render-frame queue, its
+cached answers and its re-leading after a late one; the scattered path is not proven,
+because the gun owner rolls the scatter at admission; and a gun still driving to its
+position does not stop to turn its hull. Stun is not joined. In installed-client sessions
+of 2027-01-01 an M7 Priest hit the player from 110 m on a patrol, and another one drove
+from its base to its gate, turned and hit from there. Both used the low arc; the high arc
+has only local tests, over a wall which stops the low one.
+
 Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
 
 | Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |

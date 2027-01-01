@@ -212,17 +212,25 @@ PROFILES = [
          armor=80., roles=dict(brawler=.46, support=.76, flanker=.86, sniper=.48, scout=.42)),
 ]
 
+ARTILLERY = dict(class_tag='SPG', dominant_role='artillery', desired_range=650., fire_range=1250.,
+                 armor=20., roles=dict(brawler=0., support=.1, flanker=0., sniper=.16, scout=0.))
 
-def engagements(rng):
+
+def engagements(rng, count=24, profiles=PROFILES):
     result = []
-    for index in range(24):
+    for index in range(count):
         planner = server_bot_ai.BotPlanner()
         withdraws, angles = bool(index % 2), bool(index % 4 < 2)
         allowed = dict(withdraw=withdraws, hull_angling=angles)
         planner._capable = lambda bot, capability, *args: allowed.get(capability, False)
-        bot_id, profile = rng.randint(1, 30), PROFILES[index % 3]
+        bot_id, profile = rng.randint(1, 30), profiles[index % len(profiles)]
         route = dict(id='lane', waypoints=[dict(x=x * 5, y=0., z=z * 5) for x, z, _ in LANE])
         manifest = [dict(id=bot_id, team=2, slot=0, profile=profile, route=route)]
+        base = None
+        if profile is ARTILLERY and index % 2:
+            base = [rng.uniform(300., 900.), rng.uniform(300., 900.)]
+            manifest.append(dict(id=31, team=1, slot=0, profile=PROFILES[0], route=dict(
+                id='other', waypoints=[dict(x=x, y=0., z=z) for x, z in (base, (40., 40.))])))
         position = [rng.uniform(0., 300.), rng.uniform(0., 300.)]
         enemy = [rng.uniform(100., 600.), rng.uniform(100., 600.)]
         health, now, steps = 100, 0., []
@@ -247,7 +255,8 @@ def engagements(rng):
                 visible=visible, x=enemy[0], y=0., z=enemy[1], health=100, max_health=100,
                 shootable_by_bot_ids=[bot_id] if visible and shootable else [])],
                 planner.known_targets([state], players), now)
-            order, = planner.build_orders(manifest, [state], players, now)['orders']
+            order, = [value for value in planner.build_orders(
+                manifest, [state], players, now)['orders'] if value['id'] == bot_id]
             face = order['face_position']
             steps.append([
                 list(position), yaw, speed, health, ready, list(enemy), visible,
@@ -260,6 +269,7 @@ def engagements(rng):
                 position = [round(position[i] + delta[i] * part, 3) for i in (0, 1)]
             enemy = [round(enemy[i] + drift[i], 3) for i in (0, 1)]
         result.append(dict(id=bot_id, profile=profile, withdraws=withdraws, angles=angles,
+                           enemy_base=base,
                            lane=[[x * 5, z * 5] for x, z, _ in LANE], steps=steps))
     return result
 
@@ -281,7 +291,7 @@ def capture():
         source='existing Python Bot navigation, driver and tactics; synthetic inputs',
         graph=graph, shore=[index for index, value in enumerate(wet['hazards']) if value & 8],
         paths=paths(rng, grid), walks=walks(rng, wet), drives=drives(rng),
-        engagements=engagements(rng)))
+        engagements=engagements(rng) + engagements(rng, 8, [ARTILLERY])))
 
 
 if __name__ == '__main__':
