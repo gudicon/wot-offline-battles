@@ -410,8 +410,9 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-02 installed-client sessions with probe racks showed the explosion, the burning turret
   in flight and on the ground and the turretless wreck of an enemy, the own turret with the
   killer's view after it, the stock drowning clock from 8 to 1 s with the death at 10 s, and an
-  enemy's fall of 51 of 100 health. A hull or shell which meets a landed turret, and the own
-  fall, have local tests only. The first of these sessions ended in the lobby without any log or
+  enemy's fall of 51 of 100 health. 2027-01-02 sessions then dropped the own Tiger II
+  from 21 m (614 of 1600 health at 22.8 m/s) and stopped a shell and a driving BT-7 at a landed
+  turret. The first probe-rack session ended in the lobby without any log or
   crash record before it joined; five later ones did not repeat it.
   `rust_paint` gives each player the outfit of the arena's season and the gun marks: its own from
   the garage, the others' from the room's `battle_start`; crews stay bare. `getBonusCamo` names the
@@ -440,6 +441,9 @@ temporary output and diff it before replacing tracked catalogs.
   168 instead of 140 m with broken optics.
   2027-01-02 installed-client sessions rammed a parked BT-7 at 11.0 m/s: 102 health lost by each,
   and 84 and 118 with Controlled Impact and a light spall liner, as `ram_damage` computes.
+  Four M7 Priests shelled the side of a Tiger II the same day: eight hits took 106 health on
+  average, and 77 with a heavy spall liner. After the own death by a fall a parked enemy stayed
+  known for 9.6 s, for 12.0 s with Call for Vengeance and for 11.5 s with Designated Target.
   Next: soft ground, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
@@ -513,8 +517,9 @@ temporary output and diff it before replacing tracked catalogs.
   one; a first aid kit, its end or death clears it. `rust_critical.StunTimer` only sets the
   native `stunInfo`. 2027-01-01 installed-client sessions of an FV3805 whose armour was
   probe data of 130 mm stunned the own tank for 18.5 s until the stock key used the kit,
-  and the target for 18.8 s with its marker. A splash stun, the end of a stun by itself on
-  the own tank, a crew's own kit and resistances have local tests only. The damage which
+  and the target for 18.8 s with its marker. 2027-01-02 sessions stunned a Tiger II by a
+  splash for 16.1 s, and for 14.5 s with a heavy spall liner, until the stun ended by itself. A
+  crew's own kit has local tests only. The damage which
   allies do to a stunned vehicle and the stun circles of the map are not joined.
   The player's own M7 Priest works through the stock strategic view and its second view by
   the G key: another session of that day aimed by mouse, landed a shell 779 m away under a
