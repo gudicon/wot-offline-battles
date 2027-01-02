@@ -14,6 +14,7 @@ pub mod chassis;
 pub mod collision;
 pub mod copied_suspension;
 pub mod core_mass;
+pub mod cover;
 pub mod critical;
 pub mod destructibles;
 pub mod development_grounds;

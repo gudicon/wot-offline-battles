@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 
 const MAX_LINE: usize = 16 * 1024;
 const MAX_CONNECTIONS: usize = 64;
-const MAX_RELIABLE_MESSAGES: usize = 64;
+/// Must hold the answers to everything which `room` admits from one player at once.
+const MAX_RELIABLE_MESSAGES: usize = 512;
 const MAX_RELIABLE_BYTES: usize = 1024 * 1024;
 
 #[derive(Default)]

@@ -640,6 +640,17 @@ impl Target {
         self.model.origin(1) + self.model.outward(1, (low + high) * 0.5)
     }
 
+    /// `body_samples`: the middles of hull and turret and both sides of the hull.
+    pub fn body_points(&self) -> [Vec3; 4] {
+        let point = |part: usize, aside: f64| {
+            let [low, high] = self.model.components[part].corners;
+            let mut local = (low + high) * 0.5;
+            local.0[0] += (high.0[0] - low.0[0]) * 0.25 * aside;
+            self.model.origin(part) + self.model.outward(part, local)
+        };
+        [point(1, 0.), point(2, 0.), point(1, -1.), point(1, 1.)]
+    }
+
     pub fn condition(&self) -> Value {
         json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
             "revision":self.revision,"critical":self.critical_snapshot(),

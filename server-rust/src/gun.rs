@@ -193,6 +193,16 @@ impl State {
             && self.ammunition[self.selected] > 0
     }
 
+    /// The magazine or a running burst still owes a round after the last one.
+    pub fn follows(&self) -> bool {
+        self.burst.is_some() || self.definition.clip_size > 1 && self.clip > 0 && self.armed()
+    }
+
+    /// Seconds until the next round.
+    pub fn reload_seconds(&self) -> f64 {
+        self.remaining_us as f64 / 1e6
+    }
+
     /// A running burst still owns its remaining rounds.
     pub fn fires(&self) -> bool {
         self.ready() || self.burst.is_some()

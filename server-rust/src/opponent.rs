@@ -2,6 +2,7 @@
 //! explicit patrol or a lane of the baked navigation graph under `tactics`, and
 //! fires the same gun owner. Its team picks the enemy and the duty in `squad`.
 use crate::collision::{CollisionScene, Trace};
+use crate::cover::{Cover, Gun, Survey};
 use crate::dispersion::Random;
 use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
 use crate::geometry::Vec3;
@@ -18,7 +19,11 @@ use crate::tactics::{Commander, Mode, Order, Profile, Sighting, Situation};
 use crate::tank::Session;
 use crate::target::{Chord, Target};
 use serde::{Deserialize, Serialize};
-use std::{f64::consts::PI, sync::Arc};
+use std::{
+    collections::BTreeSet,
+    f64::consts::{FRAC_PI_2, PI},
+    sync::Arc,
+};
 
 /// Player ids are counted from one, so the owner of a crew never names a player.
 const CREWS: u64 = 1 << 32;
@@ -44,6 +49,15 @@ const BEND_RADIUS: f64 = 9.;
 /// Cautious stopping distance of a crew which lets go of the throttle.
 const REACTION_SECONDS: f64 = 0.3;
 const BRAKING: f64 = 6.;
+/// How a hull without throttle slows down, and how long it may seek the exact
+/// place behind cover: rules of our own, for the source stops 4.5 m before it.
+const COASTING: f64 = 1.5;
+const SETTLE_SECONDS: f64 = 4.;
+/// Within this distance it turns on the spot and then rolls straight, backwards
+/// if that needs less turning. The source steers a full circle instead.
+const SHUNT_METRES: f64 = 14.;
+const SHUNT_ANGLE: f64 = 0.3;
+const SHUNT_ARRIVAL: f64 = 0.7;
 /// A crew settles for a fight after the first time and rises after the second,
 /// but it does not crawl farther than this in siege mode.
 const SIEGE_ENABLE_SECONDS: f64 = 0.3;
@@ -132,6 +146,8 @@ struct LaneDriver {
     driver: Driver,
     clock: f64,
     decided: Option<Order>,
+    /// The place of a cover manoeuvre where it stands now, and since when.
+    settling: Option<(Vec3, f64)>,
     /// Gates of the lane which this crew was given at the start.
     own: Vec<Vec3>,
     /// A lane which its team lent it.
@@ -163,24 +179,26 @@ pub struct Opponent {
     shots: u64,
     /// Wish for siege mode and how long it has held.
     siege: (bool, f64),
+    surveys: usize,
 }
 
 /// Whether the scenery leaves the line from one gun to another vehicle open.
 pub fn open(own: &Target, enemy: &Target, scene: &CollisionScene, wrecks: &[&Target]) -> bool {
-    own.muzzle_ray().is_ok_and(|(origin, _)| {
-        let line = enemy.center() - origin;
-        let length = line.length();
-        let clear = matches!(
-            scene.shell_raycast(origin, enemy.center()),
-            Ok(Trace::Clear)
-        );
-        clear && length > 0. && {
-            let direction = line * (1. / length);
-            !wrecks
-                .iter()
-                .any(|wreck| crosses(wreck, origin, direction, length))
-        }
-    })
+    own.muzzle_ray()
+        .is_ok_and(|(origin, _)| line_open(origin, enemy.center(), scene, wrecks))
+}
+
+/// Whether neither scenery nor a wreck stops a round on this line.
+pub fn line_open(start: Vec3, end: Vec3, scene: &CollisionScene, wrecks: &[&Target]) -> bool {
+    let line = end - start;
+    let length = line.length();
+    let clear = matches!(scene.shell_raycast(start, end), Ok(Trace::Clear));
+    clear && length > 0. && {
+        let direction = line * (1. / length);
+        !wrecks
+            .iter()
+            .any(|wreck| crosses(wreck, start, direction, length))
+    }
 }
 
 /// Whether a straight round of this length meets the vehicle.
@@ -267,6 +285,43 @@ impl Surroundings for Ground<'_> {
     }
 }
 
+/// The straight way to a place close by.
+fn shunt(ground: &Ground, neighbours: &[Obstacle], goal: Vec3) -> Option<Steering> {
+    let hull = ground.hull;
+    let left = distance(hull.position, goal);
+    if left <= SHUNT_ARRIVAL || left > SHUNT_METRES {
+        return None;
+    }
+    let way = goal - hull.position;
+    let course = way.0[0].atan2(way.0[2]);
+    let stands = |v: &Obstacle| {
+        Obstacle {
+            yaw: course,
+            position: goal,
+            ..hull
+        }
+        .overlaps(v)
+    };
+    if !ground.graph.segment_clear(hull.position, goal)
+        || !ground.clear(course, Some(left))
+        || neighbours.iter().any(stands)
+    {
+        return None;
+    }
+    let ahead = wrap(course - hull.yaw);
+    let back = ahead.abs() > FRAC_PI_2;
+    let error = if back { wrap(ahead + PI) } else { ahead };
+    let rolls = error.abs() < SHUNT_ANGLE;
+    let sense = if back { -1. } else { 1. };
+    Some(Steering {
+        throttle: if rolls { sense } else { 0. },
+        // A hull turns the other way while it reverses.
+        turn: (error / driver::FULL_TURN).clamp(-1., 1.) * if rolls { sense } else { 1. },
+        yaw: hull.yaw + error,
+        action: Action::Drive,
+    })
+}
+
 impl LaneDriver {
     /// `bearing` is the turn which the gun needs from the hull, if any.
     #[allow(clippy::too_many_arguments)]
@@ -287,6 +342,8 @@ impl LaneDriver {
         let position = pose.position;
         let velocity = body.velocity();
         let speed = velocity.0[0] * pose.yaw.sin() + velocity.0[2] * pose.yaw.cos();
+        let left = distance(position, order.goal);
+        let holds = order.hold && !(order.mode.covers() && self.settles(order.goal, left));
         let target = self.follower.target(
             &self.graph,
             &Request {
@@ -295,7 +352,7 @@ impl LaneDriver {
                 key: order.key,
                 anchor: order.anchor,
                 speed,
-                moving: !order.hold,
+                moving: !holds,
             },
             self.clock,
         );
@@ -304,23 +361,27 @@ impl LaneDriver {
             yaw: pose.yaw,
             half: body.half_extents(),
         };
-        let waits = distance(position, order.goal) > navigation::DIRECT_METRES
-            && distance(position, target) <= ARRIVAL_RADIUS;
-        let steering = if waits && !order.hold {
+        let ground = Ground {
+            graph: &self.graph,
+            follower: &self.follower,
+            scene,
+            body,
+            hull,
+        };
+        let shunt = shunt(&ground, neighbours, order.goal);
+        let waits =
+            left > navigation::DIRECT_METRES && distance(position, target) <= ARRIVAL_RADIUS;
+        let steering = if waits && !holds {
             Steering::default()
+        } else if let Some(steering) = shunt.filter(|_| order.mode.covers() && !holds) {
+            steering
         } else {
             self.driver.drive(&driver::Situation {
                 hull,
                 target,
                 neighbours,
-                surroundings: &Ground {
-                    graph: &self.graph,
-                    follower: &self.follower,
-                    scene,
-                    body,
-                    hull,
-                },
-                moving: !order.hold,
+                surroundings: &ground,
+                moving: !holds,
                 turning: body.turning_radius(),
                 seconds,
             })
@@ -343,17 +404,39 @@ impl LaneDriver {
         // A hull getting itself clear of something does not turn for its gun, and
         // artillery takes its position before it fights. A defender drives on, and
         // so does a crew which a player called.
-        let driving = matches!(order.mode, Mode::Deploy | Mode::Defend) || order.mode.called();
+        let driving = matches!(order.mode, Mode::Deploy | Mode::Defend)
+            || order.mode.called()
+            || (order.mode.covers() && !holds);
         match bearing.filter(|_| !driving) {
             Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
                 signals(0., turn)
             }
             _ => {
-                let pace = self.pace(order.mode, turn, pose, speed, body);
-                let coasts = steering.throttle > 0. && speed > pace;
+                let mut pace = self.pace(order.mode, turn, pose, speed, body);
+                if order.mode.covers() {
+                    pace = pace.min((2. * COASTING * left).sqrt());
+                }
+                let coasts = steering.throttle * speed > 0. && speed.abs() > pace;
                 signals(if coasts { 0. } else { steering.throttle }, turn)
             }
         }
+    }
+
+    /// Whether a vehicle in cover still rolls on to the exact place.
+    fn settles(&mut self, goal: Vec3, left: f64) -> bool {
+        let known = self.settling.filter(|(place, _)| *place == goal);
+        let (_, since) = *self.settling.insert(known.unwrap_or((goal, self.clock)));
+        left > SHUNT_ARRIVAL && self.clock - since < SETTLE_SECONDS
+    }
+
+    /// The same question before the next decision.
+    fn rolls(&self, position: Vec3) -> bool {
+        let Some(order) = self.decided.filter(|order| order.mode.covers()) else {
+            return false;
+        };
+        let since = self.settling.filter(|(place, _)| *place == order.goal);
+        distance(position, order.goal) > SHUNT_ARRIVAL
+            && since.is_none_or(|(_, since)| self.clock - since < SETTLE_SECONDS)
     }
 
     /// The native drive knows only full throttle, so a crew which wants less
@@ -364,6 +447,8 @@ impl LaneDriver {
         let share = match mode {
             Mode::Advance => 0.72,
             Mode::Flank => 0.78,
+            Mode::TakeCover => 0.72,
+            Mode::CoverPeek => 0.56,
             _ => 1.,
         };
         let full = body.full_speed();
@@ -438,6 +523,7 @@ impl Opponent {
                     graph,
                     clock: 0.,
                     decided: None,
+                    settling: None,
                 }))
             }
         };
@@ -458,6 +544,7 @@ impl Opponent {
             error: None,
             shots: 0,
             siege: (false, 0.),
+            surveys: 0,
         })
     }
 
@@ -498,11 +585,74 @@ impl Opponent {
                 _ => f64::INFINITY,
             },
             damage: gun.map_or(0., |gun| gun.shell().impact.damage),
+            cover: self.cover().and_then(|cover| cover.target()),
+        }
+    }
+
+    fn cover(&self) -> Option<&Cover> {
+        match &self.helm {
+            Helm::Lane(lane) => Some(&lane.commander.cover),
+            Helm::Patrol(_) => None,
+        }
+    }
+
+    /// The place behind which this crew stands or goes.
+    pub fn taken(&self) -> Option<(i32, i32)> {
+        self.cover()?.taken()
+    }
+
+    /// The enemy against whom cover may help this crew now.
+    pub fn seeks_cover(&self) -> Option<u32> {
+        let order = self.order().filter(|_| !self.artillery)?;
+        let fights = matches!(order.mode, Mode::Engage | Mode::Advance) && order.fire;
+        let flees = matches!(
+            order.mode,
+            Mode::UnderFire | Mode::LowHealth | Mode::Crossfire
+        );
+        let target = order.target?;
+        ((fights || flees || order.mode.covers()) && self.cover()?.interested(target))
+            .then_some(target)
+    }
+
+    /// Look around for places behind something; the first threat is that enemy.
+    pub fn survey(
+        &mut self,
+        own: &Target,
+        body: &Session,
+        threats: &[&Target],
+        allies: &[Vec3],
+        wrecks: &[&Target],
+        scene: &CollisionScene,
+    ) {
+        let (Some(enemy), Some(order)) = (threats.first(), self.order()) else {
+            return;
+        };
+        let Helm::Lane(lane) = &self.helm else {
+            return;
+        };
+        let survey = Survey {
+            graph: &lane.graph,
+            scene,
+            own,
+            half: body.half_extents(),
+            threats,
+            wrecks,
+            allies,
+            route: order.goal,
+            turn: self.surveys,
+        };
+        let found = survey.run(lane.commander.cover.place(), |hull| {
+            self.shoots(hull, body, enemy, scene, wrecks)
+        });
+        self.surveys += 1;
+        if let Helm::Lane(lane) = &mut self.helm {
+            lane.commander.cover.learn(enemy.id, found, lane.clock);
         }
     }
 
     /// The team has decided: take the duty and turn it into an order. `enemy` is
     /// the place of the duty's focus, and whether this gun has a lane to it.
+    #[allow(clippy::too_many_arguments)]
     pub fn brief(
         &mut self,
         duty: &Duty,
@@ -510,6 +660,8 @@ impl Opponent {
         errand: Option<Errand>,
         own: &Target,
         body: &Session,
+        taken: &BTreeSet<(i32, i32)>,
+        seen: &BTreeSet<u32>,
     ) {
         self.focus = duty.focus;
         let Helm::Lane(lane) = &mut self.helm else {
@@ -524,7 +676,16 @@ impl Opponent {
                 yaw: pose.yaw,
                 speed: velocity.0[0] * pose.yaw.sin() + velocity.0[2] * pose.yaw.cos(),
                 health: own.health_share(),
-                weapon_ready: body.gun_state().is_some_and(|gun| gun.ready()),
+                gun: body.gun_state().map_or_else(Gun::default, |gun| Gun {
+                    shots: self.shots,
+                    ready: gun.ready(),
+                    bursting: gun.bursting(),
+                    follows: gun.follows(),
+                    reload: gun.reload_seconds(),
+                    rolling: lane.rolls(pose.position),
+                }),
+                taken,
+                seen,
                 duty,
                 focus: focus.map(|(id, (position, shootable))| Sighting {
                     id,

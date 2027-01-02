@@ -1,5 +1,6 @@
 //! Team decisions against the recorded ones of the working Python BotPlanner.
 use super::*;
+use crate::cover::Gun;
 use crate::{
     navigation::tests::{corpus, flat, number},
     tactics::{Commander, DECISION_SECONDS, Profile, Sighting, Situation},
@@ -169,7 +170,12 @@ fn a_team_shares_targets_lanes_and_bases_like_the_adapter() {
                         yaw: 0.3,
                         speed: 3.,
                         health: member.health,
-                        weapon_ready: member.ready,
+                        gun: Gun {
+                            ready: member.ready,
+                            ..Gun::default()
+                        },
+                        taken: &Default::default(),
+                        seen: &Default::default(),
                         duty,
                         focus: focus.map(|enemy| Sighting {
                             id: enemy.id,

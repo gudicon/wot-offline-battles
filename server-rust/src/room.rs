@@ -17,6 +17,10 @@ use std::collections::{BTreeMap, VecDeque};
 
 const MAX_PLAYERS: usize = 30;
 const REQUEST_HISTORY: usize = 32;
+/// A player's allowance grows by this every tick, and a stalled connection may
+/// deliver what it saved up for a few seconds at once.
+const COMMANDS_PER_TICK: u32 = 8;
+const COMMAND_BURST: u32 = 256;
 const MAX_PLAYER_PROJECTILES: usize = 64;
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -207,7 +211,7 @@ struct Player {
     team: u8,
     latest_request: u64,
     history: VecDeque<(u64, Command, Value)>,
-    commands_this_tick: u32,
+    allowance: u32,
 }
 
 pub struct Room {
@@ -354,7 +358,7 @@ impl Room {
                     team,
                     latest_request: 0,
                     history: VecDeque::new(),
-                    commands_this_tick: 0,
+                    allowance: COMMAND_BURST,
                 },
             );
             if self.host_id.is_none() {
@@ -441,11 +445,11 @@ impl Room {
             peer.send(error(request_id, "stale_request"));
             return;
         }
-        player.commands_this_tick += 1;
-        if player.commands_this_tick > 8 {
+        let Some(allowance) = player.allowance.checked_sub(1) else {
             peer.send(error(request_id, "rate_limit"));
             return;
-        }
+        };
+        player.allowance = allowance;
         let mut publish_lobby = false;
         let mut leave = false;
         let response = match &command {
@@ -797,7 +801,7 @@ impl Room {
         // Rational 30 Hz clock: no accumulating 33333-us truncation.
         self.time_us = (self.tick as u128 * 1_000_000 / crate::TICK_HZ as u128) as u64;
         for player in self.players.values_mut() {
-            player.commands_this_tick = 0;
+            player.allowance = (player.allowance + COMMANDS_PER_TICK).min(COMMAND_BURST);
         }
         self.battle
             .advance(self.tick, self.time_us, self.players.len());

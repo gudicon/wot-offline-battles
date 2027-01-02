@@ -103,6 +103,8 @@ pub struct Member {
     pub engagement: f64,
     /// Nominal damage of the selected shell.
     pub damage: f64,
+    /// The enemy against whom this crew uses cover; hiding does not lose it.
+    pub cover: Option<u32>,
 }
 
 /// One living enemy which this team sees now.
@@ -573,13 +575,17 @@ impl Squad {
             };
             let Some(best) = own.first() else {
                 // The lane to a visible enemy closed a moment ago.
+                let covers = member.cover == Some(previous.target);
                 let held = hostiles.iter().find(|hostile| {
-                    now < previous.until
+                    (covers || now < previous.until)
                         && hostile.id == previous.target
                         && distance(hostile.position, member.position) <= member.engagement
                 });
                 match held.filter(|_| member.armed) {
                     Some(hostile) => {
+                        if covers {
+                            self.leases.get_mut(&member.id).unwrap().until = renewed;
+                        }
                         assigned.insert(member.id, hostile.id);
                     }
                     None => {

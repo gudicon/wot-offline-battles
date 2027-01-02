@@ -30,7 +30,7 @@ pub struct Obstacle {
 
 impl Obstacle {
     /// 2D separating axes of two rectangles, yaw measured from +Z.
-    fn overlaps(&self, other: &Self) -> bool {
+    pub(crate) fn overlaps(&self, other: &Self) -> bool {
         let axes = |yaw: f64| {
             let (sine, cosine) = yaw.sin_cos();
             [[sine, cosine], [cosine, -sine]]

@@ -51,6 +51,8 @@ const NEIGHBOUR_METRES: f64 = 40.;
 const PASS_US: u64 = (DECISION_SECONDS * 1e6) as u64;
 /// Enemies farther away than this neither threaten a crew nor are shot at.
 const LINE_METRES: f64 = 560.;
+/// Six crews a second look for cover. The old server asked a client for three.
+const SURVEY_TICKS: u64 = 5;
 
 /// Whether the crew can hit the enemy, and the enemy the crew.
 #[derive(Clone, Copy, Debug, Default)]
@@ -193,6 +195,8 @@ pub struct Battle {
     decides_us: [u64; 2],
     /// Lines of fire between crews and the enemies they know, by both vehicles.
     lines: BTreeMap<[u32; 2], Line>,
+    /// The crew which looked for cover last.
+    surveyed: usize,
     result: Option<Outcome>,
     outbox: Vec<Value>,
     tally: Tally,
@@ -325,6 +329,7 @@ impl Battle {
             ends_us: None,
             decides_us: [0; 2],
             lines: BTreeMap::new(),
+            surveyed: 0,
             result: None,
             outbox: Vec::new(),
             tally: Tally::default(),
@@ -959,6 +964,9 @@ impl Battle {
                     self.decide(team);
                 }
             }
+            if self.tick % SURVEY_TICKS == 0 {
+                self.survey_cover();
+            }
             self.advance_crews(dt_us as f64 / 1e6);
         }
         self.advance_projectiles(dt_us);
@@ -1191,6 +1199,8 @@ impl Battle {
             },
             &mut self.random,
         );
+        let mut taken = BTreeSet::new();
+        let seen = hostiles.iter().map(|hostile| hostile.id).collect();
         for index in crews {
             let actor = &mut self.actors[index];
             let (Some(crew), Some(hull), Some(body)) = (&mut actor.crew, &actor.hull, &actor.body)
@@ -1218,7 +1228,8 @@ impl Battle {
             let focus = focus.map(|v| (v.position, v.shooters.contains(&actor.id)));
             let lanes = squad.lanes();
             crew.follow(duty.lane.map(|lane| lanes[lane].id.as_str()));
-            crew.brief(&duty, focus, errand, hull, body);
+            crew.brief(&duty, focus, errand, hull, body, &taken, &seen);
+            taken.extend(crew.taken());
         }
     }
 
@@ -1233,6 +1244,69 @@ impl Battle {
                 }
             }
         }
+    }
+
+    /// The next crew in a fight looks for places behind something. It knows the
+    /// guns of its enemy and of one more, which fires from another side.
+    fn survey_cover(&mut self) {
+        let now = self.seconds();
+        let count = self.actors.len();
+        let next = (1..=count)
+            .map(|step| (self.surveyed + step) % count)
+            .find_map(|index| {
+                let actor = &self.actors[index];
+                let target = actor
+                    .crew
+                    .as_ref()
+                    .filter(|_| actor.alive())?
+                    .seeks_cover()?;
+                let enemy = &self.actors[self.place(target)?];
+                (enemy.alive() && enemy.contact.known(now)).then_some((index, target))
+            });
+        let Some((index, target)) = next else {
+            return;
+        };
+        self.surveyed = index;
+        let Some(mut crew) = self.actors[index].crew.take() else {
+            return;
+        };
+        let actor = &self.actors[index];
+        if let (Some(hull), Some(body)) = (&actor.hull, &actor.body) {
+            let place = hull.pose().position;
+            let bearing = |enemy: &Target| {
+                let way = enemy.pose().position - place;
+                (way.0[0].atan2(way.0[2]), way.0[0].hypot(way.0[2]))
+            };
+            let known = |other: &&Actor| {
+                other.entry.team != actor.entry.team && other.alive() && other.contact.known(now)
+            };
+            let enemies = self.actors.iter().filter(known);
+            let (focus, others): (Vec<_>, Vec<_>) = enemies
+                .filter_map(|other| other.hull.as_ref())
+                .partition(|hull| hull.id == target);
+            let mut threats = focus;
+            if let Some(focus) = threats.first() {
+                let main = bearing(focus).0;
+                let risk = |enemy: &Target| {
+                    let (yaw, range) = bearing(enemy);
+                    (1. + crate::gunnery::wrap(yaw - main).abs()) / range.max(1.)
+                };
+                threats.extend(
+                    others
+                        .into_iter()
+                        .max_by(|a, b| risk(a).total_cmp(&risk(b))),
+                );
+            }
+            let allies: Vec<_> = self
+                .actors
+                .iter()
+                .filter(|other| other.entry.team == actor.entry.team && other.alive())
+                .filter_map(|other| Some(other.hull.as_ref()?.pose().position))
+                .collect();
+            let wrecks = wrecks(&self.actors);
+            crew.survey(hull, body, &threats, &allies, &wrecks, &self.scene);
+        }
+        self.actors[index].crew = Some(crew);
     }
 
     /// Only an enemy which the team knows has a line; a later one is measured

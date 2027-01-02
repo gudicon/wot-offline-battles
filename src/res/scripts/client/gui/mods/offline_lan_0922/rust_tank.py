@@ -12,6 +12,10 @@ except NameError:
     integer_types = (int,)
 
 
+# A newer aim supersedes the last one, so a fast client need not send every frame.
+AIM_SECONDS = 0.025
+
+
 def _integer(value, minimum=0):
     return (not isinstance(value, bool) and isinstance(value, integer_types)
             and minimum <= value <= 0xffffffffffffffff)
@@ -155,6 +159,7 @@ class TankSession(object):
         self._sent = None
         self._aim_sequence = 0
         self._aim_desired = self._aim_sent = self._laying = None
+        self._aim_time = float('-inf')
         self._time_us = -1
         self._take_request = None
         self._release_request = None
@@ -386,7 +391,10 @@ class TankSession(object):
                     self._sent = state
                 # Later rounds of a burst leave along the client's present ray.
                 aim = (self._aim_desired, self.presentation.burst_ray(), self._laying)
-                if self._aim_desired is not None and aim != self._aim_sent:
+                burst = self._aim_sent is not None and self._aim_sent[1] is not None
+                waits = ((aim[1] is not None) == burst and
+                         0. <= now - self._aim_time < AIM_SECONDS)
+                if self._aim_desired is not None and aim != self._aim_sent and not waits:
                     self._aim_sequence += 1
                     fields = {} if aim[1] is None else dict(trigger=aim[1])
                     if aim[2] is not None:
@@ -394,7 +402,7 @@ class TankSession(object):
                     self.connection.request('tank_aim', generation=self._generation,
                                             sequence=self._aim_sequence,
                                             gun_angles=self._aim_desired, **fields)
-                    self._aim_sent = aim
+                    self._aim_sent, self._aim_time = aim, now
             return messages
         except Exception:
             self.close()

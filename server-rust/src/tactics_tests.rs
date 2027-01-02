@@ -1,18 +1,28 @@
 //! Parity with the working Python BotPlanner for one vehicle and one enemy.
 use super::*;
+use crate::cover::Candidate;
 use crate::navigation::tests::{corpus, flat, number};
 use crate::squad::{Base, Class, Field, Hostile, Member, Squad};
 use std::collections::BTreeSet;
 
 #[test]
 fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
+    let seen = replay(&corpus()["engagements"]);
+    assert_eq!(seen.len(), 14, "{seen:?}");
+}
+
+#[test]
+fn a_crew_goes_behind_cover_and_comes_out_to_fire_like_the_adapter() {
+    let seen = replay(&corpus()["covers"]);
+    for name in ["take_cover", "cover_hold", "cover_peek", "cover_return"] {
+        assert!(seen.iter().any(|(mode, _)| *mode == name), "{name}");
+    }
+}
+
+/// Feed the same inputs as the source and compare every order.
+fn replay(cases: &serde_json::Value) -> BTreeSet<(&'static str, bool)> {
     let mut seen = BTreeSet::new();
-    for (index, case) in corpus()["engagements"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .enumerate()
-    {
+    for (index, case) in cases.as_array().unwrap().iter().enumerate() {
         let profile: Profile = serde_json::from_value(case["profile"].clone()).unwrap();
         profile.validate().unwrap();
         let fire_range = profile.fire();
@@ -35,6 +45,7 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
             &mut Random::default(),
         );
         commander.angles = angles;
+        commander.cover.chance = 1.;
         let artillery = commander.profile.artillery();
         let engagement = commander.profile.engagement();
         let mut squad = Squad::default();
@@ -63,6 +74,7 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
                 mobile: row.get(15).is_none_or(|value| value == true),
                 ready: row[4] == true,
                 armed: true,
+                cover: commander.cover.target(),
                 engagement,
                 ..Member::default()
             };
@@ -97,13 +109,36 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
                 &mut Random::default(),
             );
             let duty = &duties[&id];
+            let extra = row.as_array().unwrap().last().unwrap();
+            let places = extra["places"].as_array();
+            let places = places.into_iter().flatten().map(|v| Candidate {
+                id: v["id"].as_i64().unwrap(),
+                place: flat(&v["place"][0], &v["place"][1]),
+                peek: flat(&v["peek"][0], &v["peek"][1]),
+                travel: number(&v["travel"]),
+                alignment: number(&v["alignment"]),
+                occlusion: number(&v["occlusion"]),
+                exposure: number(&v["exposure"]),
+                slope: number(&v["slope"]),
+                congestion: number(&v["congestion"]),
+            });
+            commander.cover.learn(99, places.collect(), now);
             let order = commander.decide(
                 &Situation {
                     position,
                     yaw: number(&row[1]),
                     speed: number(&row[2]),
                     health: number(&row[3]) / 100.,
-                    weapon_ready: row[4] == true,
+                    gun: Gun {
+                        ready: row[4] == true,
+                        shots: extra["shots"].as_u64().unwrap_or(0),
+                        follows: extra["follows"] == true,
+                        reload: if row[4] == true { 0. } else { 2. },
+                        bursting: false,
+                        rolling: false,
+                    },
+                    taken: &Default::default(),
+                    seen: &hostile.iter().map(|enemy| enemy.id).collect(),
                     duty,
                     focus: duty.focus.map(|id| Sighting {
                         id,
@@ -135,7 +170,7 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
             seen.insert((order.mode.name(), order.hold));
         }
     }
-    assert_eq!(seen.len(), 14, "{seen:?}");
+    seen
 }
 
 #[test]

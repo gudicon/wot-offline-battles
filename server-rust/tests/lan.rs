@@ -367,6 +367,29 @@ fn native_gun_angle_stream_fences_owner_generation_and_reliable_retries() {
     );
 }
 
+/// A stalled connection hands over in one go what a player did meanwhile.
+#[test]
+fn a_late_batch_of_commands_is_carried_out_and_a_flood_is_refused() {
+    let server = Server::start_tank();
+    let (mut host, _) = Client::connect(&server, "Late");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let generation = host.until(|v| v["type"] == "reply")["generation"].clone();
+    let mut batch = |ids: std::ops::Range<u64>| {
+        for id in ids.clone() {
+            host.send(
+                json!({"type":"tank_aim","request_id":id,"generation":generation,
+                "sequence":id,"gun_angles":[0.1, 0.]}),
+            );
+        }
+        let mut replies = ids.map(|id| {
+            host.until(|v| v["type"] == "reply" && v["request_id"] == id)["code"].clone()
+        });
+        replies.find(|code| !code.is_null())
+    };
+    assert_eq!(batch(2..180), None);
+    assert_eq!(batch(180..560), Some(json!("rate_limit")));
+}
+
 #[test]
 fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
     let server = Server::start_tank();

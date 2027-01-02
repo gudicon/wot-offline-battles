@@ -210,14 +210,24 @@ class TankTests(unittest.TestCase):
         self.assertEqual(self.connection.requests[-1]['generation'], 2)
         self.assertEqual(self.connection.requests[-1]['sequence'], 1)
 
+    def test_a_fast_client_sends_only_the_latest_angles_forty_times_a_second(self):
+        self.spawn()
+        for frame in range(301):
+            self.session.set_aim(frame * 0.001, 0.)
+            self.session.poll(11. + frame / 300.)
+        aims = [value for value in self.connection.requests if value['type'] == 'tank_aim']
+        self.assertTrue(30 <= len(aims) <= 41, len(aims))
+        self.session.poll(13.)
+        self.assertEqual(self.connection.requests[-1]['gun_angles'], (0.3, 0.))
+
     def test_running_burst_adds_the_present_gun_ray_until_it_ends(self):
         self.spawn()
         self.session.set_aim(0.1, -0.2)
         self.session.poll(11.)
         rays = [dict(origin=(0., 1., value)) for value in (1., 1., 2.)] + [None, None]
-        for ray in rays:
+        for place, ray in enumerate(rays):
             self.presentation.ray = ray
-            self.session.poll(12.)
+            self.session.poll(12. + place)
         aims = [value for value in self.connection.requests if value['type'] == 'tank_aim']
         self.assertEqual([value.get('trigger') for value in aims], [None, rays[0], rays[2], None])
         self.assertEqual([value['sequence'] for value in aims], [1, 2, 3, 4])

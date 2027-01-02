@@ -12,7 +12,7 @@ pub struct Mounts {
     pub gun_position: Vec3,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pose {
     pub position: Vec3,

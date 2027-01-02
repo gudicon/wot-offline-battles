@@ -166,8 +166,15 @@ impl Trial {
             &mut self.random,
         );
         let sighting = visible.then_some((place, clear));
-        self.crew
-            .brief(&duties[&self.own.id], sighting, None, &self.own, &self.body);
+        self.crew.brief(
+            &duties[&self.own.id],
+            sighting,
+            None,
+            &self.own,
+            &self.body,
+            &Default::default(),
+            &visible.then_some(self.player.id).into_iter().collect(),
+        );
     }
 }
 
@@ -439,6 +446,75 @@ fn walled(profile: &Definition, height: f32) -> (Trial, Vec3) {
         blocked: 0.,
     });
     (trial, stand + Vec3([0., 0., 120.]))
+}
+
+#[test]
+fn a_crew_fights_from_behind_a_wall_which_hides_it_while_it_reloads() {
+    let profile = profile();
+    let graph = || {
+        // The ground of this scene is level, and the graph must agree.
+        let mut graph = corpus()["graph"].clone();
+        for height in graph["heights_mm"].as_array_mut().unwrap() {
+            if !height.is_null() {
+                *height = json!(0);
+            }
+        }
+        Graph::read(graph.to_string().as_bytes()).unwrap()
+    };
+    let start = Trial::new(&profile, flat_scene(&profile), graph(), "lane")
+        .own
+        .pose();
+    let ahead = Vec3([start.yaw.sin(), 0., start.yaw.cos()]);
+    let right = Vec3([ahead.0[2], 0., -ahead.0[0]]);
+    let player = start.position + ahead * 60.;
+    // A wall before one of the two sides, a few metres closer to the player.
+    let post = |aside: f64, height: f64| {
+        let point = start.position + ahead * 4. + right * aside + Vec3([0., height, 0.]);
+        point.0.map(|value| value as f32)
+    };
+    let face = |corners: [[f32; 3]; 3]| {
+        let flat: Vec<f32> = corners.concat();
+        (<[f32; 9]>::try_from(flat).unwrap(), 1, 0)
+    };
+    let faces: Vec<_> = [[4.6, 18.], [-18., -4.6]]
+        .into_iter()
+        .flat_map(|[a, b]| {
+            let (low, high) = (-1., 6.);
+            [
+                face([post(a, low), post(b, high), post(b, low)]),
+                face([post(a, low), post(a, high), post(b, high)]),
+            ]
+        })
+        .collect();
+    let mut trial = Trial::new(&profile, instance_scene(&profile, &faces), graph(), "lane");
+    let Helm::Lane(lane) = &mut trial.crew.helm else {
+        panic!()
+    };
+    lane.commander.cover.chance = 1.;
+    let (mut modes, mut hidden) = (std::collections::BTreeMap::new(), 0);
+    for tick in 0..1200 {
+        if tick % 20 == 0 && trial.crew.seeks_cover().is_some() {
+            trial.crew.survey(
+                &trial.own,
+                &trial.body,
+                &[&trial.player],
+                &[],
+                &[],
+                &trial.scene,
+            );
+        }
+        trial.tick(player, true);
+        if let Some(order) = trial.crew.order() {
+            *modes.entry(order.mode.name()).or_insert(0) += 1;
+            let seen = open(&trial.player, &trial.own, &trial.scene, &[]);
+            hidden += usize::from(order.mode == Mode::CoverHold && !seen);
+        }
+    }
+    let text = format!("{modes:?} hidden {hidden} shots {}", trial.crew.shots);
+    for mode in ["take_cover", "cover_hold", "cover_peek", "cover_return"] {
+        assert!(modes.contains_key(mode), "{text}");
+    }
+    assert!(hidden > 300 && trial.crew.shots >= 6, "{text}");
 }
 
 #[test]

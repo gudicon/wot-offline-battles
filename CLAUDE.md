@@ -364,7 +364,7 @@ temporary output and diff it before replacing tracked catalogs.
   `bot_gunnery.resolve_rating` or the host's pin gives each crew a `rating` in the manifest.
   `gunnery::Skill` turns it into the gunner's habits, the chances of tactical choices and the
   `crew_level` (75, 90, 100) with which `rust_gun.crew_arms` asks the client for the crew's
-  factors. The old planner's weak spots, shell choice and cover are not ported.
+  factors. The old planner's weak spots and shell choice are not ported.
   `tally::{Feats, Kill}` carry what medals ask about; `_record_rust_row` and `_record_rust_deed`
   fill the ledgers of `lan_battle_server.py` with them.
   2027-01-02 installed-client sessions of 15 against 15 started on all 41 maps with moving
@@ -392,7 +392,16 @@ temporary output and diff it before replacing tracked catalogs.
   rad with level road wheels, drove at 2.8 m/s and fired once in siege mode. The other three
   vehicles, another player's or a crew's siege vehicle and a destroyed engine have local tests
   or none, no native run.
-  Next: crews' cover, soft ground, the remaining skills
+  `cover` ports the cover manoeuvres of server_bot_ai.py: `Survey` measures places near a crew
+  which at most half of its hull shows from, each with a place beside it from which its gun
+  reaches the enemy; `Cover` drives there, waits, comes out, fires and returns. One crew is
+  surveyed every five ticks. Rules of our own, because the source stops 4.5 m short and its
+  full turning circle never hid a tank: `opponent::shunt` turns on the spot and rolls straight
+  or backwards onto the exact place, and the time outside counts only once the hull stands.
+  The corpus case `covers` compares every order with the old planner.
+  The client sends its aim at most 40 times a second; `Player::allowance` admits what a stalled
+  connection saved up. One refused command used to end the battle after a hitch of three seconds.
+  Next: soft ground, the remaining skills
   and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
@@ -473,8 +482,7 @@ temporary output and diff it before replacing tracked catalogs.
   the G key: another session of that day aimed by mouse, landed a shell 779 m away under a
   782 m reticle and destroyed a parked target. The full-traverse guns have no native run.
   A 2026-12-31 installed-client session drove a lane for about 850 m; another
-  met the player, halted at 141 m and won. Withdrawal has no native run. Not
-  joined: cover.
+  met the player, halted at 141 m and won. Withdrawal has no native run.
   `capture` (`base_capture_v1`) ports `_update_capture` of lan_battle_server.py for the two
   circles of `objective_bases`, so it needs `--navigation`. Room keeps one `Bases` and one
   `result`. The player's tank takes team 1, or the side which the target's lane leaves free;
