@@ -408,7 +408,12 @@ temporary output and diff it before replacing tracked catalogs.
   armour, `vehicle_turret` carries the one frozen flight, and `Target::debris` is the landed
   obstacle for shells, hulls and crews. The client marks the wreck (`torn_health`) before its
   death callback and gives the flight to the old `DetachedTurretPresentation` (`rust_turret`).
-  Drowning, falls and thrown turrets have local tests only, no native run.
+  2027-01-02 installed-client sessions with probe racks showed the explosion, the burning turret
+  in flight and on the ground and the turretless wreck of an enemy, the own turret with the
+  killer's view after it, the stock drowning clock from 8 to 1 s with the death at 10 s, and an
+  enemy's fall of 51 of 100 health. A hull or shell which meets a landed turret, and the own
+  fall, have local tests only. The first of these sessions ended in the lobby without any log or
+  crash record before it joined; five later ones did not repeat it.
   Next: soft ground, the remaining skills
   and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
