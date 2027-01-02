@@ -2779,11 +2779,14 @@ garage mounts the 45 mm gun and was refused in the lobby for a 37 mm profile. A 
 trained for another vehicle has local tests only.
 
 `--garage-vehicle` builds the profile from the modules which the client reports. Of the 680
-exported vehicles, each with its last listed modules, 663 give a profile, and all 663 pass
-the flat-ground trials of `tank::handling_tests`. The other 17 are refused: seven retired
+exported vehicles, each with its last listed modules, 663 gave a profile, and all 663 passed
+the flat-ground trials of `tank::handling_tests`. The other 17 were refused: seven retired
 placeholders, four Swedish siege-mode tanks whose packed `useHullZ` the exporter does not read, three without
 one turret position, two with BSP bounds outside the reviewed layout and one without its
-chassis model. All 663 can also be a target, and `development_target` accepts each of them.
+chassis model. Those two, the Tortoise and the F89 Canon d'assaut de 105, have a fixed turret
+whose BSP holds no triangle and an inverted FLT_MAX box. The exporters now accept exactly
+that, for a turret only, with the bounds of its visual; both vehicles pass the same trials.
+The complete sweep was not repeated. All 663 can also be a target, and `development_target` accepts each of them.
 `material_kinds.xml` stores `transmission` (32) and `fuelTank` (29) as packed base64 words;
 Tiger I needs the first. A repeated `drivingWheels` field reads as its first value, as
 `DataSection.readString` does. 23 vehicles have no decoded interior. They get no interior

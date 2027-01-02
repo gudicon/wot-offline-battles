@@ -322,22 +322,28 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-01 installed-client sessions started the default MS-1, T-34 and Tiger II.
   Every profile's vehicle also exports as a target. One without a decoded interior gets no
   zones, as in critical_damage.py; never borrow another vehicle's interior for it.
-  IN PROGRESS, resume here: the usual waiting room starts Rust battles. Only local tests
-  cover this join; it has never run with the real executable, the game or two clients.
+  IN PROGRESS, resume here: the usual waiting room starts Rust battles.
   The Python lobby (`lan_battle_server.py`, protocol 5) stays and replaces only the worker and
   its simulation: `server/rust_battle.py` freezes the roster, sends `rust_prepare`, collects
   every client's modules (`rust_fit`), builds map, vehicle and manifest files in a cache and
   starts one Rust process per battle on port 28783. It watches that process as an `observer`
   (no seat, `statistics` only) and settles receipts from it. `battle_start` then carries
   `rust`, and the client's `rust_lan.RustBattleRuntime` runs one `RustViewer` with an owner.
-  The launcher option "New battle server" chooses it and is off by default until it has
-  native evidence. An edited vehicle profile always uses the worker.
-  Next, in this order: run `Workshop.prepare` with real files; one battle by the usual button;
-  two clients over LAN (check battle messages that arrive before the own `tank_spawn`); then
-  decide the default. Packaging is unfinished: `stage_rust` copies the server, generator and
-  exporters when they are built, but the workflow does not build Rust, the executables need a
-  static C runtime (`-C target-feature=+crt-static`), and the packager needs Pillow (a test
-  pins `requirements-windows-build.txt`). No package with it was built.
+  The launcher option "New battle server" chooses it and is off by default. An edited
+  vehicle profile always uses the worker.
+  2027-01-02 installed-client sessions started 15 against 15 and 5 against 5 on
+  38_mannerheim_line by the usual buttons; the second showed the victory, the stock result
+  screen with its rewards and the garage. Preparing 30 new vehicles and a map took 14.5 s.
+  The room ends the server with the result, so `TankSession` tolerates a lost connection
+  once `finished`. `RustConnection.measure` feeds the stock latency panel.
+  Native names are byte strings: convert them before JSON comparisons.
+  Two clients on one PC (the second by `--paired-player` with its own `APPDATA`, started
+  after the first lobby is ready) fought on opposite sides and in one team; both got the
+  result screen after a draw by time. No session has used two PCs or another map.
+  `stage_rust` packages the server, generator and exporters; `server-rust/.cargo` links
+  the C runtime statically and both workflows build them. A locally built launcher served
+  one such battle from its own files with an empty cache.
+  Next: the user decides the default, then the gaps below.
   Not joined in such battles: old Bot skill mode, assist ribbons, team chat and commands, the
   ten-second countdown, medals that need distance, speed or streaks.
   After that: crews' cover, soft ground, the remaining skills and devices, garage camouflage,
