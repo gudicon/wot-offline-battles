@@ -2,8 +2,10 @@
 import json
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -136,6 +138,41 @@ class RustLobbyTests(unittest.TestCase):
         command = Process.made[0].command
         self.assertEqual(command[command.index('--battle-seconds') + 1], '600')
         self.assertIn('--until-stdin-closes', command)
+
+    def test_an_answer_reaches_the_room_through_its_real_connection(self):
+        for player in self.players:
+            self.state.remove_player(player.player_id)
+        server = lan.ThreadedTCPServer(('127.0.0.1', 0), lan.ClientHandler)
+        server.game_server = types.SimpleNamespace(state=self.state)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        peer = socket.create_connection(server.server_address, 5.)
+        self.addCleanup(peer.close)
+        stream = peer.makefile('rwb')
+        self.addCleanup(stream.close)
+
+        def send(**message):
+            stream.write(json.dumps(message).encode() + b'\n')
+            stream.flush()
+
+        def receive(kind):
+            while True:
+                message = json.loads(stream.readline())
+                if message['type'] == kind:
+                    return message
+
+        hello = _hello(1, team=1)
+        send(**dict(hello, type='hello', protocol=lan.PROTOCOL_VERSION,
+                    capabilities=hello['capabilities'] + [rust_battle.CAPABILITY]))
+        receive('welcome')
+        send(type='start_battle', round_id=self.state.round_id, map='01_karelia')
+        message = receive('rust_prepare')
+        send(type='rust_fit', round_id=message['round_id'], selection=selection(), shells=[11],
+             bots=[dict(id=bot['id'], selection=selection()) for bot in message['bots']])
+        self.advance(lambda: self.state.rust_round.stage == 'running')
+        self.assertEqual(receive('battle_start')['rust']['vehicles'],
+                         {str(message['host_player_id']): 1})
 
     def test_the_result_pays_by_the_rows_of_the_rust_server(self):
         process = self.run_battle()

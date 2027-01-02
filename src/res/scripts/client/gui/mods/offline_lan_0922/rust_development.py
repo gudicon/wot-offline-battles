@@ -101,12 +101,16 @@ def load_scenario(environ):
 
 
 def descriptor_selection(descriptor):
-    """Name the mounted modules, including both members of every turret slot."""
-    return dict(vehicle=descriptor.type.name,
-                chassis=descriptor.chassis.name, engine=descriptor.engine.name,
-                fuel_tank=descriptor.fuelTank.name, radio=descriptor.radio.name,
-                turrets=[dict(turret=_mounted_component(descriptor, 'turret', i).name,
-                              gun=_mounted_component(descriptor, 'gun', i).name)
+    """Name the mounted modules, including both members of every turret slot.
+
+    The client's names are byte strings; a selection read from JSON has text.
+    """
+    text = type(u'')
+    return dict(vehicle=text(descriptor.type.name),
+                chassis=text(descriptor.chassis.name), engine=text(descriptor.engine.name),
+                fuel_tank=text(descriptor.fuelTank.name), radio=text(descriptor.radio.name),
+                turrets=[dict(turret=text(_mounted_component(descriptor, 'turret', i).name),
+                              gun=text(_mounted_component(descriptor, 'gun', i).name))
                          for i in range(len(descriptor.type.turrets))])
 
 

@@ -36,7 +36,8 @@ class _Lineup(BotLineup):
         return self._descriptors[name]
 
     def selections(self, own):
-        self._prepare_bot_vehicle_assignments(own)
+        if not self._prepare_bot_vehicle_assignments(own):
+            raise ValueError("the crews' vehicles could not be chosen")
         rows = []
         for bot in self._start_message['bots']:
             name = self._bot_vehicle_assignments.get((bot['team'], bot['slot']), own.type.name)
@@ -77,18 +78,26 @@ class RustBattleRuntime(object):
         if self._viewer is not None and (
                 self.lobby_restore_pending() or self._viewer.state != 'stopped'):
             return False
-        battle, player_id = message['rust'], lan_client.player_id
+        self._client, self._leave = lan_client, on_local_leave
+        self._round_id = message['round_id']
+        try:
+            self._viewer = self._prepared_viewer(config, message, lan_client.player_id)
+        except Exception as error:
+            # Nothing of the lobby is gone yet, so the room simply comes back.
+            self.failed(str(error), True)
+            return False
+        return self._viewer.start()
+
+    def _prepared_viewer(self, config, message, player_id):
+        battle = message['rust']
         rows = [row for row in message['players'] if row['id'] == player_id]
         vehicle = self.runtime.garage_vehicles()
         selection = descriptor_selection(_garage_vehicle(vehicle, rows[0]['vehicle']).descriptor)
-        self._client, self._leave = lan_client, on_local_leave
-        self._round_id = message['round_id']
         settings = dict(config, port=battle['port'], name=rows[0]['name'],
                         team=rows[0]['team'], vehicle_id=battle['vehicles'][str(player_id)])
-        self._viewer = self._viewer_type(
+        return self._viewer_type(
             settings, dict(map_identity=battle['map_identity'], selection=selection, garage=True),
             runtime=self.runtime, owner=self)
-        return self._viewer.start()
 
     def stop(self, show_login=False, restore_account=True):
         if self._viewer is not None and (

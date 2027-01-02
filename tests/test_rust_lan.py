@@ -1,12 +1,13 @@
 """The waiting room starts, ends and hears about battles of the Rust viewer."""
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace as Object
 import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
-from gui.mods.offline_lan_0922 import lan_session, rust_lan, rust_viewer
+from gui.mods.offline_lan_0922 import lan_session, rust_development, rust_lan, rust_viewer
 import test_rust_viewer
 from test_rust_viewer import SCENARIO, Binding, Connection, Presentation, Session
 
@@ -81,6 +82,13 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(self.battles.lobby_restore_pending())
         self.client.on_event.assert_not_called()
 
+    def test_a_battle_which_cannot_be_prepared_returns_the_room(self):
+        battles = rust_lan.RustBattleRuntime(
+            self.runtime, mock.Mock(side_effect=ValueError('no such module')))
+        self.assertFalse(battles.start({}, message=message(), lan_client=self.client))
+        self.client.on_event.assert_called_once_with('battle_failed', dict(
+            message='no such module', round_id=4, lobby_restored=True))
+
     def test_a_failure_is_told_after_the_lobby_is_back(self):
         self.viewer.poll()
         self.viewer.session.errors = [dict(code='frame_budget_exceeded')]
@@ -125,6 +133,7 @@ class DescriptionTests(unittest.TestCase):
 
         def assign(own):
             lineup._bot_vehicle_assignments = {(1, 1): 'ussr:T-34', (1, 2): 'ussr:T-34'}
+            return True
         lineup._prepare_bot_vehicle_assignments = assign
         with mock.patch.object(rust_lan.vehicle_configuration, 'install_top_modules') as fit, \
                 mock.patch.object(rust_lan, 'descriptor_selection',
@@ -133,6 +142,29 @@ class DescriptionTests(unittest.TestCase):
         self.assertEqual([row['selection'] for row in rows],
                          ['ussr:T-34', 'ussr:T-34', 'ussr:R11_MS-1'])
         self.assertEqual((made, fit.call_count), (['ussr:T-34', 'ussr:R11_MS-1'], 2))
+        # A line-up which could not be chosen must not copy the player's tank to everybody.
+        del lineup._prepare_bot_vehicle_assignments
+        with self.assertRaisesRegex(ValueError, 'could not be chosen'):
+            lineup.selections(Object(type=Object(name='ussr:R11_MS-1')))
+
+    def test_the_named_modules_are_text_as_in_a_selection_from_json(self):
+        class Native(str):
+            '''Python 2's byte string, which is no text either.'''
+        part = Object(name=Native('part'))
+        descriptor = Object(type=Object(name=Native('ussr:R11_MS-1'), turrets=[()]),
+                            chassis=part, engine=part, fuelTank=part, radio=part)
+        with mock.patch.object(rust_development, '_mounted_component', return_value=part):
+            selection = rust_development.descriptor_selection(descriptor)
+        turret = selection.pop('turrets')[0]
+        self.assertEqual({type(name) for name in (*selection.values(), *turret.values())}, {str})
+
+    def test_the_rust_runtime_has_every_service_of_the_shared_code(self):
+        folder = Path(rust_lan.__file__).parent
+        given = set(re.findall(r'\bresult\.(\w+)', (folder / 'rust_viewer.py').read_text('utf-8')))
+        for path in [folder / 'bot_lineup.py', folder / 'native_battle_lifecycle.py',
+                     *folder.glob('rust_*.py')]:
+            used = set(re.findall(r'\b_?runtime\.(\w+)', path.read_text('utf-8')))
+            self.assertEqual(used - given, set(), path.name)
 
 
 class SessionTests(unittest.TestCase):

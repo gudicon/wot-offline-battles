@@ -31,6 +31,7 @@ def _runtime():
     import constants
     import game
     import material_kinds
+    import nations
     from Avatar import ClientVisibilityFlags
     from AvatarInputHandler import cameras
     from OfflineMapCreator import g_offlineMapCreator
@@ -62,6 +63,7 @@ def _runtime():
     result.client_visibility_flags = ClientVisibilityFlags
     result.call_with_standard_gameplay_mask = call_with_standard_gameplay_mask
     result.cameras, result.material_kinds = cameras, material_kinds
+    result.nations = nations
     result.effect_material_calculation = EffectMaterialCalculation
     result.area_destructibles = AreaDestructibles
     result.destructibles_cache = DestructiblesCache

@@ -256,7 +256,8 @@ class BotLineup(object):
                 return False
             self._bot_vehicle_assignments = assignments
             return True
-        except Exception:
+        except Exception as error:
+            print('[Offline LAN 0.9.22] no Bot line-up: %r' % error)
             # The local tank remains a valid descriptor fallback. The complete
             # roster table itself is a #1513 retail API and is ABI-audited.
             self._bot_vehicle_assignments = {}
