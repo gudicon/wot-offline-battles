@@ -62,6 +62,10 @@ class RuntimeTests(unittest.TestCase):
         self.viewer.poll()
         self.assertEqual(self.addresses, [(('10.0.0.1', 28783), 'Driver')])
         self.assertEqual(self.viewer.session.vehicle_id, 16)
+        # The stock latency panel reads this connection, not the room's.
+        self.assertIs(self.runtime.compatibility.network_client, self.connection)
+        self.viewer.poll()
+        self.assertEqual(self.connection.measured, [self.runtime.bigworld.now])
         self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
 
     def test_the_room_keeps_the_result_and_hears_about_a_leave_first(self):

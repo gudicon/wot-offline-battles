@@ -204,6 +204,7 @@ class RustViewer(NativeBattleLifecycle):
                 self._open_map()
         elif self.session is not None:
             self.session.poll(now)
+            self.connection.measure(now)
             if self.session.errors:
                 raise RuntimeError('Rust tank operation failed: %r' % self.session.errors[-1])
             if self.session.closed:
@@ -263,7 +264,7 @@ class RustViewer(NativeBattleLifecycle):
         team = self._config.get('team') or own_team(self._lobby, welcome['player_id'])
         boundary = self._preflight_lobby_retirement()
         constants, compatibility = self._runtime.constants, self._runtime.compatibility
-        compatibility.set_battle_network_client(None)
+        compatibility.set_battle_network_client(self.connection)
         self._battle_configured = True
         compatibility.configure_battle(
             constants.ARENA_GUI_TYPE.RANDOM, constants.ARENA_BONUS_TYPE.REGULAR,

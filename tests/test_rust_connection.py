@@ -56,6 +56,24 @@ class ConnectionTests(unittest.TestCase):
         self.assertEqual(json.loads(self.remote.recv(4096)),
                          dict(type='ping', request_id=request_id))
 
+    def test_the_latency_panel_gets_one_echo_a_second(self):
+        self.assertFalse(self.connection.connected)
+        self.connection.measure(5.)
+        self.handshake()
+        self.assertTrue(self.connection.connected)
+        for sent, answered, expected in ((10., 10.02, 20.), (11.1, 11.2, 40.)):
+            self.connection.measure(sent)
+            self.connection.poll()
+            request = json.loads(self.remote.recv(4096))
+            self.assertEqual(request['type'], 'ping')
+            self.connection.measure(sent + .01)
+            self.remote.sendall(encoded(dict(type='reply', request_id=request['request_id'], ok=True)))
+            self.connection.poll()
+            self.connection.measure(answered)
+            self.assertAlmostEqual(self.connection.rtt_ms, expected)
+        self.connection.close()
+        self.assertFalse(self.connection.connected)
+
     def test_replies_and_terminal_events_survive_bounded_polls_in_order(self):
         self.handshake()
         expected = [dict(type='reply', request_id=i, ok=True)

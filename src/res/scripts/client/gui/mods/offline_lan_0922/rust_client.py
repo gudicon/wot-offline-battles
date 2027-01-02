@@ -15,6 +15,7 @@ MAX_REQUEST_BYTES = 16 * 1024
 MAX_BUFFER_BYTES = 1024 * 1024
 MAX_POLL_BYTES = 64 * 1024
 MAX_POLL_MESSAGES = 128
+PING_SECONDS = 1.0
 
 
 class ProtocolError(RuntimeError):
@@ -44,6 +45,9 @@ class RustConnection(object):
         self._next_request = 1
         self.welcome = None
         self.closed = False
+        # What the stock latency panel reads from the client of a LAN battle.
+        self.rtt_ms = None
+        self._ping = self._ping_sent = None
         self._queue(dict(type='hello', protocol=PROTOCOL_VERSION,
                          client_build=CLIENT_BUILD, name=name,
                          **(dict(observer=True) if observer else {})))
@@ -79,6 +83,23 @@ class RustConnection(object):
         self._queue(message)
         self._next_request += 1
         return request_id
+
+    @property
+    def connected(self):
+        return not self.closed and self.welcome is not None
+
+    def measure(self, now):
+        """Ask for one echo a second; call it after poll with that frame's time."""
+        if not self.connected:
+            return
+        if self._ping is True:
+            sample = max(0., (now - self._ping_sent) * 1000.)
+            self.rtt_ms = (sample if self.rtt_ms is None else
+                           self.rtt_ms * .75 + sample * .25)
+            self._ping = None
+        if self._ping is None and (
+                self._ping_sent is None or now - self._ping_sent >= PING_SECONDS):
+            self._ping, self._ping_sent = self.request('ping'), now
 
     def poll(self):
         if self.closed:
@@ -133,6 +154,9 @@ class RustConnection(object):
                 self.welcome = message
             elif message['type'] == 'welcome':
                 raise ProtocolError('duplicate standalone welcome')
+            elif (message['type'] == 'reply' and self._ping is not None and
+                  message.get('request_id') == self._ping):
+                self._ping = True
             messages.append(message)
         if ended:
             if self._incoming:

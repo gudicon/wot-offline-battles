@@ -25,7 +25,10 @@ class Connection:
         self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v16'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1, players=[dict(id=1, team=1)])]
-        self.closed = False
+        self.closed, self.measured = False, []
+
+    def measure(self, now):
+        self.measured.append(now)
 
     def poll(self):
         result, self.messages = self.messages, []
