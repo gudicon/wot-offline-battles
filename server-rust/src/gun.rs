@@ -4,6 +4,7 @@
 //! burst gun launches several rounds on burst_mechanics.BurstClock's cadence.
 //! The reload durations already contain the mounted devices and crew; loader
 //! perks which act during the battle belong to `loader`.
+use crate::armor::Kind;
 use crate::dispersion::{Sample, scatter};
 use crate::geometry::Vec3;
 use crate::projectile::{Flight, Launch, Projectiles, RoundIdentity, Warhead};
@@ -110,6 +111,7 @@ pub struct State {
     /// Full-reload multiplier of the present module and crew state.
     #[serde(skip)]
     reload_factor: f64,
+    device_chance: f64,
     /// The gun itself is out of action.
     #[serde(skip)]
     broken: bool,
@@ -166,6 +168,7 @@ impl Definition {
             revision: 1,
             reload_cycle: 1,
             reload_factor: 1.,
+            device_chance: 0.,
             broken: false,
             definition: self.clone(),
         })
@@ -243,6 +246,11 @@ impl State {
 
     /// Follow module and crew state. A changed factor keeps the completed part
     /// of a full reload; the interval inside a clip has none.
+    /// What the gunner adds to the chance of the next rounds to hit modules.
+    pub fn sharpen(&mut self, device_chance: f64) {
+        self.device_chance = device_chance;
+    }
+
     pub fn impair(&mut self, reload_factor: f64, broken: bool) {
         self.broken = broken;
         if reload_factor == self.reload_factor {
@@ -432,6 +440,14 @@ impl State {
         let (selected, trigger, issuer) = (self.selected, tail.trigger, tail.issuer);
         let shell = self.definition.shells[selected];
         let direction = scatter(trigger.direction, trigger.dispersion_angle, sample)?;
+        let mut impact = shell.impact;
+        // Only these three kinds, as in the working adapter.
+        if matches!(
+            impact.kind,
+            Kind::ArmorPiercing | Kind::ArmorPiercingCr | Kind::HollowCharge
+        ) {
+            impact.device_chance = self.device_chance;
+        }
         let launch = Launch {
             position: trigger.origin,
             velocity: direction * shell.speed,
@@ -448,7 +464,7 @@ impl State {
                 shell_id: shell.id,
             },
             Warhead {
-                shell: shell.impact,
+                shell: impact,
                 max_distance: shell.max_distance,
                 max_lifetime_us: MAX_FLIGHT_US,
                 range_origin,

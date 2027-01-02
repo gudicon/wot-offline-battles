@@ -1,7 +1,7 @@
 //! Shell-versus-armour laws ported from the working adapter's combat_rules.py,
 //! plus the reviewed #1513 collision-model segment test. These are its reviewed
-//! development laws, not a recovered retail server. Spall liners are not
-//! implemented; module and crew effects belong to critical.rs.
+//! development laws, not a recovered retail server. Spall liners belong to
+//! target.rs, module and crew effects to critical.rs.
 use crate::geometry::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +40,9 @@ pub struct Shell {
     /// Artillery HIGH_EXPLOSIVE only.
     #[serde(default)]
     pub stun: Option<crate::stun::Shell>,
+    /// What the gunner adds to the chance to hit modules; frozen at launch.
+    #[serde(skip)]
+    pub device_chance: f64,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]

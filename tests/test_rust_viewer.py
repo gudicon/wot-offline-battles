@@ -22,7 +22,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v2', 'tank_gun_v18'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v2', 'tank_gun_v19'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1, players=[dict(id=1, team=1)])]
         self.closed, self.measured = False, []
@@ -49,13 +49,13 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, roster, condition, scenery, loadout, constants, reticle, radio, turrets):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, roster, condition, scenery, loadout, constants, reticle, radio, turrets, insight):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
         self.roster, self.condition, self.loadout = roster, condition, loadout
         self.entity_id = None
         self.reticle, self.radio = reticle, radio
-        self.turrets = turrets
+        self.turrets, self.insight = turrets, insight
         self.ready = self.live = self.active = False
         self.retired = False
         self.finished = False
@@ -121,7 +121,7 @@ class ViewerTests(unittest.TestCase):
             session_type=Session, binding_type=Binding)
         self.runtime.tankmen = object()
         mounting = mock.patch.object(rust_viewer, 'mounted_loadout', return_value=dict(
-            build=dict(mass_kg=4759., health={}),
+            build=dict(mass_kg=4759., health={}), warnings={},
             descriptor=Object(makeCompactDescr=lambda: b'exact')))
         self.mounted_loadout = mounting.start()
         self.addCleanup(mounting.stop)

@@ -56,7 +56,7 @@ class RuntimeTests(unittest.TestCase):
         self.battles = rust_lan.RustBattleRuntime(self.runtime, viewer)
         self.client = Object(player_id=7, on_event=mock.Mock())
         self.left = mock.Mock()
-        loadout = dict(build=dict(mass_kg=4759., health={}),
+        loadout = dict(build=dict(mass_kg=4759., health={}), warnings={},
                        descriptor=Object(makeCompactDescr=lambda: b'exact'))
         for target, name, value in (
                 (rust_viewer, 'mounted_loadout', loadout), 

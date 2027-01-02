@@ -3,8 +3,7 @@
 //!
 //! Only horizontal closing speed along the first-impact face is impact energy.
 //! One impact deals damage once: the episode stays armed until the hulls part.
-//! There is no crew skill or spall liner here yet, so both keep the source's
-//! neutral values.
+//! A driver's Controlled Impact counts while his own vehicle moves.
 use crate::{
     geometry::Vec3,
     hull_contact::{Body, axes, dot},
@@ -105,7 +104,8 @@ pub fn overlap_point(a: &Body, b: &Body) -> Option<[f64; 2]> {
 }
 
 /// Health loss of both vehicles for one closing speed and contact armour.
-pub fn damage(closing: f64, masses_kg: [f64; 2], armor: [f64; 2]) -> [u32; 2] {
+/// `bonuses` are the drivers' shares; each weakens the own loss and adds to the other.
+pub fn damage(closing: f64, masses_kg: [f64; 2], armor: [f64; 2], bonuses: [f64; 2]) -> [u32; 2] {
     let tonnes = masses_kg.map(|mass| mass * 0.001);
     let combined = tonnes[0] + tonnes[1];
     if combined <= 0. || closing <= 0. {
@@ -115,7 +115,8 @@ pub fn damage(closing: f64, masses_kg: [f64; 2], armor: [f64; 2]) -> [u32; 2] {
     [0, 1].map(|body| {
         let share = potential * (tonnes[1 - body] / combined);
         let raw = HE_DAMAGE_FACTOR * share - ARMOR_ABSORPTION_FACTOR * armor[body];
-        (raw.max(0.) * DAMAGE_COEFFICIENT) as u32
+        let skill = (1. - bonuses[body]) * (1. + bonuses[1 - body]);
+        (raw.max(0.) * skill * DAMAGE_COEFFICIENT) as u32
     })
 }
 
@@ -178,7 +179,15 @@ impl Episode {
             vehicles[0].contact_armor(poses[0], position, normal)?,
             vehicles[1].contact_armor(poses[1], position, normal.map(|axis| -axis))?,
         ];
-        let losses = damage(closing, [a.mass, b.mass], armor);
+        let bonuses = [0, 1].map(|index| {
+            if bodies[index].velocity == [0.; 2] {
+                0.
+            } else {
+                vehicles[index].ram_bonus()
+            }
+        });
+        let lined = [0, 1].map(|index| armor[index] * vehicles[index].spall());
+        let losses = damage(closing, [a.mass, b.mass], lined, bonuses);
         if losses == [0; 2] {
             return None;
         }

@@ -124,6 +124,7 @@ def checked_vehicle(value, map_identity):
             (value.get('gun_angles') is not None and not _vector(value['gun_angles'], 2)) or
             value.get('map_identity') != map_identity or
             not isinstance(value.get('engine_enabled'), bool) or
+            not isinstance(value.get('observed', False), bool) or
             value.get('status') not in ('active', 'faulted') or
             not isinstance(value.get('selection'), dict) or
             not _vector(value.get('model_origin_from_core')) or
@@ -223,7 +224,7 @@ class TankSession(object):
     def configure_gun(self, fit):
         """Arm the own tank with its mounted gun, devices and crew."""
         self._ready()
-        if 'tank_gun_v18' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v19' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', fit=fit)
 

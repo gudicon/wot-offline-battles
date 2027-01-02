@@ -76,6 +76,9 @@ pub struct Fit {
     /// Perks of the loaders.
     #[serde(default)]
     pub loader: crate::loader::Perks,
+    /// Skills which act on single events.
+    #[serde(default)]
+    pub talents: crate::talent::Talents,
     /// Driving factors of devices and crew.
     #[serde(default)]
     pub mobility: crate::mobility::Mobility,
@@ -102,6 +105,7 @@ impl Fit {
     fn validate(&self) -> Result<Equipment, &'static str> {
         self.definition.build()?;
         self.loader.validate()?;
+        self.talents.validate()?;
         self.mobility.validate()?;
         self.repair.validate()?;
         if let Some(spotting) = &self.spotting {
@@ -156,6 +160,11 @@ struct Actor {
     class_tag: String,
     /// What the other team knows of this vehicle.
     contact: spotting::Contact,
+    /// Enemies who saw it at the last look, or died while they report it.
+    watchers: Vec<u32>,
+    /// For how long this crew would report after its death, and until when it does.
+    report: f64,
+    reports_until: f64,
     /// Who set the last fire aboard; zero for nobody.
     igniter: u32,
 }
@@ -229,6 +238,7 @@ impl Actor {
         self.still = Default::default();
         self.loader = Default::default();
         self.contact = Default::default();
+        (self.watchers, self.report, self.reports_until) = (Vec::new(), 0., 0.);
         self.name = self.entry.name.clone();
         self.class_tag = String::new();
     }
@@ -273,6 +283,7 @@ impl Actor {
             hull.equip(equipment);
             hull.repair_with(fit.repair.clone());
             hull.raise_crew(fit.level_increase);
+            hull.trust(fit.talents.clone());
             hull.resist_stun(fit.stun_resistance);
         }
         self.vision = fit.spotting.clone();
@@ -414,6 +425,9 @@ impl Battle {
             loader: Default::default(),
             class_tag: String::new(),
             contact: Default::default(),
+            watchers: Vec::new(),
+            report: 0.,
+            reports_until: 0.,
             igniter: 0,
         });
         Ok(id)
@@ -753,6 +767,10 @@ impl Battle {
         let now = self.seconds();
         value["id"] = json!(actor.id);
         value["team"] = json!(actor.entry.team);
+        value["observed"] = json!(
+            actor.alive()
+                && (actor.watchers.iter()).any(|&id| self.actors[id as usize - 1].alive())
+        );
         value["condition"] = json!(actor.hull.as_ref().map(Target::condition));
         value["sight"] = json!(actor.sight(now).map(|sight| {
             let vision = actor.vision.as_ref().unwrap();
@@ -1059,6 +1077,11 @@ impl Battle {
             if let Some(body) = &actor.body {
                 actor.still.observe(now, body.motion_rates()[0]);
             }
+            if actor.alive() {
+                actor.report = actor.hull.as_ref().map_or(0., Target::last_report);
+            } else if actor.report > 0. {
+                actor.reports_until = now + std::mem::take(&mut actor.report);
+            }
         }
         if self.ends_us.is_none() {
             return;
@@ -1073,7 +1096,7 @@ impl Battle {
             })
             .collect();
         let teams: Vec<u8> = self.actors.iter().map(|actor| actor.entry.team).collect();
-        let (scene, mut credits) = (&self.scene, Vec::new());
+        let (scene, mut credits, mut looked) = (&self.scene, Vec::new(), Vec::new());
         for (index, actor) in self.actors.iter_mut().enumerate() {
             let Some((hidden, position, speed)) = &looks[index] else {
                 continue;
@@ -1095,10 +1118,50 @@ impl Battle {
                 watchers.as_ref().is_some_and(|seen| !seen.is_empty())
             });
             if let Some(watchers) = watchers {
+                looked.push((index, watchers.clone()));
                 credits.extend(self.tally.watched(actor.id, watchers, known));
             }
         }
+        for (index, watchers) in looked {
+            let Some((_, position, _)) = looks[index] else {
+                continue;
+            };
+            let longer = watchers.iter().map(|&id| self.designated(id, position));
+            let longer = longer.fold(0., f64::max);
+            let lost: Vec<u32> = std::mem::take(&mut self.actors[index].watchers)
+                .into_iter()
+                .filter(|&id| !self.actors[id as usize - 1].alive())
+                .collect();
+            let actor = &mut self.actors[index];
+            if !watchers.is_empty() {
+                actor.contact.lengthen(now, longer);
+            }
+            actor.watchers = watchers;
+            actor.watchers.extend(lost);
+        }
+        for index in 0..self.actors.len() {
+            let reports = |&id: &u32| self.actors[id as usize - 1].reports_until > now;
+            if self.actors[index].alive() && self.actors[index].watchers.iter().any(reports) {
+                self.actors[index].contact.report(now);
+            }
+        }
         self.publish_credits(credits);
+    }
+
+    /// Seconds which one watcher's gun on the target adds to its visibility.
+    fn designated(&self, watcher: u32, target: Vec3) -> f64 {
+        let actor = &self.actors[watcher as usize - 1];
+        let (Some(hull), Some(body)) = (&actor.hull, &actor.body) else {
+            return 0.;
+        };
+        let (pose, [turret, _]) = (body.pose(), body.gun_angles().unwrap_or_default());
+        let [x, _, z] = (target - pose.position).0;
+        let aside = if x == 0. && z == 0. {
+            0.
+        } else {
+            x.atan2(z) - pose.yaw - turret
+        };
+        hull.extra_memory(aside.sin().atan2(aside.cos()))
     }
 
     fn publish_credits(&mut self, credits: Vec<Credit>) {
@@ -1813,6 +1876,7 @@ impl Battle {
                 .loader
                 .reload_factor(|name| hull.critical().is_out(name), hull.health_share());
             body.impair(hull.critical(), &factors);
+            body.sharpen(hull.device_chance());
         }
     }
 

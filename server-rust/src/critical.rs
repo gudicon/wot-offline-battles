@@ -433,7 +433,8 @@ impl State {
             } else {
                 1.
             };
-            if rolls.uniform() >= exposed.chances[usize::from(blast)].min(1.) * protection {
+            let chance = exposed.chances[usize::from(blast)] + shell.device_chance;
+            if rolls.uniform() >= chance.min(1.) * protection {
                 continue;
             }
             if name.is_crew() {

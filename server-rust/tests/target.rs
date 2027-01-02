@@ -10,6 +10,7 @@ use wot_offline_server::{
     equipment::{Equipment, Kind, Kit},
     geometry::{Triangle, Vec3, World},
     projectile::{Event, Launch, Projectiles, RoundIdentity, Terminal, Warhead},
+    talent::Talents,
     target::{Definition, Target},
 };
 
@@ -316,6 +317,14 @@ fn explosive_shells_damage_by_plate_and_by_reachable_blast() {
     let mut soft = target(20.);
     let events = fly(&mut scene, &mut soft, [0., 2., 0.], AHEAD, weak, 33_333);
     assert_eq!(terminal(&events).impact.as_ref().unwrap().damage, 5);
+    // A liner of 1.3 absorbs 13 of the 15 instead of 10.
+    let mut lined = target(20.);
+    lined.trust(Talents {
+        spall: 1.3,
+        ..Default::default()
+    });
+    let events = fly(&mut scene, &mut lined, [0., 2., 0.], AHEAD, weak, 33_333);
+    assert_eq!(terminal(&events).impact.as_ref().unwrap().damage, 2);
     // Past the hull into a wall one metre behind it: the burst faces the rear.
     let behind = strike(2., [0.9, 3.05, 0.], AHEAD, &mut wall(53.));
     assert_eq!(behind.outcome, "hit");

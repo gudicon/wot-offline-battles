@@ -102,6 +102,13 @@ class Tankmen:
             loader_intuition=Object(chance=.17), brotherhood=Object(crewLevelIncrease=5.),
             gunner_smoothTurret=Object(shotDispersionFactorPerLevel=.00075),
             driver_smoothDriving=Object(shotDispersionFactorPerLevel=.0004),
+            loader_pedant=Object(ammoBayHealthFactor=1.125),
+            commander_sixthSense=Object(delay=3.), commander_expert=Object(delay=4.),
+            driver_rammingMaster=Object(rammingBonusFactorPerLevel=.0015),
+            driver_tidyPerson=Object(fireStartingChanceFactor=.75),
+            gunner_sniper=Object(deviceChanceToHitBoost=.03),
+            gunner_rancorous=Object(duration=2., sectorHalfAngle=.0873),
+            radioman_lastEffort=Object(duration=2),
             loader_desperado=Object(vehicleHealthFraction=.1, gunReloadTimeFactor=.909))[name])
 
 
@@ -270,6 +277,31 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(rust_equipment.kit_definition(
                 contract, Object(**values))['stun_resistance'], pair)
 
+    def test_event_skills_name_their_carriers_and_client_numbers(self):
+        bare = self.load()
+        self.assertEqual((bare['talents'], bare['warnings']),
+                         (dict(spall=1., crew_hit=1.), {}))
+        crew = [member('commander_sixthSense', 'commander_expert'),
+                member('gunner_sniper', 'gunner_rancorous'),
+                member('driver_tidyPerson', 'driver_rammingMaster'),
+                member('radioman_lastEffort'), member('loader_pedant')]
+        value = self.load(('wetCombatPack_class1',), crew)
+        self.assertEqual(value['warnings'], dict(
+            sixth_sense=dict(carriers=['commanderHealth'], delay=3.),
+            expert=dict(carriers=['commanderHealth'], delay=4.)))
+        self.assertAlmostEqual(value['build']['health']['ammoBayHealth'], 1.5 * 1.125)
+        talents = value['talents']
+        self.assertAlmostEqual(talents.pop('ramming')['driverHealth'], .15)
+        self.assertEqual(talents, dict(
+            spall=1., crew_hit=1., sniper=dict(carriers=['gunner1Health'], value=.03),
+            tidy=dict(carriers=['driverHealth'], value=.75),
+            last_effort=dict(carriers=['radioman1Health'], value=2.),
+            designation=dict(carriers=['gunner1Health'], seconds=2., half_angle=.0873)))
+        lining = Object(miscAttrs=dict(
+            antifragmentationLiningFactor=1.3, crewChanceToHitFactor=.7))
+        with mock.patch.object(rust_loadout, '_carriers', lambda *args: []):
+            self.assertEqual(rust_loadout._talents(lining), dict(spall=1.3, crew_hit=.7))
+
     def test_still_devices_keep_their_own_delayed_values(self):
         value = self.load(('coatedOptics', 'stereoscope', 'camouflageNet'))
         sight = value['spotting']
@@ -353,7 +385,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(value['devices'], [None, 'improvedVentilation_class2', 'grousers'])
         self.assertEqual(value['consumables'], ['ration', None, 'smallRepairkit'])
         self.assertEqual(value['ammunition'], {101: 20, 102: 0})
-        self.assertEqual(value['ignored'], ['commander_sixthSense', 'grousers'])
+        self.assertEqual(value['ignored'], ['grousers'])
         mounted = mounted_loadout(self.vehicles, self.tankmen, {}, value)
         self.assertEqual([device and device.name for device in mounted['descriptor'].optionalDevices],
                          value['devices'])
@@ -399,7 +431,7 @@ class LoadoutTests(unittest.TestCase):
                 (('largeCaliberTankRammer',), crew), ((), crew[:4]),
                 ((), [member('loader_intuition')] + crew[1:]),
                 ((), [member('gunner_smoothTurret')] + crew[1:]),
-                ((), crew[:4] + [member('loader_pedant')]),
+                ((), crew[:4] + [member('radioman_inventor')]),
                 ((), crew[:2] + [member('driver_badRoadsKing')] + crew[3:]),
                 ((), crew[:4] + [member('brotherhood', level=90)])):
             with self.subTest(devices=devices, members=members), self.assertRaises(ValueError):

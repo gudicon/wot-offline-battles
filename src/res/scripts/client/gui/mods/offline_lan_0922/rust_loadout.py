@@ -23,14 +23,20 @@ from gui.mods.offline_lan_0922.rust_equipment import (
 DEVICES = ('rammer', 'ventilation', 'enhancedAimDrives', 'aimingStabilizer',
            'coatedOptics', 'stereoscope', 'camouflageNet', 'toolbox',
            'EnhancedSuspension', 'wetCombatPack_class1', 'wetCombatPack_class2',
-           'carbonDioxide', 'filterCyclone')
+           'carbonDioxide', 'filterCyclone', 'AntifragmentationLining')
 SKILLS = {  # The role which learns a skill, or None for everybody.
     'brotherhood': None, 'camouflage': None, 'repair': None, 'loader_intuition': 'loader',
     'loader_desperado': 'loader', 'gunner_smoothTurret': 'gunner',
     'driver_smoothDriving': 'driver', 'driver_virtuoso': 'driver',
-    'commander_eagleEye': 'commander', 'radioman_finder': 'radioman'}
+    'commander_eagleEye': 'commander', 'radioman_finder': 'radioman',
+    'commander_sixthSense': 'commander', 'commander_expert': 'commander',
+    'driver_rammingMaster': 'driver', 'driver_tidyPerson': 'driver',
+    'gunner_sniper': 'gunner', 'gunner_rancorous': 'gunner',
+    'loader_pedant': 'loader', 'radioman_lastEffort': 'radioman'}
 # #1513 PERKS work only when they are complete.
-PERKS = ('brotherhood', 'loader_intuition', 'loader_desperado')
+PERKS = ('brotherhood', 'loader_intuition', 'loader_desperado', 'loader_pedant',
+         'commander_sixthSense', 'commander_expert', 'driver_tidyPerson',
+         'gunner_sniper', 'gunner_rancorous', 'radioman_lastEffort')
 VIEW_SKILLS = ('commander_eagleEye', 'radioman_finder')
 
 
@@ -179,12 +185,16 @@ def _repair(descriptor, members=(), alone=None):
     return result
 
 
-def _build(descriptor):
+def _build(descriptor, tankmen=None, members=()):
     """The body which the server moves: complete mass and stronger modules."""
-    health = ((name, _misc_factor(descriptor, spec[2]))
-              for name, spec in _DEVICE_HP_SPEC.items())
+    health = dict((name, _misc_factor(descriptor, spec[2]))
+                  for name, spec in _DEVICE_HP_SPEC.items())
+    if _carriers(descriptor, members, 'loader_pedant'):
+        # Several carriers do not add up.
+        health['ammoBayHealth'] *= float(
+            tankmen.getSkillsConfig().getSkill('loader_pedant').ammoBayHealthFactor)
     return dict(mass_kg=float(descriptor.physics['weight']),
-                health=dict((name, factor) for name, factor in health if factor != 1.))
+                health=dict((name, factor) for name, factor in health.items() if factor != 1.))
 
 
 def _add_spotting_skills(descriptor, members, factors, result, alone):
@@ -268,6 +278,46 @@ def _perks(tankmen, descriptor, members):
     return result
 
 
+def _talents(descriptor, tankmen=None, members=()):
+    """Skills which act on single events, and the liner's two armour factors."""
+    misc = descriptor.miscAttrs
+    result = dict(spall=max(1., float(misc.get('antifragmentationLiningFactor', 1.))),
+                  crew_hit=float(misc.get('crewChanceToHitFactor', 1.)))
+    config = None if tankmen is None else tankmen.getSkillsConfig()
+
+    def perk(skill):
+        carriers = [name for unused, name in _carriers(descriptor, members, skill)]
+        return (carriers, config.getSkill(skill)) if carriers else (None, None)
+    for name, skill, field in (
+            ('sniper', 'gunner_sniper', 'deviceChanceToHitBoost'),
+            ('tidy', 'driver_tidyPerson', 'fireStartingChanceFactor'),
+            ('last_effort', 'radioman_lastEffort', 'duration')):
+        carriers, numbers = perk(skill)
+        if carriers:
+            result[name] = dict(carriers=carriers, value=float(getattr(numbers, field)))
+    carriers, numbers = perk('gunner_rancorous')
+    if carriers:
+        # The client's reader already made radians of the angle.
+        result['designation'] = dict(carriers=carriers, seconds=float(numbers.duration),
+                                     half_angle=float(numbers.sectorHalfAngle))
+    carriers = _carriers(descriptor, members, 'driver_rammingMaster')
+    if carriers:
+        step = float(config.getSkill('driver_rammingMaster').rammingBonusFactorPerLevel)
+        result['ramming'] = dict((name, step * _level(members[index], 'driver_rammingMaster'))
+                                 for index, name in carriers)
+    return result
+
+
+def _warnings(descriptor, tankmen, members):
+    """Carriers and delay of the commander's two perks, which only inform."""
+    config, result = tankmen.getSkillsConfig(), {}
+    for name, skill in (('sixth_sense', 'commander_sixthSense'), ('expert', 'commander_expert')):
+        carriers = [carrier for unused, carrier in _carriers(descriptor, members, skill)]
+        if carriers:
+            result[name] = dict(carriers=carriers, delay=float(config.getSkill(skill).delay))
+    return result
+
+
 def bare_loadout(vehicles, descriptor, level=None):
     """A vehicle with the client's default crew and no device.
 
@@ -280,6 +330,7 @@ def bare_loadout(vehicles, descriptor, level=None):
                 spotting=sight, mobility=driving, repair=_repair(descriptor),
                 level_increase=_level_increase(None, descriptor, factors), build=_build(descriptor),
                 stun_resistance=_stun_resistance(descriptor),
+                talents=_talents(descriptor), warnings={},
                 consumables=mounted_consumables(vehicles.g_cache, descriptor))
 
 
@@ -305,5 +356,7 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   level_increase=_level_increase(
                       tankmen, descriptor, factors, value['crew']),
                   stun_resistance=_stun_resistance(descriptor),
-                  build=_build(descriptor), consumables=consumables)
+                  talents=_talents(descriptor, tankmen, value['crew']),
+                  warnings=_warnings(descriptor, tankmen, value['crew']),
+                  build=_build(descriptor, tankmen, value['crew']), consumables=consumables)
     return result

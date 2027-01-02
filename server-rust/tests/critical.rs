@@ -182,6 +182,55 @@ fn charges(equipment: &Equipment, expected: &[Charge]) {
     }
 }
 
+/// The gunner's 0.03 is added to the chance itself, before the kit's protection.
+#[test]
+fn a_sniper_adds_to_the_chance_of_every_module() {
+    let battle = corpus().battles.into_iter().next().unwrap();
+    let (mut hits, name) = ([0; 2], Extra::Radio);
+    for (index, device_chance) in [0., 0.03].into_iter().enumerate() {
+        let mut shell: Shell = serde_json::from_value(json!({"kind":"ARMOR_PIERCING",
+            "caliber":76.,"damage":110.,"devices":500.,"piercing":[80.,60.]}))
+        .unwrap();
+        shell.device_chance = device_chance;
+        for draw in 0..100 {
+            let mut script = Draws(vec![0.5, f64::from(draw) / 100.].into_iter());
+            let mut state = State::default();
+            let contact = Contact {
+                distance: 1.,
+                plate: false,
+                exposed: Some(Exposed {
+                    extra: name,
+                    channel: 1,
+                    chances: [0.45, 0.45],
+                }),
+                along: None,
+            };
+            state.strike(
+                &battle.internals,
+                &shell,
+                Reach::Through,
+                vec![contact],
+                Default::default(),
+                &mut script,
+            );
+            hits[index] += usize::from(state.is_destroyed(name));
+        }
+    }
+    assert_eq!(hits, [45, 48]);
+}
+
+struct Draws(std::vec::IntoIter<f64>);
+
+impl Rolls for Draws {
+    fn uniform(&mut self) -> f64 {
+        self.0.next().unwrap()
+    }
+
+    fn shell_roll(&mut self) -> f64 {
+        panic!("no armour damage here")
+    }
+}
+
 #[test]
 fn strikes_fire_repairs_and_consumables_match_the_working_adapter() {
     let (mut fires, mut racks, mut losses) = (0, 0, 0);

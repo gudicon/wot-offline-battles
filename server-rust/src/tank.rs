@@ -1001,6 +1001,13 @@ impl Session {
                 >= 0.001
     }
 
+    /// What the gunner adds to the chance of the next rounds to hit modules.
+    pub fn sharpen(&mut self, device_chance: f64) {
+        if let Some(gun) = &mut self.gun {
+            gun.sharpen(device_chance);
+        }
+    }
+
     /// Follow module and crew state. A broken track sets the native side brake
     /// flag and the engine takes the native power factor; the native planner
     /// then stops the motor itself, so its return is commanded here.

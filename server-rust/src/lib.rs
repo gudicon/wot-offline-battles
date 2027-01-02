@@ -77,6 +77,7 @@ pub mod stun;
 pub mod support;
 pub mod suspension;
 pub mod tactics;
+pub mod talent;
 pub mod tally;
 pub mod tank;
 pub mod target;

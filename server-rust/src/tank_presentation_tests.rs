@@ -26,6 +26,7 @@ fn gun_configuration_requires_current_selection_and_cannot_refill_a_generation()
                 piercing: [46., 39.],
                 explosion: None,
                 stun: None,
+                device_chance: 0.,
             },
         }],
         selected: 0,

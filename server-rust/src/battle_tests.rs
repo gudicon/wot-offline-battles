@@ -390,6 +390,48 @@ fn one_spotter_shows_an_enemy_to_its_whole_team_and_allies_are_always_known() {
 }
 
 #[test]
+fn designated_targets_and_the_last_report_of_a_lost_crew_stay_known_longer() {
+    let known_for = |talents: Value, yaw: f64, dies: bool| {
+        let mut battle = taken(vec![
+            entry(1, pose([25., 60.], yaw), None),
+            entry(1, pose([25., -80.], 0.), Some(guard(25., -80.))),
+            entry(2, pose([25., 140.], 0.), Some(guard(25., 140.))),
+        ]);
+        let mut own = fit(60_000_000);
+        own.talents = serde_json::from_value(talents).unwrap();
+        own.spotting.as_mut().unwrap().view_range = 100.;
+        battle.arm(PLAYER, 1, &own).unwrap();
+        let mut blind = fit(60_000_000);
+        blind.spotting.as_mut().unwrap().view_range = 50.;
+        arm_crews(&mut battle, &blind);
+        run(&mut battle, 30);
+        assert!(battle.actors[2].contact.known(battle.seconds()));
+        assert_eq!(battle.own(PLAYER).unwrap()["observed"], false);
+        if dies {
+            battle.actors[0].hull.as_mut().unwrap().fall(99.).unwrap();
+        } else {
+            battle.actors[0].vision.as_mut().unwrap().view_range = 50.;
+        }
+        let started = battle.seconds();
+        while battle.actors[2].contact.known(battle.seconds()) {
+            run(&mut battle, 1);
+        }
+        battle.seconds() - started
+    };
+    let near = |seconds: f64, expected: f64| {
+        assert!((seconds - expected).abs() < 0.6, "{seconds} {expected}");
+    };
+    let designation = json!({"designation":{"carriers":["gunner1Health"],
+        "seconds":2., "half_angle":5_f64.to_radians()}});
+    near(known_for(json!({}), 0., false), 9.7);
+    near(known_for(designation.clone(), 0., false), 11.7);
+    near(known_for(designation, 0.2, false), 9.7);
+    let report = json!({"last_effort":{"carriers":["radioman1Health"], "value":2.}});
+    near(known_for(json!({}), 0., true), 9.7);
+    near(known_for(report, 0., true), 12.);
+}
+
+#[test]
 fn a_crew_holds_its_fire_while_an_ally_stands_before_its_gun() {
     let shots = |ally: [f64; 2]| {
         let mut battle = taken(vec![

@@ -142,7 +142,8 @@ def crew_profile(descriptor):
 def _fit(descriptor, selection, definition, loadout, kits, class_tag):
     """What the server needs to know of one mounted vehicle."""
     return dict(selection=selection, definition=definition, spotting=loadout['spotting'],
-                equipment=list(kits), loader=loadout['perks'], mobility=loadout['mobility'],
+                equipment=list(kits), loader=loadout['perks'],
+                talents=loadout['talents'], mobility=loadout['mobility'],
                 repair=loadout['repair'], level_increase=loadout['level_increase'],
                 stun_resistance=list(loadout['stun_resistance']), class_tag=class_tag,
                 yaw_limits=yaw_limits(descriptor), siege=siege_definition(descriptor))

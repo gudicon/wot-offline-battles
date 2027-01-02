@@ -53,7 +53,8 @@ fn impact_face_contact_point_and_damage_match_the_working_adapter() {
                 assert!(close(actual, numbers(expected)), "{case}");
                 let expected: [u32; 2] = serde_json::from_value(case["damage"].clone()).unwrap();
                 let closing = case["closing"].as_f64().unwrap();
-                let losses = ram::damage(closing, [a.mass, b.mass], numbers(&case["armor"]));
+                let losses =
+                    ram::damage(closing, [a.mass, b.mass], numbers(&case["armor"]), [0.; 2]);
                 assert_eq!(losses, expected, "{case}");
                 damaging += u32::from(losses != [0; 2]);
             }
@@ -61,6 +62,14 @@ fn impact_face_contact_point_and_damage_match_the_working_adapter() {
         }
     }
     assert!(damaging > 100, "{damaging}");
+}
+
+/// `ram_damage` of the source with a spall liner of 1.2 on the first vehicle.
+#[test]
+fn controlled_impact_weakens_the_own_loss_and_adds_to_the_other() {
+    let losses = |bonuses| ram::damage(12., [10_000., 20_000.], [15. * 1.2, 20.], bonuses);
+    assert_eq!(losses([0.15, 0.]), [148, 97]);
+    assert_eq!(losses([0.15, 0.1]), [163, 87]);
 }
 
 fn target(armor: f64) -> Target {

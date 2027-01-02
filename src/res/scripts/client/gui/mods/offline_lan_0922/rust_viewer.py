@@ -11,6 +11,7 @@ from gui.mods.offline_lan_0922.rust_tank import TankSession
 from gui.mods.offline_lan_0922.rust_own_vehicle import OwnVehiclePresentation
 from gui.mods.offline_lan_0922.rust_garage import ProfileRequest, garage_loadout
 from gui.mods.offline_lan_0922.rust_gun import OwnGun, crew_arms
+from gui.mods.offline_lan_0922.rust_insight import OwnInsight
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
 from gui.mods.offline_lan_0922.rust_target import OwnCondition, Roster
@@ -40,6 +41,7 @@ def _runtime():
     from gun_rotation_shared import encodeGunAngles
     from projectile_trajectory import getShotAngles
     from gui.app_loader import g_appLoader
+    from gui.battle_control.battle_constants import VEHICLE_VIEW_STATE
     from gui.app_loader.settings import GUI_GLOBAL_SPACE_ID
     from helpers import EffectMaterialCalculation
     from helpers import dependency
@@ -58,6 +60,7 @@ def _runtime():
     result = Runtime()
     result.bigworld, result.math, result.constants = BigWorld, Math, constants
     result.game, result.app_loader = game, g_appLoader
+    result.vehicle_view_state = VEHICLE_VIEW_STATE
     result.browser_controller = dependency.instance(IBrowserController)
     result.compatibility, result.hangar_space = g_compatibility, HangarSpace
     result.gui_global_space_id = GUI_GLOBAL_SPACE_ID
@@ -250,7 +253,7 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v2' not in welcome.get('capabilities', ()) or
-                'tank_gun_v18' not in welcome.get('capabilities', ())):
+                'tank_gun_v19' not in welcome.get('capabilities', ())):
             raise ValueError('Rust development requires a matching map and capability')
         map_name = self.scenario['map_identity']['map']
         candidates = [a for a in self._runtime.arena_cache.values()
@@ -322,7 +325,8 @@ class RustViewer(NativeBattleLifecycle):
             condition=OwnCondition(self._runtime, self._avatar, binding, roster.killed),
             scenery=self._scenery, loadout=loadout, constants=constants,
             reticle=(self._runtime.aih_constants.GUN_MARKER_FLAG, self._runtime.gun_marker_ctrl),
-            radio=self._radio, turrets=ThrownTurrets(self._runtime, self._avatar))
+            radio=self._radio, insight=OwnInsight(
+                self._runtime, self._avatar, loadout['warnings'], roster), turrets=ThrownTurrets(self._runtime, self._avatar))
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands
@@ -330,6 +334,7 @@ class RustViewer(NativeBattleLifecycle):
             self._avatar, binding, EntityPropertyBuilder(binding.PROPERTY_NAMES),
             self.presentation, on_vehicle_enter=self.presentation.prepare,
             initial_period=None, on_leave=self._request_leave,
+            on_monitor_vehicle_devices=self.presentation.insight.monitor,
             account_commands=(commands.CMD_GET_AVATAR_SYNC,
                               commands.CMD_ADD_INT_USER_SETTINGS,
                               commands.CMD_DEL_INT_USER_SETTINGS),

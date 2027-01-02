@@ -14,6 +14,7 @@ use crate::opponent::Orders;
 use crate::perils::Breath;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
 use crate::stun;
+use crate::talent::Talents;
 use crate::turret::{self, Part, Throw};
 use crate::vehicle::Selection;
 use serde::{Deserialize, Serialize};
@@ -139,6 +140,7 @@ pub struct Target {
     stun: stun::State,
     /// What devices take off the duration and the strength of a stun.
     stun_resistance: [f64; 2],
+    talents: Talents,
     breath: Breath,
     /// The turret which an exploded rack threw, once it lies on the ground.
     fallen: Option<Fallen>,
@@ -322,6 +324,7 @@ impl Definition {
             repair: Default::default(),
             stun: Default::default(),
             stun_resistance: [0.; 2],
+            talents: Talents::default(),
             breath: Default::default(),
             revision: 1,
             shape,
@@ -638,6 +641,7 @@ impl Target {
         twin.repair = Default::default();
         twin.stun = Default::default();
         twin.stun_resistance = [0.; 2];
+        twin.talents = Talents::default();
         twin.breath = Default::default();
         twin.mount_turret();
         twin
@@ -706,6 +710,44 @@ impl Target {
     /// loses this too, so his loss weighs more than in the default crew.
     pub fn raise_crew(&mut self, level_increase: f64) {
         self.level_increase = level_increase;
+    }
+
+    /// Crew skills and a spall liner for the rest of this generation.
+    pub fn trust(&mut self, talents: Talents) {
+        self.talents = talents;
+    }
+
+    pub fn device_chance(&self) -> f64 {
+        self.talents
+            .device_chance(|name| self.critical.is_out(name))
+    }
+
+    /// Share of ram damage which the driver takes off and adds.
+    pub(crate) fn ram_bonus(&self) -> f64 {
+        self.talents.ram_bonus(|name| self.critical.is_out(name))
+    }
+
+    /// The shell as the armour behind a spall liner meets it.
+    fn lined(&self, shell: &Shell) -> Shell {
+        let mut shell = *shell;
+        if let Some(explosion) = &mut shell.explosion {
+            explosion.absorption_factor *= self.talents.spall;
+        }
+        shell
+    }
+
+    /// Armour factor against a ram.
+    pub(crate) fn spall(&self) -> f64 {
+        self.talents.spall
+    }
+
+    pub(crate) fn extra_memory(&self, aside: f64) -> f64 {
+        self.talents
+            .extra_memory(aside, |name| self.critical.is_out(name))
+    }
+
+    pub(crate) fn last_report(&self) -> f64 {
+        self.talents.last_report(|name| self.critical.is_out(name))
     }
 
     /// Devices which shorten and weaken a stun, for the rest of this generation.
@@ -862,6 +904,7 @@ impl Target {
         self.repair = Default::default();
         self.stun = Default::default();
         self.stun_resistance = [0.; 2];
+        self.talents = Talents::default();
         self.breath = Default::default();
         self.mount_turret();
         self.revision += 1;
@@ -1038,7 +1081,9 @@ impl Target {
     ) -> (u32, Vec<Change>) {
         let before = self.critical.clone();
         let internals = self.model.internals.clone();
-        let passives = self.equipment.passives();
+        let mut passives = self.equipment.passives();
+        passives.fire_chance *= self.talents.fire_chance(|name| before.is_out(name));
+        passives.crew_hit *= self.talents.crew_hit;
         self.critical
             .strike(&internals, shell, reach, contacts, passives, random);
         let changes = self.critical.changes_since(&before);
@@ -1126,8 +1171,9 @@ impl Target {
                 Verdict::Resisted => {
                     let rolled = rolled.trunc();
                     let seed = Some((chord, all.as_slice()));
+                    let lined = self.lined(shell);
                     let (contacts, damage) =
-                        match model.blast(shell, position, chord.direction, rolled, scene, seed) {
+                        match model.blast(&lined, position, chord.direction, rolled, scene, seed) {
                             // The cone starts where the blast reached the hull; its
                             // depth is not spent on the gap outside.
                             Some(burst) => {
@@ -1200,7 +1246,14 @@ impl Target {
             direction,
             through,
         } = model
-            .blast(shell, burst, incoming, rolled.trunc(), scene, None)
+            .blast(
+                &self.lined(shell),
+                burst,
+                incoming,
+                rolled.trunc(),
+                scene,
+                None,
+            )
             .filter(|burst| burst.blast.damage > 0 || shell.stun.is_some())?;
         let ray = Chord {
             start: burst - direction * OCCLUSION_EPSILON,

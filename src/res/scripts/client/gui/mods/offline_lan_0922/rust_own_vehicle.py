@@ -93,7 +93,7 @@ class OwnVehiclePresentation(BindingPresentation):
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
                  roster=None, condition=None, scenery=None, loadout=None,
                  constants=None, reticle=None, radio=None,
-                 turrets=None):
+                 turrets=None, insight=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -115,6 +115,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.roster = gun, roster  # The roster owns all other vehicles.
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        self.insight = insight  # What the commander notices.
         self.turrets = turrets  # Those which exploded racks threw.
         # The stock flags and marker choice which a countdown needs to show an aim.
         self.reticle = reticle
@@ -523,6 +524,11 @@ class OwnVehiclePresentation(BindingPresentation):
                     self._publish_targeting()
                 if self.sight is not None and self.sight.point is not None:
                     self._sample_aim()
+            if self.insight is not None and self.begun and not self.finished:
+                critical = None if self.condition is None else self.condition.critical
+                self.insight.update(
+                    self.entity, snapshot.get('observed'), not self.destroyed,
+                    () if critical is None else critical['crew_out'], now)
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
                 self.gun.present_sight(snapshot.get('sight'))
@@ -838,6 +844,8 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.insight is not None:
+            self.insight.close()
         if self.turrets is not None:
             self.turrets.close()
         if self.condition is not None:

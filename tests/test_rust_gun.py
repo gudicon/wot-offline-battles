@@ -127,6 +127,7 @@ class GunTests(own.OwnVehicleTests):
                             spotting=dict(view_range=310.),
                             mobility=dict(resistance=.9),
                             repair=dict(device=1.25), level_increase=15., stun_resistance=[.1, 0.],
+                            talents=dict(spall=1.2, crew_hit=.8), warnings={},
                             consumables=[ARTEFACTS[key] for key in (1, 2, 3)])
         self.presenter.loadout = self.loadout
         self.world.callback = lambda delay, call: self.callbacks.append(call)
@@ -239,7 +240,7 @@ class GunTests(own.OwnVehicleTests):
             value = gun_definition(descriptor, 1., garage)
             self.assertEqual(([shell['ammunition'] for shell in value['shells']],
                               value['selected']), (expected, selected))
-        mounted = ('spotting', 'mobility', 'repair', 'level_increase', 'stun_resistance')
+        mounted = ('spotting', 'mobility', 'repair', 'level_increase', 'stun_resistance', 'talents')
         self.assertEqual([fit[name] for name in mounted],
                          [self.loadout[name] for name in mounted])
         self.assertIs(self.avatar.shoot(), False)

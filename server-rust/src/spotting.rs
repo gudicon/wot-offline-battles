@@ -239,13 +239,23 @@ impl Contact {
         now < self.known_until
     }
 
+    /// A designated target of the look just taken stays known longer.
+    pub fn lengthen(&mut self, now: f64, seconds: f64) {
+        self.known_until = self.known_until.max(now + MEMORY_SECONDS + seconds);
+    }
+
+    /// Somebody who was there still tells where this vehicle is.
+    pub fn report(&mut self, now: f64) {
+        self.known_until = self.known_until.max(now + MEMORY_SECONDS);
+    }
+
     pub fn observe(&mut self, now: f64, detects: impl FnOnce(bool) -> bool) {
         if now < self.next_sample {
             return;
         }
         self.next_sample = now + SAMPLE_SECONDS;
         if detects(now < self.fired_until) {
-            self.known_until = now + MEMORY_SECONDS;
+            self.report(now);
         }
     }
 }

@@ -247,7 +247,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v18. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v19. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -419,8 +419,14 @@ temporary output and diff it before replacing tracked catalogs.
   from `camouflage`, because a lost crewman takes only his share of the latter.
   A 2027-01-02 installed-client session showed a winter pattern on the own MS-1 and its 0.03 of
   concealment. Another player's paint and the gun marks have local tests only.
-  Next: soft ground, the remaining skills
-  and devices, stun circles and the native checks named as missing below.
+  `talent` holds the skills which act on single events, each while a carrier is conscious:
+  Deadeye (frozen into the round at launch), Preventative Maintenance, Controlled Impact,
+  Designated Target and Call for Vengeance, and the spall liner's two armour factors (rams,
+  bursts, chance to hit the crew). Safe Stowage is part of `build`. Sixth Sense and Expert only
+  inform: `rust_insight` shows them from the snapshot's `observed` (a living enemy's last look
+  saw the tank) and from the enemy's module state. Inventor and Relaying change signal range only,
+  and no source names a law for firefighting here.
+  Next: soft ground, gunner_gunsmith, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
   `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`
