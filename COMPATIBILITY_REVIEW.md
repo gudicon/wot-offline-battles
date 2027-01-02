@@ -2778,6 +2778,13 @@ commander's 40% repair gave a share of 0.2263, which is 0.43 * 60 / 200 / 0.57. 
 garage mounts the 45 mm gun and was refused in the lobby for a 37 mm profile. A crewman
 trained for another vehicle has local tests only.
 
+Battles of the usual room use the stock interfaces already reviewed for the older runtime:
+PREBATTLE with the raised `isOnArena` and `CONTROL_ENABLED` marker flag, the arena Chat2
+channels of `BattleRadioAdapter`, and `onBattleEvents`. #1513 sends a minimap square only
+while `avatar_getter.isForcedGuiControlMode()` holds. In the 2027-01-02 session with two
+clients, `onBattleEvents` carried SPOTTED once per player for one enemy and both result
+screens counted one discovery. RADIO_ASSIST, TRACK_ASSIST and STUN_ASSIST have local tests only.
+
 `--garage-vehicle` builds the profile from the modules which the client reports. Of the 680
 exported vehicles, each with its last listed modules, 663 gave a profile, and all 663 passed
 the flat-ground trials of `tank::handling_tests`. The other 17 were refused: seven retired

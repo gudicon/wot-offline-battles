@@ -343,9 +343,22 @@ temporary output and diff it before replacing tracked catalogs.
   `stage_rust` packages the server, generator and exporters; `server-rust/.cargo` links
   the C runtime statically and both workflows build them. A locally built launcher served
   one such battle from its own files with an empty cache.
+  `--countdown-seconds` (10 from the lobby) holds every vehicle once all are ready; the
+  snapshot's `battle.countdown` starts the stock clock and the lobby's own tick count, by which
+  it admits chat and calls. `tally` names merits as `vehicle_credit`, the only source of
+  spotting and assist ribbons. Chat and stock commands stay with the lobby and its rules:
+  `_follow_rust_vehicles` fills its tables from the statistics once a second, `_forward_calls`
+  sends the calls which hold as `calls` over the observer's connection, and `radio` carries
+  them out. `rust_radio.RoomRadio` joins the stock channels and translates room ids.
+  A 2027-01-02 installed-client session with two clients showed the countdown, text from one
+  to the other, crews which stayed by a caller, attacked and gathered in square C8, and one
+  spotting ribbon for each player who saw the enemy. Assist ribbons and the calls with a named
+  enemy or ally have local tests only.
+  The lobby ignores posted clicks while another window covers it. A temporary
+  `gui/mods/mod_*.pyc` in res_mods, idle without its own variable, can call
+  `bootstrap._session.join()` and `request_start(map)` instead; remove it after the session.
   Next: the user decides the default, then the gaps below.
-  Not joined in such battles: old Bot skill mode, assist ribbons, team chat and commands, the
-  ten-second countdown, medals that need distance, speed or streaks.
+  Not joined in such battles: old Bot skill mode, medals that need distance, speed or streaks.
   After that: crews' cover, soft ground, the remaining skills and devices, garage camouflage,
   stun circles, the native checks named as missing below, and FPS against the old server.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
