@@ -376,8 +376,9 @@ round releases the native wait locally. Ammunition uses the
 `maxAmmo` split, because this detached selection has no garage layout.
 
 Reload, laying and vision contain the client's own crew and device factors. By
-default both tanks have the client's default full crew and no devices. `--loadout
-<file>` gives the controlled tank another set; the target keeps the default:
+default the controlled tank has the client's default full crew and no devices, and a
+server crew has the level of its rating (90 for a regular one). `--loadout <file>` gives
+the controlled tank another set:
 
 ```json
 {"devices": ["mediumCaliberTankRammer", "improvedVentilation_class1"],
@@ -435,7 +436,8 @@ launch names its place as `burst_index` of `burst_count`.
 
 `--battle <file>` starts a battle of up to 30 vehicles (`battle_roster_v1`) instead of
 `--tank-profile`. The manifest names each vehicle's exported profile and armour; paths are
-relative to it. `player` marks a seat, `parked` a vehicle without a crew. Without `pose` a
+relative to it. `player` marks a seat, `parked` a vehicle without a crew, and `rating` from
+0 to 1 tells how good its crew is (0.34, a regular one, by default). Without `pose` a
 vehicle takes the next place of its team's line-up in the navigation graph, and without
 `orders` its team gives it a lane:
 
@@ -550,7 +552,7 @@ for a parked target. The crew drives with ordinary movement signals and fires
 the same `gun` owner as the player, so `tank_gun` also carries `gunnery`: the
 live descriptor's traverse, pitch limits and dispersion factors. A crewed target
 rejects a gun without it. `gunnery` ports the working Bot gunner (ballistic
-lead, slew, dispersion clock and the regular tier's reaction and error).
+lead, slew, dispersion clock and the reaction and error of a crew's rating).
 `opponent` holds fire (artillery aside) without a clear line to the player's hull or when the gun
 limits cannot reach it. Regenerate its reference with
 `python -B tools/audit_rust_gunnery.py

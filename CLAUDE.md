@@ -271,7 +271,7 @@ temporary output and diff it before replacing tracked catalogs.
   computes every factor on a detached descriptor before the lobby retires. The own
   entity mounts the devices, because stock's reticle reads a stabiliser from its
   descriptor; do not also multiply the published bloom by it. The target stays bare
-  with the default full crew (`crew_reload_us`, `crew_spotting` and its gunnery).
+  with a default crew of its rating's level (`crew_reload_us`, `crew_spotting` and its gunnery).
   `--loadout` (optional) names devices and one entry per crew slot; without it the own
   tank has that same default crew, so none of its values is the bare one. `DEVICES`
   and `SKILLS` list what is accepted; a name without a joined effect is an error.
@@ -357,10 +357,22 @@ temporary output and diff it before replacing tracked catalogs.
   The lobby ignores posted clicks while another window covers it. A temporary
   `gui/mods/mod_*.pyc` in res_mods, idle without its own variable, can call
   `bootstrap._session.join()` and `request_start(map)` instead; remove it after the session.
-  Next: the user decides the default, then the gaps below.
-  Not joined in such battles: old Bot skill mode, medals that need distance, speed or streaks.
-  After that: crews' cover, soft ground, the remaining skills and devices, garage camouflage,
-  stun circles, the native checks named as missing below, and FPS against the old server.
+  A posted key may get lost; check `BigWorld.isKeyDown` before calling a still tank a fault.
+  Accepted Windows sockets inherit the listener's nonblocking mode: keep
+  `transport::wait_for_input`, without which every reader spun on a whole core.
+  `bot_gunnery.resolve_rating` or the host's pin gives each crew a `rating` in the manifest.
+  `gunnery::Skill` turns it into the gunner's habits, the chances of tactical choices and the
+  `crew_level` (75, 90, 100) with which `rust_gun.crew_arms` asks the client for the crew's
+  factors. The old planner's weak spots, shell choice and cover are not ported.
+  `tally::{Feats, Kill}` carry what medals ask about; `_record_rust_row` and `_record_rust_deed`
+  fill the ledgers of `lan_battle_server.py` with them.
+  2027-01-02 installed-client sessions of 15 against 15 started on all 41 maps with moving
+  crews and no client error but one skipped tree on each of five maps, as with the old server.
+  The same day, frames uncapped, parked/driving on three maps, old server against new:
+  38_mannerheim_line 123/107 to 267/313 fps, 04_himmelsdorf 113/78 to 242/248,
+  28_desert 104/94 to 254/256. The hidden worker's 0.8 core became 0.3 core of the server.
+  Next: the user decides the default, then crews' cover, soft ground, the remaining skills
+  and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
   `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`
