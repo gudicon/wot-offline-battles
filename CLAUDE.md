@@ -426,6 +426,12 @@ temporary output and diff it before replacing tracked catalogs.
   inform: `rust_insight` shows them from the snapshot's `observed` (a living enemy's last look
   saw the tank) and from the enemy's module state. Inventor and Relaying change signal range only,
   and no source names a law for firefighting here.
+  2027-01-02 installed-client sessions showed the stock lamp three seconds after an enemy crew saw
+  the tank, and the broken engine of an enemy under the sight after an Expert's four. The client's
+  own picker raises `targetFocus` for the drawn vehicles exactly while the cursor ray meets their
+  model, so the old adapter's outline code is not needed. The other skills and the liner have
+  local tests only. Two of those sessions ended silently in the lobby while a probe mod walked
+  `gc.get_objects()` there; none did without it. Never scan the collector in a probe.
   Next: soft ground, gunner_gunsmith, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
