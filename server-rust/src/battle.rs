@@ -15,11 +15,12 @@ use crate::{
     navigation::Graph,
     opponent::{self, Around, Enemy, Opponent, Orders},
     projectile::{Event, Projectiles, RoundIdentity},
+    radio::{self, Call, Wish},
     ram::{Episode, Ram},
     spotting,
     squad::{self, Class, Field, Hostile, Squad},
     tactics::{DECISION_SECONDS, Profile},
-    tally::{Damage, Tally},
+    tally::{Credit, Damage, Tally},
     tank::{Build, Session, Template},
     target::{Aftermath, Impact, Target},
     vehicle::Selection,
@@ -32,6 +33,8 @@ use std::{
 };
 
 pub const MAX_VEHICLES: usize = 30;
+/// The lobby remembers no more radio calls.
+const MAX_CALLS: usize = 128;
 /// Broken objects in one message.
 const BROKEN_BATCH: usize = 512;
 /// The working server's battle length and its bounds.
@@ -163,6 +166,9 @@ pub struct Battle {
     battle_us: u64,
     /// When the first player was ready.
     armed_us: Option<u64>,
+    /// Everybody waits this long after the last one got ready.
+    countdown_us: u64,
+    starts_us: Option<u64>,
     /// When time runs out; absent until the battle starts.
     ends_us: Option<u64>,
     /// Next pass of each team.
@@ -172,6 +178,8 @@ pub struct Battle {
     result: Option<Outcome>,
     outbox: Vec<Value>,
     tally: Tally,
+    /// What players ask of crews by radio, the last one last.
+    calls: Vec<Call>,
 }
 
 fn side(team: u8) -> usize {
@@ -293,12 +301,15 @@ impl Battle {
             time_us: 0,
             battle_us: BATTLE_SECONDS * 1_000_000,
             armed_us: None,
+            countdown_us: 0,
+            starts_us: None,
             ends_us: None,
             decides_us: [0; 2],
             lines: BTreeMap::new(),
             result: None,
             outbox: Vec::new(),
             tally: Tally::default(),
+            calls: Vec::new(),
         }
     }
 
@@ -307,6 +318,15 @@ impl Battle {
             return Err("battle length must be 60..14400 seconds");
         }
         self.battle_us = seconds * 1_000_000;
+        Ok(())
+    }
+
+    /// Hold all vehicles until this many seconds after everybody is ready.
+    pub fn count_down(&mut self, seconds: u64) -> Result<(), &'static str> {
+        if seconds > 60 {
+            return Err("countdown must be 0..60 seconds");
+        }
+        self.countdown_us = seconds * 1_000_000;
         Ok(())
     }
 
@@ -411,8 +431,41 @@ impl Battle {
             let health = if actor.alive() { hull.health() } else { 0 };
             Some((actor.id, json!([health, hull.max_health()])))
         });
+        let now = self.seconds();
+        let vehicles = self.actors.iter().filter_map(|actor| {
+            let pose = actor.hull.as_ref()?.pose();
+            let order = actor.crew.as_ref().and_then(|crew| crew.order());
+            let mobile = actor.hull.as_ref()?.critical().mobile();
+            let [x, _, z] = pose.position.0;
+            Some((
+                actor.id,
+                json!({"x":x, "z":z, "yaw":pose.yaw, "mobile":mobile,
+                "mode":order.map(|order| order.mode.name()),
+                "spotted":actor.alive() && actor.contact.known(now)}),
+            ))
+        });
+        let bases = self.navigation.as_ref().and_then(|v| v.objectives());
         json!({"statistics":self.tally.rows(), "battle":self.status(), "result":self.result,
-            "health":health.collect::<BTreeMap<_, _>>()})
+            "health":health.collect::<BTreeMap<_, _>>(),
+            "vehicles":vehicles.collect::<BTreeMap<_, _>>(),
+            "bases":bases.map(|bases| bases.map(|place| [place.0[0], place.0[2]]))})
+    }
+
+    /// The waiting room's present list of radio calls; an empty one ends them all.
+    pub fn answer_calls(&mut self, calls: Vec<Call>) -> Result<(), &'static str> {
+        if calls.len() > MAX_CALLS {
+            return Err("too_many_calls");
+        }
+        for call in &calls {
+            let of = |id: u32| self.actors.iter().find(|actor| actor.id == id);
+            let team = of(call.issuer).ok_or("unknown_vehicle")?.entry.team;
+            let crew = |id: &u32| of(*id).is_some_and(|v| !v.entry.player && v.entry.team == team);
+            if !call.crews.iter().all(crew) {
+                return Err("crew_not_called_by_its_team");
+            }
+        }
+        self.calls = calls;
+        Ok(())
     }
 
     /// Messages for everybody since the last call.
@@ -510,7 +563,9 @@ impl Battle {
         self.rams.clear();
         self.tally = Tally::default();
         self.running = false;
-        (self.armed_us, self.ends_us, self.result) = (None, None, None);
+        self.calls.clear();
+        (self.armed_us, self.starts_us) = (None, None);
+        (self.ends_us, self.result) = (None, None);
         if let Some(bases) = &mut self.bases {
             bases.reset();
         }
@@ -585,7 +640,16 @@ impl Battle {
         let seats = self.actors.iter().filter(|v| v.entry.player);
         let armed = seats.clone().filter(|v| v.armed()).count();
         let late = self.time_us - armed_us >= LOADING_US;
-        if self.actors.iter().any(crews) || (armed < players.min(seats.count()) && !late) {
+        // A seat which is left during the countdown does not stop it.
+        if self.starts_us.is_none()
+            && (self.actors.iter().any(crews) || (armed < players.min(seats.count()) && !late))
+        {
+            return;
+        }
+        let starts_us = self
+            .starts_us
+            .get_or_insert(self.time_us + self.countdown_us);
+        if self.time_us < *starts_us {
             return;
         }
         self.divide_lanes();
@@ -630,7 +694,10 @@ impl Battle {
         let left = self
             .ends_us
             .map(|ends| ends.saturating_sub(self.time_us) as f64 / 1e6);
-        json!({"generation":self.generation, "started":left.is_some(), "seconds_left":left})
+        let waits = self.starts_us.filter(|_| left.is_none());
+        let countdown = waits.map(|starts| starts.saturating_sub(self.time_us) as f64 / 1e6);
+        json!({"generation":self.generation, "started":left.is_some(), "seconds_left":left,
+            "countdown":countdown})
     }
 
     /// Every vehicle as one team knows it.
@@ -794,6 +861,10 @@ impl Battle {
         let dt_us = time_us - self.time_us;
         (self.tick, self.time_us) = (tick, time_us);
         self.start(players);
+        let held = self.countdown_us > 0 && self.ends_us.is_none();
+        for body in self.actors.iter_mut().filter_map(|v| v.body.as_mut()) {
+            body.hold(held);
+        }
         if self.result.is_none() {
             self.simulate(dt_us);
         } else {
@@ -940,7 +1011,7 @@ impl Battle {
             })
             .collect();
         let teams: Vec<u8> = self.actors.iter().map(|actor| actor.entry.team).collect();
-        let scene = &self.scene;
+        let (scene, mut credits) = (&self.scene, Vec::new());
         for (index, actor) in self.actors.iter_mut().enumerate() {
             let Some((hidden, position, speed)) = &looks[index] else {
                 continue;
@@ -962,8 +1033,17 @@ impl Battle {
                 watchers.as_ref().is_some_and(|seen| !seen.is_empty())
             });
             if let Some(watchers) = watchers {
-                self.tally.watched(actor.id, watchers, known);
+                credits.extend(self.tally.watched(actor.id, watchers, known));
             }
+        }
+        self.publish_credits(credits);
+    }
+
+    fn publish_credits(&mut self, credits: Vec<Credit>) {
+        for credit in credits {
+            self.outbox
+                .push(json!({"type":"vehicle_credit", "server_tick":self.tick,
+                "generation":self.generation, "credit":credit}));
         }
     }
 
@@ -1044,6 +1124,14 @@ impl Battle {
                 time_left: status.time_left,
             }
         });
+        let calls = radio::latest(&self.calls);
+        let callers: BTreeMap<u32, _> = self
+            .actors
+            .iter()
+            .filter(|actor| actor.entry.team == team && actor.alive())
+            .filter_map(|actor| Some((actor.id, actor.hull.as_ref()?.pose())))
+            .map(|(id, pose)| (id, (pose.position, pose.yaw)))
+            .collect();
         let squad = &mut self.squads[side(team)];
         let duties = squad.decide(
             &Field {
@@ -1062,12 +1150,28 @@ impl Battle {
             else {
                 continue;
             };
-            let duty = &duties[&actor.id];
+            let mut duty = duties[&actor.id].clone();
+            let call = calls.get(&actor.id);
+            if let Some(Wish::Target { target }) = call.map(|call| call.wish) {
+                // Only an enemy which this gun reaches now draws it away.
+                let reached = |v: &Hostile| v.id == target && v.shooters.contains(&actor.id);
+                if duty.focus != Some(target)
+                    && body.gun_state().is_some_and(|gun| gun.armed())
+                    && hostiles.iter().any(reached)
+                {
+                    (duty.focus, duty.flank) = (Some(target), None);
+                }
+            }
+            let own_base = stands.map(|stands| stands[side(team)]);
+            let errand = call.and_then(|call| {
+                let caller = callers.get(&call.issuer).copied();
+                call.errand(actor.id, caller, own_base, self.navigation.as_deref())
+            });
             let focus = hostiles.iter().find(|v| Some(v.id) == duty.focus);
             let focus = focus.map(|v| (v.position, v.shooters.contains(&actor.id)));
             let lanes = squad.lanes();
             crew.follow(duty.lane.map(|lane| lanes[lane].id.as_str()));
-            crew.brief(duty, focus, hull, body);
+            crew.brief(&duty, focus, errand, hull, body);
         }
     }
 
@@ -1380,7 +1484,7 @@ impl Battle {
         let (immobile, stunned) = hull.map_or((false, false), |hull| {
             (!hull.critical().mobile(), hull.stunned())
         });
-        self.tally.damage(Damage {
+        let credits = self.tally.damage(Damage {
             attacker,
             target,
             allies: self.allied(attacker, target),
@@ -1390,6 +1494,7 @@ impl Battle {
             immobile,
             stunned,
         });
+        self.publish_credits(credits);
     }
 
     /// Clients must remove an object before they see what happens behind it.

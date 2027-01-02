@@ -327,6 +327,11 @@ impl Graph {
         (count > 0.).then(|| sum * (1. / count))
     }
 
+    /// Left, bottom, right and top of the arena.
+    pub fn bounds(&self) -> [f64; 4] {
+        self.asset.bounds
+    }
+
     pub fn cell_size(&self) -> f64 {
         self.asset.cell_size
     }

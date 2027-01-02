@@ -6,6 +6,7 @@ use crate::environment::Environment;
 use crate::geometry::{Vec3, World};
 use crate::physics::{Geometry, Parameters};
 use crate::projectile::Launch;
+use crate::radio::Call;
 use crate::transport::Peer;
 use crate::vehicle::{Catalogue, Selection};
 use crate::vehicle_geometry::GeometryCatalogue;
@@ -92,6 +93,11 @@ pub enum Command {
     Statistics {
         request_id: u64,
     },
+    /// All radio calls which hold now, for a lobby which admits them.
+    Calls {
+        request_id: u64,
+        calls: Vec<Call>,
+    },
     TankGun {
         request_id: u64,
         generation: u64,
@@ -172,6 +178,7 @@ impl Command {
             | Self::LaunchQuery { request_id, .. }
             | Self::TakeTank { request_id, .. }
             | Self::Statistics { request_id }
+            | Self::Calls { request_id, .. }
             | Self::TankGun { request_id, .. }
             | Self::CrewGun { request_id, .. }
             | Self::TankFire { request_id, .. }
@@ -229,6 +236,11 @@ impl Room {
 
     pub fn with_battle_seconds(mut self, seconds: u64) -> Result<Self, &'static str> {
         self.battle.last(seconds)?;
+        Ok(self)
+    }
+
+    pub fn with_countdown_seconds(mut self, seconds: u64) -> Result<Self, &'static str> {
+        self.battle.count_down(seconds)?;
         Ok(self)
     }
 
@@ -392,6 +404,12 @@ impl Room {
                     reply["ok"] = json!(true);
                     peer.send(reply);
                 }
+                Command::Calls { request_id, calls } => {
+                    peer.send(match self.battle.answer_calls(calls) {
+                        Ok(()) => json!({"type":"reply", "request_id":request_id, "ok":true}),
+                        Err(code) => error(request_id, code),
+                    });
+                }
                 _ => peer.send(json!({"type":"error", "code":"observer_only_watches"})),
             };
         }
@@ -493,7 +511,9 @@ impl Room {
                     }
                 }
             }
-            Command::Statistics { .. } => error(request_id, "observers_only"),
+            Command::Statistics { .. } | Command::Calls { .. } => {
+                error(request_id, "observers_only")
+            }
             Command::TakeTank {
                 build, vehicle_id, ..
             } => {

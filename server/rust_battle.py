@@ -33,10 +33,16 @@ PORT = 28783
 FIT_SECONDS = 30.0
 BUILD_SECONDS = 300.0
 START_SECONDS = 60.0
+# The lobby counts its ticks from the same moment: PREBATTLE_SECONDS.
+COUNTDOWN_SECONDS = 10
 # Every vehicle builds on this map; a battle then names its own map and poses.
 TEMPLATE_MAP = "38_mannerheim_line"
 DEATH_REASONS = {"shot": 0, "fire": 1, "ram": 2}
 MAX_BUILDERS = 6
+# Radio calls which a server crew can carry out.
+CALLS = frozenset((
+    "ATTACK", "STOP", "TURNBACK", "BACKTOBASE", "ATTENTIONTOCELL", "FOLLOWME", "HELPME",
+    "HELPMEEX", "ATTACKENEMY", "SUPPORTMEWITHFIRE"))
 
 
 @dataclass(frozen=True)
@@ -265,7 +271,8 @@ class Workshop:
 
 def server_command(settings, files, host, port, seconds):
     command = [settings.server, "--bind", "%s:%d" % (host, port),
-               "--battle-seconds", str(int(seconds)), "--until-stdin-closes"]
+               "--battle-seconds", str(int(seconds)),
+               "--countdown-seconds", str(COUNTDOWN_SECONDS), "--until-stdin-closes"]
     for name in ("battle", "collision", "environment", "destructibles", "navigation", "foliage"):
         if name == "foliage" and not os.path.isfile(files[name]):
             continue
@@ -281,6 +288,8 @@ class Process:
         self._port, self._connect, self._clock = port, connect, clock
         self._connection, self._asked, self._request = None, None, None
         self.ready, self.told = False, None
+        # Radio calls which hold now, those the server has, and its last refusal.
+        self.calls, self._called, self.refused = [], [], None
         # The server ends with this pipe, even when the lobby is killed.
         self._process = popen(command, stdin=subprocess.PIPE,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -296,6 +305,8 @@ class Process:
             except OSError:
                 return
         for message in self._connection.poll():
+            if message.get("type") == "error":
+                self.refused = message.get("code")
             if message.get("type") == "reply" and message.get("request_id") == self._request:
                 self._request = None
                 # The server forgets a battle as soon as its last player is gone.
@@ -309,6 +320,9 @@ class Process:
         if self.ready and self._request is None and (
                 self._asked is None or now - self._asked >= 1.0):
             self._asked, self._request = now, self._connection.request("statistics")
+        if self.ready and self.calls != self._called:
+            self._called = self.calls
+            self._connection.request("calls", calls=self.calls)
 
     def stop(self):
         if self._connection is not None:
@@ -335,6 +349,7 @@ class Round:
         self.fits, self.bots, self.shells = {}, {}, {}
         self.places, self.actors = [], []
         self.files = self.error = self.process = None
+        self.followed = None
         self.folder = None
 
 
@@ -513,10 +528,10 @@ class RustLobby:
 
     def _open_rust_battle(self, battle):
         battle.stage = "running"
-        vehicles = {str(actor[1]): index + 1 for index, actor in enumerate(battle.actors)
-                    if actor[0] == "player"}
+        vehicles, bots = ({str(actor[1]): index + 1 for index, actor in enumerate(battle.actors)
+                           if actor[0] == kind} for kind in ("player", "bot"))
         message = dict(battle.message, rust=dict(
-            port=PORT, vehicles=vehicles,
+            port=PORT, vehicles=vehicles, bots=bots,
             map_identity=dict(client_build=CLIENT_BUILD, map=battle.message["map"])))
         self.rust_log("RUST BATTLE ready round=%d map=%s vehicles=%d" % (
             battle.round_id, battle.message["map"], len(battle.actors)))
@@ -526,7 +541,8 @@ class RustLobby:
         told = battle.process.told
         if told is None:
             return
-        if self.phase == "loading" and told["battle"]["started"]:
+        if self.phase == "loading" and (
+                told["battle"]["started"] or told["battle"]["countdown"] is not None):
             self.phase, self.tick = "battle", 0
             self.state_revision += 1
             self.broadcast(self.lobby_message())
@@ -535,6 +551,65 @@ class RustLobby:
             result = told["result"]
             self._settle_rust_battle(
                 battle, result["winner"], result["reason"], result["base_team"])
+        elif self.phase == "battle":
+            if told is not battle.followed:
+                battle.followed = told
+                self._follow_rust_vehicles(battle, told)
+            self._forward_calls(battle)
+
+    def _follow_rust_vehicles(self, battle, told):
+        """What the rules of the stock radio ask about places, sightings and crews."""
+        actors = {index + 1: actor for index, actor in enumerate(battle.actors)}
+        manifest, states, orders, known = [], {}, [], {1: set(), 2: set()}
+        for index, vehicle in told["vehicles"].items():
+            actor, place = actors.get(int(index)), battle.places[int(index) - 1]
+            left, maximum = told["health"][index]
+            if actor is None:
+                continue
+            if vehicle["spotted"]:
+                known[3 - place["team"]].add(actor)
+            if actor[0] == "player":
+                player = self.players.get(actor[1])
+                if player is not None:
+                    player.x, player.z, player.yaw = (vehicle[name] for name in ("x", "z", "yaw"))
+                    player.health, player.alive = left, left > 0
+                    player.client_position = True
+                continue
+            manifest.append(dict(id=actor[1], name=place["name"], team=place["team"],
+                                 vehicle=place["selection"]["vehicle"]))
+            states[actor[1]] = dict(
+                manifest[-1], x=vehicle["x"], z=vehicle["z"], yaw=vehicle["yaw"],
+                health=left, max_health=maximum, alive=left > 0,
+                critical=dict(destroyed=[] if vehicle["mobile"] else ["engineHealth"]))
+            orders.append(dict(id=actor[1], combat_mode=vehicle["mode"] or ""))
+        self.bot_manifest, self.bot_states = manifest, states
+        self.bot_orders = dict(self.bot_orders, orders=orders)
+        # Sightings belong to the team.
+        self.player_spotted = {player.player_id: frozenset(known[player.team])
+                               for player in self.players.values() if player.team in known}
+        self.bot_spotted = {bot["id"]: frozenset(known[bot["team"]]) for bot in manifest}
+        if told.get("bases"):
+            self.capture_bases = {str(team): [list(told["bases"][team - 1])] for team in (1, 2)}
+
+    def _forward_calls(self, battle):
+        """Give the server the calls which still hold, in its own numbers."""
+        places = {actor: index + 1 for index, actor in enumerate(battle.actors)}
+        calls = []
+        for order in self._active_team_commands_locked():
+            call = dict(command=order["command"],
+                        issuer=places[("player", order["issuer_id"])],
+                        crews=[places[("bot", bot)] for bot in order["recipient_bot_ids"]])
+            if "cell_index" in order:
+                call["cell"] = order["cell_index"]
+            if "target_kind" in order:
+                kind = "player" if order["target_kind"] == "human" else "bot"
+                call["target"] = places[(kind, order["target_id"])]
+            if order["command"] in CALLS:
+                calls.append(call)
+        battle.process.calls = calls
+        if battle.process.refused is not None:
+            self.rust_log("RUST BATTLE calls refused: %s" % battle.process.refused)
+            battle.process.refused = None
 
     def _fail_rust_round(self, battle):
         """Nobody gains or loses anything by a battle which did not work."""

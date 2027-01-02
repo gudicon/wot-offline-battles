@@ -63,8 +63,21 @@ def checked_battle(value):
     if (not isinstance(value, dict) or not isinstance(value.get('started'), bool) or
             (value.get('seconds_left') is not None) != value['started'] or
             (value['started'] and (not _vector((value['seconds_left'],), 1) or
-                                   value['seconds_left'] < 0.))):
+                                   value['seconds_left'] < 0.)) or
+            (value.get('countdown') is not None and (
+                value['started'] or not _vector((value['countdown'],), 1) or
+                not 0. <= value['countdown'] <= 60.))):
         raise ValueError('invalid Rust battle state')
+    return value
+
+
+def checked_credit(value):
+    """Validate what one vehicle did for its team without the last blow."""
+    if (not isinstance(value, dict) or
+            value.get('merit') not in ('spotted', 'track', 'stun', 'radio') or
+            any(not _integer(value.get(name), low) for name, low in (
+                ('vehicle_id', 1), ('target_id', 1), ('damage', 0)))):
+        raise ValueError('invalid Rust credit')
     return value
 
 
@@ -322,6 +335,10 @@ class TankSession(object):
                             message.get('generation') == self._generation):
                         self.presentation.vehicle_suffered(
                             message.get('aftermath'), message.get('attacker_id'))
+                elif kind == 'vehicle_credit':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.presentation.vehicle_credited(message.get('credit'))
                 elif kind == 'battle_result':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
@@ -532,6 +549,9 @@ class BindingPresentation(object):
 
     def vehicle_suffered(self, aftermath, attacker):
         """Fire damage and repairs belong to the native own presentation."""
+
+    def vehicle_credited(self, credit):
+        """Ribbons belong to the native own presentation."""
 
     def scenery_broken(self, items):
         """Map objects belong to the native own presentation."""

@@ -2,7 +2,7 @@
 //! server_bot_ai.BotPlanner. Targets, defenders, capturers, flanks, crossfire
 //! and lanes follow that source; `tactics` then turns each duty into one order.
 //!
-//! Radio commands of players are not joined.
+//! Calls of players change a duty afterwards; see `radio`.
 use crate::{
     dispersion::Random, geometry::Vec3, gunnery::wrap, navigation::distance, tactics::Personality,
 };

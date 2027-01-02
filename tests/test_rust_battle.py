@@ -31,6 +31,7 @@ class Process:
     def __init__(self, command, port):
         self.command, self.port = command, port
         self.ready, self.told, self.stopped, self.error = False, None, False, None
+        self.calls, self.refused = [], None
         self.made.append(self)
 
     def poll(self):
@@ -57,7 +58,10 @@ class Workshop:
 def told(started=True, result=None, **rows):
     row = dict(shots=0, shells={}, equipment=[], received=0, potential=0, capture_points=0,
                dropped_points=0, ally_damage=0, ally_kills=0, killer=0, death=None, targets={})
-    return dict(battle=dict(started=started), result=result,
+    return dict(battle=dict(started=started, countdown=None), result=result,
+                bases=[[0., -90.], [0., 90.]],
+                vehicles={str(index): dict(x=10. * index, z=0., yaw=0., mobile=True, mode='route',
+                                           spotted=index == 3) for index in range(1, 5)},
                 health={str(index): [100, 100] for index in range(1, 5)},
                 statistics={key[1:]: dict(row, **value) for key, value in rows.items()})
 
@@ -138,6 +142,9 @@ class RustLobbyTests(unittest.TestCase):
         command = Process.made[0].command
         self.assertEqual(command[command.index('--battle-seconds') + 1], '600')
         self.assertIn('--until-stdin-closes', command)
+        # The lobby admits chat and calls by the same countdown.
+        self.assertEqual(command[command.index('--countdown-seconds') + 1],
+                         str(int(lan.PREBATTLE_SECONDS)))
 
     def test_an_answer_reaches_the_room_through_its_real_connection(self):
         for player in self.players:
@@ -173,6 +180,45 @@ class RustLobbyTests(unittest.TestCase):
         self.advance(lambda: self.state.rust_round.stage == 'running')
         self.assertEqual(receive('battle_start')['rust']['vehicles'],
                          {str(message['host_player_id']): 1})
+
+    def call(self, command, sequence, **fields):
+        return self.state.submit_team_command(self.players[0].player_id, dict(
+            type='team_command', round_id=self.state.round_id, command_seq=sequence,
+            command=command, **fields))
+
+    def test_crews_answer_the_radio_of_living_players_through_the_rust_server(self):
+        process = self.run_battle()
+        bots = [actor[1] for actor in self.state.rust_round.actors if actor[0] == 'bot']
+        self.assertEqual(self.sent(self.players[0], 'battle_start')[0]['rust']['bots'],
+                         {str(bots[0]): 2, str(bots[1]): 4})
+        process.told = told(started=False)
+        process.told['battle']['countdown'] = 9.5
+        self.advance(lambda: self.state.phase == 'battle')
+        chat = self.state.submit_team_chat(self.players[0].player_id, dict(
+            type='team_chat', round_id=self.state.round_id, chat_seq=1, text='hello'))
+        self.assertTrue(chat['accepted'])
+        # Nobody obeys before the battle has begun.
+        self.assertEqual(self.call('ATTACK', 1)['recipient_bot_ids'], [])
+        self.state.tick = int(lan.PREBATTLE_SECONDS * lan.TICK_HZ)
+        enemy = dict(target_kind='human', target_id=self.players[1].player_id)
+        self.assertEqual(self.call('BACKTOBASE', 2)['recipient_bot_ids'], [bots[0]])
+        self.assertEqual(self.call('ATTENTIONTOCELL', 3, cell_index=37)[
+            'recipient_bot_ids'], [bots[0]])
+        self.assertEqual(self.call('ATTACKENEMY', 4, **enemy)['recipient_bot_ids'], [bots[0]])
+        unseen = dict(target_kind='bot', target_id=bots[1])
+        self.assertEqual(self.call('ATTACKENEMY', 5, **unseen)['recipient_bot_ids'], [])
+        self.state.tick_once(1. / 30.)
+        self.assertEqual(process.calls, [
+            dict(command='BACKTOBASE', issuer=1, crews=[2]),
+            dict(command='ATTENTIONTOCELL', issuer=1, crews=[2], cell=37),
+            dict(command='ATTACKENEMY', issuer=1, crews=[2], target=3)])
+        dead = told()
+        dead['health']['1'] = [0, 100]
+        process.told = dead
+        self.state.tick_once(1. / 30.)
+        self.assertEqual(process.calls, [])
+        ends = self.sent(self.players[0], 'team_command_terminal')
+        self.assertEqual([end['code'] for end in ends], ['issuer_dead'] * 3)
 
     def test_the_result_pays_by_the_rows_of_the_rust_server(self):
         process = self.run_battle()

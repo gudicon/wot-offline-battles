@@ -25,6 +25,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut foliage = None;
     let mut navigation = None;
     let mut battle_seconds = None;
+    let mut countdown_seconds = None;
     let mut owned = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -40,6 +41,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 battle_seconds = Some(
                     args.next()
                         .ok_or("--battle-seconds requires a number")?
+                        .parse()?,
+                )
+            }
+            "--countdown-seconds" => {
+                countdown_seconds = Some(
+                    args.next()
+                        .ok_or("--countdown-seconds requires a number")?
                         .parse()?,
                 )
             }
@@ -71,6 +79,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Optional --foliage <foliage JSON> lets bushes and felled crowns hide vehicles.\n\
                     Optional --navigation <navgraphs JSON> lets a target crew with a lane find its way.\n\
                     Optional --battle-seconds <60..14400> changes the battle length of 900 seconds.\n\
+                    Optional --countdown-seconds <0..60> holds all vehicles before the battle.\n\
                     Optional --until-stdin-closes ends the server together with the program which started it.\n\
                     Development protocol 6: rooms, map, selected tank input/snapshots and chassis queries.\n\
                     This build cannot run a complete WoT battle or accept the stock protocol-5 mod."
@@ -144,6 +153,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     if let Some(seconds) = battle_seconds {
         room = room.with_battle_seconds(seconds)?;
+    }
+    if let Some(seconds) = countdown_seconds {
+        room = room.with_countdown_seconds(seconds)?;
     }
     let breakable = destructibles.is_some();
     if let Some(path) = destructibles {

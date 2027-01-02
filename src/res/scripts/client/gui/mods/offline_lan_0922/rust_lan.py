@@ -10,6 +10,7 @@ from gui.mods.offline_lan_0922 import vehicle_configuration
 from gui.mods.offline_lan_0922.bot_lineup import BotLineup
 from gui.mods.offline_lan_0922.rust_development import descriptor_selection
 from gui.mods.offline_lan_0922.rust_garage import _garage_vehicle
+from gui.mods.offline_lan_0922.rust_radio import RoomRadio
 from gui.mods.offline_lan_0922.rust_viewer import RustViewer, _runtime
 
 
@@ -64,6 +65,7 @@ class RustBattleRuntime(object):
     def __init__(self, runtime=None, viewer_type=RustViewer):
         self._runtime, self._viewer_type = runtime, viewer_type
         self._viewer = self._client = self._leave = self._round_id = None
+        self.radio = None
 
     @property
     def runtime(self):
@@ -95,6 +97,8 @@ class RustBattleRuntime(object):
         selection = descriptor_selection(_garage_vehicle(vehicle, rows[0]['vehicle']).descriptor)
         settings = dict(config, port=battle['port'], name=rows[0]['name'],
                         team=rows[0]['team'], vehicle_id=battle['vehicles'][str(player_id)])
+        self.radio = RoomRadio(self._client, message['round_id'], rows[0]['team'],
+                               battle['vehicles'], battle['bots'])
         return self._viewer_type(
             settings, dict(map_identity=battle['map_identity'], selection=selection, garage=True),
             runtime=self.runtime, owner=self)
@@ -124,8 +128,21 @@ class RustBattleRuntime(object):
     on_battle_live = on_snapshot = on_events = on_roster = _unused
     on_bot_observation = on_fire_intent_result = _unused
     on_player_destructible_contact_result = _unused
-    on_team_command = on_team_command_ack = on_team_command_terminal = _unused
-    on_team_chat = on_team_chat_ack = _unused
+
+    def on_team_chat(self, message):
+        self.radio.chat(message)
+
+    def on_team_chat_ack(self, message):
+        self.radio.chat_admitted(message)
+
+    def on_team_command(self, message):
+        self.radio.command(message)
+
+    def on_team_command_ack(self, message):
+        self.radio.command_admitted(message)
+
+    def on_team_command_terminal(self, message):
+        self.radio.command_ended(message)
 
 
 g_rust_battle_runtime = RustBattleRuntime()

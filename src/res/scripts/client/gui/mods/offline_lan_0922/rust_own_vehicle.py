@@ -13,7 +13,8 @@ from gui.mods.offline_lan_0922.entities.native_remote_vehicle import present_sho
 from gui.mods.offline_lan_0922.rust_bases import BaseCapture
 from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
 from gui.mods.offline_lan_0922.rust_tank import (
-    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, checked_ram,
+    AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, checked_credit,
+    checked_ram,
     integer_types, _integer, _vector)
 
 
@@ -90,7 +91,7 @@ class OwnVehiclePresentation(BindingPresentation):
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
                  roster=None, condition=None, scenery=None, loadout=None,
-                 constants=None):
+                 constants=None, reticle=None, radio=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -112,6 +113,10 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.roster = gun, roster  # The roster owns all other vehicles.
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        # The stock flags and marker choice which a countdown needs to show an aim.
+        self.reticle = reticle
+        self.radio = radio  # The room's chat and commands, if there is a room.
+        self.counting = False  # The countdown is on the stock clock.
         self.bases = None if constants is None else BaseCapture(constants, avatar, binding)
         self.loadout = loadout  # Devices and crew; None aims like a bare gun.
         self.swinging = BodySwinging(math_module)
@@ -268,6 +273,22 @@ class OwnVehiclePresentation(BindingPresentation):
                 aftermath, engine_id, attacker == own)
         else:
             raise ValueError('Rust aftermath names another vehicle')
+
+    def vehicle_credited(self, credit):
+        """Show what the own tank did for its team; others get their own ribbons."""
+        checked_credit(credit)
+        if self._snapshot is not None and credit['vehicle_id'] == self._snapshot['id'] and (
+                self.roster is not None):
+            if credit['target_id'] not in self.roster.vehicles:
+                raise ValueError('Rust credit names another vehicle')
+            self.roster.credited(credit)
+
+    def send_team_chat(self, request):
+        """The stock channel of AvatarServerBridge."""
+        return self.radio is not None and self.radio.send_team_chat(request)
+
+    def send_team_command(self, request):
+        return self.radio is not None and self.radio.send_team_command(request)
 
     def bases_updated(self, value):
         if self.bases is not None:
@@ -665,8 +686,8 @@ class OwnVehiclePresentation(BindingPresentation):
                 self._bind_sources()
             self._configure_gun_access()
             if self.live:
-                if not self.begun and self.session.battle['started']:
-                    self._begin()
+                if not self.begun:
+                    self._await_battle()
                 if self.begun and not self.destroyed:
                     self._sample_aim()
                 if self.roster is not None:
@@ -706,17 +727,42 @@ class OwnVehiclePresentation(BindingPresentation):
                 self.gun.configure(self.session, self.entity, self.selection)
             if self.roster is not None:
                 self.roster.begin(self.session, self.entity_id)
-            if self.session.battle['started']:
-                self._begin()
+            self._await_battle()
         except Exception:
             self.session.close()
             raise
 
+    def _await_battle(self):
+        battle = self.session.battle
+        if battle['started']:
+            self._begin()
+        elif battle.get('countdown') is not None and not self.counting:
+            self.counting = True
+            self.binding.arena_period('prebattle', battle['countdown'])
+            self._show_reticle()
+
+    def _show_reticle(self):
+        """Stock draws no aim before BATTLE; the working runtime raises the same gates."""
+        if self.reticle is None:
+            return
+        flags, markers = self.reticle
+        handler = self.avatar.inputHandler
+        self.avatar._PlayerAvatar__isOnArena = True
+        handler._AvatarInputHandler__curCtrl.setGunMarkerFlag(True, flags.CONTROL_ENABLED)
+        handler.showGunMarker2(markers.useServerGunMarker())
+        handler.showGunMarker(markers.useClientGunMarker())
+        self._publish_targeting()
+        self._configure_gun_access()
+
     def _begin(self):
         """Everybody is ready: the server's clock runs and guns are free."""
+        pressed = bool(self.avatar._PlayerAvatar__isOnArena)
         self.begun = True
         self._configure_gun_access()
         self.binding.arena_period('battle', self.session.battle['seconds_left'])
+        if pressed:
+            # The countdown raised isOnArena, so stock skips its own refresh of held keys.
+            self.avatar.moveVehicle(self.avatar.makeVehicleMovementCommandByKeys(), False)
         self._publish_targeting()
         self._configure_gun_access()
         print('[Offline Rust] native targeting initialized: started=%s' %

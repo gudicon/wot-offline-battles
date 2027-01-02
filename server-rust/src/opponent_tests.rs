@@ -166,7 +166,7 @@ impl Trial {
         );
         let sighting = visible.then_some((place, clear));
         self.crew
-            .brief(&duties[&self.own.id], sighting, &self.own, &self.body);
+            .brief(&duties[&self.own.id], sighting, None, &self.own, &self.body);
     }
 }
 

@@ -16,7 +16,7 @@ def message():
     return dict(
         type='battle_start', round_id=4, map='01_karelia',
         players=[dict(id=7, name='Driver', team=2, slot=0, vehicle='ussr:R11_MS-1')],
-        rust=dict(port=28783, map_identity=SCENARIO['map_identity'], vehicles={'7': 16}))
+        rust=dict(port=28783, map_identity=SCENARIO['map_identity'], vehicles={'7': 16, '8': 17}, bots={'3': 18, '4': 2}))
 
 
 class RuntimeTests(unittest.TestCase):
@@ -67,6 +67,48 @@ class RuntimeTests(unittest.TestCase):
         self.viewer.poll()
         self.assertEqual(self.connection.measured, [self.runtime.bigworld.now])
         self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
+
+    def test_the_room_carries_talk_and_orders_by_its_own_names(self):
+        heard = []
+        bridge = Object(**{name: lambda *args, name=name: heard.append((name,) + args) for name in (
+            'start_team_chat', 'close_team_chat', 'receive_team_chat', 'receive_team_chat_ack',
+            'receive_team_command', 'receive_team_command_ack')})
+        allies = [1]
+        avatar = Object(guiSessionProvider=Object(getArenaDP=lambda: Object(
+            getAlliesVehiclesNumber=lambda: allies[0])))
+        radio = self.battles.radio
+        self.assertFalse(radio.send_team_chat(dict(text='early')))
+        radio.attach(bridge, avatar, Object(engine_id=lambda place: {
+            16: 50, 17: 51, 18: 52, 2: 53}.get(place, 0)))
+        radio.poll()
+        self.assertEqual(heard, [])
+        allies[0] = 2
+        radio.poll()
+        radio.poll()
+        said = dict(round_id=4, team=2, issuer_id=8, chat_seq=1, text='hello')
+        for message in (said, said, dict(said, chat_seq=2, team=1), dict(said, round_id=3)):
+            self.battles.on_team_chat(message)
+        self.battles.on_team_chat_ack(dict(round_id=4, chat_seq=5, accepted=True))
+        self.battles.on_team_command(dict(
+            round_id=4, team=2, issuer_id=8, command_seq=1, command='ATTACKENEMY',
+            target_kind='bot', target_id=4, reload_time=3.))
+        self.battles.on_team_command_ack(dict(
+            round_id=4, command_seq=6, accepted=True, recipient_bot_ids=[3]))
+        self.battles.on_team_command_terminal(dict(round_id=4, command='STOP', code='expired'))
+        self.assertEqual(heard, [
+            ('start_team_chat',), ('receive_team_chat', 'hello', 51),
+            ('receive_team_chat_ack', 5, True),
+            ('receive_team_command', 'ATTACKENEMY', 51, 53, None, dict(reload_time=3.)),
+            ('receive_team_command_ack', 6, True, [52])])
+        self.client.send_team_command, self.client.send_team_chat = mock.Mock(), mock.Mock()
+        radio.send_team_chat(dict(text='hi'))
+        self.client.send_team_chat.assert_called_once_with('hi')
+        radio.send_team_command(dict(command='FOLLOWME', stock_target_id=52, cell_index=None))
+        self.client.send_team_command.assert_called_once_with(
+            'FOLLOWME', target_kind='bot', target_id=3, cell_index=None, details=None)
+        self.assertFalse(radio.send_team_command(dict(command='FOLLOWME', stock_target_id=99)))
+        self.battles.stop(restore_account=False)
+        self.assertEqual(heard[-1], ('close_team_chat',))
 
     def test_the_room_keeps_the_result_and_hears_about_a_leave_first(self):
         self.viewer.poll()

@@ -331,7 +331,7 @@ class TargetVehicle(object):
         self.modules = ModuleVisuals(label)
         self.stun = StunTimer(runtime, label)
         self._shown = None  # Last (model, marker) given to the client.
-        self._discovered = self._health_deferred = False
+        self._health_deferred = False
         self.ready = self.failed = self.closed = False
 
     @property
@@ -472,20 +472,24 @@ class TargetVehicle(object):
             self._health_deferred = False
             self.avatar.guiSessionProvider.setVehicleHealth(
                 False, self.engine_id, self._health, 0, SHOT_REASON)
-        if spotted and not self._discovered and not self.ally:
-            self._discovered = True
-            self._present_discovery()
 
-    def _present_discovery(self):
-        """The one stock ribbon and sound for finding this enemy."""
+    def credited(self, merit, damage):
+        """The stock ribbon and sound for finding this enemy or helping to hurt it."""
         try:
             kinds = self.runtime.battle_feedback_common.BATTLE_EVENT_TYPE
+            if merit != 'spotted':
+                kind = dict(track=kinds.TRACK_ASSIST, stun=kinds.STUN_ASSIST,
+                            radio=kinds.RADIO_ASSIST)[merit]
+                self.avatar.onBattleEvents([dict(
+                    eventType=int(kind), targetID=self.engine_id, count=1,
+                    details=loss_details(self.runtime, damage, SHOT_REASON))])
+                return
             self.avatar.onBattleEvents([
                 dict(eventType=int(kinds.SPOTTED), targetID=self.engine_id, count=1, details=0),
                 dict(eventType=int(kinds.TARGET_VISIBILITY), targetID=self.engine_id, count=1,
                      details=int(kinds.packVisibility(True, True)))])
         except Exception as error:
-            self._report('spotting feedback failed', error)
+            self._report('%s feedback failed' % merit, error)
 
     def struck(self, impact, shot, attacker_id, mine=True):
         """Present one ordered direct hit, ricochet or splash.
@@ -687,6 +691,7 @@ class Roster(object):
         self.team, self._load_timeout, self._arms = team, load_timeout, arms
         self._vehicle_type = vehicle_type
         self.vehicles, self._descriptors, self._frags = {}, {}, {}
+        self._credits = []  # Ribbons for enemies which still load.
         self._unarmed = None  # Vehicle ids of each selection which waits for a gun.
         self.own_id = self._own_engine_id = self._session = None
         self.closed = False
@@ -716,6 +721,19 @@ class Roster(object):
                     describe=self.describe, on_kill=self.killed)
             vehicle.update(state, interval, now)
 
+    def credited(self, credit):
+        self._credits.append(credit)
+
+    def _present_credits(self):
+        waiting = []
+        for credit in self._credits:
+            vehicle = self.vehicles[credit['target_id']]
+            if vehicle.ready:
+                vehicle.credited(credit['merit'], credit['damage'])
+            elif not vehicle.failed:
+                waiting.append(credit)
+        self._credits = waiting
+
     def begin(self, session, engine_id):
         """The own Vehicle is live: load the others and then arm their crews."""
         self._session, self._own_engine_id = session, engine_id
@@ -731,6 +749,7 @@ class Roster(object):
             loading += 1
             if loading <= self.LOADING or vehicle.engine_id is not None:
                 vehicle.poll(now)
+        self._present_credits()
         if not loading:
             self._arm()
 

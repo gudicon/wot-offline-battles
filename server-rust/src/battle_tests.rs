@@ -216,6 +216,37 @@ fn the_clock_starts_with_the_last_gun_and_ends_a_battle_without_a_winner() {
 }
 
 #[test]
+fn a_countdown_holds_every_vehicle_until_the_battle_starts() {
+    let mut battle = taken(vec![
+        entry(1, pose([25., 25.], 0.), None),
+        entry(2, pose([150., 150.], 0.), Some(guard(150., 150.))),
+    ]);
+    battle.count_down(2).unwrap();
+    battle.arm(PLAYER, 1, &fit(1000)).unwrap();
+    run(&mut battle, 60);
+    assert!(battle.status()["countdown"].is_null());
+    arm_crews(&mut battle, &fit(1000));
+    // The key is already down, and a seat left now does not stop the clock.
+    battle.input(PLAYER, 1, 1, 1, true).unwrap();
+    run(&mut battle, 1);
+    let place = |battle: &Battle| battle.body(PLAYER).unwrap().pose().position.0[2];
+    let (left, stood) = (
+        battle.status()["countdown"].as_f64().unwrap(),
+        place(&battle),
+    );
+    assert!(left > 1.9 && left <= 2., "{left}");
+    run(&mut battle, 58);
+    assert!((place(&battle) - stood).abs() < 0.05);
+    assert_eq!(battle.status()["started"], false);
+    let shot = battle.fire(PLAYER, 1, 1, 0, trigger([25., 25.]));
+    assert_eq!(shot.err(), Some("battle_not_started"));
+    run(&mut battle, 62);
+    assert_eq!(battle.status()["started"], true);
+    assert!(battle.status()["countdown"].is_null());
+    assert!(place(&battle) - stood > 0.5, "{}", place(&battle) - stood);
+}
+
+#[test]
 fn a_battle_waits_for_every_connected_player_but_not_for_ever() {
     let mut battle = taken(vec![
         entry(1, pose([25., 25.], 0.), None),
@@ -470,6 +501,68 @@ fn crews_without_a_lane_divide_those_of_their_team_when_the_battle_starts() {
     assert_eq!(battle.actors[1].lane, Some(0));
     assert_eq!(battle.actors[2].lane, Some(0));
     assert!(battle.actors[1].crew.as_ref().unwrap().order().is_some());
+}
+
+#[test]
+fn a_crew_answers_the_call_of_a_player_of_its_team_until_the_call_ends() {
+    let graph = graph();
+    let start = graph.lane(1, "back").unwrap()[0].0;
+    let mut battle = Battle::new(flat_scene(&profile()));
+    battle.navigate(graph).unwrap();
+    let place = |step: f64| pose([start[0], start[2] + step], 0.);
+    battle.enlist(entry(1, place(0.), None)).unwrap();
+    let crew = |team: u8, lane: &str| Some(json!({"team":team, "lane":lane}));
+    battle
+        .enlist(entry(1, place(12.), crew(1, "back")))
+        .unwrap();
+    battle
+        .enlist(entry(2, place(300.), crew(2, "lane")))
+        .unwrap();
+    battle.take(PLAYER, 1, "Player", None, None).unwrap();
+    battle.arm(PLAYER, 1, &fit(1000)).unwrap();
+    arm_crews(&mut battle, &fit(1000));
+    let call = |command: &str, crew: u32| {
+        serde_json::from_value::<Call>(json!({"command":command, "issuer":1, "crews":[crew]}))
+            .unwrap()
+    };
+    let refused = Err("crew_not_called_by_its_team");
+    assert_eq!(battle.answer_calls(vec![call("STOP", 3)]), refused);
+    assert_eq!(battle.answer_calls(vec![call("STOP", 1)]), refused);
+    let mode = |battle: &Battle| battle.statistics()["vehicles"]["2"]["mode"].clone();
+    for (command, wanted) in [
+        ("STOP", "team_stop"),
+        ("FOLLOWME", "team_follow"),
+        ("TURNBACK", "team_turnback"),
+        ("ATTACK", "team_attack"),
+    ] {
+        battle.answer_calls(vec![call(command, 2)]).unwrap();
+        run(&mut battle, 60);
+        assert_eq!(mode(&battle), wanted);
+    }
+    battle.answer_calls(Vec::new()).unwrap();
+    run(&mut battle, 60);
+    assert!(!mode(&battle).as_str().unwrap().starts_with("team_"));
+}
+
+#[test]
+fn a_named_enemy_draws_the_gun_which_reaches_it() {
+    let mut battle = taken(vec![
+        entry(1, pose([0., -20.], 0.), None),
+        entry(1, pose([0., 0.], 0.), Some(guard(0., 0.))),
+        entry(2, pose([-10., 60.], 0.), Some(guard(-10., 60.))),
+        entry(2, pose([10., 60.], 0.), Some(guard(10., 60.))),
+    ]);
+    battle.arm(PLAYER, 1, &fit(60_000_000)).unwrap();
+    arm_crews(&mut battle, &fit(60_000_000));
+    run(&mut battle, 60);
+    let focus = |battle: &Battle| battle.actors[1].crew.as_ref().unwrap().focus();
+    let other = 7 - focus(&battle).unwrap();
+    let call = json!([{"command":"ATTACKENEMY", "issuer":1, "crews":[2], "target":other}]);
+    battle
+        .answer_calls(serde_json::from_value(call).unwrap())
+        .unwrap();
+    run(&mut battle, 30);
+    assert_eq!(focus(&battle), Some(other));
 }
 
 /// What a whole battle costs and whether its crews get anywhere.

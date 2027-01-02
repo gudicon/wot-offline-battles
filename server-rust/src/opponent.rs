@@ -11,6 +11,7 @@ use crate::navigation::{
     self, DEEP_WATER, Follower, Graph, MOTION_HAZARDS, Request, SHALLOW, distance,
 };
 use crate::projectile::Projectiles;
+use crate::radio::Errand;
 use crate::shot_geometry::Pose;
 use crate::squad::{Class, Duty, Member};
 use crate::tactics::{Commander, Mode, Order, Profile, Sighting, Situation};
@@ -332,8 +333,10 @@ impl LaneDriver {
             None => 0.,
         };
         // A hull getting itself clear of something does not turn for its gun, and
-        // artillery takes its position before it fights. A defender drives on.
-        match bearing.filter(|_| !matches!(order.mode, Mode::Deploy | Mode::Defend)) {
+        // artillery takes its position before it fights. A defender drives on, and
+        // so does a crew which a player called.
+        let driving = matches!(order.mode, Mode::Deploy | Mode::Defend) || order.mode.called();
+        match bearing.filter(|_| !driving) {
             Some(turn) if matches!(steering.action, Action::Arrived | Action::Drive) => {
                 signals(0., turn)
             }
@@ -489,6 +492,7 @@ impl Opponent {
         &mut self,
         duty: &Duty,
         enemy: Option<(Vec3, bool)>,
+        errand: Option<Errand>,
         own: &Target,
         body: &Session,
     ) {
@@ -515,7 +519,9 @@ impl Opponent {
             },
             lane.clock,
         );
-        lane.decided = Some(order);
+        lane.decided = Some(errand.map_or(order, |errand| {
+            lane.commander.called(order, errand, pose.position)
+        }));
     }
 
     /// Take a place in the line-up which the team has just divided.

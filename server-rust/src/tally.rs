@@ -92,6 +92,25 @@ pub struct Damage {
     pub stunned: bool,
 }
 
+/// What one vehicle earned by damage or by a discovery of somebody else's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Merit {
+    Spotted,
+    Track,
+    Stun,
+    Radio,
+}
+
+/// One merit as the HUD of its vehicle announces it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Credit {
+    pub vehicle_id: u32,
+    pub target_id: u32,
+    pub merit: Merit,
+    pub damage: u32,
+}
+
 #[derive(Default)]
 pub struct Tally {
     rows: BTreeMap<u32, Row>,
@@ -127,13 +146,21 @@ impl Tally {
     }
 
     /// Who sees the vehicle now. A team which did not know it credits them all.
-    pub fn watched(&mut self, vehicle: u32, watchers: Vec<u32>, known: bool) {
+    pub fn watched(&mut self, vehicle: u32, watchers: Vec<u32>, known: bool) -> Vec<Credit> {
+        let mut credits = Vec::new();
         if !known {
             for &watcher in &watchers {
                 self.deed(watcher, vehicle).spotted = true;
+                credits.push(Credit {
+                    vehicle_id: watcher,
+                    target_id: vehicle,
+                    merit: Merit::Spotted,
+                    damage: 0,
+                });
             }
         }
         self.watchers.insert(vehicle, watchers);
+        credits
     }
 
     /// One struck or splashed vehicle; `potential` is the shell's mean damage.
@@ -187,7 +214,8 @@ impl Tally {
         self.row(target).potential += potential;
     }
 
-    pub fn damage(&mut self, loss: Damage) {
+    /// Count one loss and name who helped to cause it.
+    pub fn damage(&mut self, loss: Damage) -> Vec<Credit> {
         let (attacker, target, amount) = (loss.attacker, loss.target, loss.amount);
         let row = self.row(target);
         row.received += amount;
@@ -195,13 +223,13 @@ impl Tally {
             (row.killer, row.death) = (attacker, Some(loss.cause));
         }
         if attacker == 0 || attacker == target || amount == 0 {
-            return;
+            return Vec::new();
         }
         if loss.allies {
             let row = self.row(attacker);
             row.ally_damage += amount;
             row.ally_kills += u32::from(loss.destroyed);
-            return;
+            return Vec::new();
         }
         let deed = self.deed(attacker, target);
         deed.damage += amount;
@@ -211,18 +239,33 @@ impl Tally {
         let other = |holders: &BTreeMap<u32, u32>| {
             holders.get(&target).copied().filter(|&id| id != attacker)
         };
+        let mut credits = Vec::new();
+        let mut credit = |vehicle_id, merit, damage| {
+            credits.push(Credit {
+                vehicle_id,
+                target_id: target,
+                merit,
+                damage,
+            });
+        };
         if let Some(holder) = other(&self.trackers).filter(|_| loss.immobile) {
             self.deed(holder, target).assisted_track += amount;
+            credit(holder, Merit::Track, amount);
         }
         if let Some(holder) = other(&self.stunners).filter(|_| loss.stunned) {
             self.deed(holder, target).assisted_stun += amount;
+            credit(holder, Merit::Stun, amount);
         }
         let watchers = self.watchers.get(&target).cloned().unwrap_or_default();
         if !watchers.contains(&attacker) {
             for (&watcher, share) in watchers.iter().zip(shares(amount, watchers.len())) {
                 self.deed(watcher, target).assisted_radio += share;
+                if share > 0 {
+                    credit(watcher, Merit::Radio, share);
+                }
             }
         }
+        credits
     }
 }
 
@@ -246,13 +289,20 @@ mod tests {
     #[test]
     fn watchers_share_damage_of_a_shooter_which_does_not_see_the_target() {
         let mut tally = Tally::default();
-        tally.watched(9, vec![1, 2, 3], false);
-        tally.damage(damage(4, 100));
+        let found = tally.watched(9, vec![1, 2, 3], false);
+        assert_eq!(
+            Vec::from_iter(found.iter().map(|v| v.vehicle_id)),
+            [1, 2, 3]
+        );
+        let credits = tally.damage(damage(4, 100));
+        let told = credits.iter().map(|v| (v.vehicle_id, v.merit, v.damage));
+        let radio = [(1, 34), (2, 33), (3, 33)].map(|(id, share)| (id, Merit::Radio, share));
+        assert_eq!(Vec::from_iter(told), radio);
         let radio = |tally: &Tally, id| tally.rows()[&id].targets[&9].assisted_radio;
         assert_eq!([1, 2, 3].map(|id| radio(&tally, id)), [34, 33, 33]);
         assert!(tally.rows()[&1].targets[&9].spotted);
         // One which sees it itself needs nobody.
-        tally.damage(damage(1, 50));
+        assert!(tally.damage(damage(1, 50)).is_empty());
         assert_eq!(radio(&tally, 2), 33);
         assert_eq!(tally.rows()[&9].received, 150);
     }
@@ -261,7 +311,7 @@ mod tests {
     fn a_team_discovers_a_known_vehicle_once() {
         let mut tally = Tally::default();
         tally.watched(9, vec![1], false);
-        tally.watched(9, vec![1, 2], true);
+        assert!(tally.watched(9, vec![1, 2], true).is_empty());
         assert!(tally.rows()[&1].targets[&9].spotted);
         assert!(!tally.rows().contains_key(&2));
     }

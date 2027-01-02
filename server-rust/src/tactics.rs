@@ -8,6 +8,7 @@ use crate::{
     dispersion::Random,
     geometry::Vec3,
     navigation::{Key, distance},
+    radio::Errand,
     squad::{Duty, SUPPORTED},
 };
 use serde::{Deserialize, Serialize};
@@ -133,9 +134,28 @@ pub enum Mode {
     /// Before that base, without the means to enter it.
     Screen,
     Defend,
+    /// A player called this crew by radio.
+    CalledOn,
+    CalledBack,
+    CalledToStand,
+    CalledHome,
+    CalledToSquare,
+    CalledToFollow,
 }
 
 impl Mode {
+    /// A player sends this crew somewhere.
+    pub fn called(self) -> bool {
+        matches!(
+            self,
+            Self::CalledOn
+                | Self::CalledBack
+                | Self::CalledHome
+                | Self::CalledToSquare
+                | Self::CalledToFollow
+        )
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Route => "route",
@@ -152,6 +172,12 @@ impl Mode {
             Self::Capture => "base_capture",
             Self::Screen => "base_screen",
             Self::Defend => "base_defense",
+            Self::CalledOn => "team_attack",
+            Self::CalledBack => "team_turnback",
+            Self::CalledToStand => "team_stop",
+            Self::CalledHome => "team_back_to_base",
+            Self::CalledToSquare => "team_attention_cell",
+            Self::CalledToFollow => "team_follow",
         }
     }
 }
@@ -257,6 +283,8 @@ pub struct Commander {
     range: Option<(u32, Mode, f64)>,
     anchor: Option<Anchor>,
     previous: Option<Order>,
+    /// The next leg of the lane and the way back, as the last decision saw them.
+    passage: Option<(Order, Vec3)>,
 }
 
 /// Gates are passed, not visited: also accept the corridor to the next one.
@@ -301,6 +329,7 @@ impl Commander {
             range: None,
             anchor: None,
             previous: None,
+            passage: None,
         }
     }
 
@@ -525,6 +554,41 @@ impl Commander {
         order
     }
 
+    /// A player's call replaces the movement of the tactics, not their target.
+    pub fn called(&self, order: Order, errand: Errand, position: Vec3) -> Order {
+        let Some((route, back)) = self.passage else {
+            return order;
+        };
+        let go = |mode: Mode, place: Vec3| Order {
+            mode,
+            goal: place,
+            key: Key::Local(mode.name()),
+            anchor: None,
+            face: Some(place),
+            hold: false,
+            ..order
+        };
+        match errand {
+            Errand::Shoot(_) => order,
+            Errand::Go { mode, place } => go(mode, place),
+            Errand::Lane { back: true } => go(Mode::CalledBack, back),
+            Errand::Lane { back: false } => Order {
+                mode: Mode::CalledOn,
+                goal: route.goal,
+                key: route.key,
+                anchor: route.anchor,
+                face: order.target.map_or(Some(route.goal), |_| order.face),
+                hold: false,
+                ..order
+            },
+            Errand::Stand => Order {
+                face: order.face,
+                hold: true,
+                ..go(Mode::CalledToStand, position)
+            },
+        }
+    }
+
     fn order(&mut self, view: &Situation, now: f64) -> Order {
         let position = view.position;
         let duty = view.duty;
@@ -535,6 +599,7 @@ impl Commander {
         let mut order = self.route(view, screens);
         let route = order;
         let back = self.retreat_point(position);
+        self.passage = Some((route, back));
         let route_anchor = if self.join.0 == self.gate.unwrap_or(0) {
             self.join.1
         } else {

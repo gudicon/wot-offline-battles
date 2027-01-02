@@ -33,7 +33,7 @@ def _runtime():
     import material_kinds
     import nations
     from Avatar import ClientVisibilityFlags
-    from AvatarInputHandler import cameras
+    from AvatarInputHandler import aih_constants, cameras, gun_marker_ctrl
     from OfflineMapCreator import g_offlineMapCreator
     from gun_rotation_shared import encodeGunAngles
     from gui.app_loader import g_appLoader
@@ -64,6 +64,7 @@ def _runtime():
     result.call_with_standard_gameplay_mask = call_with_standard_gameplay_mask
     result.cameras, result.material_kinds = cameras, material_kinds
     result.nations = nations
+    result.aih_constants, result.gun_marker_ctrl = aih_constants, gun_marker_ctrl
     result.effect_material_calculation = EffectMaterialCalculation
     result.area_destructibles = AreaDestructibles
     result.destructibles_cache = DestructiblesCache
@@ -97,6 +98,7 @@ class RustViewer(NativeBattleLifecycle):
         self._binding_type = binding_type
         # A waiting room, which ends the battle and hears how it went here.
         self._owner = owner
+        self._radio = None if owner is None else owner.radio
         self.state, self.error = 'idle', None
         self.connection = self.session = self.presentation = self._server = None
         self._avatar = self._arena_type = None
@@ -227,6 +229,8 @@ class RustViewer(NativeBattleLifecycle):
                 print('[Offline Rust] native controls live: map=%s vehicle=%s' % (
                     self.scenario['map_identity']['map'], self.presentation.entity_id))
             self._maintain_standard_space_visibility(now)
+            if self._radio is not None and self.state == 'live':
+                self._radio.poll()
             if self._owner is not None:
                 pass  # The room shows the result as long as it wants to.
             elif self.session.finished and self._result_deadline is None:
@@ -306,7 +310,9 @@ class RustViewer(NativeBattleLifecycle):
             gun=OwnGun(self._runtime, self._avatar, loadout),
             roster=roster,
             condition=OwnCondition(self._runtime, self._avatar, binding, roster.killed),
-            scenery=self._scenery, loadout=loadout, constants=constants)
+            scenery=self._scenery, loadout=loadout, constants=constants,
+            reticle=(self._runtime.aih_constants.GUN_MARKER_FLAG, self._runtime.gun_marker_ctrl),
+            radio=self._radio)
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands
@@ -320,6 +326,8 @@ class RustViewer(NativeBattleLifecycle):
             on_account_int_command=compatibility.dispatch_account_int_command,
             radio_player_getter=self._runtime.bigworld.player)
         self.presentation.attach(self._server, self.session, dict(properties=properties))
+        if self._radio is not None:
+            self._radio.attach(self._server, self._avatar, roster)
         print('[Offline Rust] own body: %s' % (loadout['build'],))
         self.session.take(loadout['build'], self._config.get('vehicle_id'))
         self.state = 'loading'
@@ -339,6 +347,8 @@ class RustViewer(NativeBattleLifecycle):
             world.cancelCallback(self._restore_callback)
             self._restore_callback = None
         errors = []
+        if self._radio is not None:
+            self._radio.close()
         try:
             if self.session is not None:
                 self.session.close()

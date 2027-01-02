@@ -66,6 +66,7 @@ class Avatar:
         self.native_shots = []
         self.gunRotator = Rotator(self, log)
         self.log = log
+        self.makeVehicleMovementCommandByKeys = lambda: 9
         camera = Object(vehicleMProv=object(),
                         setToVehicleDirection=lambda: log.append(('camera_align',)))
         self.inputHandler = Object(
@@ -353,6 +354,48 @@ class OwnVehicleTests(unittest.TestCase):
         self.assertEqual([row[0] for row in self.log if row[0] in ('period', 'targeting')],
                          ['period', 'targeting'])
         self.assertFalse(self.avatar.isGunLocked)
+
+    def test_a_countdown_shows_the_clock_and_an_aim_but_keeps_everything_locked(self):
+        control, handler = self.avatar.inputHandler._AvatarInputHandler__curCtrl, self.avatar.inputHandler
+        shown = []
+        control.setGunMarkerFlag = lambda *args: shown.append(args)
+        handler.showGunMarker = handler.showGunMarker2 = shown.append
+        self.presenter.reticle = (Object(CONTROL_ENABLED=1), Object(
+            useServerGunMarker=lambda: False, useClientGunMarker=lambda: True))
+        self.ready()
+        counting = dict(started=False, seconds_left=None, countdown=9.5)
+        self.connection.messages = [dict(
+            type='snapshot', battle=counting, vehicles=[], vehicle=vehicle(time_us=1))]
+        self.session.poll(11.5)
+        self.presenter.start_controls(True)
+        self.session.poll(12.)
+        self.assertEqual([row for row in self.log if row[0] == 'period'], [('period', 'prebattle')])
+        self.assertEqual(shown, [(True, 1), False, True])
+        self.assertTrue(self.avatar.isGunLocked and self.presenter.fire_lock.locked)
+        self.connection.messages = [dict(
+            type='snapshot', battle=BATTLE, vehicles=[], vehicle=vehicle(time_us=2))]
+        # Keys held since the countdown drive at once.
+        held = []
+        self.avatar.moveVehicle = lambda *args: held.append(args)
+        self.session.poll(13.)
+        self.assertEqual(held[-1], (9, False))
+        self.assertEqual([row for row in self.log if row[0] == 'period'][1:], [('period', 'battle')])
+        self.assertFalse(self.avatar.isGunLocked)
+
+    def test_only_own_merits_become_ribbons(self):
+        told = []
+        self.presenter.roster = Object(
+            update=lambda *args: None, poll=lambda now: None, close=lambda: None,
+            vehicles={2: None}, credited=told.append)
+        self.ready()
+        own = self.presenter._snapshot['id']
+        credit = dict(vehicle_id=own, target_id=2, merit='track', damage=5)
+        for value in (credit, dict(credit, vehicle_id=own + 7)):
+            self.presenter.vehicle_credited(value)
+        self.assertEqual(told, [credit])
+        for bad in (dict(credit, merit='luck'), dict(credit, damage=-1), dict(credit, target_id=9)):
+            with self.assertRaises(ValueError):
+                self.presenter.vehicle_credited(bad)
 
     def test_broken_objects_wait_for_the_live_native_space(self):
         log = []

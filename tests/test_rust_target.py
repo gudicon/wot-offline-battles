@@ -104,6 +104,7 @@ class TargetTests(unittest.TestCase):
                              AMMOBAY_DESTRUCTION_MODE=Object(HE_DETONATION=2)),
             battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
                 DAMAGE=1, KILL=2, SPOTTED=3, TARGET_VISIBILITY=4, CRIT=5,
+                RADIO_ASSIST=6, TRACK_ASSIST=7, STUN_ASSIST=8,
                 packCrits=lambda count, reason, shell, gold: count + 100 * shell,
                 packVisibility=lambda *args: 9, packDamage=lambda damage, reason, burst, shell, gold: (
                     damage + 1000 * reason + (10000 * shell if reason else 0))), NONE_SHELL_TYPE=7))
@@ -151,7 +152,7 @@ class TargetTests(unittest.TestCase):
         self.is_ready = True
         self.target.poll(2.)
         self.assertEqual(self.log[1:], [
-            ('draw', True), ('visible', 92, True), ('ribbons', [(3, 0), (4, 9)]),
+            ('draw', True), ('visible', 92, True),
             ('pose', (.2, .1, .5), 0., None), ('aim', .5, .75, -.05), ('tracks', 0., 0., (1, 0))])
         self.assertTrue(self.vehicle._offlineNativeMarkerVisible)
         self.assertEqual(self.vehicle.targetCaps, [1])
@@ -171,7 +172,15 @@ class TargetTests(unittest.TestCase):
         self.target.update(state(health=70, revision=1), .05, 3.1)
         self.assertIn(('marker', False, 92, 70, 0, 0), self.log)
         self.assertEqual(self.vehicle.targetCaps, [1])
-        self.assertNotIn(('ribbons', [(3, 0), (4, 9)]), self.log)  # Found only once.
+        # Only the server knows who found it.
+        self.assertNotIn(('ribbons', [(3, 0), (4, 9)]), self.log)
+
+    def test_ribbons_show_what_the_server_credits(self):
+        self.ready()
+        for merit, damage in (('spotted', 0), ('radio', 40), ('track', 30), ('stun', 20)):
+            self.target.credited(merit, damage)
+        self.assertEqual(self.log, [('ribbons', [(3, 0), (4, 9)]), ('ribbons', [(6, 40)]),
+                                    ('ribbons', [(7, 30)]), ('ribbons', [(8, 20)])])
 
     def test_an_unseen_enemy_starts_hidden_and_its_wreck_is_drawn_without_a_marker(self):
         self.ready(spotted=False)
@@ -393,6 +402,9 @@ class RosterTests(unittest.TestCase):
             def close(self):
                 log.append(('close', self.state['id']))
 
+            def credited(self, *args):
+                log.append(('credit', self.state['id']) + args)
+
         patch = mock.patch.object(
             rust_target, 'selected_descriptor',
             lambda vehicles, selection: log.append(('describe', selection['vehicle'])) or Object())
@@ -407,6 +419,20 @@ class RosterTests(unittest.TestCase):
     def states(self, count):
         return [state(id=index, team=1 + index % 2, player=index == 3,
                       selection={'vehicle': 'ab'[index // 5]}) for index in range(1, count + 1)]
+
+    def test_a_ribbon_waits_for_its_vehicle(self):
+        self.roster.update(self.states(4), 1, 0., 1.)
+        self.roster.begin(self.session, 50)
+        self.roster.vehicles[4].failed = True
+        for target in (2, 4):
+            self.roster.credited(dict(target_id=target, merit='radio', damage=40))
+        self.roster.poll(1.)
+        self.assertNotIn(('credit', 2, 'radio', 40), self.log)
+        self.roster.vehicles[2].ready = True
+        self.roster.poll(2.)
+        self.roster.poll(3.)
+        self.assertEqual(self.log.count(('credit', 2, 'radio', 40)), 1)
+        self.assertNotIn(('credit', 4, 'radio', 40), self.log)
 
     def test_vehicles_load_a_few_at_a_time_and_crews_are_armed_when_all_are_drawn(self):
         self.roster.update(self.states(8), 1, 0., 1.)

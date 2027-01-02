@@ -313,6 +313,8 @@ impl Template {
             debt_us: 0,
             fault: None,
             destroyed: false,
+            signals: 0,
+            held: false,
             engine_requested: self.machine.dynamics.drive.motor.motor.enabled,
             thrown: [false; 2],
             met_scenery: false,
@@ -339,6 +341,9 @@ pub struct Session {
     debt_us: u64,
     fault: Option<String>,
     destroyed: bool,
+    /// Movement keys of the player, and whether the countdown keeps them back.
+    signals: u32,
+    held: bool,
     /// Engine command which returns once the drive works again.
     engine_requested: bool,
     /// Broken left and right track.
@@ -538,11 +543,25 @@ impl Session {
             .set_engine_enabled(engine_enabled && drivable)
             .map_err(|_| "engine_command_failed")?;
         self.engine_requested = engine_enabled;
+        self.signals = signals;
+        self.steer();
+        self.input_sequence = sequence;
+        Ok(())
+    }
+
+    fn steer(&mut self) {
+        let signals = if self.held { 0 } else { self.signals };
         let input = &mut self.template.machine.dynamics.input;
         input.requested = signals & 0xf;
         input.cruise = signals >> 4;
-        self.input_sequence = sequence;
-        Ok(())
+    }
+
+    /// Stand still, and move by the keys held then once this ends.
+    pub fn hold(&mut self, held: bool) {
+        if self.held != held && !self.destroyed {
+            self.held = held;
+            self.steer();
+        }
     }
 
     /// Preserve all accumulated time and held input. A failed frame stays local
