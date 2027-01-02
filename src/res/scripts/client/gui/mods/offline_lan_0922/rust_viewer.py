@@ -14,6 +14,7 @@ from gui.mods.offline_lan_0922.rust_gun import OwnGun, crew_arms
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
 from gui.mods.offline_lan_0922.rust_target import OwnCondition, Roster
+from gui.mods.offline_lan_0922.rust_turret import ThrownTurrets
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.bigworld_binding import BigWorldVehicleBinding
 from gui.mods.offline_lan_0922.entities.runtime import EntityPropertyBuilder
@@ -312,7 +313,7 @@ class RustViewer(NativeBattleLifecycle):
             condition=OwnCondition(self._runtime, self._avatar, binding, roster.killed),
             scenery=self._scenery, loadout=loadout, constants=constants,
             reticle=(self._runtime.aih_constants.GUN_MARKER_FLAG, self._runtime.gun_marker_ctrl),
-            radio=self._radio)
+            radio=self._radio, turrets=ThrownTurrets(self._runtime, self._avatar))
         self.session = self._session_type(
             self.connection, self.scenario['map_identity'], self.presentation)
         commands = self._runtime.account_commands
@@ -366,6 +367,10 @@ class RustViewer(NativeBattleLifecycle):
             space = self._retained_space or getattr(creator, '_OfflineMapCreator__spaceId', 0)
             mapping = self._retained_mapping or getattr(creator, '_OfflineMapCreator__spaceMappingId', 0)
             self._retained_space, self._retained_mapping = space, mapping
+            turrets = getattr(self.presentation, 'turrets', None)
+            if turrets is not None:
+                # One which was still loading at the first close may exist now.
+                turrets.close()
             try:
                 compatibility.retire_current_player()
             except Exception as error:

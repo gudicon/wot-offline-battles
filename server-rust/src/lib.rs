@@ -84,6 +84,7 @@ pub mod track;
 pub mod track_scroll;
 pub mod transmission;
 pub mod transport;
+pub mod turret;
 pub mod vehicle;
 pub mod vehicle_geometry;
 pub mod vehicle_modes;

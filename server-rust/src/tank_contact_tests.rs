@@ -45,7 +45,7 @@ fn run(tanks: &mut [Session; 2], scene: &mut CollisionScene, frames: usize) {
     let mut touching = Default::default();
     let mut tanks: Vec<_> = tanks.iter_mut().map(|tank| (tank, ms1())).collect();
     for frame in 0..frames {
-        let faults = advance_together(&mut tanks, &mut touching, scene, 10_000, |_, _| ());
+        let faults = advance_together(&mut tanks, &[], &mut touching, scene, 10_000, |_, _| ());
         assert_eq!(faults, [None, None], "frame {frame}");
     }
 }

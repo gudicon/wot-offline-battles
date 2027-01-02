@@ -40,6 +40,7 @@ def checked_critical(value):
     factors, repairs = value.get('factors'), value.get('repairs')
     devices = (value.get('destroyed'), value.get('critical'))
     if (not isinstance(value.get('burning'), bool) or
+            not isinstance(value.get('ammo_rack'), bool) or
             not all(isinstance(names, list) and all(name in DEVICES for name in names)
                     for names in devices) or
             not isinstance(value.get('crew_out'), list) or

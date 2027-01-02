@@ -401,6 +401,14 @@ temporary output and diff it before replacing tracked catalogs.
   The corpus case `covers` compares every order with the old planner.
   The client sends its aim at most 40 times a second; `Player::allowance` admits what a stalled
   connection saved up. One refused command used to end the battle after a hitch of three seconds.
+  `perils` ports drowning (turret ring under water: no firing, death after 10 s) and fall
+  damage (3 % of the full health per m/s above 10 m/s against the ground) of the working server;
+  nobody gets the credit. Overturning cannot happen: `keep_upright` stops a hull at 50 degrees.
+  `turret` ports turret_detachment.py: an exploded rack takes turret and gun off the wreck's
+  armour, `vehicle_turret` carries the one frozen flight, and `Target::debris` is the landed
+  obstacle for shells, hulls and crews. The client marks the wreck (`torn_health`) before its
+  death callback and gives the flight to the old `DetachedTurretPresentation` (`rust_turret`).
+  Drowning, falls and thrown turrets have local tests only, no native run.
   Next: soft ground, the remaining skills
   and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster

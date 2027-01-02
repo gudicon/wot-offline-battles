@@ -798,6 +798,26 @@ impl Session {
         None
     }
 
+    /// Stop at wreckage which nobody can push. A hull which it fell on gets out
+    /// at the pace of `scenery_contact`, not in one leap.
+    fn meet_debris(&mut self, shape: Shape, debris: &hull_contact::Body) {
+        let hull = self.hull(shape);
+        if !near(&hull, debris) {
+            return;
+        }
+        let Some([mut response, _]) = hull_contact::resolve(&hull, debris) else {
+            return;
+        };
+        let seconds = self.template.step_us as f64 / 1e6;
+        let reach = hull.velocity[0].hypot(hull.velocity[1]) * seconds + scenery_contact::RECOVERY;
+        let way = response.correction[0].hypot(response.correction[1]);
+        if way > reach {
+            response.correction = response.correction.map(|axis| axis * reach / way);
+        }
+        self.met_scenery |= response.delta_velocity != [0.; 2];
+        self.respond(response);
+    }
+
     fn grounded(&self) -> bool {
         let wheels = &self.template.machine.state.wheels;
         wheels.iter().any(|wheel| wheel.contact.is_some())
@@ -1116,9 +1136,11 @@ impl Session {
 /// vehicle keeps its last pose and becomes an immovable obstacle. Returns each
 /// vehicle's new terminal fault. `contact` sees every step's touching hulls
 /// before their response, by their places in `sessions`; a pair which it saw
-/// once is reported again with None when it came apart.
+/// once is reported again with None when it came apart. `debris` lies still;
+/// each piece names the place of the wreck which it came from and passes.
 pub fn advance_together(
     sessions: &mut [(&mut Session, Shape)],
+    debris: &[(usize, hull_contact::Body)],
     touching: &mut BTreeSet<[usize; 2]>,
     scene: &mut CollisionScene,
     elapsed_us: u64,
@@ -1142,6 +1164,13 @@ pub fn advance_together(
         }
         if !moved {
             break;
+        }
+        for (place, piece) in debris {
+            for (index, (session, shape)) in sessions.iter_mut().enumerate() {
+                if index != *place {
+                    session.meet_debris(*shape, piece);
+                }
+            }
         }
         let mut bodies: Vec<_> = sessions
             .iter()

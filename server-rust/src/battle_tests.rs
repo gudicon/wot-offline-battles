@@ -10,7 +10,7 @@ use crate::{
         Definition,
         handling_tests::{flat_scene, wet_scene},
     },
-    target,
+    target::{self, Chord},
 };
 
 use crate::box_target;
@@ -546,6 +546,84 @@ fn a_fall_hurts_once_the_battle_runs() {
             assert!((0.13..0.2).contains(&share), "{share}");
         }
     }
+}
+
+#[test]
+fn an_exploded_rack_throws_the_turret_which_then_stops_shells_and_hulls() {
+    (0..6).for_each(throw_and_meet_turret);
+}
+
+fn throw_and_meet_turret(seed: u64) {
+    let mut battle = taken(vec![
+        entry(1, pose([25., 25.], 0.), None),
+        entry(2, pose([25., 60.], 0.), Some(guard(25., 60.))),
+        entry(2, pose([85., 95.], 0.), Some(guard(85., 95.))),
+    ]);
+    run(&mut battle, 30);
+    battle.random = Random::seeded(seed);
+    let wreck = battle.actors[1].hull.as_mut().unwrap();
+    let whole = wreck.center();
+    let over = |at: Vec3| Chord {
+        start: at + Vec3([0., 20., 0.]),
+        direction: Vec3([0., -1., 0.]),
+        length: 40.,
+    };
+    let roof = wreck.first_contact(over(wreck.turret_ring())).unwrap();
+    wreck.detonate();
+    let thrown = |told: &[Value]| -> Vec<Value> {
+        let turrets = told.iter().filter(|v| v["type"] == "vehicle_turret");
+        turrets.map(|v| v["turret"].clone()).collect()
+    };
+    let told = thrown(&run(&mut battle, 1));
+    let [throw] = &told[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!(throw["vehicle_id"], 2);
+    assert_eq!(throw["flight"]["landed"], true);
+    let wreck = battle.actors[1].hull.as_ref().unwrap();
+    assert!(wreck.condition()["critical"]["ammo_rack"] == true);
+    // The hull has no turret any more, and nothing blocks the way in the air.
+    assert!((wreck.center() - whole).length() < 0.1);
+    let hull = wreck.first_contact(over(wreck.turret_ring()));
+    assert!(hull.is_none_or(|distance| distance > roof + 0.1));
+    assert!(wreck.debris().is_empty());
+    let seconds = throw["flight"]["duration"].as_f64().unwrap();
+    assert!(thrown(&run(&mut battle, (seconds * 30.) as u32 + 2)).is_empty());
+
+    let wreck = battle.actors[1].hull.as_ref().unwrap();
+    let [turret, _] = wreck.debris() else {
+        panic!("no landed turret");
+    };
+    let turret = *turret;
+    let middle = Vec3(turret.position);
+    assert!((middle - whole).length() < 15. && middle.0[1] - turret.shape.upper < 0.5);
+    assert!(wreck.first_contact(over(middle)).is_some());
+    // A hull which drives at it from beside the wreck stops there.
+    let shape = battle.actors[0].hull.as_ref().unwrap().shape();
+    let away = (middle - whole) * (1. / (middle - whole).length());
+    let yaw = (-away.0[0]).atan2(-away.0[2]);
+    let start = middle + away * 9.;
+    battle.actors[0].entry = entry(1, pose([start.0[0], start.0[2]], yaw), None);
+    battle.actors[0].spawn(PLAYER, 1, None).unwrap();
+    battle.input(PLAYER, 1, 1, 1, true).unwrap();
+    let mut touched = false;
+    for _ in 0..240 {
+        run(&mut battle, 1);
+        let body = battle.actors[0].body.as_ref().unwrap();
+        let hull = crate::hull_contact::Body {
+            position: body.pose().position.0,
+            yaw: body.pose().yaw,
+            velocity: [0.; 2],
+            mass: 1.,
+            shape,
+        };
+        if let Some([push, _]) = crate::hull_contact::resolve(&hull, &turret) {
+            touched = true;
+            let depth = push.correction[0].hypot(push.correction[1]);
+            assert!(depth < 0.1, "{depth}");
+        }
+    }
+    assert!(touched);
 }
 
 #[test]

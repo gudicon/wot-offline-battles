@@ -972,6 +972,7 @@ impl Battle {
             self.advance_crews(dt_us as f64 / 1e6);
         }
         self.advance_projectiles(dt_us);
+        self.throw_turrets();
         self.disable_wrecks();
         if self.ends_us.is_some() {
             self.count_lone_stands();
@@ -994,10 +995,13 @@ impl Battle {
         let mut rams = Vec::new();
         let mut sessions = Vec::new();
         let mut hulls = Vec::new();
+        let mut debris = Vec::new();
         for actor in &mut self.actors {
             let Some(body) = &mut actor.body else {
                 continue;
             };
+            let pieces = actor.hull.iter().flat_map(Target::debris);
+            debris.extend(pieces.map(|piece| (sessions.len(), *piece)));
             let [half_length, half_width] = body.half_extents();
             let shape = actor.hull.as_ref().map_or(
                 // Only a vehicle which is alone on the map has no armour.
@@ -1015,6 +1019,7 @@ impl Battle {
         let episodes = &mut self.rams;
         let faults = crate::tank::advance_together(
             &mut sessions,
+            &debris,
             &mut self.touching,
             &mut self.scene,
             dt_us,
@@ -1350,6 +1355,8 @@ impl Battle {
     fn advance_crews(&mut self, seconds: f64) {
         let now = self.seconds();
         let obstacles: Vec<_> = self.actors.iter().map(Actor::obstacle).collect();
+        let hulls = self.actors.iter().filter_map(|actor| actor.hull.as_ref());
+        let debris: Vec<_> = hulls.flat_map(Target::debris).map(Obstacle::of).collect();
         for index in 0..self.actors.len() {
             let actor = &mut self.actors[index];
             if actor.crew.is_none() {
@@ -1367,6 +1374,7 @@ impl Battle {
                 .enumerate()
                 .filter(|(other, _)| *other != index)
                 .filter_map(|(_, obstacle)| *obstacle)
+                .chain(debris.iter().copied())
                 .filter(|other| (other.position - place).length() < NEIGHBOUR_METRES)
                 .collect();
             let allies: Vec<&Target> = self
@@ -1444,6 +1452,25 @@ impl Battle {
                 }
             };
             self.outbox.push(message);
+        }
+    }
+
+    /// Exploded ammunition racks throw their turrets, each one only once.
+    fn throw_turrets(&mut self) {
+        let hulls = || self.actors.iter().filter_map(|actor| actor.hull.as_ref());
+        let mut thrown = hulls().filter(|hull| hull.threw_turret()).count();
+        for hull in self.actors.iter_mut().filter_map(|v| v.hull.as_mut()) {
+            if !hull.loses_turret() {
+                continue;
+            }
+            let may_fly = thrown < crate::turret::MAX_THROWN;
+            let Some(throw) = hull.throw_turret(may_fly, &self.scene, &mut self.random) else {
+                continue;
+            };
+            thrown += 1;
+            self.outbox
+                .push(json!({"type":"vehicle_turret", "server_tick":self.tick,
+                "generation":self.generation, "turret":throw}));
         }
     }
 

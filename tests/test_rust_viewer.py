@@ -49,12 +49,13 @@ class Binding:
 
 
 class Presentation:
-    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, roster, condition, scenery, loadout, constants, reticle, radio):
+    def __init__(self, world, math, compatibility, avatar, binding, selection, timeout, mode, autorotation, gun, roster, condition, scenery, loadout, constants, reticle, radio, turrets):
         self.world, self.compatibility, self.avatar = world, compatibility, avatar
         self.binding, self.selection, self.gun = binding, selection, gun
         self.roster, self.condition, self.loadout = roster, condition, loadout
         self.entity_id = None
         self.reticle, self.radio = reticle, radio
+        self.turrets = turrets
         self.ready = self.live = self.active = False
         self.retired = False
         self.finished = False

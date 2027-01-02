@@ -18,6 +18,7 @@ from gui.mods.offline_lan_0922.rust_critical import (
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 from gui.mods.offline_lan_0922.rust_siege import SiegePresenter
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
+from gui.mods.offline_lan_0922.rust_turret import torn_health
 
 VERDICTS = ('ricochet', 'resisted', 'pierced')
 EFFECT_GROUPS = ('armorRicochet', 'armorResisted', 'armorHit')
@@ -58,6 +59,10 @@ def checked_impact(value):
         raise ValueError('invalid Rust vehicle impact')
     checked_changes(value.get('critical'))
     return value
+
+
+def explodes(impact):
+    return any(change['kind'] == 'ammo_rack' for change in impact['critical'])
 
 
 def loss_details(runtime, damage, reason):
@@ -142,6 +147,7 @@ class OwnCondition(object):
         self.stun = StunTimer(runtime, 'own')
         self.water = WaterWarning(runtime, avatar)
         self._health = None
+        self._racked = False  # An exploded rack takes the turret along.
         self.destroyed = self.closed = False
 
     def bind(self, entity, matrix, swinging=None):
@@ -165,6 +171,7 @@ class OwnCondition(object):
         elif state['revision'] < self._state['revision']:
             return
         self._state = state
+        self._racked = self._racked or state['critical']['ammo_rack']
         self.stun.show(self.entity, state.get('stun'))  # Before a death ends the HUD.
         self._publish_health(0)
         alive = self._health > 0
@@ -184,6 +191,7 @@ class OwnCondition(object):
               'modules=%s stun_us=%s' % (
             impact['verdict'], impact.get('component_name'), impact['damage'],
             impact['health'], impact.get('splash'), impact['critical'], impact.get('stun_us')))
+        self._racked = self._racked or explodes(impact)
         alive = self._health > 0
         effects = self.runtime.vehicles.g_cache.shotEffects[
             _field(_field(shot, 'shell'), 'effectsIndex')]
@@ -295,12 +303,14 @@ class OwnCondition(object):
         # The input and gun gates must be shut before stock enters postmortem.
         self.destroyed = health <= 0
         vehicle = self.entity
-        vehicle.health = health
-        vehicle.onHealthChanged(health, attacker_id, reason)
+        shown = (torn_health(self.runtime.constants, vehicle)
+                 if killed and self._racked else health)
+        vehicle.health = shown
+        vehicle.onHealthChanged(shown, attacker_id, reason)
         if killed:
             crew, vehicle.isCrewActive = vehicle.isCrewActive, False
             vehicle.set_isCrewActive(crew)
-        self.avatar.updateVehicleHealth(vehicle.id, health, reason, not killed, False)
+        self.avatar.updateVehicleHealth(vehicle.id, shown, reason, not killed, False)
         if killed:
             print('[Offline Rust] own tank destroyed by vehicle=%s' % attacker_id)
             self.binding.arena_vehicle_killed(vehicle.id, attacker_id, reason)
@@ -333,6 +343,7 @@ class TargetVehicle(object):
         self.engine_id = self._state = self._deadline = None
         self._revision = 0
         self._health = None  # Last health given to the native Vehicle.
+        self._racked = False  # An exploded rack takes the turret along.
         self.modules = ModuleVisuals(label)
         self.stun = StunTimer(runtime, label)
         self._siege = SiegePresenter(binding)
@@ -372,6 +383,7 @@ class TargetVehicle(object):
         if state['revision'] < self._revision:
             state = dict(state, health=self._state['health'], revision=self._revision)
         self._state, self._revision = state, state['revision']
+        self._racked = self._racked or state['critical']['ammo_rack']
         if self.ready:
             self._publish_health(0)
             if not self.failed:
@@ -478,7 +490,7 @@ class TargetVehicle(object):
         if shown[1] and self._health_deferred:
             self._health_deferred = False
             self.avatar.guiSessionProvider.setVehicleHealth(
-                False, self.engine_id, self._health, 0, SHOT_REASON)
+                False, self.engine_id, vehicle.health, 0, SHOT_REASON)
 
     def credited(self, merit, damage):
         """The stock ribbon and sound for finding this enemy or helping to hurt it."""
@@ -518,6 +530,7 @@ class TargetVehicle(object):
             self._state = dict(self._state, health=impact['health'],
                                revision=impact['revision'])
             self._revision = impact['revision']
+        self._racked = self._racked or explodes(impact)
         if not self.ready:
             return
         effects = self.runtime.vehicles.g_cache.shotEffects[
@@ -532,7 +545,7 @@ class TargetVehicle(object):
                 self._report('%s failed' % what, error)
         if impact.get('wreck'):
             return
-        self._present_rack(impact['critical'])
+        self._present_rack(impact)
         killed = self._health > 0 and impact['health'] == 0
         self._publish_health(attacker_id)
         if not mine or self.ally:
@@ -542,8 +555,8 @@ class TargetVehicle(object):
         except Exception as error:
             self._report('hit feedback failed', error)
 
-    def _present_rack(self, changes):
-        if self._shown[0] and any(change['kind'] == 'ammo_rack' for change in changes):
+    def _present_rack(self, impact):
+        if self._shown[0] and explodes(impact):
             self.modules.rack(self.runtime.constants, self._factory.get(self.engine_id))
 
     def suffered(self, aftermath, attacker_id, mine=True):
@@ -621,8 +634,10 @@ class TargetVehicle(object):
             return
         self._health = health
         vehicle = self._factory.get(self.engine_id)
-        vehicle.health = health
-        vehicle.onHealthChanged(health, attacker_id, reason)
+        shown = (torn_health(self.runtime.constants, vehicle)
+                 if health <= 0 and self._racked else health)
+        vehicle.health = shown
+        vehicle.onHealthChanged(shown, attacker_id, reason)
         if health <= 0 < previous:
             # A wreck stays drawn and collidable but is no longer a target.
             vehicle.targetCaps = []
@@ -630,7 +645,7 @@ class TargetVehicle(object):
             vehicle.set_isCrewActive(crew)
         if self._shown is not None and self._shown[1]:
             self.avatar.guiSessionProvider.setVehicleHealth(
-                False, self.engine_id, health, attacker_id, reason)
+                False, self.engine_id, shown, attacker_id, reason)
         else:
             self._health_deferred = True  # No marker can take it yet.
         if health <= 0 < previous:

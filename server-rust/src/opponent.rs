@@ -203,11 +203,15 @@ pub fn line_open(start: Vec3, end: Vec3, scene: &CollisionScene, wrecks: &[&Targ
 
 /// Whether a straight round of this length meets the vehicle.
 fn crosses(vehicle: &Target, start: Vec3, direction: Vec3, length: f64) -> bool {
-    let offset = vehicle.center() - start;
-    let along = offset.dot(direction);
-    along > 0.
-        && along < length + ALLY_RADIUS
-        && (offset - direction * along).length() < ALLY_RADIUS
+    let beside = |middle: Vec3| {
+        let offset = middle - start;
+        let along = offset.dot(direction);
+        along > 0.
+            && along < length + ALLY_RADIUS
+            && (offset - direction * along).length() < ALLY_RADIUS
+    };
+    let mut pieces = vehicle.debris().iter().map(|body| Vec3(body.position));
+    (beside(vehicle.center()) || pieces.any(beside))
         && vehicle
             .first_contact(Chord {
                 start,

@@ -29,6 +29,14 @@ pub struct Obstacle {
 }
 
 impl Obstacle {
+    pub(crate) fn of(body: &crate::hull_contact::Body) -> Self {
+        Self {
+            position: Vec3(body.position),
+            yaw: body.yaw,
+            half: [body.shape.half_length, body.shape.half_width],
+        }
+    }
+
     /// 2D separating axes of two rectangles, yaw measured from +Z.
     pub(crate) fn overlaps(&self, other: &Self) -> bool {
         let axes = |yaw: f64| {

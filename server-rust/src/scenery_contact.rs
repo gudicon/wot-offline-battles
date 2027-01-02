@@ -26,7 +26,7 @@ const LANE_CLEARANCE: f64 = 0.02;
 /// anti-tank tooth) pass between them. Close that gap across the whole hull.
 const LANE_SPACING: f64 = 0.3;
 /// Separation allowed per step beyond the hull's own travel in that step.
-const RECOVERY: f64 = 0.01;
+pub(crate) const RECOVERY: f64 = 0.01;
 
 /// `_vehicle_motion_extents`: footprint around the model origin.
 #[derive(Clone, Copy, Debug, PartialEq)]

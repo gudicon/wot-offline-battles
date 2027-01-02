@@ -599,7 +599,9 @@ carries the needed data, so older files must be regenerated.
   reload, traverse, aiming, dispersion and view range.
 - Devices repair themselves to a damaged state. Crew members need a first aid kit.
 - Fire takes health every second until it dies out. A destroyed ammunition rack
-  destroys the tank.
+  destroys the tank and throws its turret, which lands as an obstacle.
+- A tank whose turret ring is under water cannot fire and drowns after ten
+  seconds. Landings faster than 10 m/s hurt.
 
 Each `impact` lists its `critical` changes, `vehicle_critical` events carry fire
 damage and repairs, and snapshots carry the state of both tanks. The client's

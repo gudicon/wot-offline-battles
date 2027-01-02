@@ -8,7 +8,7 @@ from gui.mods.offline_lan_0922 import rust_critical as critical
 
 def modules(**changes):
     """One undamaged server module state."""
-    return dict(dict(destroyed=[], critical=[], crew_out=[], burning=False, repairs={},
+    return dict(dict(destroyed=[], critical=[], crew_out=[], burning=False, repairs={}, ammo_rack=False,
                      factors=dict((name, 1.) for name in critical.FACTORS)), **changes)
 
 

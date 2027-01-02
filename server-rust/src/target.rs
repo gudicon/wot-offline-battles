@@ -9,11 +9,12 @@ use crate::critical::{self, Change, Factors, Internals, Reach};
 use crate::dispersion::Random;
 use crate::equipment::Equipment;
 use crate::geometry::{Bounds, Vec3};
-use crate::hull_contact::Shape;
+use crate::hull_contact::{self, Shape};
 use crate::opponent::Orders;
 use crate::perils::Breath;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
 use crate::stun;
+use crate::turret::{self, Part, Throw};
 use crate::vehicle::Selection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -107,6 +108,9 @@ struct Component {
 
 #[derive(Clone)]
 struct Model {
+    /// The components which hang together at this pose: all four, or what an
+    /// exploded rack left of them.
+    parts: std::ops::Range<usize>,
     map_identity: MapIdentity,
     selection: Selection,
     max_health: u32,
@@ -136,8 +140,20 @@ pub struct Target {
     /// What devices take off the duration and the strength of a stun.
     stun_resistance: [f64; 2],
     breath: Breath,
+    /// The turret which an exploded rack threw, once it lies on the ground.
+    fallen: Option<Fallen>,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
+}
+
+/// Turret and gun lying on their own, in the way of shells and hulls.
+#[derive(Clone)]
+struct Fallen {
+    /// Time of the flight which is left; it is no obstacle in the air.
+    lands_us: u64,
+    /// This vehicle's components at a pose which puts its turret there.
+    model: Model,
+    bodies: Vec<hull_contact::Body>,
 }
 
 /// One resolved shell effect on this vehicle.
@@ -310,7 +326,9 @@ impl Definition {
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
+            fallen: None,
             model: Model {
+                parts: 0..COMPONENTS.len(),
                 map_identity: self.map_identity,
                 selection: self.selection,
                 max_health: armor.max_health,
@@ -369,7 +387,8 @@ impl Model {
     /// Ordered native-style armour intersections along one chord.
     fn hits(&self, chord: Chord) -> Vec<Hit> {
         let mut hits = Vec::new();
-        for (index, component) in self.components.iter().enumerate() {
+        for index in self.parts.clone() {
+            let component = &self.components[index];
             let start = self.inward(index, chord.start - self.origin(index));
             let direction = self.inward(index, chord.direction);
             if component
@@ -620,6 +639,7 @@ impl Target {
         twin.stun = Default::default();
         twin.stun_resistance = [0.; 2];
         twin.breath = Default::default();
+        twin.mount_turret();
         twin
     }
 
@@ -668,6 +688,8 @@ impl Target {
             .critical
             .snapshot(&self.model.internals, speed, self.level_increase);
         value["factors"] = json!(self.factors());
+        // A rack which explodes always takes the vehicle and its turret along.
+        value["ammo_rack"] = json!(self.critical.ammo_rack());
         value
     }
 
@@ -755,6 +777,9 @@ impl Target {
     /// Consumables, fire and repairs of one tick, as far as they are visible.
     pub fn recover(&mut self, elapsed_us: u64) -> Vec<Aftermath> {
         let mut results = Vec::new();
+        if let Some(fallen) = &mut self.fallen {
+            fallen.lands_us = fallen.lands_us.saturating_sub(elapsed_us);
+        }
         self.equipment.advance(elapsed_us);
         self.stun.advance(elapsed_us);
         for cause in ["equipment", "fire", "repair"] {
@@ -838,13 +863,115 @@ impl Target {
         self.stun = Default::default();
         self.stun_resistance = [0.; 2];
         self.breath = Default::default();
+        self.mount_turret();
         self.revision += 1;
         self.lay(self.rest);
     }
 
     /// Distance to the first armour face on one chord.
     pub fn first_contact(&self, chord: Chord) -> Option<f64> {
-        self.model.hits(chord).first().map(|hit| hit.distance)
+        self.hits(chord).first().map(|hit| hit.distance)
+    }
+
+    /// Armour of the vehicle and of its turret on the ground beside it.
+    fn hits(&self, chord: Chord) -> Vec<Hit> {
+        let mut hits = self.model.hits(chord);
+        if let Some(fallen) = self.fallen.as_ref().filter(|v| v.lands_us == 0) {
+            hits.extend(fallen.model.hits(chord));
+            hits.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        }
+        hits
+    }
+
+    fn mount_turret(&mut self) {
+        self.model.parts = 0..COMPONENTS.len();
+        self.fallen = None;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn detonate(&mut self) {
+        self.critical.detonate();
+        self.damage(self.health);
+    }
+
+    /// Whether an exploded rack has just torn the turret off.
+    pub fn loses_turret(&self) -> bool {
+        !self.alive() && self.critical.ammo_rack() && self.model.parts.end > 2
+    }
+
+    pub fn threw_turret(&self) -> bool {
+        self.fallen.is_some()
+    }
+
+    /// Take turret and gun off the hull and, if they `may_fly`, freeze their
+    /// flight against the present scenery.
+    pub fn throw_turret(
+        &mut self,
+        may_fly: bool,
+        scene: &CollisionScene,
+        random: &mut Random,
+    ) -> Option<Throw> {
+        self.model.parts = 0..2;
+        let gun = self.model.mounts.gun_position;
+        let corners = |part: usize| self.model.components[part].corners;
+        let parts = [
+            Part::new(corners(2), Vec3::default())?,
+            Part::new(corners(3), gun)?,
+        ];
+        if !may_fly {
+            return None;
+        }
+        let hull = self.model.pose;
+        let (velocity, spin) = turret::impulse(random);
+        let clearance = (-corners(2)[0].0[1]).max(0.);
+        let collide = |start, end| match scene.vehicle_raycast(start, end) {
+            Ok(Trace::Hit { hit }) => Some(hit.position()),
+            _ => None,
+        };
+        let mut flight = turret::resolve(self.turret_ring(), velocity, clearance, collide);
+        let attitude = [hull.yaw + hull.turret_yaw, hull.pitch, hull.roll];
+        let [yaw, pitch, roll] = turret::rest_attitude(attitude, spin, flight.duration);
+        let mut pose = Pose {
+            position: Vec3::default(),
+            yaw,
+            pitch,
+            roll,
+            turret_yaw: 0.,
+            gun_pitch: 0.,
+        };
+        if let Some(contact) = flight.contact {
+            // The rotated turret or its gun stands on the accepted contact.
+            let lowest = |part: &Part| pose.vector(part.center).0[1] - part.half.0[1];
+            flight.rest.0[1] = contact.0[1] - parts.iter().map(lowest).fold(f64::MAX, f64::min);
+            let bodies = parts
+                .iter()
+                .map(|part| turret::obstacle(part, flight.rest + pose.vector(part.center), yaw));
+            let bodies = bodies.collect();
+            let mut model = self.model.clone();
+            model.parts = 2..COMPONENTS.len();
+            model.pose = pose;
+            pose.position = flight.rest - model.origin(2);
+            model.pose = pose;
+            self.fallen = Some(Fallen {
+                lands_us: (flight.duration * 1e6) as u64,
+                model,
+                bodies,
+            });
+        }
+        Some(Throw {
+            vehicle_id: self.id,
+            flight,
+            attitude,
+            spin,
+        })
+    }
+
+    /// The landed turret and gun as bodies which hulls cannot move.
+    pub fn debris(&self) -> &[hull_contact::Body] {
+        match &self.fallen {
+            Some(fallen) if fallen.lands_us == 0 => &fallen.bodies,
+            _ => &[],
+        }
     }
 
     /// Nominal structural armour behind `point` along the horizontal `inward`
@@ -957,7 +1084,7 @@ impl Target {
         if shell.kind != armor::Kind::HighExplosive {
             trace.length = trace.length.max(depth);
         }
-        let all = model.hits(trace);
+        let all = self.hits(trace);
         let limit = all.partition_point(|hit| hit.distance <= depth + 1e-6);
         let hits = &all[..limit];
         let entry = *hits.first()?;

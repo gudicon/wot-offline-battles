@@ -345,6 +345,10 @@ class TankSession(object):
                             message.get('generation') == self._generation):
                         self.presentation.vehicle_suffered(
                             message.get('aftermath'), message.get('attacker_id'))
+                elif kind == 'vehicle_turret':
+                    if (self.vehicle is not None and
+                            message.get('generation') == self._generation):
+                        self.presentation.turret_thrown(message.get('turret'), now)
                 elif kind == 'vehicle_credit':
                     if (self.vehicle is not None and
                             message.get('generation') == self._generation):
@@ -566,6 +570,9 @@ class BindingPresentation(object):
 
     def vehicle_suffered(self, aftermath, attacker):
         """Fire damage and repairs belong to the native own presentation."""
+
+    def turret_thrown(self, turret, now):
+        """Torn turrets belong to the native own presentation."""
 
     def vehicle_credited(self, credit):
         """Ribbons belong to the native own presentation."""

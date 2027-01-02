@@ -101,7 +101,8 @@ class TargetTests(unittest.TestCase):
             compatibility=Object(), tank_part_names=Object(HULL='hull'),
             vehicles=Object(g_cache=Object(shotEffects={1: effects})),
             constants=Object(VEHICLE_HIT_FLAGS=FLAGS, SHELL_TYPES_INDICES={'ARMOR_PIERCING': 3},
-                             AMMOBAY_DESTRUCTION_MODE=Object(HE_DETONATION=2)),
+                             AMMOBAY_DESTRUCTION_MODE=Object(HE_DETONATION=2),
+                             SPECIAL_VEHICLE_HEALTH=Object(TURRET_DETACHED=-13)),
             battle_feedback_common=Object(BATTLE_EVENT_TYPE=Object(
                 DAMAGE=1, KILL=2, SPOTTED=3, TARGET_VISIBILITY=4, CRIT=5,
                 RADIO_ASSIST=6, TRACK_ASSIST=7, STUN_ASSIST=8,
@@ -365,6 +366,18 @@ class TargetTests(unittest.TestCase):
         self.target.struck(impact(damage=100, health=0, critical=[dict(kind='ammo_rack')]),
                            SHOT, 91)
         self.assertLess(self.names().index('rack'), self.names().index('killed'))
+        # Stock assembles the wreck without its turret from this health.
+        self.assertIn(('health', -13, -13, 91, 0), self.log)
+        self.assertTrue(self.vehicle._Vehicle__turretDetachmentConfirmed)
+        self.assertEqual([row for row in self.log if row[0] == 'marker'],
+                         [('marker', False, 92, -13, 91, 0)])
+        self.target.update(state(health=0, revision=2, critical=modules(ammo_rack=True)))
+        self.assertEqual(self.names().count('health'), 1)
+
+    def test_a_rack_known_from_a_snapshot_alone_takes_the_turret_too(self):
+        self.ready()
+        self.target.update(state(health=0, revision=2, critical=modules(ammo_rack=True)))
+        self.assertIn(('health', -13, -13, 0, 0), self.log)
 
     def test_malformed_wire_data_is_rejected(self):
         for bad in (state(health=101), state(max_health=0), state(pose={}), state(motion=None), state(spotted=None), state(revision=True)):

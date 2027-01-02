@@ -92,7 +92,8 @@ class OwnVehiclePresentation(BindingPresentation):
     def __init__(self, bigworld, math_module, compatibility, avatar, binding,
                  selection, load_timeout, arcade_mode, autorotation_setting, gun=None,
                  roster=None, condition=None, scenery=None, loadout=None,
-                 constants=None, reticle=None, radio=None):
+                 constants=None, reticle=None, radio=None,
+                 turrets=None):
         BindingPresentation.__init__(self, binding, None, selection)
         if (isinstance(load_timeout, bool) or
                 not isinstance(load_timeout, integer_types + (float,)) or
@@ -114,6 +115,7 @@ class OwnVehiclePresentation(BindingPresentation):
         self.gun, self.roster = gun, roster  # The roster owns all other vehicles.
         self.condition = condition  # Server health of this tank, if any.
         self.scenery = scenery
+        self.turrets = turrets  # Those which exploded racks threw.
         # The stock flags and marker choice which a countdown needs to show an aim.
         self.reticle = reticle
         self.radio = radio  # The room's chat and commands, if there is a room.
@@ -283,6 +285,17 @@ class OwnVehiclePresentation(BindingPresentation):
                 aftermath, engine_id, attacker == own)
         else:
             raise ValueError('Rust aftermath names another vehicle')
+
+    def turret_thrown(self, turret, now):
+        if self.turrets is not None:
+            self.turrets.thrown(turret, now)
+
+    def _drawn_vehicle(self, identity):
+        """The native Vehicle of any roster place, or None while it loads."""
+        if self._snapshot is not None and identity == self._snapshot['id']:
+            return self.entity
+        vehicle = None if self.roster is None else self.roster.vehicles.get(identity)
+        return None if vehicle is None else vehicle.vehicle
 
     def vehicle_credited(self, credit):
         """Show what the own tank did for its team; others get their own ribbons."""
@@ -727,6 +740,8 @@ class OwnVehiclePresentation(BindingPresentation):
                     self._sample_aim()
                 if self.roster is not None:
                     self.roster.poll(now)
+                if self.turrets is not None:
+                    self.turrets.poll(now, self._drawn_vehicle)
                 if self.scenery is not None:
                     self.scenery.poll()
             return
@@ -823,6 +838,8 @@ class OwnVehiclePresentation(BindingPresentation):
         # Stop native rotation callbacks before removing their model/pose owner.
         # Only touch the retained Avatar after the ownership checks above.
         self._configure_gun_access()
+        if self.turrets is not None:
+            self.turrets.close()
         if self.condition is not None:
             self.condition.close()
         if self.roster is not None:
@@ -871,7 +888,7 @@ class OwnVehiclePresentation(BindingPresentation):
         if claim is not None and claim['token'] is self.claim:
             raise RuntimeError('Rust own motion claim has not retired')
         # Their entities left with the map; close() never runs against a dead space.
-        self.roster = self.condition = None
+        self.roster = self.condition = self.turrets = None
         if self.gun is not None:
             self.gun.close()
             self.gun = None

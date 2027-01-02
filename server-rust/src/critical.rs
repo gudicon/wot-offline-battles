@@ -355,6 +355,11 @@ impl State {
         self.ammo_rack
     }
 
+    #[cfg(test)]
+    pub(crate) fn detonate(&mut self) {
+        self.ammo_rack = true;
+    }
+
     /// Transitions from an earlier state, in the source's order.
     pub fn changes_since(&self, before: &Self) -> Vec<Change> {
         let mut changes = Vec::new();
