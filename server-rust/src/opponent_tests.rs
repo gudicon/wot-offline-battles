@@ -335,6 +335,50 @@ fn a_patrolling_casemate_stands_to_face_its_target_and_then_drives_on() {
 }
 
 #[test]
+fn a_siege_crew_settles_down_to_shoot_and_rises_without_a_target() {
+    let profile = profile();
+    let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();
+    let mut trial = Trial::new(&profile, flat_scene(&profile), graph, "lane");
+    casemate(&mut trial);
+    let siege = crate::siege::tests::udes();
+    trial.body.mount_hull(Some([-0.1, 0.1]), Some(siege));
+    trial.crew.gunnery.siege = Some(
+        serde_json::from_value(json!({
+            "minimum_pitch":[[0.,-0.4],[6.2831855,-0.4]],"maximum_pitch":[[0.,0.]],
+            "dispersion_angle":0.001,"aiming_time":1.}))
+        .unwrap(),
+    );
+    let start = trial.own.pose();
+    let player = start.position + Vec3([start.yaw.sin(), 0., start.yaw.cos()]) * 60.;
+    trial.crew.helm = Helm::Patrol(PatrolDriver {
+        patrol: Patrol {
+            route: vec![[player.0[0], player.0[2]]],
+            halt_seconds: 1.,
+        },
+        waypoint: 0,
+        halt: 0.,
+        closest: f64::INFINITY,
+        blocked: 0.,
+    });
+    let mut settled = 0;
+    for _ in 0..300 {
+        let shots = trial.crew.shots;
+        trial.tick(player, true);
+        let state = trial.body.siege().unwrap();
+        if trial.crew.shots > shots {
+            assert!(!state.switching());
+            settled += usize::from(state.enabled());
+        }
+    }
+    assert!(trial.body.siege().unwrap().enabled());
+    assert!(settled >= 2, "{settled}");
+    for _ in 0..120 {
+        trial.tick(player, false);
+    }
+    assert_eq!(trial.body.siege().unwrap().wire(), [0, 0]);
+}
+
+#[test]
 fn a_casemate_on_its_lane_turns_to_a_player_beside_it() {
     let profile = profile();
     let graph = Graph::read(corpus()["graph"].to_string().as_bytes()).unwrap();

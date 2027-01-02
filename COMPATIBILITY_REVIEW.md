@@ -2785,6 +2785,15 @@ while `avatar_getter.isForcedGuiControlMode()` holds. In the 2027-01-02 session 
 clients, `onBattleEvents` carried SPOTTED once per player for one enemy and both result
 screens counted one discovery. RADIO_ASSIST, TRACK_ASSIST and STUN_ASSIST have local tests only.
 
+A vehicle with `hasSiegeMode` is a composite: `defaultVehicleDescr` and `siegeVehicleDescr`
+each name their own speed limits, gun pitch limits, reload, aiming time and dispersion, and
+`type.siegeModeParams` the switching times and `engineDamageCoeff`. Its suspension leans the
+hull inside `type.hullAimingParams['pitch']['wheelsCorrectionAngles']`. The server's change
+reaches the client through `Vehicle.onSiegeStateUpdated`, or for the own one through
+`Avatar.updateVehicleMiscStatus`, which also selects the descriptor; targeting must be
+published again after it. `CMD_CM_VEHICLE_SWITCH_AUTOROTATION` shares the siege key, and
+`SiegeModeControl` sends `VEHICLE_SETTING.SIEGE_MODE_ENABLED`.
+
 `--garage-vehicle` builds the profile from the modules which the client reports. Of the 680
 exported vehicles, each with its last listed modules, 663 gave a profile, and all 663 passed
 the flat-ground trials of `tank::handling_tests`. The other 17 were refused: seven retired
@@ -2793,7 +2802,9 @@ one turret position, two with BSP bounds outside the reviewed layout and one wit
 chassis model. Those two, the Tortoise and the F89 Canon d'assaut de 105, have a fixed turret
 whose BSP holds no triangle and an inverted FLT_MAX box. The exporters now accept exactly
 that, for a turret only, with the bounds of its visual; both vehicles pass the same trials.
-The complete sweep was not repeated. All 663 can also be a target, and `development_target` accepts each of them.
+The exporter reads the base64 `useHullZ` and the first of two `turretPositions` since
+2027-01-02, and 672 vehicles outside the blacklist passed with their first and with their last
+modules. All 663 of the first sweep can also be a target, and `development_target` accepts each of them.
 `material_kinds.xml` stores `transmission` (32) and `fuelTank` (29) as packed base64 words;
 Tiger I needs the first. A repeated `drivingWheels` field reads as its first value, as
 `DataSection.readString` does. 23 vehicles have no decoded interior. They get no interior

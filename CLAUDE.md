@@ -376,9 +376,23 @@ temporary output and diff it before replacing tracked catalogs.
   modules, and drives and turns on flat ground: `every_exported_vehicle_...` in
   `tank_handling_tests.rs` checks a directory of them. The client itself confirmed the first
   of two `turretPositions` (Comet, M2) and the base64 flag `useHullZ` of the Swedish four.
-  Those four (Strv 103-0, 103B, S1, UDES 03) have no siege mode on the Rust server yet, which
-  the old server gives them (`siege_mechanics.py`, `hull_aiming.py`).
-  Next: that siege mode, then crews' cover, soft ground, the remaining skills
+  `siege` ports `siege_mechanics.py` for those four (Strv 103-0, 103B, S1, UDES 03):
+  `tank_siege` asks for a mode, `Session` owns it and its lean, and snapshots carry
+  `siege: [state, microseconds left]` for the own and every other vehicle. The fit carries
+  `siege` and `yaw_limits` from the client's descriptors. The lean enters the audited
+  `hull_aiming` kernel as its target, so the suspension does the work; never pitch the
+  presented model beside it. Hulls stand still while switching.
+  `tank_aim.laying` is the world direction of the shot to the client's aim point
+  (`rust_siege.SightFollower`, stock `getShotAngles`). It leans a sieged hull, and with
+  `turns` it turns an idle hull whose gun does not bear: autorotation, which the Rust server
+  lacked for every gun with narrow limits. Held keys, the stock preference and blocked tracks
+  stop it. `opponent::settle` is the Bot rule of `_update_bot_siege_intent`.
+  2027-01-02 installed-client sessions of a Strv 103B turned the idle hull after the mouse
+  until the gun bore, switched by the stock key in 2 s and back, leaned from -0.182 to 0.171
+  rad with level road wheels, drove at 2.8 m/s and fired once in siege mode. The other three
+  vehicles, another player's or a crew's siege vehicle and a destroyed engine have local tests
+  or none, no native run.
+  Next: crews' cover, soft ground, the remaining skills
   and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.

@@ -617,6 +617,54 @@ fn one_trigger_of_a_burst_gun_launches_its_group_and_reloads_afterwards() {
 }
 
 #[test]
+fn siege_mode_is_switched_by_its_owner_and_seen_in_every_snapshot() {
+    let server = Server::start_tank_with(Some(box_target::definition(16.)));
+    let (mut host, _) = Client::connect(&server, "Driver");
+    let (mut guest, _) = Client::connect(&server, "Spectator");
+    host.send(json!({"type":"take_tank","request_id":1}));
+    let spawn = host.until(|v| v["type"] == "tank_spawn");
+    let generation = spawn["vehicle"]["generation"].clone();
+    let shell = json!({"id":101,"ammunition":20,"speed":100.,"gravity":9.81,"max_distance":1.,
+        "impact":{"kind":"ARMOR_PIERCING","caliber":23.,"damage":20.,"devices":10.,"piercing":[30.,25.]}});
+    host.send(
+        json!({"type":"tank_gun","request_id":2,"generation":generation,
+        "fit":{"selection":spawn["vehicle"]["selection"],"yaw_limits":[-0.03,0.03],"spotting":{"view_range":300.,"camouflage":[0.2,0.3],"shot_factor":0.5},
+        "siege":{"switch_on_us":300000,"switch_off_us":300000,"engine_damaged":2.,
+            "speed":[0.1,0.1],"reload":0.9,"gun_pitch":[-0.35,0.],"lean":[0.,0.24]},
+        "definition":{"shells":[shell],"selected":0,"clip_size":1,"reload_us":1000,
+            "clip_reload_us":1,"burst":{"count":1,"interval_us":0}}}}),
+    );
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 2)["ok"],
+        true
+    );
+    let request = |id: u32, enabled: bool| {
+        json!({"type":"tank_siege","request_id":id,
+        "generation":generation,"enabled":enabled})
+    };
+    guest.send(request(1, true));
+    assert_eq!(
+        guest.until(|v| v["type"] == "reply" && v["request_id"] == 1)["ok"],
+        false
+    );
+    host.send(request(3, true));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 3)["ok"],
+        true
+    );
+    host.send(request(4, false));
+    assert_eq!(
+        host.until(|v| v["type"] == "reply" && v["request_id"] == 4)["ok"],
+        false
+    );
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["siege"][0] == 1);
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["siege"] == json!([2, 0]));
+    host.send(request(5, false));
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["siege"][0] == 3);
+    host.until(|v| v["type"] == "snapshot" && v["vehicle"]["siege"] == json!([0, 0]));
+}
+
+#[test]
 fn admitted_round_damages_the_target_and_a_new_generation_restores_it() {
     let mut target = box_target::definition(16.);
     target["pose"]["position"] = json!([30., 0., 50.]);
