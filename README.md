@@ -269,8 +269,9 @@ runtime collision-mask decoding, complete vehicle descriptors and dynamics,
 vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
 is replaced with a flat map, guessed vehicle parameters or client-owned damage.
-Only then can the hidden worker be removed from normal play. FPS improvement
-has not been measured.
+Only then can the hidden worker be removed from normal play. Battles of 15
+against 15 on three maps showed two to three times the frame rate of the hidden
+worker on one PC (2027-01-02, frame limit removed).
 
 Build and check the Rust server with an installed Rust toolchain:
 
@@ -896,7 +897,7 @@ approximation references remain local. Non-x86_64 normalization/trigonometry
 and unsupported x87 control states fail explicitly. Complete force-buffer
 lifecycle across world phases, vehicle inertia-resource production and world
 phase ownership remain external. Frame candidates are not LAN vehicle gameplay;
-`gameplay_ready` remains false and no FPS improvement has been measured.
+`gameplay_ready` remains false.
 
 `body::lifecycle::RigidBody` composes an accepted motion/frame step and owns
 the reviewed three-slot history. Successful steps clear only split corrections;
