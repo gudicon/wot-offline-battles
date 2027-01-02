@@ -399,7 +399,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v17"))
+            .contains(&json!("tank_gun_v18"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]

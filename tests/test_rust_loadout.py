@@ -71,7 +71,8 @@ class Descriptor:
         self.gun = Object(invisibilityFactorAtShot=.25)
 
     def computeBaseInvisibility(self, crew, camouflage):
-        return (.2 * crew, .3 * crew)
+        paint = .04 if camouflage == 7 else 0.
+        return (.2 * crew + paint, .3 * crew + paint)
 
     def mayInstallOptionalDevice(self, compact, slot):
         return (compact != 14, 'not for current vehicle')
@@ -112,13 +113,16 @@ def tankman(*skills, **changes):
         roleLevel=100, vehicleTypeID=4, skills=list(skills), lastSkillLevel=100), **changes)))
 
 
-def garage_item(crew, devices=(), consumables=(), shells=(), vehicle='ussr:R11_MS-1'):
+def garage_item(crew, devices=(), consumables=(), shells=(), vehicle='ussr:R11_MS-1',
+                paint=None):
     descriptor = Descriptor()
     descriptor.type.name = vehicle
     for slot, compact in enumerate(devices):
         if compact is not None:
             descriptor.installOptionalDevice(compact, slot)
     return Object(
+        getBonusCamo=lambda: paint,
+        getOutfit=lambda season: Object(strCompactDescr='outfit %d' % season),
         descriptor=descriptor, crew=list(reversed(list(enumerate(crew)))),
         shells=[Object(intCD=key, count=count) for key, count in shells],
         equipment=Object(regularConsumables=Object(getIntCDs=lambda default: [
@@ -127,6 +131,13 @@ def garage_item(crew, devices=(), consumables=(), shells=(), vehicle='ussr:R11_M
 
 def member(*skills, **changes):
     return dict(dict(level=100, skills=list(skills)), **changes)
+
+
+# The client's own seasons by the kind of an arena.
+SEASONS = mock.patch.dict(sys.modules, {
+    'items': Object(), 'items.components': Object(),
+    'items.components.c11n_constants': Object(SeasonType=Object(
+        fromArenaKind={0: 1, 1: 2, 2: 4}.__getitem__))})
 
 
 class LoadoutTests(unittest.TestCase):
@@ -190,7 +201,7 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(value['spotting']['view_range'], 300.)
         for actual, base in zip(value['spotting']['camouflage'], (.2, .3)):
             self.assertAlmostEqual(actual, base * .57)
-        self.assertEqual(sorted(value['spotting']), ['camouflage', 'shot_factor', 'view_range'])
+        self.assertEqual(sorted(value['spotting']), ['camouflage', 'paint', 'shot_factor', 'view_range'])
 
     def test_devices_and_brotherhood_change_the_own_tank(self):
         value = self.load(('mediumCaliberTankRammer', 'improvedVentilation_class2',
@@ -316,10 +327,21 @@ class LoadoutTests(unittest.TestCase):
             intuition=dict(carriers=['radioman1Health', 'loader1Health'], chance=.17),
             desperado=dict(carriers=['loader1Health'], health_share=.1, reload_factor=.909)))
 
+    def test_paint_hides_the_tank_apart_from_its_crew_and_its_net(self):
+        with SEASONS:
+            value = self.garage(garage_item([tankman()] * 5, (18,), paint=Object(id=7)))
+        self.assertEqual((value['outfit'], value['camouflage_id']), ('outfit 2', 7))
+        bare = dict(value, camouflage_id=None)
+        painted, bare = (mounted_loadout(self.vehicles, self.tankmen, {}, row)['spotting']
+                         for row in (value, bare))
+        self.assertAlmostEqual(painted['paint'], .04)
+        self.assertEqual(dict(painted, paint=0.), bare)
+
     def garage(self, item, mounted=SELECTION):
         other = garage_item([], vehicle='ussr:R19_IS-3')
         with mock.patch.object(rust_garage, 'descriptor_selection', lambda unused: mounted):
-            return rust_garage.garage_loadout([other, item], self.vehicles, SELECTION)
+            return rust_garage.garage_loadout(
+                [other, item], self.vehicles, SELECTION, Object(vehicleCamouflageKind=1))
 
     def test_the_garage_vehicle_brings_its_crew_devices_consumables_and_shells(self):
         value = self.garage(garage_item(

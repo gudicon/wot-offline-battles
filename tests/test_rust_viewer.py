@@ -22,7 +22,7 @@ SCENARIO = dict(map_identity=dict(client_build='wot-0.9.22.0.1-cn-1513', map='01
 
 class Connection:
     def __init__(self):
-        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v2', 'tank_gun_v17'],
+        self.welcome = dict(player_id=1, capabilities=['tank_control_v2', 'tank_aim_v2', 'tank_gun_v18'],
                             map_identity=SCENARIO['map_identity'])
         self.messages = [dict(type='lobby', host_player_id=1, players=[dict(id=1, team=1)])]
         self.closed, self.measured = False, []
@@ -177,10 +177,13 @@ class ViewerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.viewer.poll()
             self.assertNotIn(('account_retire',), self.runtime.bigworld.operations)
-            read.side_effect, read.return_value = None, 'from the garage'
+            read.side_effect, read.return_value = None, dict(outfit='own paint', crew=[])
             self.viewer.poll()
-        read.assert_called_with(['vehicles'], self.runtime.vehicles, SCENARIO['selection'])
-        self.assertEqual(self.mounted_loadout.call_args[0][3], 'from the garage')
+        read.assert_called_with(['vehicles'], self.runtime.vehicles, SCENARIO['selection'],
+                                self.runtime.arena_cache[1])
+        self.assertEqual(self.mounted_loadout.call_args[0][3], dict(crew=[]))
+        self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['outfit'],
+                         'own paint')
 
     def test_the_server_joins_after_the_garage_modules_have_a_profile(self):
         calls = []

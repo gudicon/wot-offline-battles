@@ -119,7 +119,7 @@ def _side(descriptor, factors):
         aiming_time=bundle['aim_time_factor'])
 
 
-def spotting_definition(descriptor, factors):
+def spotting_definition(descriptor, factors, camouflage_id=None):
     """Project the vision and camouflage of one vehicle with a conscious crew."""
     misc = descriptor.miscAttrs
     profile = loadout.spotting_profile(descriptor, None, factors=factors)
@@ -129,7 +129,10 @@ def spotting_definition(descriptor, factors):
     moving, still = descriptor.computeBaseInvisibility(profile['camouflage_factor'], None)
     (added, scale), (settled, settled_scale) = (
         profile['invisibility_moving'], profile['invisibility_still'])
+    # Paint hides a vehicle whatever becomes of its crew.
+    painted = descriptor.computeBaseInvisibility(profile['camouflage_factor'], camouflage_id)
     result = dict(
+        paint=(painted[0] - moving) * scale,
         view_range=view(False), shot_factor=float(descriptor.gun.invisibilityFactorAtShot),
         # A net leaves the moving aspect in force until it has settled.
         camouflage=[(moving + added) * scale, (still + added) * scale])
@@ -291,7 +294,7 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
     consumables = mounted_consumables(vehicles.g_cache, descriptor, value.get('consumables'))
     factors = _factors(
         descriptor, _train(tankmen, descriptor.type, value['crew']), consumables)
-    sight = spotting_definition(descriptor, factors)
+    sight = spotting_definition(descriptor, factors, value.get('camouflage_id'))
     alone = _alone(tankmen, descriptor, value['crew'], consumables)
     _add_spotting_skills(descriptor, value['crew'], factors, sight, alone)
     result.update(descriptor=descriptor, ammunition=value.get('ammunition'), own=_side(descriptor, factors), spotting=sight,

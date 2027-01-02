@@ -14,6 +14,7 @@ from gui.mods.offline_lan_0922.rust_gun import OwnGun, crew_arms
 from gui.mods.offline_lan_0922.rust_loadout import mounted_loadout
 from gui.mods.offline_lan_0922.rust_scenery import DestructibleScenery
 from gui.mods.offline_lan_0922.rust_target import OwnCondition, Roster
+from gui.mods.offline_lan_0922.rust_paint import room_paints, wear
 from gui.mods.offline_lan_0922.rust_turret import ThrownTurrets
 from gui.mods.offline_lan_0922.entities.avatar_server import AvatarServerBridge
 from gui.mods.offline_lan_0922.entities.bigworld_binding import BigWorldVehicleBinding
@@ -249,17 +250,8 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v2' not in welcome.get('capabilities', ()) or
-                'tank_gun_v17' not in welcome.get('capabilities', ())):
+                'tank_gun_v18' not in welcome.get('capabilities', ())):
             raise ValueError('Rust development requires a matching map and capability')
-        selected = self.scenario['selection']
-        # A loadout which does not fit must fail before the lobby retires.
-        value = self.scenario.get('loadout')
-        if self.scenario.get('garage'):
-            value = garage_loadout(
-                self._runtime.garage_vehicles(), self._runtime.vehicles, selected)
-            print('[Offline Rust] garage loadout: %s' % (value,))
-        loadout = mounted_loadout(
-            self._runtime.vehicles, self._runtime.tankmen, selected, value)
         map_name = self.scenario['map_identity']['map']
         candidates = [a for a in self._runtime.arena_cache.values()
                       if a.geometryName.replace('\\', '/').rsplit('/', 1)[-1] == map_name
@@ -267,6 +259,19 @@ class RustViewer(NativeBattleLifecycle):
         if len(candidates) != 1:
             raise ValueError('exact standard Rust arena is missing or ambiguous')
         self._arena_type = candidates[0]
+        selected = self.scenario['selection']
+        # A loadout which does not fit must fail before the lobby retires.
+        value, outfit = self.scenario.get('loadout'), ''
+        if self.scenario.get('garage'):
+            value = garage_loadout(
+                self._runtime.garage_vehicles(), self._runtime.vehicles, selected,
+                self._arena_type)
+            outfit = value.pop('outfit')
+            print('[Offline Rust] garage loadout: %s, paint of %d bytes' % (value, len(outfit)))
+        loadout = mounted_loadout(
+            self._runtime.vehicles, self._runtime.tankmen, selected, value)
+        if outfit:
+            print('[Offline Rust] own paint hides %.4f' % loadout['spotting']['paint'])
         team = self._config.get('team') or own_team(self._lobby, welcome['player_id'])
         boundary = self._preflight_lobby_retirement()
         constants, compatibility = self._runtime.constants, self._runtime.compatibility
@@ -299,11 +304,17 @@ class RustViewer(NativeBattleLifecycle):
             self._runtime.bigworld, self._avatar, constants,
             self._runtime.vehicles.VehicleDescr, self._runtime.encode_gun_angles,
             outfit_provider=lambda unused: '')
-        properties = binding.properties_from_compact_descr(
-            loadout['descriptor'].makeCompactDescr(), team, self._config['name'])
+        room = self._config.get('room')
+        paints = {} if room is None else room_paints(
+            room['players'], room['rust']['vehicles'], self._arena_type)
+        unused, marks = paints.get(self._config.get('vehicle_id'), ('', 0))
+        properties = wear(binding.properties_from_compact_descr(
+            loadout['descriptor'].makeCompactDescr(), team, self._config['name']),
+            (outfit, marks))
         roster = Roster(self._runtime, self._avatar, binding,
                         float(self._config['startupTimeoutSeconds']), team,
-                        lambda *arguments: crew_arms(self._runtime.vehicles, *arguments))
+                        lambda *arguments: crew_arms(self._runtime.vehicles, *arguments),
+                        paints=paints)
         self.presentation = self._presentation_type(
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),

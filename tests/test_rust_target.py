@@ -117,7 +117,7 @@ class TargetTests(unittest.TestCase):
             onBattleEvents=lambda rows: log.append(
                 ('ribbons', [(row['eventType'], row['details']) for row in rows])))
         binding = Object(
-            properties_from_compact_descr=lambda *args: {},
+            properties_from_compact_descr=lambda *args: dict(publicInfo={}),
             set_vehicle_pose=lambda *args: log.append(('pose',) + args[2:]),
             update_vehicle_aim=lambda *args: log.append(('aim',) + args[1:]),
             start_vehicle_visual=lambda *args: log.append(('visible',) + args),
@@ -407,8 +407,10 @@ class RosterTests(unittest.TestCase):
         self.log = log = []
 
         class Vehicle:
-            def __init__(self, runtime, avatar, binding, timeout, ally, label, describe, on_kill):
+            def __init__(self, runtime, avatar, binding, timeout, ally, label, describe, on_kill,
+                         paint):
                 self.ally, self.label, self.describe = ally, label, describe
+                self.paint = paint
                 self.on_kill = on_kill
                 self.ready = self.failed = False
                 self.engine_id = self.state = None
@@ -435,7 +437,7 @@ class RosterTests(unittest.TestCase):
         self.roster = Roster(Object(vehicles=None), None, self.binding, 5., 1,
                              lambda selection, descriptor, level: (
                                  selection['vehicle'], 'laying', level),
-                             Vehicle)
+                             Vehicle, paints={3: ('paint', 2)})
         self.session = Object(configure_crews=lambda *args: log.append(('crews',) + args))
 
     def states(self, count):
@@ -445,6 +447,8 @@ class RosterTests(unittest.TestCase):
 
     def test_a_ribbon_waits_for_its_vehicle(self):
         self.roster.update(self.states(4), 1, 0., 1.)
+        self.assertEqual([self.roster.vehicles[key].paint for key in (2, 3)],
+                         [('', 0), ('paint', 2)])
         self.roster.begin(self.session, 50)
         self.roster.vehicles[4].failed = True
         for target in (2, 4):

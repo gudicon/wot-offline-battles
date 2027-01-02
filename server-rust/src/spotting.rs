@@ -48,6 +48,9 @@ pub struct Definition {
     pub view_range: f64,
     /// Moving and stationary camouflage.
     pub camouflage: [f64; 2],
+    /// What paint adds to both; no crewman takes it along.
+    #[serde(default)]
+    pub paint: f64,
     pub shot_factor: f64,
     #[serde(default)]
     pub stereoscope: Option<StillDevice>,
@@ -74,7 +77,7 @@ impl Definition {
         let [moving, still] = self.camouflage;
         let sound = self.view_range.is_finite()
             && self.view_range > 0.
-            && [moving, still, self.shot_factor]
+            && [moving, still, self.paint, self.shot_factor]
                 .iter()
                 .all(|value| (0. ..=1.).contains(value))
             && [&self.stereoscope, &self.net]
@@ -120,7 +123,9 @@ impl Definition {
             .filter(|&(&name, _)| out(name))
             .map(|(_, share)| share)
             .sum();
-        let [moving, still] = self.camouflage.map(|value| value * (1. - lost));
+        let [moving, still] = self
+            .camouflage
+            .map(|value| value * (1. - lost) + self.paint);
         Sight {
             view_range: works(&self.stereoscope).unwrap_or(self.view_range) * vision * skills,
             camouflage: [moving, still + works(&self.net).unwrap_or(0.)],

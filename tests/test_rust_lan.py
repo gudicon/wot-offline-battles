@@ -7,16 +7,32 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
-from gui.mods.offline_lan_0922 import lan_session, rust_development, rust_lan, rust_viewer
+from gui.mods.offline_lan_0922 import (
+    lan_session, rust_development, rust_lan, rust_paint, rust_viewer)
 import test_rust_viewer
+from test_rust_loadout import SEASONS
 from test_rust_viewer import SCENARIO, Binding, Connection, Presentation, Session
+
+
+def paint_rows():
+    return [dict(id=7, outfits={'2': 'd2ludGVy', '1': 'c3VtbWVy'}, marks_on_gun=3),
+            dict(id=8, outfits={'2': u'\u0436'}), dict(id=9)]
 
 
 def message():
     return dict(
         type='battle_start', round_id=4, map='01_karelia',
-        players=[dict(id=7, name='Driver', team=2, slot=0, vehicle='ussr:R11_MS-1')],
+        players=[dict(id=7, name='Driver', team=2, slot=0, vehicle='ussr:R11_MS-1',
+                      marks_on_gun=2)],
         rust=dict(port=28783, map_identity=SCENARIO['map_identity'], vehicles={'7': 16, '8': 17}, bots={'3': 18, '4': 2}))
+
+
+class PaintTests(unittest.TestCase):
+    def test_each_player_wears_the_paint_of_the_arenas_season(self):
+        with SEASONS:
+            paints = rust_paint.room_paints(
+                paint_rows(), {'7': 16, '8': 17, '9': 18}, Object(vehicleCamouflageKind=1))
+        self.assertEqual(paints, {16: (b'winter', 3), 17: ('', 0), 18: ('', 0)})
 
 
 class RuntimeTests(unittest.TestCase):
@@ -43,7 +59,8 @@ class RuntimeTests(unittest.TestCase):
         loadout = dict(build=dict(mass_kg=4759., health={}),
                        descriptor=Object(makeCompactDescr=lambda: b'exact'))
         for target, name, value in (
-                (rust_viewer, 'mounted_loadout', loadout), (rust_viewer, 'garage_loadout', {}),
+                (rust_viewer, 'mounted_loadout', loadout), 
+                (rust_viewer, 'garage_loadout', dict(outfit='own paint')),
                 (rust_lan, 'descriptor_selection', SCENARIO['selection'])):
             patch = mock.patch.object(target, name, return_value=value)
             patch.start()
@@ -67,6 +84,8 @@ class RuntimeTests(unittest.TestCase):
         self.viewer.poll()
         self.assertEqual(self.connection.measured, [self.runtime.bigworld.now])
         self.assertEqual(self.viewer.presentation.spawn['properties']['publicInfo']['team'], 2)
+        worn = self.viewer.presentation.spawn['properties']['publicInfo']
+        self.assertEqual((worn['outfit'], worn['marksOnGun']), ('own paint', 2))
 
     def test_the_room_carries_talk_and_orders_by_its_own_names(self):
         heard = []

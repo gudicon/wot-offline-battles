@@ -96,7 +96,7 @@ class RustBattleRuntime(object):
         vehicle = self.runtime.garage_vehicles()
         selection = descriptor_selection(_garage_vehicle(vehicle, rows[0]['vehicle']).descriptor)
         settings = dict(config, port=battle['port'], name=rows[0]['name'],
-                        team=rows[0]['team'], vehicle_id=battle['vehicles'][str(player_id)])
+                        team=rows[0]['team'], vehicle_id=battle['vehicles'][str(player_id)], room=message)
         self.radio = RoomRadio(self._client, message['round_id'], rows[0]['team'],
                                battle['vehicles'], battle['bots'])
         return self._viewer_type(

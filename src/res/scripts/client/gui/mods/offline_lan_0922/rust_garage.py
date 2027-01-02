@@ -14,6 +14,7 @@ from gui.mods.offline_lan_0922.equipment_mechanics import equipment_kind
 from gui.mods.offline_lan_0922.rust_development import descriptor_selection
 from gui.mods.offline_lan_0922.rust_equipment import KINDS
 from gui.mods.offline_lan_0922.rust_loadout import SKILLS, has_effect
+from gui.mods.offline_lan_0922.rust_paint import garage_outfit
 
 
 def _member(tankman):
@@ -59,7 +60,7 @@ class ProfileRequest(object):
         return dict(map_identity=self._identity, selection=reply['selection'], garage=True)
 
 
-def garage_loadout(items, vehicles, selection):
+def garage_loadout(items, vehicles, selection, arena_type):
     """Return the loadout of the one garage vehicle which the profile describes."""
     item = _garage_vehicle(items, selection['vehicle'])
     mounted = descriptor_selection(item.descriptor)
@@ -83,8 +84,11 @@ def garage_loadout(items, vehicles, selection):
                [device.name for device in devices
                 if device is not None and not has_effect(device)] +
                [value.name for value in unjoined])
+    # Stock counts the first paint of any season, whatever map is played.
+    paint = item.getBonusCamo()
     return dict(
-        garage=True, crew=crew,
+        garage=True, crew=crew, outfit=garage_outfit(item, arena_type),
+        camouflage_id=None if paint is None else int(paint.id),
         devices=[None if device is None else device.name for device in devices],
         consumables=[None if value is None or value in unjoined else value.name
                      for value in consumables],

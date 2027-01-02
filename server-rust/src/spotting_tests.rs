@@ -328,6 +328,7 @@ fn still_devices_wait_and_skills_leave_with_their_carriers() {
     let vehicle = Definition {
         view_range: 400.,
         camouflage: [0.2, 0.3],
+        paint: 0.,
         shot_factor: 0.5,
         stereoscope: Some(StillDevice {
             value: 480.,
@@ -355,6 +356,13 @@ fn still_devices_wait_and_skills_leave_with_their_carriers() {
     still.observe(12., 0.);
     assert_eq!(vehicle.still_devices(still.seconds(12.9)), [Some(false); 2]);
     near(vehicle.sight(2.9, 1., |_| false), 400., [0.2, 0.3]);
+    let painted = Definition {
+        paint: 0.04,
+        ..vehicle.clone()
+    };
+    near(painted.sight(0., 1., |_| false), 400., [0.24, 0.34]);
+    let crew = |name| matches!(name, Extra::Commander | Extra::Driver);
+    near(painted.sight(0., 1., crew), 400. / 1.02, [0.18, 0.25]);
     assert_eq!(vehicle.still_devices(still.seconds(13.)), [Some(true); 2]);
     near(vehicle.sight(3., 0.5, |_| false), 240., [0.2, 0.4]);
     still.observe(14., 0.6);

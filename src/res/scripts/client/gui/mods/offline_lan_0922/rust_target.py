@@ -16,6 +16,7 @@ from gui.mods.offline_lan_0922.rust_critical import (
     CAUSES, ModuleVisuals, OwnModules, StunTimer, WaterWarning, checked_changes,
     checked_critical, checked_stun, crit_event, hit_flags, hit_mask)
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
+from gui.mods.offline_lan_0922.rust_paint import wear
 from gui.mods.offline_lan_0922.rust_siege import SiegePresenter
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 from gui.mods.offline_lan_0922.rust_turret import torn_health
@@ -330,7 +331,8 @@ class TargetVehicle(object):
     """
     def __init__(self, runtime, avatar, binding, load_timeout,
                  factory_type=NativeRemoteVehicleFactory, ally=False, label='target',
-                 describe=None, on_kill=None):
+                 describe=None, on_kill=None, paint=('', 0)):
+        self._paint = paint
         self.ally, self._label = ally, label
         self._describe = describe or (
             lambda selection: selected_descriptor(runtime.vehicles, selection))
@@ -434,8 +436,8 @@ class TargetVehicle(object):
         self.descriptor = descriptor = self._describe(state['selection'])
         if int(descriptor.maxHealth) != state['max_health']:
             raise ValueError('client and server maximum health differ')
-        properties = self.binding.properties_from_compact_descr(
-            descriptor.makeCompactDescr(), state['team'], state['name'])
+        properties = wear(self.binding.properties_from_compact_descr(
+            descriptor.makeCompactDescr(), state['team'], state['name']), self._paint)
         properties['health'] = state['health']
         self._health = state['health']
         world = self.runtime.bigworld
@@ -708,7 +710,8 @@ class Roster(object):
     LOADING = 4
 
     def __init__(self, runtime, avatar, binding, load_timeout, team, arms,
-                 vehicle_type=TargetVehicle):
+                 vehicle_type=TargetVehicle, paints=None):
+        self._paints = paints or {}  # What players other than this one wear.
         self.runtime, self.avatar, self.binding = runtime, avatar, binding
         self.team, self._load_timeout, self._arms = team, load_timeout, arms
         self._vehicle_type = vehicle_type
@@ -740,7 +743,8 @@ class Roster(object):
                 vehicle = self.vehicles[state['id']] = self._vehicle_type(
                     self.runtime, self.avatar, self.binding, self._load_timeout,
                     ally=state['team'] == self.team, label='vehicle %d' % state['id'],
-                    describe=self.describe, on_kill=self.killed)
+                    describe=self.describe, on_kill=self.killed,
+                    paint=self._paints.get(state['id'], ('', 0)))
             vehicle.update(state, interval, now)
 
     def credited(self, credit):

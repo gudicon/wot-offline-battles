@@ -247,7 +247,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v17. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v18. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -306,8 +306,7 @@ temporary output and diff it before replacing tracked catalogs.
   A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
   hit on a reinforced module has no native run.
   Not joined: vehicleByChassisDamageFactor (no known law), signal effects, grousers and
-  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith, eagle eye with broken optics, and the garage's
-  camouflage.
+  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith and eagle eye with broken optics.
   `--garage` takes crew, devices, consumables and shells from the saved garage vehicle
   (`rust_garage`), read before the lobby retires. Its modules must equal the profile's
   selection. Unjoined skills and devices stay mounted and are logged as `ignored`; do not
@@ -414,8 +413,12 @@ temporary output and diff it before replacing tracked catalogs.
   enemy's fall of 51 of 100 health. A hull or shell which meets a landed turret, and the own
   fall, have local tests only. The first of these sessions ended in the lobby without any log or
   crash record before it joined; five later ones did not repeat it.
+  `rust_paint` gives each player the outfit of the arena's season and the gun marks: its own from
+  the garage, the others' from the room's `battle_start`; crews stay bare. `getBonusCamo` names the
+  paint which hides, of whatever season, as in the garage. The server keeps it as `paint` apart
+  from `camouflage`, because a lost crewman takes only his share of the latter.
   Next: soft ground, the remaining skills
-  and devices, garage camouflage, stun circles and the native checks named as missing below.
+  and devices, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
   `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`
