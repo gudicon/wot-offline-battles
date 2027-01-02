@@ -120,9 +120,16 @@ impl Connection {
     }
 }
 
+/// An accepted Windows socket inherits the listener's nonblocking mode, in which
+/// a read never waits for its timeout and the reader spins on a whole core.
+fn wait_for_input(socket: &TcpStream) -> io::Result<()> {
+    socket.set_nonblocking(false)?;
+    socket.set_read_timeout(Some(Duration::from_millis(250)))
+}
+
 fn connect(id: u64, socket: TcpStream, events: mpsc::SyncSender<Event>) -> io::Result<Connection> {
     socket.set_nodelay(true)?;
-    socket.set_read_timeout(Some(Duration::from_millis(250)))?;
+    wait_for_input(&socket)?;
     socket.set_write_timeout(Some(Duration::from_secs(2)))?;
     let mut writer_socket = socket.try_clone()?;
     let peer = Peer::default();
@@ -318,6 +325,23 @@ pub fn serve_room(listener: TcpListener, mut room: Room, stop: Arc<AtomicBool>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reader_sleeps_while_its_client_is_silent() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let _client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let mut socket = loop {
+            match listener.accept() {
+                Ok((socket, _)) => break socket,
+                Err(error) => assert_eq!(error.kind(), io::ErrorKind::WouldBlock),
+            }
+        };
+        wait_for_input(&socket).unwrap();
+        let start = Instant::now();
+        assert!(socket.read(&mut [0; 16]).is_err());
+        assert!(start.elapsed() >= Duration::from_millis(200));
+    }
 
     #[test]
     fn superseded_snapshots_never_discard_terminals() {
