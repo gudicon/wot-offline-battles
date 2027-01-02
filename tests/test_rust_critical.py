@@ -89,6 +89,36 @@ class StunTests(unittest.TestCase):
                 critical.checked_stun(wrong)
 
 
+class WaterTests(unittest.TestCase):
+    def test_the_warning_follows_the_server_and_starts_its_clock_at_the_dive(self):
+        log = []
+        runtime = Object(bigworld=Object(serverTime=lambda: 100.), constants=Object(
+            VEHICLE_MISC_STATUS=Object(VEHICLE_DROWN_WARNING=4),
+            DROWN_WARNING_LEVEL=Object(SAFE=0, CAUTION=1, DANGER=2)))
+        avatar = Object(updateVehicleMiscStatus=lambda *args: log.append(args))
+        vehicle = Object(id=91, appearance=Object(isInWater=False))
+        warning = critical.WaterWarning(runtime, avatar)
+        warning.show(vehicle, None)
+        self.assertEqual(log, [])
+        vehicle.appearance.isInWater = True
+        for drowning_us in (None, None, 500000, 600000, None):
+            warning.show(vehicle, drowning_us)
+        vehicle.appearance = Object()
+        warning.show(vehicle, None)
+        self.assertEqual(log, [
+            (91, 4, 1, (0., 0.)), (91, 4, 2, (99.5, 10.)), (91, 4, 1, (0., 0.)),
+            (91, 4, 0, (0., 0.))])
+        del avatar.updateVehicleMiscStatus
+        warning.show(vehicle, 1)  # A failed warning never ends the battle.
+
+    def test_every_cause_has_its_stock_reason(self):
+        loss = dict(vehicle_id=1, damage=1, health=0, revision=2, critical=[])
+        for cause in ('fire', 'fall', 'drowning', 'repair', 'equipment'):
+            critical.checked_aftermath(dict(loss, cause=cause))
+        self.assertRaises(ValueError, critical.checked_aftermath, dict(loss, cause='flood'))
+        self.assertEqual((critical.CAUSES['fall'], critical.CAUSES['drowning']), (3, 5))
+
+
 class CriticalTests(unittest.TestCase):
     def setUp(self):
         self.log = log = []

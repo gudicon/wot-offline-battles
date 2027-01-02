@@ -2,7 +2,7 @@
 use crate::{
     assets::MapIdentity,
     chassis::NormalPolicy,
-    collision::CollisionScene,
+    collision::{CollisionScene, Trace},
     copied_suspension, critical, destructibles,
     geometry::Vec3,
     hull_contact::{self, Shape},
@@ -319,6 +319,8 @@ impl Template {
             engine_requested: self.machine.dynamics.drive.motor.motor.enabled,
             thrown: [false; 2],
             met_scenery: false,
+            landing: 0.,
+            submerged: false,
             mobility: Mobility::default(),
             speed: [1.; 2],
             siege: None,
@@ -334,6 +336,8 @@ const TURN_BRAKING_SECONDS: f64 = 0.15;
 
 /// Cosine of the steepest lean of a hull, 50 degrees.
 const TIPPING_COSINE: f64 = 0.642_787_609_686_539_3;
+/// The ground under a landing hull lies within this distance of its core.
+const LANDING_REACH: f64 = 5.;
 
 pub struct Session {
     template: Template,
@@ -357,6 +361,10 @@ pub struct Session {
     thrown: [bool; 2],
     /// Scenery stopped a closing hull during the last tick.
     met_scenery: bool,
+    /// Hardest landing since the battle asked last.
+    landing: f64,
+    /// Nobody fires a gun under water.
+    submerged: bool,
     mobility: Mobility,
     /// Present multipliers of the speed limits; a stun and siege mode change them.
     speed: [f64; 2],
@@ -452,6 +460,9 @@ impl Session {
         projectiles: &mut crate::projectile::Projectiles,
     ) -> Result<crate::gun::Shot, &'static str> {
         self.check_owner(player, generation)?;
+        if self.submerged {
+            return Err("tank_submerged");
+        }
         let range_origin = self.model_position();
         let issuer = crate::gun::Issuer {
             owner: player,
@@ -760,6 +771,8 @@ impl Session {
 
     fn step(&mut self, scene: &mut CollisionScene) -> Option<String> {
         self.follow_sight();
+        let airborne = !self.grounded();
+        let velocity = self.velocity();
         scene.crush(&self.crushing_hull());
         if let Err(error) = self.template.machine.advance(
             scene,
@@ -769,6 +782,9 @@ impl Session {
             let reason = format!("{error:?}");
             self.fault = Some(reason.clone());
             return Some(reason);
+        }
+        if airborne && self.grounded() {
+            self.landing = self.landing.max(self.impact_speed(scene, velocity));
         }
         let seconds = self.template.step_us as f64 / 1e6;
         if let Some(response) = scenery_contact::resolve(scene, &self.scenery_body(), seconds) {
@@ -780,6 +796,35 @@ impl Session {
         self.time_us += self.template.step_us;
         self.applied_sequence = self.input_sequence;
         None
+    }
+
+    fn grounded(&self) -> bool {
+        let wheels = &self.template.machine.state.wheels;
+        wheels.iter().any(|wheel| wheel.contact.is_some())
+    }
+
+    /// `landing_impact_speed`: how fast the hull met the ground under it. The
+    /// source falls back to the vertical speed where it knows no normal.
+    fn impact_speed(&self, scene: &CollisionScene, velocity: Vec3) -> f64 {
+        let center = Vec3(
+            self.template.machine.state.bodies[0]
+                .frame
+                .center
+                .map(f64::from),
+        );
+        let normal = match scene.vehicle_raycast(center, center - Vec3([0., LANDING_REACH, 0.])) {
+            Ok(Trace::Hit { hit }) => hit.normal(),
+            _ => Vec3([0., 1., 0.]),
+        };
+        (-velocity.dot(normal)).max(0.)
+    }
+
+    pub fn take_landing(&mut self) -> f64 {
+        std::mem::take(&mut self.landing)
+    }
+
+    pub fn submerge(&mut self, submerged: bool) {
+        self.submerged = submerged;
     }
 
     fn scenery_body(&self) -> scenery_contact::Body {

@@ -47,6 +47,7 @@ pub mod motor_phase;
 pub mod navigation;
 pub mod opponent;
 pub mod orientation;
+pub mod perils;
 pub mod physics;
 pub mod physics_runtime;
 pub mod projectile;

@@ -352,6 +352,14 @@ class TargetTests(unittest.TestCase):
         self.target.update(state(health=0, revision=3))
         self.assertIn(('extinguished',), self.log)
 
+    def test_a_drowned_enemy_dies_by_nobody(self):
+        self.ready()
+        del self.log[:]
+        self.target.suffered(dict(vehicle_id=2, cause='drowning', damage=100, health=0,
+                                  revision=3, critical=[]), 0, False)
+        self.assertIn(('killed', 92, 0, 5), self.log)
+        self.assertNotIn('events', self.names())
+
     def test_a_detonated_rack_is_shown_before_the_wreck(self):
         self.ready()
         self.target.struck(impact(damage=100, health=0, critical=[dict(kind='ammo_rack')]),

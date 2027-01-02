@@ -1,8 +1,8 @@
 //! Resource-backed handling regression on a deliberately flat test heightfield.
 use crate::{
     collision::CollisionScene,
-    environment::{Environment, EnvironmentAsset, HeightChunk},
-    geometry::World,
+    environment::{Environment, EnvironmentAsset, HeightChunk, WaterCell},
+    geometry::{Vec3, World},
     tank::Definition,
 };
 use std::{fs::File, path::PathBuf};
@@ -29,6 +29,27 @@ pub(super) fn scene(profile: &Definition, faces: &[([f32; 9], u32)]) -> Collisio
 pub(crate) fn instance_scene(
     profile: &Definition,
     faces: &[([f32; 9], u32, u32)],
+) -> CollisionScene {
+    map(profile, faces, vec![])
+}
+
+/// The flat heightfield under one sheet of water.
+pub(crate) fn wet_scene(profile: &Definition, surface: f64) -> CollisionScene {
+    let water = WaterCell {
+        record_id: 0,
+        cell_id: 0,
+        position: Vec3([0., surface, 0.]),
+        orientation: 0.,
+        bounds: [Vec3([-90., 0., -90.]), Vec3([90., 0., 90.])],
+    };
+    let face = ([500., -10., 500., 501., -10., 500., 500., -10., 501.], 1, 0);
+    map(profile, &[face], vec![water])
+}
+
+fn map(
+    profile: &Definition,
+    faces: &[([f32; 9], u32, u32)],
+    water_cells: Vec<WaterCell>,
 ) -> CollisionScene {
     let identity = serde_json::to_vec(&profile.map_identity).unwrap();
     let mut bytes = b"WOTCOLL4".to_vec();
@@ -58,7 +79,7 @@ pub(crate) fn instance_scene(
                 })
             })
             .collect(),
-        water_cells: vec![],
+        water_cells,
     })
     .unwrap();
     CollisionScene::new(World::read(bytes.as_slice()).unwrap(), Some(environment)).unwrap()
@@ -174,6 +195,44 @@ fn a_tank_placed_at_any_heading_keeps_its_drive_shaft_on_one_axis() {
                 .angular_velocity;
             assert!(shaft[1].hypot(shaft[2]) < 1e-3, "{yaw}: {shaft:?}");
         }
+    }
+}
+
+#[test]
+fn a_landing_counts_the_speed_against_the_ground_once() {
+    let bytes = include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice();
+    let pose = |height| crate::shot_geometry::Pose {
+        position: Vec3([25., height, 25.]),
+        yaw: 0.,
+        pitch: 0.,
+        roll: 0.,
+        turret_yaw: 0.,
+        gun_pitch: 0.,
+    };
+    for (height, hard) in [(0.1, false), (10., true)] {
+        let profile = Definition::read(bytes).unwrap();
+        let profile = profile.placed(pose(height)).unwrap();
+        let mut scene = flat_scene(&profile);
+        let mut session = profile.build().unwrap().start(7, 1);
+        let (mut landings, mut fastest) = (Vec::new(), 0_f64);
+        for _ in 0..150 {
+            assert_eq!(session.advance(&mut scene, 33_333), None);
+            fastest = fastest.max(-session.velocity().0[1]);
+            landings.extend(Some(session.take_landing()).filter(|speed| *speed > 5.));
+        }
+        if !hard {
+            assert_eq!(landings, Vec::<f64>::new());
+            continue;
+        }
+        // A free fall under the 1.25 g of the copied physics.
+        let [landing] = landings[..] else {
+            panic!("{landings:?}")
+        };
+        assert!(
+            (landing - (2_f64 * 12.2625 * 9.9).sqrt()).abs() < 1.,
+            "{landing}"
+        );
+        assert!(landing <= fastest + 0.5, "{landing} {fastest}");
     }
 }
 

@@ -6,7 +6,10 @@ use crate::{
     navigation::tests::corpus,
     projectile::Launch,
     shot_geometry::Pose,
-    tank::{Definition, handling_tests::flat_scene},
+    tank::{
+        Definition,
+        handling_tests::{flat_scene, wet_scene},
+    },
     target,
 };
 
@@ -476,6 +479,73 @@ fn the_battle_ends_with_the_last_vehicle_of_a_team() {
     }
     let result = battle.result.unwrap();
     assert_eq!((result.winner, result.reason), (1, "team_eliminated"));
+}
+
+#[test]
+fn a_sunken_tank_cannot_fire_and_drowns_after_ten_seconds() {
+    for (surface, drowns) in [(5., true), (0.2, false)] {
+        let mut battle = Battle::new(wet_scene(&profile(), surface));
+        battle.enlist(entry(1, pose([25., 25.], 0.), None)).unwrap();
+        // Its enemy stands on dry ground.
+        battle
+            .enlist(entry(2, pose([25., 95.], 0.), Some(guard(25., 95.))))
+            .unwrap();
+        battle.take(PLAYER, 1, "Player", None, None).unwrap();
+        // Nobody drowns while others still load.
+        run(&mut battle, 330);
+        battle.arm(PLAYER, 1, &fit(1000)).unwrap();
+        let mut blind = fit(600_000_000);
+        blind.spotting.as_mut().unwrap().view_range = 1.;
+        arm_crews(&mut battle, &blind);
+        run(&mut battle, 3);
+        let shot = battle.fire(PLAYER, 1, 1, 0, trigger([25., 90.]));
+        assert_eq!(shot.err(), drowns.then_some("tank_submerged"));
+        let condition = battle.own(PLAYER).unwrap()["condition"].clone();
+        assert_eq!(condition["drowning_us"].is_u64(), drowns);
+        let told = run(&mut battle, 290);
+        assert!(!battle.finished());
+        assert!(!told.iter().any(|v| v["type"] == "vehicle_critical"));
+        let told = run(&mut battle, 30);
+        assert_eq!(battle.finished(), drowns);
+        if drowns {
+            let loss = told.iter().find(|v| v["type"] == "vehicle_critical");
+            let loss = loss.unwrap();
+            assert_eq!(loss["attacker_id"], 0);
+            assert_eq!(loss["aftermath"]["cause"], "drowning");
+            assert_eq!(loss["aftermath"]["health"], 0);
+            assert_eq!(battle.result.unwrap().winner, 2);
+            let row = &battle.statistics()["statistics"]["1"];
+            assert_eq!(
+                (&row["death"], &row["killer"]),
+                (&json!("drowning"), &json!(0))
+            );
+        }
+    }
+}
+
+#[test]
+fn a_fall_hurts_once_the_battle_runs() {
+    for started in [true, false] {
+        let mut high = pose([25., 25.], 0.);
+        high.position.0[1] = 10.;
+        let mut battle = taken(vec![
+            entry(1, high, None),
+            entry(2, pose([25., 95.], 0.), Some(guard(25., 95.))),
+        ]);
+        if started {
+            battle.arm(PLAYER, 1, &fit(1000)).unwrap();
+            arm_crews(&mut battle, &fit(600_000_000));
+        }
+        let told = run(&mut battle, 90);
+        let falls = told.iter().filter(|v| v["aftermath"]["cause"] == "fall");
+        let falls: Vec<_> = falls.map(|v| &v["aftermath"]["damage"]).collect();
+        assert_eq!(falls.len(), usize::from(started), "{falls:?}");
+        if started {
+            let health = battle.actors[0].hull.as_ref().unwrap().max_health();
+            let share = falls[0].as_f64().unwrap() / f64::from(health);
+            assert!((0.13..0.2).contains(&share), "{share}");
+        }
+    }
 }
 
 #[test]

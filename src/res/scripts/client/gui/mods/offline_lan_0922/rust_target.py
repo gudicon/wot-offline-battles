@@ -13,8 +13,8 @@ from gui.mods.offline_lan_0922.entities.native_remote_vehicle import (
 from gui.mods.offline_lan_0922.entities.remote_vehicle import encode_damage_sticker
 from gui.mods.offline_lan_0922.gun_mechanics import _field
 from gui.mods.offline_lan_0922.rust_critical import (
-    ModuleVisuals, OwnModules, StunTimer, checked_changes, checked_critical, checked_stun,
-    crit_event, hit_flags, hit_mask)
+    CAUSES, ModuleVisuals, OwnModules, StunTimer, WaterWarning, checked_changes,
+    checked_critical, checked_stun, crit_event, hit_flags, hit_mask)
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
 from gui.mods.offline_lan_0922.rust_siege import SiegePresenter
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
@@ -22,7 +22,6 @@ from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 VERDICTS = ('ricochet', 'resisted', 'pierced')
 EFFECT_GROUPS = ('armorRicochet', 'armorResisted', 'armorHit')
 SHOT_REASON = 0  # constants.ATTACK_REASON_INDICES['shot'].
-FIRE_REASON = 1  # constants.ATTACK_REASON_INDICES['fire'].
 RAM_REASON = 2  # constants.ATTACK_REASON_INDICES['ramming'].
 
 CREW_LEVELS = (None, 75, 90, 100)  # None: a player or no crew at all.
@@ -141,6 +140,7 @@ class OwnCondition(object):
         self.entity = self.matrix = self.swinging = self._state = None
         self.modules = OwnModules(runtime, avatar)
         self.stun = StunTimer(runtime, 'own')
+        self.water = WaterWarning(runtime, avatar)
         self._health = None
         self.destroyed = self.closed = False
 
@@ -171,6 +171,7 @@ class OwnCondition(object):
         self.modules.show(self.entity, state['critical'], True, alive)
         if alive:
             self.modules.repairing(self.entity, state['critical'])
+            self.water.show(self.entity, state.get('drowning_us'))
 
     def struck(self, impact, shot, attacker_id, attacker_position, own_position):
         """Present one received round. attacker_id is zero while it loads."""
@@ -256,14 +257,14 @@ class OwnCondition(object):
         self._lose('rammed', loss, attacker_id, RAM_REASON)
 
     def suffered(self, aftermath, attacker_id):
-        """Present fire damage, repairs or a used consumable."""
+        """Present fire, a fall, drowning, repairs or a used consumable."""
         if self.closed or self._state is None:
             return
         if self._health > 0 and aftermath['critical']:
             self.modules.changed(self.entity, aftermath['critical'], attacker_id,
                                  aftermath['cause'] == 'equipment')
         self._lose('%s %s' % (aftermath['cause'], aftermath['critical']),
-                   aftermath, attacker_id, FIRE_REASON)
+                   aftermath, attacker_id, CAUSES[aftermath['cause']])
 
     def _lose(self, what, loss, attacker_id, reason):
         if self.closed or self._state is None:
@@ -546,9 +547,9 @@ class TargetVehicle(object):
             self.modules.rack(self.runtime.constants, self._factory.get(self.engine_id))
 
     def suffered(self, aftermath, attacker_id, mine=True):
-        """Present fire damage, repairs or a used consumable."""
+        """Present fire, a fall, drowning, repairs or a used consumable."""
         if self._accept('%s %s' % (aftermath['cause'], aftermath['critical']), aftermath):
-            self._present_loss(aftermath, attacker_id, FIRE_REASON, mine)
+            self._present_loss(aftermath, attacker_id, CAUSES[aftermath['cause']], mine)
 
     def rammed(self, loss, position, closing_speed, attacker_id, mine=True):
         """Present this vehicle's share of one ram and the collision itself."""

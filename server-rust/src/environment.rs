@@ -196,6 +196,15 @@ impl Environment {
         self.water_cells.len()
     }
 
+    /// The highest water surface over a point, as seen from `ceiling`.
+    pub fn water_surface(&self, x: f64, z: f64, ceiling: f64) -> Option<f64> {
+        self.water_cells
+            .iter()
+            .filter(|cell| cell.position.0[1] <= ceiling && cell.contains(x, z))
+            .map(|cell| cell.position.0[1])
+            .max_by(f64::total_cmp)
+    }
+
     pub fn query(&self, x: f64, z: f64) -> Result<EnvironmentSample, &'static str> {
         if !x.is_finite() || !z.is_finite() || x.abs() > 1_000_000.0 || z.abs() > 1_000_000.0 {
             return Err("invalid environment query position");
@@ -216,12 +225,7 @@ impl Environment {
         let terrain = chunk
             .filter(|_| !hole)
             .map(|chunk| chunk.surface(local_x, local_z, self.chunk_size as f32));
-        let water_surface = self
-            .water_cells
-            .iter()
-            .filter(|cell| cell.contains(x, z))
-            .map(|cell| cell.position.0[1])
-            .max_by(f64::total_cmp);
+        let water_surface = self.water_surface(x, z, f64::INFINITY);
         let status = if chunk.is_none() {
             "missing_terrain"
         } else if hole {

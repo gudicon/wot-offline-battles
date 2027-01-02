@@ -15,6 +15,7 @@ use crate::{
     hull_contact::Shape,
     navigation::Graph,
     opponent::{self, Around, Enemy, Opponent, Orders},
+    perils::submerged,
     projectile::{Event, Projectiles, RoundIdentity},
     radio::{self, Call, Wish},
     ram::{Episode, Ram},
@@ -952,6 +953,7 @@ impl Battle {
                 .push(json!({"type":"vehicle_ram", "server_tick":self.tick,
                 "generation":self.generation, "ram":ram}));
         }
+        self.endure(dt_us);
         self.disable_wrecks();
         self.scene.advance_foliage(dt_us as f64 / 1e6);
         self.advance_spotting();
@@ -1723,6 +1725,41 @@ impl Battle {
                     None,
                 );
             }
+            self.publish_aftermath(aftermath);
+        }
+    }
+
+    /// Hard landings and water hurt without anybody to blame.
+    /// What happens before the battle, such as settling on the ground, is free.
+    fn endure(&mut self, elapsed_us: u64) {
+        let begun = self.ends_us.is_some();
+        let environment = self.scene.environment();
+        let mut results = Vec::new();
+        for actor in &mut self.actors {
+            let (Some(body), Some(hull)) = (&mut actor.body, &mut actor.hull) else {
+                continue;
+            };
+            let landing = body.take_landing();
+            if !begun {
+                continue;
+            }
+            results.extend(hull.fall(landing));
+            let submerged = environment
+                .is_some_and(|map| submerged(map, hull.pose().position, hull.turret_ring()));
+            body.submerge(submerged);
+            results.extend(hull.breathe(submerged, elapsed_us));
+        }
+        for aftermath in results {
+            let (vehicle, damage) = (aftermath.vehicle_id, aftermath.damage);
+            self.interrupt_capture(vehicle, 0);
+            self.count_damage(
+                0,
+                vehicle,
+                damage,
+                aftermath.health == 0,
+                aftermath.cause,
+                None,
+            );
             self.publish_aftermath(aftermath);
         }
     }

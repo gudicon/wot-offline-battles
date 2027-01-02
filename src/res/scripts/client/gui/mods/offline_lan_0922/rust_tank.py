@@ -107,7 +107,8 @@ def checked_condition(value):
     if value is not None and (
             not isinstance(value, dict) or
             any(not _integer(value.get(name)) for name in ('id', 'health', 'max_health', 'revision'))
-            or not 0 <= value['health'] <= value['max_health'] or not value['max_health']):
+            or not 0 <= value['health'] <= value['max_health'] or not value['max_health'] or
+            not (value.get('drowning_us') is None or _integer(value['drowning_us']))):
         raise ValueError('invalid own vehicle condition')
     return value
 

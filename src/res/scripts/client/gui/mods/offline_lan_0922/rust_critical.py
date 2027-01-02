@@ -104,10 +104,43 @@ def checked_changes(changes):
     return changes
 
 
+# What no shell caused, with its constants.ATTACK_REASON_INDICES. Repairs and
+# consumables take no health, so theirs is never shown.
+CAUSES = dict(fire=1, repair=1, equipment=1, fall=3, drowning=5)
+DROWNING_SECONDS = 10.
+
+
+class WaterWarning(object):
+    """The stock warning of the own tank in water and its drowning clock.
+
+    The server alone decides who drowns; a wet but safe tank is known to the
+    client's own water sensor only.
+    """
+    def __init__(self, runtime, avatar):
+        self._runtime, self._avatar, self._level = runtime, avatar, 'SAFE'
+
+    def show(self, vehicle, drowning_us):
+        level = 'DANGER' if drowning_us is not None else (
+            'CAUTION' if getattr(vehicle.appearance, 'isInWater', False) else 'SAFE')
+        if level == self._level:
+            return
+        self._level = level
+        constants = self._runtime.constants
+        period = (0., 0.) if drowning_us is None else (
+            self._runtime.bigworld.serverTime() - drowning_us / 1000000., DROWNING_SECONDS)
+        print('[Offline Rust] own tank water: %s' % level)
+        try:
+            self._avatar.updateVehicleMiscStatus(
+                vehicle.id, int(constants.VEHICLE_MISC_STATUS.VEHICLE_DROWN_WARNING),
+                int(getattr(constants.DROWN_WARNING_LEVEL, level)), period)
+        except Exception as error:
+            print('[Offline Rust] own water warning failed: %s' % error)
+
+
 def checked_aftermath(value):
-    """Validate fire damage, repairs or consumables which no shell caused."""
+    """Validate damage, repairs or consumables which no shell caused."""
     if (not isinstance(value, dict) or
-            value.get('cause') not in ('fire', 'repair', 'equipment') or
+            value.get('cause') not in CAUSES or
             any(not _integer(value.get(name))
                 for name in ('vehicle_id', 'damage', 'health', 'revision'))):
         raise ValueError('invalid Rust aftermath')

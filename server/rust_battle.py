@@ -38,7 +38,7 @@ START_SECONDS = 60.0
 COUNTDOWN_SECONDS = 10
 # Every vehicle builds on this map; a battle then names its own map and poses.
 TEMPLATE_MAP = "38_mannerheim_line"
-DEATH_REASONS = {"shot": 0, "fire": 1, "ram": 2}
+DEATH_REASONS = {"shot": 0, "fire": 1, "ram": 2, "fall": 3, "drowning": 5}
 MAX_BUILDERS = 6
 # Radio calls which a server crew can carry out.
 CALLS = frozenset((

@@ -48,6 +48,12 @@ impl CollisionHit {
             Self::Terrain { hit } => hit.fraction,
         }
     }
+    pub fn normal(self) -> Vec3 {
+        match self {
+            Self::AuthoredStatic { hit } => hit.normal,
+            Self::Terrain { hit } => hit.normal,
+        }
+    }
     pub fn position(self) -> Vec3 {
         match self {
             Self::AuthoredStatic { hit } => hit.position,

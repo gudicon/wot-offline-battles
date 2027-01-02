@@ -11,6 +11,7 @@ use crate::equipment::Equipment;
 use crate::geometry::{Bounds, Vec3};
 use crate::hull_contact::Shape;
 use crate::opponent::Orders;
+use crate::perils::Breath;
 use crate::shot_geometry::{Mounts, Pose, rotate_x, rotate_y};
 use crate::stun;
 use crate::vehicle::Selection;
@@ -134,6 +135,7 @@ pub struct Target {
     stun: stun::State,
     /// What devices take off the duration and the strength of a stun.
     stun_resistance: [f64; 2],
+    breath: Breath,
     /// Changes with each accepted hit; snapshots can be older than an event.
     revision: u64,
 }
@@ -304,6 +306,7 @@ impl Definition {
             repair: Default::default(),
             stun: Default::default(),
             stun_resistance: [0.; 2],
+            breath: Default::default(),
             revision: 1,
             shape,
             rest: [self.pose.turret_yaw, self.pose.gun_pitch],
@@ -616,6 +619,7 @@ impl Target {
         twin.repair = Default::default();
         twin.stun = Default::default();
         twin.stun_resistance = [0.; 2];
+        twin.breath = Default::default();
         twin
     }
 
@@ -654,7 +658,8 @@ impl Target {
     pub fn condition(&self) -> Value {
         json!({"id":self.id,"health":self.health,"max_health":self.model.max_health,
             "revision":self.revision,"critical":self.critical_snapshot(),
-            "equipment":self.equipment.status(),"stun":self.stun.status()})
+            "equipment":self.equipment.status(),"stun":self.stun.status(),
+            "drowning_us":self.breath.held_us().filter(|_| self.alive())})
     }
 
     fn critical_snapshot(&self) -> Value {
@@ -786,6 +791,23 @@ impl Target {
         results
     }
 
+    /// The turret ring in the world, which water must not cover.
+    pub fn turret_ring(&self) -> Vec3 {
+        self.model.origin(2)
+    }
+
+    /// Spend one interval above or under water. The crew drowns only once.
+    pub fn breathe(&mut self, submerged: bool, elapsed_us: u64) -> Option<Aftermath> {
+        let drowned = self.alive() && self.breath.advance(submerged, elapsed_us);
+        drowned.then(|| self.aftermath("drowning", self.health, Vec::new()))
+    }
+
+    /// Take the landing at one closing speed, if it was hard enough to hurt.
+    pub fn fall(&mut self, impact_speed: f64) -> Option<Aftermath> {
+        let amount = crate::perils::fall_damage(self.max_health(), impact_speed);
+        (self.alive() && amount > 0).then(|| self.aftermath("fall", amount, Vec::new()))
+    }
+
     pub fn health(&self) -> u32 {
         self.health
     }
@@ -815,6 +837,7 @@ impl Target {
         self.repair = Default::default();
         self.stun = Default::default();
         self.stun_resistance = [0.; 2];
+        self.breath = Default::default();
         self.revision += 1;
         self.lay(self.rest);
     }
