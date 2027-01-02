@@ -226,6 +226,11 @@ impl State {
         (self.definition.reload_us as f64 * self.reload_factor).round() as u64
     }
 
+    /// Whether a trigger still owes rounds.
+    pub fn bursting(&self) -> bool {
+        self.burst.is_some()
+    }
+
     /// Follow module and crew state. A changed factor keeps the completed part
     /// of a full reload; the interval inside a clip has none.
     pub fn impair(&mut self, reload_factor: f64, broken: bool) {

@@ -155,6 +155,14 @@ pub enum Command {
         /// The present gun ray, sent while a burst is running.
         #[serde(default)]
         trigger: Option<crate::gun::Trigger>,
+        /// Where the sight points, for the hull which follows it.
+        #[serde(default)]
+        laying: Option<crate::siege::Laying>,
+    },
+    TankSiege {
+        request_id: u64,
+        generation: u64,
+        enabled: bool,
     },
     Leave {
         request_id: u64,
@@ -186,6 +194,7 @@ impl Command {
             | Self::TankGunSetting { request_id, .. }
             | Self::TankInput { request_id, .. }
             | Self::TankAim { request_id, .. }
+            | Self::TankSiege { request_id, .. }
             | Self::ReleaseTank { request_id, .. }
             | Self::Leave { request_id } => Some(*request_id),
         }
@@ -355,8 +364,8 @@ impl Room {
                 vec!["room_v1", "static_collision_query_v1", "ballistic_query_v2"];
             if self.battle.seats() != [0; 2] {
                 capabilities.push("tank_control_v2");
-                capabilities.push("tank_aim_v1");
-                capabilities.push("tank_gun_v16");
+                capabilities.push("tank_aim_v2");
+                capabilities.push("tank_gun_v17");
                 if self.battle.has_enemies() {
                     capabilities.push("battle_roster_v1");
                 }
@@ -552,16 +561,22 @@ impl Room {
                 sequence,
                 gun_angles,
                 trigger,
+                laying,
                 ..
             } => match self
                 .battle
-                .aim(id, *generation, *sequence, *gun_angles, *trigger)
+                .aim(id, *generation, *sequence, *gun_angles, *trigger, *laying)
             {
                 Ok(()) => {
                     json!({"type":"reply","request_id":request_id,"ok":true,"aim_sequence":sequence})
                 }
                 Err(code) => error(request_id, code),
             },
+            Command::TankSiege {
+                generation,
+                enabled,
+                ..
+            } => settled(request_id, self.battle.siege(id, *generation, *enabled)),
             Command::ReleaseTank { generation, .. } => {
                 settled(request_id, self.battle.release(id, *generation))
             }

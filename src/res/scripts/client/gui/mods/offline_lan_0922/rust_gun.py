@@ -16,6 +16,7 @@ from gui.mods.offline_lan_0922.entities.remote_vehicle import (
 from gui.mods.offline_lan_0922.gun_mechanics import GunState, _field
 from gui.mods.offline_lan_0922.rust_equipment import OwnEquipment, crew_kits
 from gui.mods.offline_lan_0922.rust_loadout import bare_loadout
+from gui.mods.offline_lan_0922.rust_siege import modes, siege_definition, yaw_limits
 from gui.mods.offline_lan_0922.rust_sight import OwnSight, checked_sight
 from gui.mods.offline_lan_0922.rust_tank import _vector
 
@@ -97,6 +98,11 @@ def gun_definition(descriptor, reload_factor, garage=None):
                 burst=dict(count=count, interval_us=_microseconds(interval)))
 
 
+def _pitch_curves(gun):
+    return [[[float(node[0]), float(node[1])] for node in gun.pitchLimits[name]]
+            for name in ('minPitch', 'maxPitch')]
+
+
 def gunnery_definition(descriptor, crew):
     """Project the mounted laying data a server crew of this vehicle needs.
 
@@ -107,8 +113,8 @@ def gunnery_definition(descriptor, crew):
     gun, turret, chassis = descriptor.gun, descriptor.turret, descriptor.chassis
     limits, rest = gun.turretYawLimits, _field(gun, 'staticPitch')
     factors, movement = gun.shotDispersionFactors, chassis.shotDispersionFactors
-    curves = [[[float(node[0]), float(node[1])] for node in gun.pitchLimits[name]]
-              for name in ('minPitch', 'maxPitch')]
+    curves = _pitch_curves(gun)
+    siege = modes(descriptor)[1]
     return dict(
         turret_speed=turret.rotationSpeed * crew['turret_speed'],
         gun_speed=gun.rotationSpeed * crew['gun_speed'],
@@ -119,7 +125,11 @@ def gunnery_definition(descriptor, crew):
         after_shot=float(factors['afterShot']),
         after_shot_in_burst=after_shot_factor(gun, False),
         turret_factor=float(factors['turretRotation']), movement_factor=float(movement[0]),
-        rotation_factor=float(movement[1]), aiming_time=gun.aimingTime * crew['aiming_time'])
+        rotation_factor=float(movement[1]), aiming_time=gun.aimingTime * crew['aiming_time'],
+        siege=None if siege is None else dict(
+            zip(('minimum_pitch', 'maximum_pitch'), _pitch_curves(siege.gun)),
+            dispersion_angle=siege.gun.shotDispersionAngle * crew['dispersion'],
+            aiming_time=siege.gun.aimingTime * crew['aiming_time']))
 
 
 def crew_profile(descriptor):
@@ -129,19 +139,20 @@ def crew_profile(descriptor):
         'class_tag', 'dominant_role', 'roles', 'desired_range', 'fire_range', 'armor'))
 
 
-def _fit(selection, definition, loadout, kits, class_tag):
+def _fit(descriptor, selection, definition, loadout, kits, class_tag):
     """What the server needs to know of one mounted vehicle."""
     return dict(selection=selection, definition=definition, spotting=loadout['spotting'],
                 equipment=list(kits), loader=loadout['perks'], mobility=loadout['mobility'],
                 repair=loadout['repair'], level_increase=loadout['level_increase'],
-                stun_resistance=list(loadout['stun_resistance']), class_tag=class_tag)
+                stun_resistance=list(loadout['stun_resistance']), class_tag=class_tag,
+                yaw_limits=yaw_limits(descriptor), siege=siege_definition(descriptor))
 
 
 def crew_arms(vehicles, selection, descriptor, level=None):
     """Fit, laying data and traits of a server crew in this vehicle."""
     loadout, profile = bare_loadout(vehicles, descriptor, level), crew_profile(descriptor)
     definition = gun_definition(descriptor, loadout['own']['reload'])
-    return (_fit(selection, definition, loadout, crew_kits(vehicles.g_cache),
+    return (_fit(descriptor, selection, definition, loadout, crew_kits(vehicles.g_cache),
                  profile['class_tag']),
             gunnery_definition(descriptor, loadout['own']), profile)
 
@@ -179,7 +190,7 @@ class OwnGun(object):
             self.runtime, self.avatar, entity, session, loadout['consumables'])
         self.sight = OwnSight(self.avatar, entity)
         session.configure_gun(_fit(
-            selection, self.definition, loadout, self.equipment.kits,
+            descriptor, selection, self.definition, loadout, self.equipment.kits,
             crew_profile(descriptor)['class_tag']))
         print('[Offline Rust] own reload: %.3f s, crew and devices %.4f, perks %s' % (
             self.definition['reload_us'] / 1000000.0, loadout['own']['reload'],

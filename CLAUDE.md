@@ -232,7 +232,7 @@ temporary output and diff it before replacing tracked catalogs.
 - Current continuation: movement presentation/startup is connected and the user
   has accepted tracks and turning stability. Native aiming is now connected:
   the exact client's VehicleGunRotator owns limits/speed/matrices, its existing
-  packed-angle echo remains local, and tank_aim_v1 records measured angles in
+  packed-angle echo remains local, and tank_aim_v2 records measured angles in
   Rust with an independent owner/generation/sequence fence. Own snapshots must
   not replay stale angles into that local rotator. The user reported that the
   initial aiming join did not work. It omitted Avatar.updateTargetingInfo, so
@@ -247,7 +247,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v16. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v17. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire

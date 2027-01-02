@@ -18,7 +18,7 @@ use crate::{
     projectile::{Event, Projectiles, RoundIdentity},
     radio::{self, Call, Wish},
     ram::{Episode, Ram},
-    spotting,
+    siege, spotting,
     squad::{self, Class, Field, Hostile, Squad},
     tactics::{DECISION_SECONDS, Profile},
     tally::{Credit, Damage, Hit, Kill, Tally},
@@ -85,6 +85,11 @@ pub struct Fit {
     /// What devices take off a stun: duration, strength.
     #[serde(default)]
     pub stun_resistance: [f64; 2],
+    /// Yaw limits of a gun which its hull has to turn.
+    #[serde(default)]
+    pub yaw_limits: Option<[f64; 2]>,
+    #[serde(default)]
+    pub siege: Option<siege::Definition>,
     /// The client's class name; crews weigh their enemies by it.
     #[serde(default)]
     pub class_tag: String,
@@ -104,6 +109,14 @@ impl Fit {
         }
         if !valid_resistance(self.stun_resistance) {
             return Err("invalid_stun_resistance");
+        }
+        if let Some([low, high]) = self.yaw_limits {
+            if !low.is_finite() || !high.is_finite() || low > high {
+                return Err("invalid_yaw_limits");
+            }
+        }
+        if let Some(siege) = &self.siege {
+            siege.validate()?;
         }
         Equipment::new(&self.equipment)
     }
@@ -250,6 +263,7 @@ impl Actor {
         let body = self.body.as_mut().ok_or("tank_not_spawned")?;
         body.configure_gun(owner, generation, &fit.selection, &fit.definition)?;
         body.crew_mobility(&fit.mobility);
+        body.mount_hull(fit.yaw_limits, fit.siege);
         if let Some(hull) = &mut self.hull {
             hull.equip(equipment);
             hull.repair_with(fit.repair.clone());
@@ -816,13 +830,33 @@ impl Battle {
         sequence: u64,
         angles: [f64; 2],
         trigger: Option<Trigger>,
+        laying: Option<siege::Laying>,
     ) -> Result<(), &'static str> {
+        if let Some(laying) = &laying {
+            laying.validate()?;
+        }
         let body = self.seat(player, generation)?.body.as_mut().unwrap();
         body.aim(player, generation, sequence, angles)?;
+        body.lay(laying);
         if let Some(trigger) = trigger {
             body.follow_burst(trigger);
         }
         Ok(())
+    }
+
+    /// The player asks for siege or travel mode.
+    pub fn siege(
+        &mut self,
+        player: u64,
+        generation: u64,
+        enabled: bool,
+    ) -> Result<(), &'static str> {
+        let actor = self.seat(player, generation)?;
+        let Some(hull) = actor.hull.as_ref().filter(|hull| hull.alive()) else {
+            return Err("tank_destroyed");
+        };
+        let body = actor.body.as_mut().unwrap();
+        body.request_siege(enabled, hull.critical())
     }
 
     /// Loaders roll their intuition for each shell which is changed now.

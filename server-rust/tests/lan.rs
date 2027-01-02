@@ -309,7 +309,7 @@ fn native_gun_angle_stream_fences_owner_generation_and_reliable_retries() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_aim_v1"))
+            .contains(&json!("tank_aim_v2"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]
@@ -376,7 +376,7 @@ fn tank_round_admission_debits_once_and_rejects_refill_or_foreign_commands() {
         welcome["capabilities"]
             .as_array()
             .unwrap()
-            .contains(&json!("tank_gun_v16"))
+            .contains(&json!("tank_gun_v17"))
     );
     host.send(json!({"type":"take_tank","request_id":1}));
     let generation = host.until(|v| v["type"] == "reply" && v["request_id"] == 1)["generation"]

@@ -44,6 +44,11 @@ const BEND_RADIUS: f64 = 9.;
 /// Cautious stopping distance of a crew which lets go of the throttle.
 const REACTION_SECONDS: f64 = 0.3;
 const BRAKING: f64 = 6.;
+/// A crew settles for a fight after the first time and rises after the second,
+/// but it does not crawl farther than this in siege mode.
+const SIEGE_ENABLE_SECONDS: f64 = 0.3;
+const SIEGE_DISABLE_SECONDS: f64 = 0.8;
+const SIEGE_LONG_TRAVEL: f64 = 35.;
 /// An ally whose middle is farther than this from the gun's line is beside it.
 const ALLY_RADIUS: f64 = 8.;
 
@@ -156,6 +161,8 @@ pub struct Opponent {
     opening: bool,
     error: Option<(u64, AimError)>,
     shots: u64,
+    /// Wish for siege mode and how long it has held.
+    siege: (bool, f64),
 }
 
 /// Whether the scenery leaves the line from one gun to another vehicle open.
@@ -450,6 +457,7 @@ impl Opponent {
             opening: true,
             error: None,
             shots: 0,
+            siege: (false, 0.),
         })
     }
 
@@ -701,7 +709,12 @@ impl Opponent {
             ];
             let open =
                 || !self.artillery || arc_clear(scene, parabola, flight, enemy.pose().position);
-            (self.gunnery.reaches(angles) && open()).then_some(angles)
+            // A siege vehicle counts what it reaches once it has settled.
+            let reached = match body.siege() {
+                Some(siege) => siege.definition().reaches(angles[1] + body.present_lean()),
+                None => self.gunnery.reaches(angles),
+            };
+            (reached && open()).then_some(angles)
         })
     }
 
@@ -742,7 +755,13 @@ impl Opponent {
             return shots;
         }
         let factors = own.factors();
-        let gunnery = self.gunnery.impaired(&factors);
+        let settled = body.siege().is_some_and(|siege| siege.enabled());
+        let active = if settled {
+            self.gunnery.sieged()
+        } else {
+            self.gunnery.clone()
+        };
+        let gunnery = active.impaired(&factors);
         let pose = own.pose();
         let visible = around
             .enemy
@@ -779,6 +798,7 @@ impl Opponent {
                 self.signals = Some(signals);
             }
         }
+        self.settle(seconds, body, own, wanted);
         let current = [pose.turret_yaw, pose.gun_pitch];
         let angles = wanted.map_or(current, |wanted| gunnery.slew(current, wanted, seconds));
         own.lay(angles);
@@ -795,7 +815,7 @@ impl Opponent {
         );
         // An admitted burst goes on along the present barrel, seen target or not.
         while body.gun_state().is_some_and(|gun| gun.burst_due()) {
-            if let Ok(trigger) = self.trigger(own) {
+            if let Ok(trigger) = self.trigger(own, &active) {
                 body.follow_burst(trigger);
             }
             if let Some(shot) = body.continue_burst(random, projectiles) {
@@ -818,11 +838,12 @@ impl Opponent {
                 .skill
                 .may_fire(self.held, self.laying, self.bloom.factor, self.opening)
             || !body.gun_state().is_some_and(|gun| gun.ready())
+            || body.siege().is_some_and(|siege| siege.switching())
             || self.order().is_some_and(|order| !order.fire)
         {
             return shots;
         }
-        let (Ok(trigger), Some(gun)) = (self.trigger(own), body.gun_state()) else {
+        let (Ok(trigger), Some(gun)) = (self.trigger(own, &active), body.gun_state()) else {
             return shots;
         };
         if visible.is_some_and(|enemy| self.endangers(body, &trigger, enemy.vehicle, around.allies))
@@ -848,13 +869,53 @@ impl Opponent {
         shots
     }
 
+    /// `_update_bot_siege_intent`: settle down to shoot, and rise for a long way.
+    fn settle(&mut self, seconds: f64, body: &mut Session, own: &Target, wanted: Option<[f64; 2]>) {
+        let Some(siege) = body.siege().copied() else {
+            return;
+        };
+        let pose = own.pose();
+        body.lay(wanted.map(|[yaw, pitch]| {
+            let level = pitch.cos();
+            let local = Vec3([yaw.sin() * level, -pitch.sin(), yaw.cos() * level]);
+            crate::siege::Laying {
+                direction: pose.vector(local),
+                // The crew turns its hull itself.
+                turns: false,
+            }
+        }));
+        let far = self.order().is_some_and(|order| {
+            !order.hold && distance(pose.position, order.goal) > SIEGE_LONG_TRAVEL
+        });
+        let desired = wanted.is_some() && !far;
+        if desired != self.siege.0 {
+            self.siege = (desired, 0.);
+            return;
+        }
+        if siege.switching() || desired == siege.enabled() {
+            self.siege.1 = 0.;
+            return;
+        }
+        self.siege.1 += seconds;
+        let patience = if desired {
+            SIEGE_ENABLE_SECONDS
+        } else {
+            SIEGE_DISABLE_SECONDS
+        };
+        if self.siege.1 >= patience && !body.gun_state().is_some_and(|gun| gun.bursting()) {
+            self.siege.1 = 0.;
+            // A dead engine keeps the present mode.
+            let _ = body.request_siege(desired, own.critical());
+        }
+    }
+
     /// The present barrel and circle of this crew's gun.
-    fn trigger(&self, own: &Target) -> Result<Trigger, &'static str> {
+    fn trigger(&self, own: &Target, active: &Gunnery) -> Result<Trigger, &'static str> {
         let (origin, direction) = own.muzzle_ray()?;
         Ok(Trigger {
             origin,
             direction,
-            dispersion_angle: self.gunnery.dispersion_angle * self.bloom.factor,
+            dispersion_angle: active.dispersion_angle * self.bloom.factor,
         })
     }
 }

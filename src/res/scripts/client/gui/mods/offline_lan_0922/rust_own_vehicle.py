@@ -12,6 +12,7 @@ import struct
 from gui.mods.offline_lan_0922.entities.native_remote_vehicle import present_shot_impulse
 from gui.mods.offline_lan_0922.rust_bases import BaseCapture
 from gui.mods.offline_lan_0922.rust_critical import checked_aftermath
+from gui.mods.offline_lan_0922.rust_siege import SiegePresenter, SightFollower
 from gui.mods.offline_lan_0922.rust_tank import (
     AvatarInput, AvatarFireLock, BindingPresentation, CameraAttachment, checked_credit,
     checked_ram,
@@ -120,12 +121,17 @@ class OwnVehiclePresentation(BindingPresentation):
         self.bases = None if constants is None else BaseCapture(constants, avatar, binding)
         self.loadout = loadout  # Devices and crew; None aims like a bare gun.
         self.swinging = BodySwinging(math_module)
+        # The gun owner brings the client's aiming functions.
+        self.sight = None if gun is None else SightFollower(gun.runtime, avatar)
+        self.siege = SiegePresenter(binding)
+        self.siege_setting = (None if constants is None else
+                              constants.VEHICLE_SETTING.SIEGE_MODE_ENABLED)
         self.native_matrix = self.native_stabilised = None
         self.camera = self._camera_attachment = None
         self._model_event = self._model_callback = None
         self._appearance = None
         self._engine_mode = None
-        self._aim_echo = None
+        self._aim_echo = self._sent_laying = None
         self._rotation_locked = None
         self._targeting = None  # The last published factors.
         self._snapshot = self._token = self._deadline = None
@@ -171,6 +177,7 @@ class OwnVehiclePresentation(BindingPresentation):
                 angles = (payload.get('turret_yaw'), payload.get('gun_pitch'))
                 if not _vector(angles, 2):
                     raise ValueError('invalid native stop-tracking angles')
+                self._follow(None)
             else:
                 try:
                     point = tuple(payload.get('point'))
@@ -178,6 +185,9 @@ class OwnVehiclePresentation(BindingPresentation):
                     raise ValueError('invalid native tracking point')
                 if not _vector(point):
                     raise ValueError('invalid native tracking point')
+                if kind == 'track_relative':
+                    point = [a + b for a, b in zip(self._current_pose[0], point)]
+                self._follow(point)
                 angles = None
             if self.begun:
                 self._sample_aim(angles)
@@ -317,20 +327,34 @@ class OwnVehiclePresentation(BindingPresentation):
         self._check_entity()
         return self.gun.replied(kind, message)
 
+    def tracks_blocked(self, blocked):
+        if self.sight is not None:
+            self.sight.blocked = blocked
+
+    def _follow(self, point):
+        if self.sight is not None:
+            self.sight.track(point)
+
+    def _laying(self):
+        if self.sight is None:
+            return None
+        return self.sight.laying(self.entity, self.matrix, self._current_pose[1])
+
     def _sample_aim(self, angles=None):
         if angles is None:
             angles = (self.avatar.gunRotator.turretYaw, self.avatar.gunRotator.gunPitch)
         if not _vector(angles, 2):
             raise ValueError('invalid native gun angles')
-        if angles != self._aim_echo:
+        laying = self._laying()
+        if (angles, laying) != (self._aim_echo, self._sent_laying):
             # Reuse the working adapter's current-angle echo. The own stock
             # rotator retains speed/limit/matrix ownership; delayed network
             # snapshots never replay older angles into this local rotator.
             hull_yaw = self._current_pose[1][2]
             self.binding.update_vehicle_aim(self.entity_id, hull_yaw,
                                            hull_yaw + angles[0], angles[1])
-            self.session.set_aim(*angles)
-            self._aim_echo = angles
+            self.session.set_aim(angles[0], angles[1], laying)
+            self._aim_echo, self._sent_laying = angles, laying
 
     def change_vehicle_setting(self, vehicle_id, code, value):
         if (not isinstance(code, bool) and isinstance(code, integer_types) and
@@ -352,6 +376,11 @@ class OwnVehiclePresentation(BindingPresentation):
             self._check_entity()
             if vehicle_id != self.entity_id:
                 raise RuntimeError('Rust gun setting owner changed')
+            if code == self.siege_setting:
+                if value not in (0, 1):
+                    raise ValueError('native siege setting must be boolean')
+                self.session.switch_siege(bool(value))
+                return True
             if self.gun.change_setting(code, value):
                 return True
         raise RuntimeError('vehicle settings cannot change inside a Rust generation')
@@ -475,6 +504,12 @@ class OwnVehiclePresentation(BindingPresentation):
                 if (self.begun and not self.destroyed and
                         self._targeting_factors() != self._targeting):
                     self._publish_targeting()
+            if self.begun and not self.destroyed:
+                if self.siege.show(self.entity_id, snapshot.get('siege')):
+                    # The composite descriptor changed its gun and chassis.
+                    self._publish_targeting()
+                if self.sight is not None and self.sight.point is not None:
+                    self._sample_aim()
             if self.live and self.gun is not None and not self.destroyed:
                 self.gun.present(snapshot.get('gun_state'))
                 self.gun.present_sight(snapshot.get('sight'))

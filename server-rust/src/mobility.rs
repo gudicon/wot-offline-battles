@@ -65,13 +65,13 @@ impl Speed {
     }
 
     /// Always scale the configured values, never the present ones.
-    pub(crate) fn apply<Q>(self, machine: &mut SelectedMachine<Q>, factor: f64) {
+    pub(crate) fn apply<Q>(self, machine: &mut SelectedMachine<Q>, factors: [f64; 2]) {
         let limits = &mut machine.dynamics.settings.limits;
         for (fields, configured) in [&mut limits.engine_targets, &mut limits.speed_limits]
             .into_iter()
             .zip(self.0)
         {
-            for (field, configured) in fields.iter_mut().zip(configured) {
+            for ((field, configured), factor) in fields.iter_mut().zip(configured).zip(factors) {
                 *field = (f64::from(configured) * factor) as f32;
             }
         }

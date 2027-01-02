@@ -1638,7 +1638,7 @@ which supplies speeds and starts the native rotator. A scoped `AvatarFireLock`
 blocks only this Avatar's shoot entry before native timers/effects, leaving
 aiming and sniper entry unlocked. Its
 current-angle echo uses the existing packed Vehicle property, and measured
-relative yaw/pitch are coalesced into `tank_aim` under `tank_aim_v1`. Rust checks
+relative yaw/pitch are coalesced into `tank_aim` under `tank_aim_v2`. Rust checks
 owner, generation and an aim sequence independent of movement, then publishes
 `gun_angles` and `aim_sequence` in snapshots. The initial angles remain absent
 until a real sample arrives; delayed own snapshots never rewind the local

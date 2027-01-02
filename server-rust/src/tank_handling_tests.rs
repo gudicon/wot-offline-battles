@@ -289,3 +289,109 @@ fn every_exported_vehicle_drives_turns_and_stays_upright() {
         vehicles.len()
     );
 }
+
+fn aimed(yaw: f64, pitch: f64, turns: bool) -> Option<crate::siege::Laying> {
+    let level = pitch.cos();
+    let direction = [yaw.sin() * level, -pitch.sin(), yaw.cos() * level];
+    Some(crate::siege::Laying {
+        direction: crate::geometry::Vec3(direction),
+        turns,
+    })
+}
+
+fn standing(profile: Definition) -> (crate::tank::Session, CollisionScene) {
+    let pose = crate::shot_geometry::Pose {
+        position: crate::geometry::Vec3([25., 0.1, 25.]),
+        yaw: 0.,
+        pitch: 0.,
+        roll: 0.,
+        turret_yaw: 0.,
+        gun_pitch: 0.,
+    };
+    let profile = profile.placed(pose).unwrap();
+    let mut scene = flat_scene(&profile);
+    let mut session = profile.build().unwrap().start(7, 1);
+    session.input(7, 1, 1, 0, true).unwrap();
+    for _ in 0..60 {
+        assert_eq!(session.advance(&mut scene, 33_333), None);
+    }
+    (session, scene)
+}
+
+/// The checked-in vehicle with the suspension and gun of UDES 03.
+fn leaning() -> (
+    crate::tank::Session,
+    CollisionScene,
+    crate::siege::Definition,
+) {
+    let bytes = include_bytes!("../tests/fixtures/controlled-ms1-profile.json").as_slice();
+    let mut profile = Definition::read(bytes).unwrap();
+    let definition = crate::siege::tests::udes();
+    let pitch = &mut profile.mode["chassis"]["hullAiming"]["pitch"];
+    pitch["correctionSpeed"] = serde_json::json!(0.113);
+    pitch["pitchMin"] = serde_json::json!(-definition.lean[1]);
+    let (mut session, scene) = standing(profile);
+    session.mount_hull(Some([-0.035, 0.035]), Some(definition));
+    (session, scene, definition)
+}
+
+fn wait(session: &mut crate::tank::Session, scene: &mut CollisionScene, ticks: usize) {
+    for _ in 0..ticks {
+        assert_eq!(session.advance(scene, 33_333), None);
+    }
+}
+
+#[test]
+fn an_idle_hull_turns_until_its_gun_bears_and_stops_there() {
+    let (mut session, mut scene, _) = leaning();
+    for yaw in [0.5, -0.4] {
+        session.lay(aimed(yaw, 0., true));
+        wait(&mut session, &mut scene, 150);
+        let left = session.pose().yaw - yaw;
+        assert!(left.abs() < 0.036, "{yaw}: {left}");
+        assert!(session.motion_rates()[1] < 0.01);
+    }
+    // Neither a switched-off preference nor the player's own keys turn it.
+    let yaw = session.pose().yaw;
+    session.lay(aimed(1., 0., false));
+    wait(&mut session, &mut scene, 30);
+    assert!((session.pose().yaw - yaw).abs() < 0.001);
+    session.lay(aimed(1., 0., true));
+    session.input(7, 1, 2, 4, true).unwrap();
+    wait(&mut session, &mut scene, 30);
+    assert!(session.pose().yaw < yaw - 0.1);
+}
+
+#[test]
+fn the_hull_leans_only_in_siege_mode_and_rises_after_it() {
+    let (mut session, mut scene, definition) = leaning();
+    let sound = Default::default();
+    session.lay(aimed(0., 0.1, false));
+    wait(&mut session, &mut scene, 60);
+    assert!(session.pose().pitch.abs() < 0.01);
+    session.request_siege(true, &sound).unwrap();
+    // The tracks are locked while the suspension works.
+    session.input(7, 1, 2, 1, true).unwrap();
+    wait(&mut session, &mut scene, 55);
+    assert_eq!(session.siege().unwrap().wire()[0], 1);
+    assert!(session.motion_rates()[0] < 0.05);
+    session.input(7, 1, 3, 0, true).unwrap();
+    wait(&mut session, &mut scene, 200);
+    assert!(session.siege().unwrap().enabled());
+    let pitch = session.pose().pitch;
+    assert!((pitch - 0.1).abs() < 0.02, "{pitch}");
+    session.lay(aimed(0., 1., false));
+    wait(&mut session, &mut scene, 200);
+    let lean = session.present_lean();
+    assert!((lean - definition.lean[1]).abs() < 0.001, "{lean}");
+    // The gun raises itself, so the hull needs no lean.
+    session.lay(aimed(0., -0.2, false));
+    wait(&mut session, &mut scene, 200);
+    assert!(session.pose().pitch.abs() < 0.01);
+    session.lay(aimed(0., 1., false));
+    wait(&mut session, &mut scene, 100);
+    session.request_siege(false, &sound).unwrap();
+    wait(&mut session, &mut scene, 200);
+    assert_eq!(session.siege().unwrap().wire(), [0, 0]);
+    assert!(session.pose().pitch.abs() < 0.01);
+}

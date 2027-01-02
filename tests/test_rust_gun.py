@@ -37,7 +37,7 @@ def charge(key, uses=1, cooldown_us=0, active=False):
 GUNNERY = dict(
     turret_speed=.7, gun_speed=.6, yaw_limits=None, static_pitch=None,
     minimum_pitch=[[0., -.4], [6.28, -.4]], maximum_pitch=[[0., .1], [6.28, .1]],
-    dispersion_angle=.006, after_shot=3., after_shot_in_burst=.5, turret_factor=.11, movement_factor=.12,
+    siege=None, dispersion_angle=.006, after_shot=3., after_shot_in_burst=.5, turret_factor=.11, movement_factor=.12,
     rotation_factor=.13, aiming_time=2.3)
 IMPACT = dict(kind='ARMOR_PIERCING', caliber=37., damage=30., devices=36., piercing=[46., 39.])
 
@@ -155,6 +155,7 @@ class GunTests(own.OwnVehicleTests):
         gun.pitchLimits = dict(minPitch=((0., -.4), (6.28, -.4)), maxPitch=((0., .1), (6.28, .1)))
         described = entity.typeDescriptor
         described.optionalDevices = [None, None, None]
+        described.hasSiegeMode = False
         gun.reloadTime, gun.clip, gun.burst = 2., (1, 0.), self.burst
         self.presenter.start_controls(True)
         return entity

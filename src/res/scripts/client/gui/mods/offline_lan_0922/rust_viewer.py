@@ -36,6 +36,7 @@ def _runtime():
     from AvatarInputHandler import aih_constants, cameras, gun_marker_ctrl
     from OfflineMapCreator import g_offlineMapCreator
     from gun_rotation_shared import encodeGunAngles
+    from projectile_trajectory import getShotAngles
     from gui.app_loader import g_appLoader
     from gui.app_loader.settings import GUI_GLOBAL_SPACE_ID
     from helpers import EffectMaterialCalculation
@@ -71,7 +72,7 @@ def _runtime():
     result.battle_feedback_common = BattleFeedbackCommon
     result.tank_part_names = TankPartNames
     result.vehicles, result.encode_gun_angles = vehicles, encodeGunAngles
-    result.tankmen = tankmen
+    result.get_shot_angles, result.tankmen = getShotAngles, tankmen
     result.garage_vehicles = lambda: dependency.instance(
         IItemsCache).items.getVehicles(REQ_CRITERIA.INVENTORY).values()
     result.account_commands, result.arcade_mode = AccountCommands, AvatarInputHandler._CTRL_MODE.ARCADE
@@ -246,8 +247,8 @@ class RustViewer(NativeBattleLifecycle):
         welcome = self.connection.welcome
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
-                'tank_aim_v1' not in welcome.get('capabilities', ()) or
-                'tank_gun_v16' not in welcome.get('capabilities', ())):
+                'tank_aim_v2' not in welcome.get('capabilities', ()) or
+                'tank_gun_v17' not in welcome.get('capabilities', ())):
             raise ValueError('Rust development requires a matching map and capability')
         selected = self.scenario['selection']
         # A loadout which does not fit must fail before the lobby retires.

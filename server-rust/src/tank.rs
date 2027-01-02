@@ -16,6 +16,7 @@ use crate::{
     selected_machine::{Input, SelectedMachine, WorldSettings},
     selected_mode::{ConstructionInput, DynamicsInput, SelectedConstruction, WheelPhaseSettings},
     shot_geometry::Pose,
+    siege,
     vehicle::Selection,
     vehicle_modes::DescriptorGeometry,
 };
@@ -319,11 +320,17 @@ impl Template {
             thrown: [false; 2],
             met_scenery: false,
             mobility: Mobility::default(),
-            speed: 1.,
+            speed: [1.; 2],
+            siege: None,
+            arc: None,
+            laying: None,
             rotation: 1.,
         }
     }
 }
+
+/// How long a turning hull needs to stop after its tracks are released.
+const TURN_BRAKING_SECONDS: f64 = 0.15;
 
 /// Cosine of the steepest lean of a hull, 50 degrees.
 const TIPPING_COSINE: f64 = 0.642_787_609_686_539_3;
@@ -351,8 +358,12 @@ pub struct Session {
     /// Scenery stopped a closing hull during the last tick.
     met_scenery: bool,
     mobility: Mobility,
-    /// Present multiplier of both speed limits; only a stun changes it.
-    speed: f64,
+    /// Present multipliers of the speed limits; a stun and siege mode change them.
+    speed: [f64; 2],
+    siege: Option<siege::State>,
+    /// Yaw limits of a gun whose hull turns by itself behind the sight.
+    arc: Option<[f64; 2]>,
+    laying: Option<siege::Laying>,
     /// Present crew multiplier of the chassis traverse.
     rotation: f64,
 }
@@ -550,10 +561,115 @@ impl Session {
     }
 
     fn steer(&mut self) {
-        let signals = if self.held { 0 } else { self.signals };
+        let switching = self.siege.is_some_and(|siege| siege.switching());
+        let signals = match self.signals {
+            _ if self.held || switching => 0,
+            0 => self.autorotation(),
+            signals => signals,
+        };
         let input = &mut self.template.machine.dynamics.input;
         input.requested = signals & 0xf;
         input.cruise = signals >> 4;
+    }
+
+    /// `_local_autorotation_turn`: an idle hull turns until its gun bears. It ends
+    /// the turn early by what it still turns while it brakes.
+    fn autorotation(&self) -> u32 {
+        let laying = self.laying.filter(|laying| laying.turns);
+        let (Some([low, high]), Some(laying)) = (self.arc, laying) else {
+            return 0;
+        };
+        let Ok([yaw, _]) = self.pose().local_angles(laying.direction) else {
+            return 0;
+        };
+        let rate = self.template.machine.state.bodies[0].angular_velocity[1];
+        let ahead = yaw - f64::from(rate) * TURN_BRAKING_SECONDS;
+        if yaw < low && ahead < low {
+            4
+        } else if yaw > high && ahead > high {
+            8
+        } else {
+            0
+        }
+    }
+
+    /// Join what the mounted gun asks of its hull.
+    pub fn mount_hull(&mut self, arc: Option<[f64; 2]>, siege: Option<siege::Definition>) {
+        self.arc = arc;
+        self.siege = siege.map(siege::State::new);
+    }
+
+    /// Where the gun should point; None leaves the hull alone.
+    pub fn lay(&mut self, laying: Option<siege::Laying>) {
+        self.laying = laying;
+    }
+
+    pub fn siege(&self) -> Option<&siege::State> {
+        self.siege.as_ref()
+    }
+
+    pub fn request_siege(
+        &mut self,
+        enabled: bool,
+        critical: &critical::State,
+    ) -> Result<(), &'static str> {
+        let engine = critical::Extra::Engine;
+        let siege = self.siege.as_mut().ok_or("vehicle_without_siege_mode")?;
+        siege.request(
+            enabled,
+            critical.is_damaged(engine),
+            critical.is_destroyed(engine),
+        )
+    }
+
+    /// Steer what follows the sight by itself, before every physical step.
+    fn follow_sight(&mut self) {
+        if self.siege.is_none() && self.arc.is_none() {
+            return;
+        }
+        if let Some(siege) = &mut self.siege {
+            siege.advance(self.template.step_us);
+        }
+        self.steer();
+        let locked = self.siege.is_some_and(|siege| siege.switching());
+        let planner = &mut self.template.machine.dynamics.drive.controller.planner;
+        for (side, thrown) in self.thrown.into_iter().enumerate() {
+            planner.sides[side].brake_flag = thrown || locked;
+            planner.brake_latched[side] &= thrown || locked;
+        }
+        self.lean();
+    }
+
+    /// The lean which the suspension adds now; positive lowers the nose.
+    pub fn present_lean(&self) -> f64 {
+        // The native correction has the opposite sign of the client's pitch.
+        -f64::from(self.template.machine.dynamics.parent.aiming.correction)
+    }
+
+    /// Give the audited wheel correction the hull which the gun needs.
+    fn lean(&mut self) {
+        let Some(siege) = self.siege else { return };
+        let wanted = self
+            .laying
+            .filter(|_| siege.enabled())
+            .and_then(|laying| self.pose().local_angles(laying.direction).ok());
+        let present = self.present_lean();
+        let input = &mut self.template.machine.dynamics.parent.input.aiming;
+        input.pitch_active = wanted.is_some();
+        input.correction_enabled = wanted.is_some();
+        let Some([_, pitch]) = wanted else { return };
+        let turn = siege.definition().lean_for(pitch + present) - present;
+        let (sine, cosine) = turn.sin_cos();
+        let [right, up, forward] = self.template.machine.state.bodies[0]
+            .frame
+            .basis
+            .map(|row| Vec3(row.map(f64::from)));
+        input.target = [
+            right,
+            up * cosine + forward * sine,
+            forward * cosine - up * sine,
+        ]
+        .map(|row| row.0.map(|value| value as f32));
     }
 
     /// Stand still, and move by the keys held then once this ends.
@@ -643,6 +759,7 @@ impl Session {
     }
 
     fn step(&mut self, scene: &mut CollisionScene) -> Option<String> {
+        self.follow_sight();
         scene.crush(&self.crushing_hull());
         if let Err(error) = self.template.machine.advance(
             scene,
@@ -826,8 +943,12 @@ impl Session {
         if self.fault.is_some() || self.destroyed {
             return;
         }
+        let (shares, reload) = self.siege.map_or(([1.; 2], 1.), |siege| siege.factors());
         if let Some(gun) = &mut self.gun {
-            gun.impair(factors.reload, state.is_destroyed(critical::Extra::Gun));
+            gun.impair(
+                factors.reload * reload,
+                state.is_destroyed(critical::Extra::Gun),
+            );
         }
         let was_drivable = self.drivable();
         let drive = &mut self.template.machine.dynamics.drive;
@@ -843,8 +964,9 @@ impl Session {
         if rotation != self.rotation {
             self.turn_with(rotation);
         }
-        if factors.speed != self.speed {
-            self.speed = factors.speed;
+        let speed = shares.map(|share| share * factors.speed);
+        if speed != self.speed {
+            self.speed = speed;
             self.template
                 .speed
                 .apply(&mut self.template.machine, self.speed);
@@ -913,6 +1035,7 @@ impl Session {
     pub fn motion(&self) -> Value {
         json!({"physics_time_us":self.time_us,"track_scroll":self.track_scroll(),
             "engine_enabled":self.template.machine.dynamics.drive.motor.motor.enabled,
+            "siege":self.siege.map(|siege| siege.wire()),
             "status":self.status()})
     }
 
@@ -933,6 +1056,7 @@ impl Session {
             "input_sequence":self.applied_sequence,"engine_enabled":machine.dynamics.drive.motor.motor.enabled,
             "aim_sequence":self.aim_sequence,"gun_angles":self.gun_angles,
             "gun_state":self.gun,
+            "siege":self.siege.map(|siege| siege.wire()),
             "center":body.frame.center,"basis":body.frame.basis,
             "presentation_basis":self.presentation_basis(),
             "model_origin_from_core":self.template.model_origin_from_core,

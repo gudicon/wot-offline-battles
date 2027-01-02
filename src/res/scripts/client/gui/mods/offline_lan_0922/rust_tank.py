@@ -154,7 +154,7 @@ class TankSession(object):
         self._desired = (0, None)
         self._sent = None
         self._aim_sequence = 0
-        self._aim_desired = self._aim_sent = None
+        self._aim_desired = self._aim_sent = self._laying = None
         self._time_us = -1
         self._take_request = None
         self._release_request = None
@@ -196,13 +196,14 @@ class TankSession(object):
             raise ValueError('invalid standalone tank input')
         self._desired = (signals, engine_enabled)
 
-    def set_aim(self, turret_yaw, gun_pitch):
+    def set_aim(self, turret_yaw, gun_pitch, laying=None):
+        """Measured gun angles, and where the sight points for a hull which follows it."""
         if not _vector((turret_yaw, gun_pitch), 2):
             raise ValueError('invalid native gun angles')
         self._ready()
-        if 'tank_aim_v1' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_aim_v2' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank aiming capability is not ready')
-        self._aim_desired = (turret_yaw, gun_pitch)
+        self._aim_desired, self._laying = (turret_yaw, gun_pitch), laying
 
     def _gun_request(self, kind, **fields):
         """Queue one reliable gun operation for the current owned generation."""
@@ -216,7 +217,7 @@ class TankSession(object):
     def configure_gun(self, fit):
         """Arm the own tank with its mounted gun, devices and crew."""
         self._ready()
-        if 'tank_gun_v16' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v17' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', fit=fit)
 
@@ -232,6 +233,9 @@ class TankSession(object):
 
     def change_gun_setting(self, setting):
         return self._gun_request('tank_gun_setting', setting=setting)
+
+    def switch_siege(self, enabled):
+        return self._gun_request('tank_siege', enabled=enabled)
 
     def fire(self, selected, trigger):
         return self._gun_request('tank_fire', selected=selected, trigger=trigger)
@@ -275,7 +279,7 @@ class TankSession(object):
                     self._generation = vehicle['generation']
                     self._sequence = 0
                     self._aim_sequence = 0
-                    self._aim_desired = self._aim_sent = None
+                    self._aim_desired = self._aim_sent = self._laying = None
                     self._time_us = vehicle['physics_time_us']
                     self._sent = None
                     self._gun_requests = {}
@@ -312,7 +316,7 @@ class TankSession(object):
                     self.vehicle = None
                     self._release_request = None
                     self._desired = (0, None)
-                    self._aim_desired = self._aim_sent = None
+                    self._aim_desired = self._aim_sent = self._laying = None
                 elif kind == 'projectile_launch':
                     if self._shown_round(message.get('projectile')):
                         if not _burst_place(message.get('burst_index'),
@@ -381,10 +385,12 @@ class TankSession(object):
                                             engine_enabled=engine)
                     self._sent = state
                 # Later rounds of a burst leave along the client's present ray.
-                aim = (self._aim_desired, self.presentation.burst_ray())
+                aim = (self._aim_desired, self.presentation.burst_ray(), self._laying)
                 if self._aim_desired is not None and aim != self._aim_sent:
                     self._aim_sequence += 1
                     fields = {} if aim[1] is None else dict(trigger=aim[1])
+                    if aim[2] is not None:
+                        fields['laying'] = aim[2]
                     self.connection.request('tank_aim', generation=self._generation,
                                             sequence=self._aim_sequence,
                                             gun_angles=self._aim_desired, **fields)
@@ -436,7 +442,9 @@ class AvatarInput(object):
             if instance is not avatar:
                 return original(instance, flags, is_key_down)
             if getattr(instance, '_PlayerAvatar__isOnArena', False) and session.owned:
-                # WASD and cruise control; blocked tracks have no Rust command.
+                # WASD and cruise control. Blocked tracks only keep the hull
+                # from turning by itself.
+                session.presentation.tracks_blocked(bool(int(flags) & 64))
                 session.set_movement(int(flags) & 0x3f)
             else:
                 session.focus_lost()
@@ -552,6 +560,9 @@ class BindingPresentation(object):
 
     def vehicle_credited(self, credit):
         """Ribbons belong to the native own presentation."""
+
+    def tracks_blocked(self, blocked):
+        pass
 
     def scenery_broken(self, items):
         """Map objects belong to the native own presentation."""

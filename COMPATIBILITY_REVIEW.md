@@ -1000,7 +1000,7 @@ The corrected presenter uses a scoped `AvatarFireLock` at this Avatar's shoot
 entry, before waiting timers/effects, while leaving both aiming locks open once
 controls are live. It retains the working adapter's current packed-angle
 echo and samples the native rotator on the main thread; own network snapshots
-never overwrite that local angular owner. `tank_aim_v1` carries measured relative
+never overwrite that local angular owner. `tank_aim_v2` carries measured relative
 angles through an independent monotonic sequence, with owner/generation checks,
 atomic rejection and reliable request-ID retries. New generations start with no
 sample. TCP tests cover publication, spectator rejection, stale commands and
@@ -2600,7 +2600,7 @@ and a toolbox was taken at 14,381 kg instead of 14,181 kg with both tracks at 1.
 drove, reversed and turned at its authored 0.942 rad/s. No track was hit in it.
 
 The room joins explicit `gun::Definition` data to `gun::State` under
-`tank_gun_v16`. Owner, generation and selected module identity are checked before
+`tank_gun_v17`. Owner, generation and selected module identity are checked before
 one immutable setup; neither a second configuration nor a stale command can
 refill the gun. Initial full reload, intra-clip delay, shell changes, partial
 clip reload and next-shell-on-exhaustion are ported from the working Python

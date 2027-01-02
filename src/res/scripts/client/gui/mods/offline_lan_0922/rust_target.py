@@ -16,6 +16,7 @@ from gui.mods.offline_lan_0922.rust_critical import (
     ModuleVisuals, OwnModules, StunTimer, checked_changes, checked_critical, checked_stun,
     crit_event, hit_flags, hit_mask)
 from gui.mods.offline_lan_0922.rust_development import selected_descriptor
+from gui.mods.offline_lan_0922.rust_siege import SiegePresenter
 from gui.mods.offline_lan_0922.rust_tank import _integer, _vector
 
 VERDICTS = ('ricochet', 'resisted', 'pierced')
@@ -333,6 +334,7 @@ class TargetVehicle(object):
         self._health = None  # Last health given to the native Vehicle.
         self.modules = ModuleVisuals(label)
         self.stun = StunTimer(runtime, label)
+        self._siege = SiegePresenter(binding)
         self._shown = None  # Last (model, marker) given to the client.
         self._health_deferred = False
         self.ready = self.failed = self.closed = False
@@ -374,6 +376,7 @@ class TargetVehicle(object):
             if not self.failed:
                 try:
                     self._show()
+                    self._siege.show(self.engine_id, self._state['motion'].get('siege'))
                     self._move(interval, now)
                     self._show_modules()
                 except Exception as error:

@@ -125,6 +125,19 @@ pub struct Gunnery {
     pub movement_factor: f64,
     pub rotation_factor: f64,
     pub aiming_time: f64,
+    /// The same gun in siege mode.
+    #[serde(default)]
+    pub siege: Option<SiegeGunnery>,
+}
+
+/// What siege mode changes in the laying of a gun.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SiegeGunnery {
+    pub minimum_pitch: Vec<[f64; 2]>,
+    pub maximum_pitch: Vec<[f64; 2]>,
+    pub dispersion_angle: f64,
+    pub aiming_time: f64,
 }
 
 impl Gunnery {
@@ -156,6 +169,9 @@ impl Gunnery {
         {
             return Err("invalid_gunnery_definition");
         }
+        if self.siege.is_some() {
+            self.sieged().validate()?;
+        }
         Ok(())
     }
 
@@ -168,6 +184,21 @@ impl Gunnery {
             rotation_factor: self.rotation_factor * factors.bloom_rotation,
             turret_factor: self.turret_factor * factors.bloom_turret,
             aiming_time: self.aiming_time * factors.aiming_time,
+            ..self.clone()
+        }
+    }
+
+    /// This gun while its vehicle is in siege mode.
+    pub fn sieged(&self) -> Self {
+        let Some(siege) = self.siege.clone() else {
+            return self.clone();
+        };
+        Self {
+            minimum_pitch: siege.minimum_pitch,
+            maximum_pitch: siege.maximum_pitch,
+            dispersion_angle: siege.dispersion_angle,
+            aiming_time: siege.aiming_time,
+            siege: None,
             ..self.clone()
         }
     }

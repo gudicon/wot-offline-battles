@@ -63,6 +63,7 @@ pub mod selected_machine;
 pub mod selected_mode;
 pub mod selected_parent;
 pub mod shot_geometry;
+pub mod siege;
 pub mod simulation;
 pub mod slip;
 pub mod slope_resistance;

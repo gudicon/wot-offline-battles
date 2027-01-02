@@ -29,7 +29,7 @@ def vehicle(generation=1, time_us=0, owner=7, **changes):
 
 
 class Connection:
-    welcome = dict(player_id=7, capabilities=['tank_control_v2', 'tank_aim_v1', 'tank_gun_v16'], map_identity=MAP)
+    welcome = dict(player_id=7, capabilities=['tank_control_v2', 'tank_aim_v2', 'tank_gun_v17'], map_identity=MAP)
     closed = False
 
     def __init__(self):
@@ -58,6 +58,9 @@ class Presentation:
 
     def update(self, value, interval, now):
         self.updates.append((value, interval, now))
+
+    def tracks_blocked(self, blocked):
+        self.blocked = blocked
 
     def vehicles_updated(self, states, own_id, interval, now):
         self.targets.append((states, own_id))
@@ -292,6 +295,7 @@ class TankTests(unittest.TestCase):
         original = Avatar.moveVehicle
         hook = tank.AvatarInput(avatar, self.session)
         avatar.moveVehicle(5 | 16 | 64, True)
+        self.assertIs(self.presentation.blocked, True)
         other.moveVehicle(2, True)
         self.session.poll(11.)
         self.assertEqual(calls, [(other, 2, True)])
