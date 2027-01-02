@@ -418,7 +418,9 @@ temporary output and diff it before replacing tracked catalogs.
   paint which hides, of whatever season, as in the garage. The server keeps it as `paint` apart
   from `camouflage`, because a lost crewman takes only his share of the latter.
   A 2027-01-02 installed-client session showed a winter pattern on the own MS-1 and its 0.03 of
-  concealment. Another player's paint and the gun marks have local tests only.
+  concealment. Two clients of one team then showed that paint on the other's screen, and three
+  rings on the own Strv 103B; the other client's stock sticker owner held the same rank 3. Those
+  marks were set by a probe, because the saves have none, and a tier I gun has no slot for them.
   `talent` holds the skills which act on single events, each while a carrier is conscious:
   Deadeye (frozen into the round at launch), Preventative Maintenance, Controlled Impact,
   Designated Target and Call for Vengeance, and the spall liner's two armour factors (rams,
@@ -433,7 +435,9 @@ temporary output and diff it before replacing tracked catalogs.
   have local tests only. Two of those sessions ended silently in the lobby while a probe mod walked
   `gc.get_objects()` there; none did without it. Never scan the collector in a probe.
   Armorer (a damaged gun) and Eagle Eye with broken optics use the client's numbers in
-  `Target::factors`; the old adapter had neither, and they have local tests only.
+  `Target::factors`; the old adapter had neither. 2027-01-02 installed-client sessions of an MS-1
+  with probe zones showed them: dispersion x1.6 instead of x2 with a damaged gun, and a view of
+  168 instead of 140 m with broken optics.
   2027-01-02 installed-client sessions rammed a parked BT-7 at 11.0 m/s: 102 health lost by each,
   and 84 and 118 with Controlled Impact and a light spall liner, as `ram_damage` computes.
   Next: soft ground, stun circles and the native checks named as missing below.
