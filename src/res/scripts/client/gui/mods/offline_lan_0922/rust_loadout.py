@@ -31,7 +31,7 @@ SKILLS = {  # The role which learns a skill, or None for everybody.
     'commander_eagleEye': 'commander', 'radioman_finder': 'radioman',
     'commander_sixthSense': 'commander', 'commander_expert': 'commander',
     'driver_rammingMaster': 'driver', 'driver_tidyPerson': 'driver',
-    'gunner_sniper': 'gunner', 'gunner_rancorous': 'gunner',
+    'gunner_sniper': 'gunner', 'gunner_rancorous': 'gunner', 'gunner_gunsmith': 'gunner',
     'loader_pedant': 'loader', 'radioman_lastEffort': 'radioman'}
 # #1513 PERKS work only when they are complete.
 PERKS = ('brotherhood', 'loader_intuition', 'loader_desperado', 'loader_pedant',
@@ -278,7 +278,7 @@ def _perks(tankmen, descriptor, members):
     return result
 
 
-def _talents(descriptor, tankmen=None, members=()):
+def _talents(descriptor, tankmen=None, members=(), sight=None):
     """Skills which act on single events, and the liner's two armour factors."""
     misc = descriptor.miscAttrs
     result = dict(spall=max(1., float(misc.get('antifragmentationLiningFactor', 1.))),
@@ -305,6 +305,18 @@ def _talents(descriptor, tankmen=None, members=()):
         step = float(config.getSkill('driver_rammingMaster').rammingBonusFactorPerLevel)
         result['ramming'] = dict((name, step * _level(members[index], 'driver_rammingMaster'))
                                  for index, name in carriers)
+    carriers = _carriers(descriptor, members, 'gunner_gunsmith')
+    if carriers:
+        step = float(config.getSkill('gunner_gunsmith').shotDispersionFactorPerLevel)
+        result['gunsmith'] = dict((name, 1. - step * _level(members[index], 'gunner_gunsmith'))
+                                  for index, name in carriers)
+    if _carriers(descriptor, members, 'commander_eagleEye'):
+        # The sight holds the client's factor for working optics, bonus levels included.
+        perk = config.getSkill('commander_eagleEye')
+        ratio = (float(perk.distanceFactorPerLevelWhenDeviceDestroyed) /
+                 float(perk.distanceFactorPerLevelWhenDeviceWorking))
+        result['optics'] = dict((name, (1. + (factor - 1.) * ratio) / factor)
+                                for name, factor in sight['view_skills'][0].items())
     return result
 
 
@@ -356,7 +368,7 @@ def mounted_loadout(vehicles, tankmen, selection, value=None):
                   level_increase=_level_increase(
                       tankmen, descriptor, factors, value['crew']),
                   stun_resistance=_stun_resistance(descriptor),
-                  talents=_talents(descriptor, tankmen, value['crew']),
+                  talents=_talents(descriptor, tankmen, value['crew'], sight),
                   warnings=_warnings(descriptor, tankmen, value['crew']),
                   build=_build(descriptor, tankmen, value['crew']), consumables=consumables)
     return result

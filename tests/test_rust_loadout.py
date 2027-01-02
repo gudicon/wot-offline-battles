@@ -102,6 +102,9 @@ class Tankmen:
             loader_intuition=Object(chance=.17), brotherhood=Object(crewLevelIncrease=5.),
             gunner_smoothTurret=Object(shotDispersionFactorPerLevel=.00075),
             driver_smoothDriving=Object(shotDispersionFactorPerLevel=.0004),
+            gunner_gunsmith=Object(shotDispersionFactorPerLevel=.002),
+            commander_eagleEye=Object(distanceFactorPerLevelWhenDeviceWorking=.0002,
+                                      distanceFactorPerLevelWhenDeviceDestroyed=.002),
             loader_pedant=Object(ammoBayHealthFactor=1.125),
             commander_sixthSense=Object(delay=3.), commander_expert=Object(delay=4.),
             driver_rammingMaster=Object(rammingBonusFactorPerLevel=.0015),
@@ -297,6 +300,12 @@ class LoadoutTests(unittest.TestCase):
             tidy=dict(carriers=['driverHealth'], value=.75),
             last_effort=dict(carriers=['radioman1Health'], value=2.),
             designation=dict(carriers=['gunner1Health'], seconds=2., half_angle=.0873)))
+        crew = [member('commander_eagleEye'), member('gunner_gunsmith'), member(),
+                member('radioman_finder'), member()]
+        talents = self.load(crew=crew)['talents']
+        self.assertAlmostEqual(talents['gunsmith']['gunner1Health'], .8)
+        # The working optics' 1.02 already counts in the sight.
+        self.assertAlmostEqual(talents['optics']['commanderHealth'] * 1.02, 1.2)
         lining = Object(miscAttrs=dict(
             antifragmentationLiningFactor=1.3, crewChanceToHitFactor=.7))
         with mock.patch.object(rust_loadout, '_carriers', lambda *args: []):

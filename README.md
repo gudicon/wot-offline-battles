@@ -416,7 +416,7 @@ wet ammunition racks, `carbonDioxide`, `filterCyclone` and spall liners. Accepte
 `camouflage`, `loader_intuition`, `loader_desperado`, `gunner_smoothTurret`,
 `driver_smoothDriving`, `driver_virtuoso`, `commander_eagleEye`,
 `radioman_finder`, `repair`, `commander_sixthSense`, `commander_expert`, `gunner_sniper`,
-`gunner_rancorous`, `driver_rammingMaster`, `driver_tidyPerson`, `loader_pedant` and
+`gunner_rancorous`, `gunner_gunsmith`, `driver_rammingMaster`, `driver_tidyPerson`, `loader_pedant` and
 `radioman_lastEffort`. Anything else, and a device the vehicle cannot mount, stops the start with an error. The stereoscope
 and the net work after three seconds without movement. A trained driver lowers
 rolling resistance, and `driver_virtuoso` raises the traverse until the driver is

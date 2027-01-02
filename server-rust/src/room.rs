@@ -369,7 +369,7 @@ impl Room {
             if self.battle.seats() != [0; 2] {
                 capabilities.push("tank_control_v2");
                 capabilities.push("tank_aim_v2");
-                capabilities.push("tank_gun_v19");
+                capabilities.push("tank_gun_v20");
                 if self.battle.has_enemies() {
                     capabilities.push("battle_roster_v1");
                 }

@@ -224,7 +224,7 @@ class TankSession(object):
     def configure_gun(self, fit):
         """Arm the own tank with its mounted gun, devices and crew."""
         self._ready()
-        if 'tank_gun_v19' not in self.connection.welcome.get('capabilities', ()):
+        if 'tank_gun_v20' not in self.connection.welcome.get('capabilities', ()):
             raise ValueError('standalone tank gun capability is not ready')
         return self._gun_request('tank_gun', fit=fit)
 

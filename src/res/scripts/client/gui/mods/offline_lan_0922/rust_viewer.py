@@ -253,7 +253,7 @@ class RustViewer(NativeBattleLifecycle):
         if (welcome.get('map_identity') != self.scenario['map_identity'] or
                 'tank_control_v2' not in welcome.get('capabilities', ()) or
                 'tank_aim_v2' not in welcome.get('capabilities', ()) or
-                'tank_gun_v19' not in welcome.get('capabilities', ())):
+                'tank_gun_v20' not in welcome.get('capabilities', ())):
             raise ValueError('Rust development requires a matching map and capability')
         map_name = self.scenario['map_identity']['map']
         candidates = [a for a in self._runtime.arena_cache.values()

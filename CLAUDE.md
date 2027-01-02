@@ -247,7 +247,7 @@ temporary output and diff it before replacing tracked catalogs.
   mouse aiming and sniper entry work. This is accepted Windows playtest
   evidence; do not describe these checks as pending or ask to repeat them.
   Zero angle transport alone was not proof that a native rotator ran. Client firing
-  is now joined under tank_gun_v19. `gun::{Definition,State}` owns per-shell
+  is now joined under tank_gun_v20. `gun::{Definition,State}` owns per-shell
   ballistics, ammo/clip/reload, shell keys and one-round admission; `dispersion`
   ports GunState.scatter and `Launch::limit_distance` freezes range by travelled
   path length. tank_gun configures once per selection/generation, tank_fire
@@ -306,7 +306,7 @@ temporary output and diff it before replacing tracked catalogs.
   A 2027-01-01 installed-client session drove a BT-7 with 200 kg of devices this way; a
   hit on a reinforced module has no native run.
   Not joined: vehicleByChassisDamageFactor (no known law), signal effects, grousers and
-  driver_badRoadsKing (this map backend reports only firm ground), gunner_gunsmith and eagle eye with broken optics.
+  driver_badRoadsKing (this map backend reports only firm ground).
   `--garage` takes crew, devices, consumables and shells from the saved garage vehicle
   (`rust_garage`), read before the lobby retires. Its modules must equal the profile's
   selection. Unjoined skills and devices stay mounted and are logged as `ignored`; do not
@@ -429,10 +429,14 @@ temporary output and diff it before replacing tracked catalogs.
   2027-01-02 installed-client sessions showed the stock lamp three seconds after an enemy crew saw
   the tank, and the broken engine of an enemy under the sight after an Expert's four. The client's
   own picker raises `targetFocus` for the drawn vehicles exactly while the cursor ray meets their
-  model, so the old adapter's outline code is not needed. The other skills and the liner have
-  local tests only. Two of those sessions ended silently in the lobby while a probe mod walked
+  model, so the old adapter's outline code is not needed. The skills not named below
+  have local tests only. Two of those sessions ended silently in the lobby while a probe mod walked
   `gc.get_objects()` there; none did without it. Never scan the collector in a probe.
-  Next: soft ground, gunner_gunsmith, stun circles and the native checks named as missing below.
+  Armorer (a damaged gun) and Eagle Eye with broken optics use the client's numbers in
+  `Target::factors`; the old adapter had neither, and they have local tests only.
+  2027-01-02 installed-client sessions rammed a parked BT-7 at 11.0 m/s: 102 health lost by each,
+  and 84 and 118 with Controlled Impact and a light spall liner, as `ram_damage` computes.
+  Next: soft ground, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.
   `--battle <manifest>` (`manifest`, `battle_roster_v1`) names every vehicle; `--tank-profile`

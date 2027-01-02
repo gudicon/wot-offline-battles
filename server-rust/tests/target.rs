@@ -584,6 +584,42 @@ fn a_toolbox_and_conscious_repairmen_shorten_a_repair_and_its_bar() {
 }
 
 #[test]
+fn an_armorer_and_an_eagle_eye_work_with_damaged_modules() {
+    let gun = zone("gunHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.8]);
+    let optics = zone(
+        "surveyingDeviceHealth",
+        "hull",
+        [-0.5, 0.5, -1.8],
+        [0.5, 1.5, -1.7],
+    );
+    let mut value = definition(16.);
+    value["armor"]["max_health"] = json!(5000);
+    value["armor"]["internals"]["zones"] = json!([gun, optics]);
+    let devices = &mut value["armor"]["internals"]["devices"];
+    devices["gunHealth"] = json!({"max_health":28,"regen_health":20});
+    devices["surveyingDeviceHealth"] = json!({"max_health":10,"regen_health":5});
+    let bytes = serde_json::to_vec(&value).unwrap();
+    let mut target = Definition::read(bytes.as_slice()).unwrap().build().unwrap();
+    target.trust(Talents {
+        gunsmith: [(Extra::Gunner1, 0.8)].into(),
+        optics: [(Extra::Commander, 1.2)].into(),
+        ..Default::default()
+    });
+    let whole = target.factors();
+    assert_eq!((whole.dispersion, whole.vision), (1., 1.));
+    shoot(&mut target, [0., 2., 0.], "ARMOR_PIERCING");
+    let state = &target.condition()["critical"];
+    assert_eq!(state["critical"], json!(["gunHealth"]));
+    assert_eq!(state["destroyed"], json!(["surveyingDeviceHealth"]));
+    let skilled = target.factors();
+    target.trust(Talents::default());
+    let plain = target.factors();
+    assert!(plain.dispersion > 1. && plain.vision < 1.);
+    assert!((skilled.dispersion / plain.dispersion - 0.8).abs() < 1e-12);
+    assert!((skilled.vision / plain.vision - 1.2).abs() < 1e-12);
+}
+
+#[test]
 fn a_reinforced_module_outlives_the_same_hit_on_the_own_vehicle_only() {
     use wot_offline_server::critical::Extra;
     let radio = zone("radioHealth", "hull", [-0.5, 0.5, -1.9], [0.5, 1.5, -1.8]);

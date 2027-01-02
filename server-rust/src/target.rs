@@ -5,7 +5,7 @@
 use crate::armor::{self, Blast, Contact, Face, Hit, Material, Power, Shell, Verdict};
 use crate::assets::MapIdentity;
 use crate::collision::{CollisionScene, Trace};
-use crate::critical::{self, Change, Factors, Internals, Reach};
+use crate::critical::{self, Change, Condition, Extra, Factors, Internals, Reach};
 use crate::dispersion::Random;
 use crate::equipment::Equipment;
 use crate::geometry::{Bounds, Vec3};
@@ -807,9 +807,16 @@ impl Target {
     }
 
     pub fn factors(&self) -> Factors {
-        let lost = self
+        let mut lost = self
             .critical
             .factors(&self.model.internals, self.level_increase);
+        let out = |name| self.critical.is_out(name);
+        if self.critical.condition(Extra::Gun) == Condition::Critical {
+            lost.dispersion *= self.talents.damaged_gun(out);
+        }
+        if self.critical.is_destroyed(Extra::SurveyingDevice) {
+            lost.vision *= self.talents.broken_optics(out);
+        }
         match self.stun.present() {
             Some(stun) => stun.effects.worsen(lost),
             None => lost,

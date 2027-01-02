@@ -284,7 +284,7 @@ pub struct Factors {
 }
 
 impl State {
-    fn condition(&self, extra: Extra) -> Condition {
+    pub(crate) fn condition(&self, extra: Extra) -> Condition {
         if self.destroyed.contains(&extra) {
             Condition::Destroyed
         } else if self.critical.contains(&extra) {

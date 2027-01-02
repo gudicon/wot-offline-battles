@@ -37,6 +37,10 @@ pub struct Talents {
     pub designation: Option<Designation>,
     /// Controlled Impact: share of ram damage by each carrier's level.
     pub ramming: BTreeMap<Extra, f64>,
+    /// Armorer: what each carrier leaves of a damaged gun's dispersion.
+    pub gunsmith: BTreeMap<Extra, f64>,
+    /// Eagle Eye: what each carrier adds to the view through broken optics.
+    pub optics: BTreeMap<Extra, f64>,
     /// Armour factor of a spall liner against rams and bursts.
     pub spall: f64,
     /// What the liner leaves of the chance to hit a crewman.
@@ -51,6 +55,8 @@ impl Default for Talents {
             last_effort: None,
             designation: None,
             ramming: BTreeMap::new(),
+            gunsmith: BTreeMap::new(),
+            optics: BTreeMap::new(),
             spall: 1.,
             crew_hit: 1.,
         }
@@ -80,6 +86,14 @@ impl Talents {
                 .ramming
                 .iter()
                 .all(|(name, share)| name.is_crew() && (0. ..=1.).contains(share))
+            && self
+                .gunsmith
+                .iter()
+                .all(|(name, factor)| name.is_crew() && (0. ..=1.).contains(factor))
+            && self
+                .optics
+                .iter()
+                .all(|(name, factor)| name.is_crew() && (1. ..=10.).contains(factor))
             && self.spall.is_finite()
             && self.spall >= 1.
             && (0. ..=1.).contains(&self.crew_hit);
@@ -108,6 +122,22 @@ impl Talents {
             .filter(|&(&name, _)| !out(name))
             .fold(0., |best: f64, (_, &share)| best.max(share))
             .min(RAM_BONUS_LIMIT)
+    }
+
+    /// Factor of the dispersion while the gun is damaged but works.
+    pub fn damaged_gun(&self, out: impl Fn(Extra) -> bool) -> f64 {
+        self.gunsmith
+            .iter()
+            .filter(|&(&name, _)| !out(name))
+            .fold(1., |best: f64, (_, &factor)| best.min(factor))
+    }
+
+    /// Factor of the view range while the optics are broken.
+    pub fn broken_optics(&self, out: impl Fn(Extra) -> bool) -> f64 {
+        self.optics
+            .iter()
+            .filter(|&(&name, _)| !out(name))
+            .fold(1., |best: f64, (_, &factor)| best.max(factor))
     }
 
     /// For how long an enemy stays visible longer; `aside` is his angle off the gun.
@@ -155,6 +185,8 @@ mod tests {
                 half_angle: 0.0873,
             }),
             ramming: BTreeMap::from([(Extra::Gunner1, 0.15), (Extra::Gunner2, 0.06)]),
+            gunsmith: BTreeMap::from([(Extra::Gunner1, 0.8), (Extra::Gunner2, 0.9)]),
+            optics: BTreeMap::from([(Extra::Gunner1, 1.2)]),
             spall: 1.2,
             crew_hit: 0.8,
         };
@@ -176,6 +208,15 @@ mod tests {
             (0., 1., 0., 0., 0.)
         );
         assert_eq!(crew.extra_memory(0.09, |_| false), 0.);
+        let gone = |name| name == Extra::Gunner1;
+        assert_eq!(
+            (crew.damaged_gun(|_| false), crew.damaged_gun(gone)),
+            (0.8, 0.9)
+        );
+        assert_eq!(
+            (crew.broken_optics(|_| false), crew.broken_optics(gone)),
+            (1.2, 1.)
+        );
         let weaker = Talents {
             spall: 0.9,
             ..crew.clone()
