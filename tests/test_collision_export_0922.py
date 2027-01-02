@@ -22,6 +22,16 @@ class CollisionExportTest(unittest.TestCase):
         packed = RECORD.pack(*(v for point in records[0][0] for v in point), 19, records[0][1])
         self.assertEqual(struct.unpack_from('<II', packed, 36), (19, 18816))
 
+    def test_only_a_tree_without_triangles_may_keep_the_never_extended_box(self):
+        def tree(count, low, high):
+            return struct.pack('<7I6f2I', 0x02505342, 16, 40, 40, count, 1, 0,
+                               *[low] * 3, *[high] * 3, 0, 0) + bytes(40 * count + 40)
+        largest = struct.unpack('<f', struct.pack('<I', 0x7F7FFFFF))[0]
+        self.assertEqual(list(bsp_records(tree(0, largest, -largest))), [])
+        for data in (tree(1, largest, -largest), tree(0, 1., -1.)):
+            with self.assertRaisesRegex(ValueError, 'bounds'):
+                list(bsp_records(data))
+
     def test_v0_and_v2_reject_truncation_or_unknown_layouts(self):
         triangle = struct.pack('<9fHH', 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
         v0 = struct.pack('<4I', 0x00505342, 1, 1, 1) + triangle

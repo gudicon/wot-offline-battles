@@ -12,7 +12,7 @@ import struct
 
 from bake_vehicle_geometry_0922 import Resources, normalize, vector
 from bake_vehicles_0922 import scalar, section
-from bake_collision_0922 import bsp_records
+from bake_collision_0922 import EMPTY_BSP_BOUNDS, bsp_records
 from bw_primitives_geometry import _sections
 from inspect_client import inspect_client
 from packed_xml import read_packed_xml
@@ -76,11 +76,14 @@ def model_bounds(resources, model, *, bsp_cache_hit):
     payload = _sections(resources.read(visual + '.primitives_processed'))['bsp2']
     # Validate the complete BSP header/record budget before trusting its box.
     count = sum(1 for _ in bsp_records(payload))
-    if not count or struct.unpack_from('<I', payload)[0] != 0x02505342:
-        raise ValueError('native bounds producer requires nonempty BSP v2')
+    if struct.unpack_from('<I', payload)[0] != 0x02505342:
+        raise ValueError('native bounds producer requires BSP v2')
     values = struct.unpack_from('<6f', payload, 28)
     bsp = [list(values[:3]), list(values[3:])]
-    result = loaded_bounds(authored, bsp, bsp_cache_hit=bsp_cache_hit)
+    # The fixed turrets of two vehicles have no triangles. A union with their
+    # never extended box is the Visual box, so both cache states give that one.
+    result = loaded_bounds(authored, authored if values == EMPTY_BSP_BOUNDS else bsp,
+                           bsp_cache_hit=bsp_cache_hit)
     return dict(model=model, visual=visual, bsp_cache_hit=bsp_cache_hit,
                 visual_bounds=authored, bsp_header_bounds=bsp,
                 bounds=result, radius=bounding_radius(result))

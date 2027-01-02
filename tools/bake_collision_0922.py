@@ -29,6 +29,8 @@ BROKEN_INSTANCE = 0x80000000
 MODEL_TYPE_DESTRUCTIBLE = 2
 NO_MODEL = 0xffffffff
 NORMAL_DESTRUCTIBLE_KINDS = range(71, 87)
+# A tree without triangles keeps the box which no point has ever extended.
+EMPTY_BSP_BOUNDS = struct.unpack('<6f', struct.pack('<6I', *[0x7F7FFFFF] * 3 + [0xFF7FFFFF] * 3))
 
 
 def bsp_records(data):
@@ -52,7 +54,9 @@ def bsp_records(data):
         if not nodes or offset + count * 40 + shared * 4 + nodes * 40 != len(data):
             raise ValueError('invalid BSP v2 size')
         bounds = struct.unpack_from('<6f', data, 28)
-        if not all(math.isfinite(v) for v in bounds) or any(bounds[i] > bounds[i + 3] for i in range(3)):
+        empty = not count and bounds == EMPTY_BSP_BOUNDS
+        if not empty and (not all(math.isfinite(v) for v in bounds) or
+                          any(bounds[i] > bounds[i + 3] for i in range(3))):
             raise ValueError('invalid BSP v2 bounds')
     else:
         raise ValueError('unsupported BSP version %d' % version)

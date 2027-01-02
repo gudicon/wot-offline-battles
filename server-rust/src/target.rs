@@ -240,7 +240,7 @@ impl Definition {
         armor.internals.validate()?;
         // Reject non-finite mounts and poses once, before any flight uses them.
         armor.mounts.shot(self.pose)?;
-        let component = |resource: ComponentResource| -> Result<Component, String> {
+        let component = |resource: ComponentResource, fixed: bool| -> Result<Component, String> {
             let mut bounds = Bounds::empty();
             for triangle in &resource.triangles {
                 for vertex in triangle.vertices {
@@ -250,7 +250,10 @@ impl Definition {
                     bounds.include(vertex);
                 }
             }
-            if resource.triangles.is_empty() || !resource.bounds.iter().all(|v| v.finite()) {
+            // A fixed turret can have no collision of its own; nothing hits it.
+            if (resource.triangles.is_empty() && !fixed)
+                || !resource.bounds.iter().all(|v| v.finite())
+            {
                 return Err("empty target armour component".into());
             }
             if resource.materials.values().any(|m| {
@@ -308,10 +311,10 @@ impl Definition {
                 pose: self.pose,
                 mounts: armor.mounts,
                 components: Arc::new([
-                    component(parts.chassis)?,
-                    component(parts.hull)?,
-                    component(parts.turret)?,
-                    component(parts.gun)?,
+                    component(parts.chassis, false)?,
+                    component(parts.hull, false)?,
+                    component(parts.turret, true)?,
+                    component(parts.gun, false)?,
                 ]),
                 internals: Arc::new(armor.internals),
             },

@@ -45,6 +45,14 @@ class ModelBoundsTests(unittest.TestCase):
             cached = model_bounds(Resources(), visual + '.model', bsp_cache_hit=True)
         self.assertEqual(fresh['bounds'], [[-1., -2., -3.], [4., 5., 6.]])
         self.assertEqual(cached['bounds'], [[-7., -8., -9.], [10., 11., 12.]])
+        # Tortoise's fixed turret: no triangles, so only the Visual box remains.
+        largest = struct.unpack('<f', struct.pack('<I', 0x7F7FFFFF))[0]
+        empty = struct.pack('<7I6f2I', 0x02505342, 16, 40, 40, 0, 1, 0,
+                            *[largest] * 3, *[-largest] * 3, 0, 0) + bytes(40)
+        with patch('bake_vehicle_model_bounds_0922._sections', return_value={'bsp2': empty}):
+            for hit in (False, True):
+                self.assertEqual(model_bounds(Resources(), visual + '.model', bsp_cache_hit=hit)
+                                 ['bounds'], [[-1., -2., -3.], [4., 5., 6.]])
         # A separate collision visual changes the producer. Reject it even if
         # an otherwise valid embedded bsp2 is present.
         payloads[visual + '_bsp.visual_processed'] = b'other loader'

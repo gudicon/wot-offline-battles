@@ -154,6 +154,30 @@ fn penetrations_damage_once_until_the_wreck_only_stops_shells() {
 }
 
 #[test]
+fn only_a_fixed_turret_may_have_no_collision_of_its_own() {
+    let without = |name: &str| {
+        let mut value = definition(16.);
+        value["armor"]["components"][name]["triangles"] = json!([]);
+        Definition::read(serde_json::to_vec(&value).unwrap().as_slice())
+            .unwrap()
+            .build()
+    };
+    for name in ["chassis", "hull", "gun"] {
+        assert!(without(name).is_err(), "{name}");
+    }
+    let mut target = without("turret").unwrap();
+    fly(
+        &mut wall(200.),
+        &mut target,
+        [0., 2., 0.],
+        AHEAD,
+        warhead("ARMOR_PIERCING"),
+        33_333,
+    );
+    assert_eq!(target.health(), 70);
+}
+
+#[test]
 fn nearer_scenery_and_thick_or_out_of_range_plates_keep_the_health() {
     let mut protected = target(16.);
     let events = fly(

@@ -225,7 +225,7 @@ def collision_shape(resources, model, kinds):
             raise ValueError('collision triangle names no material')
         triangles.append(dict(vertices=[list(v) for v in vertices], kind=indices[material]))
     if not triangles:
-        raise ValueError('empty collision model: ' + model)
+        return dict(triangles=[], bounds=None)
     points = [v for row in triangles for v in row['vertices']]
     return dict(triangles=triangles,
                 bounds=[[min(p[i] for p in points) for i in range(3)],
@@ -254,7 +254,13 @@ def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun,
         model = scalar(section(component, 'hitTester'), 'collisionModelClient')
         frames[family] = frame_bounds(resources, model)
         models[family] = scalar(section(component, 'models'), 'undamaged')
-        components[family] = dict(collision_shape(resources, model, kinds),
+        shape = collision_shape(resources, model, kinds)
+        if not shape['triangles']:
+            # A fixed turret can have no collision of its own; nothing hits it.
+            if family != 'turret':
+                raise ValueError('empty collision model: ' + model)
+            shape['bounds'] = frames[family]
+        components[family] = dict(shape,
                                   materials=component_materials(component, defaults, kinds))
     def installed(owner, family, name):
         return dict(reader.components(section(owner, family), family))[name]
