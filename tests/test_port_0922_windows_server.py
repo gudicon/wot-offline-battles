@@ -330,7 +330,8 @@ class WindowsServerLauncherTests(unittest.TestCase):
         requirements = (
             SERVER_ROOT / 'requirements-windows-build.txt'
         ).read_text(encoding='utf-8').splitlines()
-        self.assertEqual(['pyinstaller==6.21.0'], requirements)
+        # Pillow reads the map pictures when a Rust battle is prepared.
+        self.assertEqual(['pyinstaller==6.21.0', 'Pillow==12.3.0'], requirements)
 
     def test_build_recreates_and_verifies_the_exact_delivery_directory(self):
         source = (SERVER_ROOT / 'build_windows_server.ps1').read_text(
