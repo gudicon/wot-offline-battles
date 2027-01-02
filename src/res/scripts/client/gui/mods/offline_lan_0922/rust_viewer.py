@@ -270,8 +270,6 @@ class RustViewer(NativeBattleLifecycle):
             print('[Offline Rust] garage loadout: %s, paint of %d bytes' % (value, len(outfit)))
         loadout = mounted_loadout(
             self._runtime.vehicles, self._runtime.tankmen, selected, value)
-        if outfit:
-            print('[Offline Rust] own paint hides %.4f' % loadout['spotting']['paint'])
         team = self._config.get('team') or own_team(self._lobby, welcome['player_id'])
         boundary = self._preflight_lobby_retirement()
         constants, compatibility = self._runtime.constants, self._runtime.compatibility

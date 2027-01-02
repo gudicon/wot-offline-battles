@@ -417,6 +417,8 @@ temporary output and diff it before replacing tracked catalogs.
   the garage, the others' from the room's `battle_start`; crews stay bare. `getBonusCamo` names the
   paint which hides, of whatever season, as in the garage. The server keeps it as `paint` apart
   from `camouflage`, because a lost crewman takes only his share of the latter.
+  A 2027-01-02 installed-client session showed a winter pattern on the own MS-1 and its 0.03 of
+  concealment. Another player's paint and the gun marks have local tests only.
   Next: soft ground, the remaining skills
   and devices, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
