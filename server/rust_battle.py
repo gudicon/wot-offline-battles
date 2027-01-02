@@ -700,6 +700,9 @@ class RustLobby:
         for index, row in rows.items():
             if index in actors:
                 self._record_rust_row(battle, actors, teams, index, row)
+        for team, attempt in enumerate(told.get("capturers") or (), 1):
+            self.capture_attempt_participants[team] = {
+                actors[index] for index in attempt if index in actors}
 
     def _record_rust_row(self, battle, actors, teams, index, row):
         actor = actors[index]
@@ -710,6 +713,20 @@ class RustLobby:
         own["potential_damage_received"] = row["potential"]
         own["capture_points"] = row["capture_points"]
         own["dropped_capture_points"] = row["dropped_points"]
+        feats = row.get("feats", {})
+        for name, feat in (
+                ("hits_with_damage", "damaging_hits"), ("sniper_damage_dealt", "sniper_damage"),
+                ("best_deflection_streak", "best_bounces"),
+                ("deflected_hits_at_low_health", "weak_bounces")):
+            own[name] = feats.get(feat, 0)
+        for ledger, feat in ((self.ally_hits, "ally_hits"),
+                             (self.best_multi_kill_shot, "best_shot_kills"),
+                             (self.lone_stand_enemies, "lone_stand")):
+            ledger[actor] = feats.get(feat, 0)
+        if feats.get("last_round"):
+            self.last_shell_finishers.add(actor)
+        if feats.get("lucky"):
+            self.lucky_devils.add(actor)
         if actor[0] == "player":
             order = battle.shells.get(actor[1], [])
             own["shells_fired"] = {str(order.index(int(shell))): count
@@ -735,11 +752,10 @@ class RustLobby:
                 ("damage_assisted_stun", count("assisted_stun")),
                 ("kills", int(bool(deed.get("killed"))))):
             own[name] += value
-        bounced = count("ricochets") + count("resisted")
         other["damage_blocked"] += count("blocked")
-        other["hits_received"] += count("hits") + count("blasts")
-        other["damaging_hits_received"] += count("pierced")
-        other["deflected_hits_received"] += bounced
+        other["hits_received"] += count("hits")
+        other["damaging_hits_received"] += count("harmful")
+        other["deflected_hits_received"] += count("ricochets") + count("harmless")
         other["crits_received_mask"] |= mask
         for name, value in (
                 ("spotted", count("spotted")), ("direct_hits", count("hits")),
@@ -756,11 +772,17 @@ class RustLobby:
         for name, value in (
                 ("damage_blocked", count("blocked")), ("damage_received", count("damage")),
                 ("ricochets_received", count("ricochets")),
-                ("no_damage_direct_hits_received", bounced)):
+                ("no_damage_direct_hits_received", count("harmless"))):
             if value:
                 self._increment_interaction(target, actor, name, value)
         if deed.get("spotted"):
             self.ever_spotted_targets.add(target)
+        tracks = {"leftTrackHealth", "rightTrackHealth"}
+        if count("damage") or any(
+                name in tracks and state == "destroyed" for name, state in deed.get("crits", ())):
+            self.support_targets.setdefault(actor, set()).add(target)
+        if deed.get("sole_spotter"):
+            self.exclusive_spot_assists.setdefault(actor, set()).add(target)
         if count("damage"):
             self.damaged_targets.setdefault(actor, set()).add(target)
             self.enemy_damage_received[target] = (
@@ -768,11 +790,14 @@ class RustLobby:
         if deed.get("killed"):
             reason = DEATH_REASONS.get(deed["killed"], 0)
             self._statistics_interaction(actor, target)["death_reason"] = reason
-            # The medals which need a distance or a speed are not joined.
+            kill = deed.get("kill") or {}
             self.kill_records.append({
                 "actor_kind": actor[0], "actor_id": actor[1], "victim_kind": target[0],
-                "victim_id": target[1], "death_reason": reason, "distance": None,
-                "defended_base": False, "actor_speed": 0.0, "victim_speed": 0.0})
+                "victim_id": target[1], "death_reason": reason,
+                "distance": kill.get("distance"),
+                "defended_base": kill.get("defended_base", False),
+                "actor_speed": kill.get("actor_speed", 0.0),
+                "victim_speed": kill.get("victim_speed", 0.0)})
             for player in self.players.values():
                 if actor == ("player", player.player_id):
                     player.frags += 1

@@ -257,6 +257,42 @@ class RustLobbyTests(unittest.TestCase):
         self.assertTrue(process.stopped)
         self.assertEqual(self.sent(self.players[0], 'roster')[-1]['phase'], 'waiting')
 
+    def test_medals_get_what_only_the_rust_server_saw(self):
+        process = self.run_battle()
+        process.told = told()
+        self.advance(lambda: self.state.phase == 'battle')
+        kill = dict(distance=12.5, defended_base=True, actor_speed=1., victim_speed=9.)
+        end = told(result=dict(winner=1, reason='base captured', base_team=2),
+                   v1=dict(feats=dict(last_round=True, lucky=True, best_bounces=10, weak_bounces=1,
+                                      lone_stand=5, best_shot_kills=2, damaging_hits=3,
+                                      sniper_damage=70),
+                           targets={'3': dict(hits=2, harmful=1, harmless=1, damage=90,
+                                              killed='ram', kill=kill),
+                                    '4': dict(sole_spotter=True, crits=[
+                                        ['leftTrackHealth', 'destroyed']])}))
+        end['capturers'] = [[], [1]]
+        process.told = end
+        frozen = []
+        real = self.state._achievement_actor_rows
+        with mock.patch.object(self.state, '_achievement_actor_rows', lambda *args: (
+                frozen.extend(real(*args)) or frozen)):
+            self.advance(lambda: self.state.battle_result is not None)
+        rows = {(row['actor_kind'], row['actor_id']): row for row in frozen}
+        row = rows['player', self.players[0].player_id]
+        self.assertEqual({name: row[name] for name in (
+            'last_shell_finisher', 'lucky_devil', 'solo_capture', 'best_deflection_streak',
+            'lone_stand_enemies', 'best_multi_kill_shot', 'sniper_damage', 'hits_with_damage',
+            'support_targets', 'exclusive_spot_assists')}, dict(
+                last_shell_finisher=True, lucky_devil=True, solo_capture=True,
+                best_deflection_streak=10, lone_stand_enemies=5, best_multi_kill_shot=2,
+                sniper_damage=70, hits_with_damage=3, support_targets=2,
+                exclusive_spot_assists=1))
+        self.assertEqual({name: row['kills'][0][name] for name in kill}, kill)
+        struck = rows['player', self.players[1].player_id]
+        self.assertEqual((struck['hits_received'], struck['damaging_hits_received'],
+                          struck['deflected_hits_received'], struck['solo_capture']),
+                         (2, 1, 1, False))
+
     def test_the_last_leaving_player_ends_and_settles_the_battle(self):
         process = self.run_battle()
         process.told = told(v2=dict(shots=1))

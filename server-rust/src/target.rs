@@ -165,6 +165,9 @@ pub struct Impact {
     pub revision: u64,
     /// The struck vehicle was already destroyed: a stop without a verdict.
     pub wreck: bool,
+    /// Hull or turret armour decided, not a track or a screen.
+    #[serde(skip)]
+    pub structural: bool,
 }
 
 /// One chord of a flight against the frozen vehicle pose.
@@ -1008,6 +1011,9 @@ impl Target {
                 health: self.health,
                 revision: self.revision,
                 wreck,
+                structural: contact.is_some_and(|contact| {
+                    contact.hit.material.is_some_and(|plate| plate.structural())
+                }),
             },
             contact,
         })
@@ -1086,6 +1092,7 @@ impl Target {
             health: self.health,
             revision: self.revision,
             wreck: false,
+            structural: true,
         })
     }
 

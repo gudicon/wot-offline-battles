@@ -4,7 +4,7 @@
 //! Leaving, dying or taking damage loses those of that vehicle alone.
 use crate::geometry::Vec3;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const RADIUS: f64 = 50.;
 pub const FULL: u32 = 100;
@@ -35,6 +35,8 @@ struct Circle {
     points: BTreeMap<u32, u32>,
     /// Every point a vehicle ever earned here, also the lost ones.
     earned: BTreeMap<u32, u32>,
+    /// Everybody who joined the present capture since its points were zero.
+    attempt: BTreeSet<u32>,
     /// Whose turn it is among more invaders than can work at once.
     cursor: usize,
     status: Status,
@@ -63,9 +65,13 @@ impl Circle {
             self.points.entry(id).or_default();
         }
         let points = self.points.values().sum::<u32>().min(FULL);
+        if points == 0 {
+            self.attempt.clear();
+        }
         if invaders.is_empty() {
             self.cursor = 0;
         } else if points < FULL {
+            self.attempt.extend(invaders);
             let first = self.cursor % invaders.len();
             let budget = invaders.len().min(WORKING).min((FULL - points) as usize);
             for turn in first..first + budget {
@@ -128,6 +134,11 @@ impl Bases {
         None
     }
 
+    /// Who took part in the present capture of each base.
+    pub fn attempts(&self) -> [&BTreeSet<u32>; 2] {
+        [&self.circles[0].attempt, &self.circles[1].attempt]
+    }
+
     /// Points which each vehicle has earned, whether or not it kept them.
     pub fn earned(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
         let circles = self.circles.iter();
@@ -143,7 +154,35 @@ impl Bases {
                 circle.cursor = 0;
             }
             circle.publish(circle.status.invaders);
+            if circle.status.points == 0 {
+                circle.attempt.clear();
+            }
         }
         lost
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_capture_is_lonely_until_somebody_joins_and_again_after_its_end() {
+        let mut bases = Bases::new(Default::default());
+        let invader = |id| Vehicle {
+            id,
+            team: 2,
+            position: Vec3::default(),
+        };
+        let attempt = |bases: &Bases| Vec::from_iter(bases.attempts()[0].iter().copied());
+        bases.second(&[invader(5)]);
+        assert_eq!(attempt(&bases), [5]);
+        bases.second(&[invader(5), invader(6)]);
+        bases.second(&[invader(5)]);
+        assert_eq!(attempt(&bases), [5, 6]);
+        bases.hurt(5);
+        assert!(attempt(&bases).is_empty());
+        bases.second(&[invader(5)]);
+        assert_eq!(attempt(&bases), [5]);
     }
 }
