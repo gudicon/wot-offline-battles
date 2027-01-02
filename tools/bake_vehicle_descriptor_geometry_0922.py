@@ -10,10 +10,11 @@ from pathlib import Path
 import re
 import zipfile
 
+from bake_vehicle_armor_0922 import flag
 from bake_vehicle_blacklist_0922 import NATIONS
 from bake_vehicle_geometry_0922 import Resources, vector
 from bake_vehicle_model_bounds_0922 import model_bounds
-from bake_vehicles_0922 import Reader, scalar, section
+from bake_vehicles_0922 import Reader, scalar, section, turret_positions
 
 
 def descriptor_geometry(archive, resources, vehicle, chassis, turret, *, bsp_cache_hit):
@@ -26,7 +27,7 @@ def descriptor_geometry(archive, resources, vehicle, chassis, turret, *, bsp_cac
     reader = Reader(archive, nation)
     root = reader.load(name + '.xml')
     hull = section(root, 'hull')
-    positions = section(hull, 'turretPositions')
+    positions = turret_positions(hull)
     if len(positions.children) != 1 or positions.children[0][0] != b'turret':
         raise ValueError('descriptor geometry requires one turret position')
     if any(k.startswith(b'turrets') and k != b'turrets0' for k, _ in root.children):
@@ -44,10 +45,7 @@ def descriptor_geometry(archive, resources, vehicle, chassis, turret, *, bsp_cac
         raise ValueError('ambiguous useHullZ flag')
     use_hull_z = False  # VehicleType.__init__: readBool('useHullZ', False).
     if flags:
-        value = scalar(root, 'useHullZ')
-        if value not in (0, 1, 'true', 'false'):
-            raise ValueError('invalid useHullZ flag')
-        use_hull_z = value in (1, 'true')
+        use_hull_z = flag(root, 'useHullZ')
     return dict(chassis_bounds=bounds(selected_chassis), hull_bounds=bounds(hull),
         turret_bounds=bounds(selected_turret), hull_position=vector(selected_chassis, 'hullPosition', 3),
         turret_position=vector(positions, 'turret', 3), use_hull_z=use_hull_z)

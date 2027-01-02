@@ -8,7 +8,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from bake_vehicle_armor_0922 import (
-    FLAGS, component_materials, crew_roles, interior, material_kind_ids, track_zones)
+    FLAGS, component_materials, crew_roles, flag, interior, material_kind_ids, track_zones)
+from bake_vehicles_0922 import turret_positions
 from packed_xml import (
     PackedElement, PackedValue, TYPE_COMPRESSED_STRING, TYPE_ELEMENT, TYPE_STRING)
 
@@ -62,6 +63,21 @@ class VehicleArmorBakerTests(unittest.TestCase):
             TYPE_COMPRESSED_STRING, base64.b64decode('radioman'))))
         self.assertEqual(crew_roles(crew), (
             ('commander', 'gunner', 'loader'), ('driver',), ('gunner', 'radioman')))
+
+    def test_flags_read_capitalised_words_which_the_packer_stored_as_base64(self):
+        word = PackedValue(TYPE_COMPRESSED_STRING, base64.b64decode('True'))
+        root = PackedElement(value=None, children=[(b'useHullZ', word)])
+        self.assertIs(flag(root, 'useHullZ'), True)
+        self.assertIs(flag(element(('useHullZ', 'false')), 'useHullZ'), False)
+        with self.assertRaisesRegex(ValueError, 'invalid flag'):
+            flag(element(('useHullZ', 'maybe')), 'useHullZ')
+
+    def test_a_repeated_turret_mount_gives_the_first(self):
+        hull = element(('turretPositions', element(('turret', '0 1 2'))),
+                       ('turretPositions', element(('turret', '3 4 5'))))
+        self.assertEqual(text('0 1 2').value, turret_positions(hull).children[0][1].value)
+        with self.assertRaisesRegex(ValueError, 'missing'):
+            turret_positions(element())
 
     def test_a_material_names_its_device_and_damage_channel(self):
         extras = [('extra', 'gunHealth'), ('damageKind', 'auto'),

@@ -338,7 +338,8 @@ _CHINESE = {
 COLLECT_CRASH_REPORTS_SETTING = "collect_crash_reports"
 FULL_CRASH_DUMPS_SETTING = "full_crash_dumps"
 PROCDUMP_CONSENT_SETTING = "procdump_download_consent"
-RUST_BATTLES_SETTING = "rust_battles"
+# Test builds saved "rust_battles": false for everybody, chosen or not.
+RUST_BATTLES_SETTING = "new_battle_server"
 PROCDUMP_PATH_ENV = "WOT_OFFLINE_PROCDUMP_PATH"
 CRASH_DUMP_PATH_ENV = "WOT_OFFLINE_CRASH_DUMP_PATH"
 EXCEPTION_TRAIL_PATH_ENV = "WOT_OFFLINE_EXCEPTION_TRAIL_PATH"
@@ -688,7 +689,7 @@ class LauncherWindow(object):
             saved_full_dumps = False
         self.full_crash_dumps = tk.BooleanVar(value=saved_full_dumps)
         self.rust_battles = tk.BooleanVar(
-            value=settings.get(RUST_BATTLES_SETTING) is True)
+            value=settings.get(RUST_BATTLES_SETTING) is not False)
 
         saved_mode = settings.get("mode", core.MODE_SINGLE)
         # Older launchers exposed Host and Join separately. Both now open the

@@ -197,7 +197,8 @@ temporary output and diff it before replacing tracked catalogs.
   The native-worker requirements below describe the existing playable path,
   not a prohibition on this explicitly authorized replacement architecture.
 
-- Every room has one mandatory hidden native worker. The only simulation path
+- A room simulates in its Rust server by default, or else in one mandatory hidden
+  native worker. The worker's only simulation path
   is `visible client -> LAN server -> hidden worker -> LAN server -> replicas`.
   Visible clients submit player input and fire intent; they never become Bot or
   projectile authority. Do not restore visible-client authority or the removed
@@ -329,8 +330,8 @@ temporary output and diff it before replacing tracked catalogs.
   starts one Rust process per battle on port 28783. It watches that process as an `observer`
   (no seat, `statistics` only) and settles receipts from it. `battle_start` then carries
   `rust`, and the client's `rust_lan.RustBattleRuntime` runs one `RustViewer` with an owner.
-  The launcher option "New battle server" chooses it and is off by default. An edited
-  vehicle profile always uses the worker.
+  The launcher option "New battle server" chooses it; the user made it the default on
+  2027-01-02. An edited vehicle profile always uses the worker.
   2027-01-02 installed-client sessions started 15 against 15 and 5 against 5 on
   38_mannerheim_line by the usual buttons; the second showed the victory, the stock result
   screen with its rewards and the garage. Preparing 30 new vehicles and a map took 14.5 s.
@@ -371,7 +372,13 @@ temporary output and diff it before replacing tracked catalogs.
   The same day, frames uncapped, parked/driving on three maps, old server against new:
   38_mannerheim_line 123/107 to 267/313 fps, 04_himmelsdorf 113/78 to 242/248,
   28_desert 104/94 to 254/256. The hidden worker's 0.8 core became 0.3 core of the server.
-  Next: the user decides the default, then crews' cover, soft ground, the remaining skills
+  Every vehicle outside the blacklist (672 of 680) exports with its first and with its last
+  modules, and drives and turns on flat ground: `every_exported_vehicle_...` in
+  `tank_handling_tests.rs` checks a directory of them. The client itself confirmed the first
+  of two `turretPositions` (Comet, M2) and the base64 flag `useHullZ` of the Swedish four.
+  Those four (Strv 103-0, 103B, S1, UDES 03) have no siege mode on the Rust server yet, which
+  the old server gives them (`siege_mechanics.py`, `hull_aiming.py`).
+  Next: that siege mode, then crews' cover, soft ground, the remaining skills
   and devices, garage camouflage, stun circles and the native checks named as missing below.
   `battle` owns the roster, and `room` is only its transport. Ids are places in the roster
   from 1, and the crew of vehicle N shoots as owner `opponent::owner(N)`, never as N.

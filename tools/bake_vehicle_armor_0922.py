@@ -20,10 +20,11 @@ import zipfile
 from bake_collision_0922 import bsp_records, valid_triangle
 from bake_vehicle_blacklist_0922 import NATIONS
 from bake_vehicle_geometry_0922 import Resources, vector
-from bake_vehicles_0922 import Reader, entries, number, resource_float, scalar, section
+from bake_vehicles_0922 import (Reader, entries, number, resource_float, scalar,
+                                section, turret_positions)
 from bw_primitives_geometry import _material_names, _sections
 from packed_xml import (TYPE_BOOLEAN, TYPE_COMPRESSED_STRING, TYPE_ELEMENT,
-                        read_packed_xml)
+                        TYPE_STRING, read_packed_xml)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/res/scripts/client'))
 from gui.mods.offline_lan_0922 import (  # noqa: E402
@@ -69,7 +70,11 @@ def flag(element, name):
         raise ValueError('missing or ambiguous flag: ' + name)
     if values[0].value_type == TYPE_BOOLEAN:
         return values[0].value
-    value = scalar(element, name)
+    if values[0].value_type in (TYPE_STRING, TYPE_COMPRESSED_STRING):
+        # Four letters, such as "True", are a base64 word to the packer.
+        value = text(values[0]).lower()
+    else:
+        value = scalar(element, name)
     if value not in (0, 1, 'true', 'false'):
         raise ValueError('invalid flag: ' + name)
     return value in (1, 'true')
@@ -240,7 +245,7 @@ def export(archive, resources, defaults, kinds, vehicle, chassis, turret, gun,
     reader = Reader(archive, nation)
     root = reader.load(name + '.xml')
     hull = section(root, 'hull')
-    positions = section(hull, 'turretPositions')
+    positions = turret_positions(hull)
     if len(positions.children) != 1:
         raise ValueError('armour export requires one turret position')
     selected_chassis = dict(reader.components(section(root, 'chassis'), 'chassis'))[chassis]

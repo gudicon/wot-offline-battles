@@ -197,7 +197,8 @@ whose profile changed after it started must be restarted first.
   that counts down each cooldown.
 - A LAN match is one shared battle: lineups, countdown, orders, projectiles,
   health, critical damage, destructibles, capture and results stay
-  synchronized through the room's mandatory hidden simulation worker.
+  synchronized through the Rust battle server, which the launcher uses by
+  default, or through the room's hidden simulation worker.
 - The results screen awards battle heroes, historical, special and
   commemorative medals from the client's own achievement thresholds, and both
   the vehicle and the account dossier keep counting them. Medals the client
@@ -236,10 +237,10 @@ physics and frame pacing can only be judged in the Windows client.
 ### Standalone Rust server rewrite
 
 `server-rust/` is the beginning of the standalone server rewrite. It runs
-without Python, BigWorld or a hidden game process. The existing launcher still
-uses the Python/native-worker implementation described above; the Rust server
-is **not yet a playable replacement** and deliberately uses development
-protocol 6 on a different default port, `28783`.
+without Python, BigWorld or a hidden game process. The Python LAN room starts one for
+each battle and keeps rooms, chat and rewards; the launcher uses it by default. It is
+not complete yet: see the gaps named in `CLAUDE.md`. It uses development protocol 6 on
+its own port, `28783`.
 
 Implemented: a TCP room for up to 30 connections, balanced teams, host handoff,
 a fixed 30 Hz simulation clock, coalesced 15 Hz snapshots, reliable projectile
@@ -269,7 +270,7 @@ runtime collision-mask decoding, complete vehicle descriptors and dynamics,
 vehicle collision and armour, the existing
 combat/spotting/Bot rules, then the client and launcher adapter. None of these
 is replaced with a flat map, guessed vehicle parameters or client-owned damage.
-Only then can the hidden worker be removed from normal play. Battles of 15
+Only then can the hidden worker be removed altogether. Battles of 15
 against 15 on three maps showed two to three times the frame rate of the hidden
 worker on one PC (2027-01-02, frame limit removed).
 

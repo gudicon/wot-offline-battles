@@ -25,6 +25,17 @@ def section(element, path):
     return element
 
 
+def turret_positions(hull):
+    """The mounts which the client reads.
+
+    Two vehicles carry this section twice, and a DataSection lookup returns the first.
+    """
+    matches = [v for k, v in hull.children if k == b'turretPositions']
+    if not matches or matches[0].value_type != TYPE_ELEMENT:
+        raise ValueError('missing section: turretPositions')
+    return matches[0].value
+
+
 def scalar(element, name):
     matches = [v for k, v in element.children if k.decode('ascii') == name]
     if len(matches) == 1 and matches[0].value_type == TYPE_BOOLEAN:

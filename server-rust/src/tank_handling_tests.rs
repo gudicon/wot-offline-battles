@@ -214,3 +214,78 @@ fn a_tipping_tank_falls_back_on_its_tracks_and_never_sinks() {
         assert!(pose.roll.abs().max(pose.pitch.abs()) < 0.05, "{pose:?}");
     }
 }
+
+/// How one vehicle drives ahead and then turns; or what stops it.
+fn drive_of(path: &std::path::Path) -> Result<[f64; 3], String> {
+    let pose = crate::shot_geometry::Pose {
+        position: crate::geometry::Vec3([50., 0.1, -80.]),
+        yaw: 0.,
+        pitch: 0.,
+        roll: 0.,
+        turret_yaw: 0.,
+        gun_pitch: 0.,
+    };
+    let profile = Definition::read(File::open(path).map_err(|error| error.to_string())?);
+    let profile = profile.map_err(|error| error.to_string())?;
+    let profile = profile.placed(pose).map_err(|error| error.to_string())?;
+    let mut scene = flat_scene(&profile);
+    let template = profile.build().map_err(|error| error.to_string())?;
+    let mut session = template.start(7, 1);
+    let mut lowest = 1_f64;
+    let mut run = |sequence, signals, ticks| {
+        let input = session.input(7, 1, sequence, signals, true);
+        input.map_err(str::to_owned)?;
+        for _ in 0..ticks {
+            if let Some(fault) = session.advance(&mut scene, 33_333) {
+                return Err(fault);
+            }
+            let up = session.template.machine.state.bodies[0].frame.basis[1][1];
+            lowest = lowest.min(f64::from(up));
+        }
+        Ok((session.pose(), session.motion_rates()))
+    };
+    run(1, 0, 30)?;
+    let (_, [speed, _]) = run(2, 1, 240)?;
+    run(3, 0, 150)?;
+    let (_, [_, rate]) = run(4, 8, 120)?;
+    Ok([speed, rate, lowest])
+}
+
+#[test]
+#[ignore = "requires WOT_0922_TANK_PROFILES, a directory of exported vehicles"]
+fn every_exported_vehicle_drives_turns_and_stays_upright() {
+    let folder = std::env::var("WOT_0922_TANK_PROFILES").unwrap();
+    let vehicles = std::fs::read_dir(folder).unwrap();
+    let mut vehicles: Vec<_> = vehicles
+        .map(|entry| entry.unwrap().path().join("tank-profile.json"))
+        // The gun of an air strike, which nobody drives.
+        .filter(|path| !path.to_string_lossy().contains("Env_Artillery"))
+        .collect();
+    vehicles.sort();
+    let workers = std::thread::available_parallelism().map_or(1, |count| count.get() / 2 + 1);
+    let share = vehicles.len().div_ceil(workers).max(1);
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let parts: Vec<_> = vehicles
+            .chunks(share)
+            .map(|part| {
+                scope.spawn(move || {
+                    let check = |path: &PathBuf| {
+                        let result = drive_of(path);
+                        let good = matches!(result, Ok([speed, rate, up])
+                            if speed > 2. && rate.abs() > 0.1 && up > 0.85);
+                        (!good).then(|| format!("{}: {result:?}", path.display()))
+                    };
+                    part.iter().filter_map(check).collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let parts = parts.into_iter().map(|part| part.join().unwrap());
+        parts.flatten().collect()
+    });
+    assert!(
+        wrong.is_empty(),
+        "{} of {} vehicles: {wrong:#?}",
+        wrong.len(),
+        vehicles.len()
+    );
+}

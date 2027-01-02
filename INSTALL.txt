@@ -32,7 +32,8 @@ Play
 ----
 
 1. In the launcher, select LAN and click Start LAN room. It starts the LAN
-   server and its one hidden simulation worker; a room never uses a visible
+   server. Battles run in the new battle server, or in one hidden simulation
+   worker when it is turned off on the Tools tab; a room never uses a visible
    player client as a fallback authority. Start the client without logging
    into an online account. On a fresh profile, accept the stock EULA once.
 2. Fit a tank in the garage and click Battle!. The client joins the LAN room.
@@ -154,8 +155,8 @@ Requirements
 Manual diagnostic entry points
 ------------------------------
 
-The Launcher normally starts the LAN server, mandatory hidden worker and
-visible client together. For diagnostics only, start the server, then
+The Launcher starts the LAN server, the visible client and, unless the new
+battle server is on, the hidden worker together. For diagnostics only, start the server, then
 START_SIMULATION_WORKER_0922.bat, then START_OFFLINE_0922.bat. The hidden
 worker does not occupy a player slot; without it the room cannot start a
 battle.
