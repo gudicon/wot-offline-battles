@@ -29,6 +29,12 @@ not install or start earlier client lines.
    and stages the complete package before replacing the old mod, and restores
    the previous mod if that replacement fails.
 
+Battles run in the new battle server by default. It needs no second, hidden
+copy of the game, so the game runs faster. The first battle with a vehicle or a
+map takes longer, because the server reads their data from the game folder once.
+"New battle server" on the Tools tab turns it off; battles then use the hidden
+simulation client as before. A session with a vehicle data profile always does.
+
 In the game, fit a tank and click Battle!. Everyone lands in the LAN waiting
 room, drawn over the stock battle queue screen. The room host selects the map
 and the total tanks for each team, including human players, from 1 through 15,

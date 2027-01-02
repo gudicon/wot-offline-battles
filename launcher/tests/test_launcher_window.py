@@ -322,8 +322,32 @@ class WindowTest(unittest.TestCase):
             wot_launcher.i18n, "detect_system_language", return_value="en")
         language_patch.start()
         self.addCleanup(language_patch.stop)
+        # A checkout may have built the Rust server; each test names its files.
+        rust_patch = mock.patch.object(
+            core, "rust_battle_settings", return_value=None)
+        self.rust_files = rust_patch.start()
+        self.addCleanup(rust_patch.stop)
         self.dialog = _FakeFileDialog()
         self.window = wot_launcher.LauncherWindow(_FakeTk, _FakeTtk, self.dialog)
+
+    def test_the_new_battle_server_is_the_default_and_its_choice_is_kept(self):
+        files = {"server": "server"}
+        self.rust_files.return_value = files
+        choose = self.window._rust_battle_settings
+        self.assertEqual(choose("game", ""), files)
+        # A changed vehicle needs the hidden client, whatever is chosen.
+        self.assertIsNone(choose("game", "profile"))
+        self.window.rust_battles.set(False)
+        self.window._save_settings()
+        window = wot_launcher.LauncherWindow(
+            _FakeTk, _FakeTtk, _FakeFileDialog())
+        self.assertIsNone(window._rust_battle_settings("game", ""))
+
+    def test_a_choice_which_an_older_launcher_saved_for_everybody_is_ignored(self):
+        core.save_settings({"rust_battles": False})
+        window = wot_launcher.LauncherWindow(
+            _FakeTk, _FakeTtk, _FakeFileDialog())
+        self.assertTrue(window.rust_battles.get())
 
     def _log_text(self):
         return "".join(self.window.log_view.lines)

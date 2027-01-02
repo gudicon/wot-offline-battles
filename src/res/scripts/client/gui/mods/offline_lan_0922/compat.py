@@ -579,6 +579,8 @@ class OfflineCompatibility(object):
         self._show_lobby = False
         self._battle_active = False
         self._native_battle = False
+        self._external_motion_map = None
+        self._external_vehicle_motion = None
         self._battle_gui_type = None
         self._battle_bonus_type = None
         self._battle_player_name = 'OfflinePlayer'
@@ -2154,6 +2156,22 @@ class OfflineCompatibility(object):
 
         def vehicle_start_wg_physics(vehicle):
             original = compatibility._original_vehicle_start_wg_physics
+            claim = compatibility._external_vehicle_motion
+            if claim is not None:
+                try:
+                    player = runtime.bigworld.player()
+                except ReferenceError:
+                    player = None
+                vehicle_id = int(vehicle.id)
+                own_id = int(getattr(player, 'playerVehicleID', 0) or 0)
+                if (vehicle is claim['vehicle'] or
+                        vehicle_id == claim['vehicle_id'] or
+                        vehicle_id == own_id):
+                    compatibility._validate_external_vehicle_motion(claim)
+                    if vehicle is claim['vehicle']:
+                        claim['entered'] = True
+                        return None
+                    raise RuntimeError('external motion Vehicle identity changed')
             if not compatibility._battle_active:
                 return original(vehicle)
             previous = compatibility._vehicle_starting_wg_physics
@@ -2943,6 +2961,8 @@ class OfflineCompatibility(object):
         self._battle_server_time_origin = None
         self._battle_clock_origin = None
         self._vehicle_property_overlays = {}
+        self._external_vehicle_motion = None
+        self._external_motion_map = None
         self._vehicle_marker_plugins = {}
         self._battle_player_vehicle_id = 0
         self._postmortem_vehicle_id = 0
@@ -3193,6 +3213,9 @@ class OfflineCompatibility(object):
                          player_name=None, player_team=None,
                          arena_type_id=None):
         """Enable the normal battle UI/input path for the next native Avatar."""
+        if self._external_vehicle_motion is not None:
+            raise RuntimeError(
+                'external motion owner must retire before reconfiguring map')
         if player_name is not None:
             player_name = _entity_bytes(player_name, 'OfflinePlayer')
         if player_team is not None:
@@ -3210,6 +3233,7 @@ class OfflineCompatibility(object):
         self._target_lock_candidate = None
         self._target_focus_clear_attempted = False
         self._native_battle = True
+        self._external_motion_map = object()
         self._battle_gui_type = gui_type
         self._battle_bonus_type = bonus_type
         if player_name is not None:
@@ -3451,6 +3475,71 @@ class OfflineCompatibility(object):
         self._original_avatar_auto_aim(avatar, None)
         return True
 
+    def claim_external_vehicle_motion(self, avatar, vehicle):
+        """Opt this map's own Vehicle out of stock native body creation.
+
+        Call after installing its pose overlay and before stock own-Vehicle
+        entry. Keep the opaque token until entity destruction completes;
+        incomplete entry is instead fenced by complete map deactivation.
+        No input, filter or model ownership is transferred by this operation.
+        """
+        if not self._installed or not self._battle_active or not self._native_battle:
+            raise RuntimeError('external motion requires an active native battle')
+        claim = self._external_vehicle_motion
+        if claim is not None:
+            self._validate_external_vehicle_motion(claim)
+            if claim['avatar'] is avatar and claim['vehicle'] is vehicle:
+                return claim['token']
+            raise RuntimeError('another external motion owner is active')
+        if not isinstance(avatar, self._runtime.avatar_module.PlayerAvatar):
+            raise TypeError('external motion requires the native Avatar')
+        if not isinstance(vehicle, self._runtime.vehicle_module.Vehicle):
+            raise TypeError('external motion requires a native Vehicle')
+        if bool(getattr(vehicle, 'isStarted', False)):
+            raise RuntimeError('external motion must precede Vehicle startup')
+        claim = {
+            'token': object(), 'map': self._external_motion_map,
+            'avatar': avatar, 'vehicle': vehicle,
+            'vehicle_id': int(vehicle.id), 'space_id': int(avatar.spaceID),
+            'entered': False}
+        self._validate_external_vehicle_motion(claim)
+        self._external_vehicle_motion = claim
+        return claim['token']
+
+    def _validate_external_vehicle_motion(self, claim):
+        if (not self._installed or not self._battle_active or
+                not self._native_battle or claim['map'] is None or
+                self._external_motion_map is not claim['map']):
+            raise RuntimeError('external motion map identity changed')
+        avatar, vehicle = claim['avatar'], claim['vehicle']
+        if self._runtime.bigworld.player() is not avatar:
+            raise RuntimeError('external motion Avatar identity changed')
+        if (claim['vehicle_id'] <= 0 or
+                int(avatar.playerVehicleID) != claim['vehicle_id'] or
+                int(vehicle.id) != claim['vehicle_id']):
+            raise RuntimeError('external motion own Vehicle identity changed')
+        if (claim['space_id'] <= 0 or int(avatar.spaceID) != claim['space_id'] or
+                int(vehicle.spaceID) != claim['space_id']):
+            raise RuntimeError('external motion space identity changed')
+        registered = self._runtime.bigworld.entity(claim['vehicle_id'])
+        if registered is not None and registered is not vehicle:
+            raise RuntimeError('external motion engine Vehicle identity changed')
+        overlay = self._vehicle_property_overlays.get(id(vehicle))
+        if overlay is None or not overlay.get('_pose_active'):
+            raise RuntimeError('external motion requires an active pose overlay')
+
+    def release_external_vehicle_motion(self, token):
+        """Release only this exact completed actor's claim after destruction."""
+        claim = self._external_vehicle_motion
+        if claim is None or claim['token'] is not token:
+            return False
+        if not claim['entered']:
+            raise RuntimeError('external motion Vehicle entry is still pending')
+        if self._runtime.bigworld.entity(claim['vehicle_id']) is not None:
+            raise RuntimeError('external motion Vehicle is still engine-owned')
+        self._external_vehicle_motion = None
+        return True
+
     def set_vehicle_pose_overlay(self, vehicle, position, yaw, matrix,
                                  speed=0.0, turn_speed=0.0, velocity=None,
                                  acceleration=None,
@@ -3682,6 +3771,8 @@ class OfflineCompatibility(object):
         finally:
             self._battle_active = False
             self._native_battle = False
+            self._external_vehicle_motion = None
+            self._external_motion_map = None
             self._battle_gui_type = None
             self._battle_bonus_type = None
             self._battle_player_name = 'OfflinePlayer'

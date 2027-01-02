@@ -719,6 +719,13 @@ class ClientInstallTest(unittest.TestCase):
         self.game = os.path.join(self.work, "game")
         self.payload = os.path.join(self.work, "payload")
         os.makedirs(self.game)
+        # A reset really deletes the saves these variables lead to. Without
+        # them no case can reach the garage of whoever runs this suite.
+        environment = mock.patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        for name in ("APPDATA", "LOCALAPPDATA"):
+            os.environ.pop(name, None)
 
     def _write(self, root, relative_path, text="x"):
         path = os.path.join(root, *relative_path.split("/"))
@@ -1758,7 +1765,8 @@ class ServerImportTest(unittest.TestCase):
             # The Windows 7 build runs Python 3.8; the 3.11 CI run still
             # covers this static check.
             self.skipTest("sys.stdlib_module_names needs Python 3.10+")
-        declared = set(server_imports.SERVER_STDLIB_MODULES)
+        declared = {name.split('.')[0]
+                    for name in server_imports.SERVER_STDLIB_MODULES}
         for port_version in core.SUPPORTED_PORTS:
             external = self._closure(port_version)
             required = {name for name in external

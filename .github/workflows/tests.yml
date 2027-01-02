@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  rust-server:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.85.0
+        with:
+          components: rustfmt, clippy
+      - name: Check standalone Rust server formatting
+        run: cargo fmt --manifest-path server-rust/Cargo.toml -- --check
+      - name: Check standalone Rust server
+        run: cargo clippy --manifest-path server-rust/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Test standalone Rust room, transport and collision
+        run: cargo test --manifest-path server-rust/Cargo.toml --locked
+
   test:
     needs: windows-server
     runs-on: ubuntu-latest
@@ -283,9 +297,27 @@ jobs:
         with:
           name: wot-0.9.22-lan-client
           path: dist
+      - uses: dtolnay/rust-toolchain@1.85.0
+      - name: Build the Rust battle server
+        working-directory: server-rust
+        run: >-
+          cargo build --release --locked
+          --bin wot-offline-server --example selected_ms1_profile
       - name: Build the desktop launcher
         shell: pwsh
         run: pwsh -NoProfile -File launcher/build_launcher.ps1
+      - name: Check that the launcher carries the Rust battle server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = Join-Path $PWD "launcher\dist\WoT-Offline-Battles-Launcher\_internal"
+          foreach ($entry in @("servers\0.9.22\rust\wot-offline-server.exe",
+                               "servers\0.9.22\rust\selected_ms1_profile.exe",
+                               "servers\0.9.22\tools\garage_tank_profile_0922.py", "PIL")) {
+              if (-not (Test-Path -LiteralPath (Join-Path $app $entry))) {
+                  throw "The launcher lacks $entry"
+              }
+          }
       - name: Verify that the bundled servers run from the launcher
         shell: pwsh
         run: |

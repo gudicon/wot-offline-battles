@@ -1059,7 +1059,7 @@ class AvatarServerBridgeTests(unittest.TestCase):
         self.assertEqual(
             [('create', {'typeCompDescr': 17, 'team': 1},
               (1.0, 2.0, 3.0), (0.0, 0.0, 0.0)),
-             ('added', 91), ('select', 91), ('destroy', 91),
+             ('added', 91), ('select', 91), ('removed', 91), ('destroy', 91),
              ('select', 0)],
             binding.events)
         self.assertIsNone(bridge.vehicle_id)
@@ -1084,6 +1084,103 @@ class AvatarServerBridgeTests(unittest.TestCase):
             ['create', 'added', 'select', 'entered', 'client_ready',
              'avatar_ready', 'period'],
             [event[0] for event in binding.events])
+
+    def test_create_rollback_retains_actor_when_native_destroy_fails(self):
+        module = _avatar_bridge_module()
+        binding = _FailingSelectBinding()
+        attempts = []
+
+        def destroy(vehicle_id):
+            attempts.append(vehicle_id)
+            binding.events.append(('destroy', vehicle_id))
+            if len(attempts) == 1:
+                raise RuntimeError('native destroy failed')
+
+        binding.destroy_entity = destroy
+        bridge = module.AvatarServerBridge(
+            _BridgeAvatar(), binding,
+            _runtime_module().EntityPropertyBuilder(('typeCompDescr', 'team')),
+            _Sender())
+        with self.assertRaisesRegex(
+                module.AvatarBridgeError,
+                'player Vehicle selection failed; rollback failed: native destroy failed'):
+            bridge.addVehicleToArena(_snapshot())
+        self.assertEqual(91, bridge.vehicle_id)
+        self.assertFalse(bridge._arena_vehicle_added)
+        self.assertTrue(bridge._selection_reset_pending)
+        self.assertFalse(bridge._vehicle_destroyed)
+        self.assertFalse(bridge.prepareVehicleEnter(types.SimpleNamespace(id=91)))
+        self.assertFalse(bridge.acceptVehicleEnter(91))
+        self.assertFalse(bridge.completeVehicleEnter(91))
+        self.assertFalse(bridge.setClientReady())
+        self.assertFalse(bridge.flushClientReady())
+        self.assertTrue(bridge.destroy())
+        self.assertIsNone(bridge.vehicle_id)
+        self.assertFalse(bridge.destroy())
+        self.assertEqual([91, 91], attempts)
+        self.assertEqual(1, binding.events.count(('removed', 91)))
+        self.assertEqual(1, binding.events.count(('select', 0)))
+
+    def test_create_rollback_selection_retry_does_not_destroy_actor_twice(self):
+        module = _avatar_bridge_module()
+        binding = _BridgeBinding()
+        resets = []
+
+        def select(vehicle_id):
+            binding.events.append(('select', vehicle_id))
+            if vehicle_id:
+                raise RuntimeError('startup selection failed')
+            resets.append(vehicle_id)
+            if len(resets) == 1:
+                raise RuntimeError('selection reset failed')
+
+        binding.avatar_select_vehicle = select
+        bridge = module.AvatarServerBridge(
+            _BridgeAvatar(), binding,
+            _runtime_module().EntityPropertyBuilder(('typeCompDescr', 'team')),
+            _Sender())
+        with self.assertRaisesRegex(
+                module.AvatarBridgeError, 'rollback failed: selection reset failed'):
+            bridge.addVehicleToArena(_snapshot())
+        self.assertEqual(91, bridge.vehicle_id)
+        self.assertTrue(bridge._vehicle_destroyed)
+        self.assertTrue(bridge._selection_reset_pending)
+        self.assertTrue(bridge.destroy())
+        self.assertIsNone(bridge.vehicle_id)
+        self.assertEqual(1, binding.events.count(('destroy', 91)))
+        self.assertEqual(1, binding.events.count(('removed', 91)))
+        self.assertEqual([0, 0], resets)
+
+    def test_create_rollback_retains_roster_removal_flag_until_retry_succeeds(self):
+        module = _avatar_bridge_module()
+        binding = _FailingSelectBinding()
+        destroys, removals = [], []
+
+        def destroy(vehicle_id):
+            destroys.append(vehicle_id)
+
+        def remove(vehicle_id):
+            removals.append(vehicle_id)
+            if len(removals) == 1:
+                raise RuntimeError('roster removal failed')
+
+        binding.destroy_entity = destroy
+        binding.arena_vehicle_removed = remove
+        bridge = module.AvatarServerBridge(
+            _BridgeAvatar(), binding,
+            _runtime_module().EntityPropertyBuilder(('typeCompDescr', 'team')),
+            _Sender())
+        with self.assertRaisesRegex(
+                module.AvatarBridgeError, 'rollback failed: roster removal failed'):
+            bridge.addVehicleToArena(_snapshot())
+        self.assertEqual(91, bridge.vehicle_id)
+        self.assertTrue(bridge._arena_vehicle_added)
+        self.assertEqual([], destroys)
+        self.assertFalse(bridge.acceptVehicleEnter(91))
+        self.assertTrue(bridge.destroy())
+        self.assertEqual([91], destroys)
+        self.assertEqual([91, 91], removals)
+        self.assertIsNone(bridge.vehicle_id)
 
     def test_destroy_rejects_late_vehicle_enter_callback(self):
         module = _avatar_bridge_module()

@@ -1,0 +1,18 @@
+[
+{"braked": -0.0, "released": 0.0, "flags": [false, false], "result_bits": [0, 0]},
+{"braked": -0.0, "released": 0.0, "flags": [true, false], "result_bits": [2147483648, 0]},
+{"braked": -0.0, "released": 0.0, "flags": [false, true], "result_bits": [0, 2147483648]},
+{"braked": -0.0, "released": 0.0, "flags": [true, true], "result_bits": [2147483648, 2147483648]},
+{"braked": -0.0, "released": 0.0, "flags": [false, false], "result_bits": [0, 0]},
+{"braked": -0.0, "released": 0.0, "flags": [true, false], "result_bits": [2147483648, 0]},
+{"braked": -0.0, "released": 0.0, "flags": [false, true], "result_bits": [0, 2147483648]},
+{"braked": -0.0, "released": 0.0, "flags": [true, true], "result_bits": [2147483648, 2147483648]},
+{"braked": -3.34007043194695, "released": 3.3557084167632008, "flags": [false, false], "result_bits": [1079428077, 1079428077]},
+{"braked": -1.936893122316972, "released": -0.656301330144152, "flags": [true, false], "result_bits": [3220696093, 3207070557]},
+{"braked": 3.7161149086572705, "released": -0.6626022743097542, "flags": [false, true], "result_bits": [3207176269, 1080939732]},
+{"braked": -0.21672498380594973, "released": -0.5842752731713645, "flags": [true, true], "result_bits": [3193826599, 3193826599]},
+{"braked": -0.7324365060004219, "released": -1.7805287377034755, "flags": [false, false], "result_bits": [3219384414, 3219384414]},
+{"braked": 0.06873027632683115, "released": -3.1498497246155353, "flags": [true, false], "result_bits": [1032634998, 3226048291]},
+{"braked": -0.5175796531977648, "released": 2.477035083446596, "flags": [false, true], "result_bits": [1075742654, 3204743194]},
+{"braked": -2.832014549881216, "released": -1.0322807913760403, "flags": [true, true], "result_bits": [3224715194, 3224715194]}
+]

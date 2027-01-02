@@ -1023,6 +1023,16 @@ def _install_worker_session():
     return True
 
 
+def _install_rust_session():
+    global _session
+    if _session is not None:
+        return True
+    from gui.mods.offline_lan_0922.rust_development import load_scenario
+    from gui.mods.offline_lan_0922.rust_viewer import RustViewer
+    _session = RustViewer(_config, load_scenario(os.environ))
+    return True
+
+
 def _install_worker_presentation():
     """Hide and mute only the explicitly launched simulation worker."""
     global _worker_presentation
@@ -1126,6 +1136,8 @@ def _wait_for_login_space():
             # bridge. It owns no Battle button, announcement or preference
             # profile and therefore cannot mutate the player's UI settings.
             _install_worker_session()
+        elif _client_mode == port_config.RUST_DEVELOPMENT_MODE:
+            _install_rust_session()
         else:
             # LobbyHeaderMeta stores a bound ``fightClick`` Function when its
             # Scaleform movie receives ``script = self``.  A class patch
@@ -1193,6 +1205,12 @@ def _wait_for_lobby():
                 _deadline = time.time() + float(
                     _config.get('startupTimeoutSeconds', 30.0))
                 _schedule(0.10, _wait_for_worker_connection)
+            elif _client_mode == port_config.RUST_DEVELOPMENT_MODE:
+                if not _signal_player_ready():
+                    raise RuntimeError('Rust development player ready marker was not published')
+                _player_ready_signaled = True
+                if not _session.start():
+                    raise RuntimeError('Rust development session did not start')
             else:
                 if not _player_ready_signaled:
                     if not _signal_player_ready():

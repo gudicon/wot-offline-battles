@@ -17,6 +17,7 @@ PAYLOAD_FILES = {
     "0.9.22": (
         "server/lan_battle_server.py",
         "server/offline_rewards.py",
+        "server/rust_battle.py",
         "server/server_bot_ai.py",
         "server/vehicle_overlay_store.py",
         "server/windows_server.py",
@@ -26,6 +27,24 @@ PAYLOAD_FILES = {
 PAYLOAD_TREES = {
     "0.9.22": ("src/res/scripts/client/gui/mods/offline_lan_0922",),
 }
+
+# The exporters which prepare the files of a Rust battle on the player's PC.
+RUST_TOOLS = (
+    "bake_collision_0922.py", "bake_destructible_scene_0922.py",
+    "bake_destructibles_0922.py", "bake_environment_0922.py",
+    "bake_navigation_0922.py", "bake_vehicle_armor_0922.py",
+    "bake_vehicle_blacklist_0922.py", "bake_vehicle_descriptor_geometry_0922.py",
+    "bake_vehicle_geometry_0922.py", "bake_vehicle_hull_aiming_0922.py",
+    "bake_vehicle_model_bounds_0922.py", "bake_vehicles_0922.py",
+    "bw_primitives_geometry.py", "garage_tank_profile_0922.py",
+    "inspect_client.py", "packed_xml.py", "space_bin_0922.py",
+)
+RUST_FILES = (
+    "server-rust/target/release/wot-offline-server.exe",
+    "server-rust/target/release/examples/selected_ms1_profile.exe",
+    "server-rust/physics-parameters.json",
+    "server-rust/tests/fixtures/live-dynamics-player-20261227.json",
+)
 
 # Client mod trees, as (source directory, path inside the game folder).
 CLIENT_TREES = {
@@ -120,6 +139,29 @@ def stage_servers(target_root, source_root=None):
     return written
 
 
+def stage_rust(target_root, source_root=None):
+    """Add the Rust battle server; a build without it keeps the worker."""
+    source_root = source_root or repository_root()
+    sources = [os.path.join(source_root, *path.split("/")) for path in RUST_FILES]
+    if not all(os.path.isfile(path) for path in sources):
+        print("The Rust battle server is not built; battles will use the worker.")
+        return []
+    root = os.path.join(target_root, "0.9.22")
+    written = []
+    for source in sources:
+        target = os.path.join(root, "rust", os.path.basename(source))
+        _copy_file(source, target)
+        written.append(target)
+    for name in RUST_TOOLS:
+        target = os.path.join(root, "tools", name)
+        _copy_file(os.path.join(source_root, "tools", name), target)
+        written.append(target)
+    written.extend(_copy_tree(
+        os.path.join(source_root, "tools", "vendor"),
+        os.path.join(root, "tools", "vendor")))
+    return written
+
+
 def stage_clients(target_root, source_root=None, client_0922=None):
     """Write one archive per port, with members relative to the game folder."""
     source_root = source_root or repository_root()
@@ -200,6 +242,7 @@ def stage(target_root, source_root=None, include_clients=True,
     if os.path.isdir(target_root):
         shutil.rmtree(target_root)
     written = stage_servers(os.path.join(target_root, SERVER_DIR), source_root)
+    written.extend(stage_rust(os.path.join(target_root, SERVER_DIR), source_root))
     if include_clients:
         written.extend(stage_clients(
             os.path.join(target_root, CLIENT_DIR), source_root, client_0922))

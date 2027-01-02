@@ -288,6 +288,7 @@ class BootstrapLifecycleTests(unittest.TestCase):
             'gui.mods.offline_lan_0922.config')
         config_module.PLAYER_MODE = 'player'
         config_module.SIMULATION_WORKER_MODE = 'simulation_worker'
+        config_module.RUST_DEVELOPMENT_MODE = 'rust_development'
         config_module.CLIENT_MODE_ENV = 'OFFLINE_LAN_0922_CLIENT_MODE'
         config_module.load = lambda: {
             'enabled': True, 'startupTimeoutSeconds': 30.0,

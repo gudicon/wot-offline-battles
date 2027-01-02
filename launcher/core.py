@@ -63,11 +63,14 @@ SERVER_BOT_LINEUP_ENV_0922 = "WOT_0922_BOT_LINEUP"
 SERVER_BOT_EXCLUDED_VEHICLES_ENV_0922 = "WOT_0922_BOT_EXCLUDED_VEHICLES"
 SERVER_LOOPBACK_ONLY_ENV_0922 = "WOT_0922_LOOPBACK_ONLY"
 SERVER_VEHICLE_OVERLAY_ROOT_ENV_0922 = "WOT_0922_VEHICLE_OVERLAY_ROOT"
+SERVER_RUST_BATTLES_ENV_0922 = "WOT_0922_RUST_BATTLES"
 VEHICLE_OVERLAY_CAPABILITY = "vehicle_overlay_v1"
 CLIENT_SERVER_HOST_ENV_0922 = "OFFLINE_LAN_0922_SERVER_HOST"
 CLIENT_SERVER_PORT_ENV_0922 = "OFFLINE_LAN_0922_SERVER_PORT"
 CLIENT_MODE_ENV_0922 = "OFFLINE_LAN_0922_CLIENT_MODE"
 PLAYER_MODE_0922 = "player"
+RUST_DEVELOPMENT_MODE_0922 = "rust_development"
+RUST_SCENARIO_ENV_0922 = "OFFLINE_LAN_0922_RUST_SCENARIO"
 CLIENT_PREFERRED_TEAM_ENV_0922 = "OFFLINE_LAN_0922_PREFERRED_TEAM"
 ALLOW_MULTIPLE_CLIENTS_ENV_0922 = "OFFLINE_LAN_0922_ALLOW_MULTIPLE_CLIENTS"
 HIDDEN_DESKTOP_ENV_0922 = "OFFLINE_LAN_0922_HIDDEN_DESKTOP"
@@ -221,7 +224,8 @@ def visible_client_environment(port_version, host=LOCAL_HOST,
     _apply_payload_identity_environment(
         environment, bundled_payload_identity(port_version))
     for name in (HIDDEN_DESKTOP_ENV_0922, WORKER_READY_MARKER_ENV_0922,
-                 "BW_RES_PATH", "WOT_OFFLINE_WORKER_RES_PATH"):
+                 "BW_RES_PATH", "WOT_OFFLINE_WORKER_RES_PATH",
+                 RUST_SCENARIO_ENV_0922):
         environment.pop(name, None)
     environment["WOT_OFFLINE_UI_LANGUAGE"] = ("zh" if language == "zh" else "en")
     environment[CLIENT_MODE_ENV_0922] = PLAYER_MODE_0922
@@ -234,6 +238,28 @@ def visible_client_environment(port_version, host=LOCAL_HOST,
     else:
         environment.pop(ALLOW_MULTIPLE_CLIENTS_ENV_0922, None)
     return environment
+
+
+def rust_development_command(game_root):
+    """Explicit development entry, with the visible player's job ownership."""
+    return [worker_starter_executable(game_root), "--rust-development"]
+
+
+def rust_development_environment(scenario, host=LOCAL_HOST, port=28783,
+                                 environment=None):
+    """The installed launcher never selects this opt-in development helper."""
+    if not isinstance(scenario, dict) or (
+            set(scenario) - {"loadout", "garage"} != {"map_identity", "selection"} and
+            set(scenario) != {"map_identity", "vehicle", "exchange"}):
+        raise LauncherError("An explicit Rust development scenario is required.")
+    raw = json.dumps(scenario, allow_nan=False, separators=(",", ":"))
+    if len(raw) > 16384:
+        raise LauncherError("The Rust development scenario is too large.")
+    result = visible_client_environment(
+        PORT_0_9_22, host=host, port=port, environment=environment)
+    result[CLIENT_MODE_ENV_0922] = RUST_DEVELOPMENT_MODE_0922
+    result[RUST_SCENARIO_ENV_0922] = raw
+    return result
 
 
 def worker_child_command(game_root):
@@ -1648,6 +1674,39 @@ def server_script(port_version, base_dir=None):
         server_root(base_dir), _BUNDLED_SERVER_ENTRY_0_9_22)
 
 
+def rust_battle_settings(game_root, base_dir=None):
+    """Name the files of Rust battles, or None when this build has none.
+
+    A launcher for Windows 7 carries no Rust server, because the Rust standard
+    library needs Windows 10.
+    """
+    suffix = ".exe" if os.name == "nt" else ""
+    if base_dir is None and not getattr(sys, "_MEIPASS", None):
+        root = repository_root()
+        rust = os.path.join(root, "server-rust")
+        release = os.path.join(rust, "target", "release")
+        generator = os.path.join(release, "examples", "selected_ms1_profile" + suffix)
+        runtime = os.path.join(rust, "tests", "fixtures", "live-dynamics-player-20261227.json")
+    else:
+        root = os.path.join(server_root(base_dir), PORT_0_9_22)
+        rust = release = os.path.join(root, "rust")
+        generator = os.path.join(rust, "selected_ms1_profile" + suffix)
+        runtime = os.path.join(rust, "live-dynamics-player-20261227.json")
+    data = os.path.join(os.path.abspath(game_root), "mods", "configs", "offline_lan_0922")
+    files = {
+        "server": os.path.join(release, "wot-offline-server" + suffix),
+        "generator": generator, "runtime": runtime,
+        "physics": os.path.join(rust, "physics-parameters.json"),
+    }
+    if not all(os.path.isfile(path) for path in files.values()):
+        return None
+    return dict(
+        files, tools=os.path.join(root, "tools"), client=os.path.abspath(game_root),
+        navigation=os.path.join(data, "navgraphs"), foliage=os.path.join(data, "foliage"),
+        cache=os.path.join(
+            os.path.dirname(os.path.abspath(settings_path())), "rust-battles"))
+
+
 def server_argv(port_version, base_dir=None):
     script = server_script(port_version, base_dir)
     if script is None:
@@ -1658,7 +1717,7 @@ def server_argv(port_version, base_dir=None):
 def server_environment(port_version, game_root, environment=None,
                        team_size=DEFAULT_TEAM_SIZE, loopback_only=False,
                        team1_size=None, team2_size=None, bot_lineup=None,
-                       bot_excluded_vehicles=None):
+                       bot_excluded_vehicles=None, rust_battles=None):
     """Build the endpoint and roster environment for one LAN server."""
     environment = dict(os.environ if environment is None else environment)
     if port_version == PORT_0_9_22:
@@ -1678,6 +1737,11 @@ def server_environment(port_version, game_root, environment=None,
             list(bot_excluded_vehicles or ()), separators=(",", ":"))
         environment[SERVER_VEHICLE_OVERLAY_ROOT_ENV_0922] = os.path.abspath(
             game_root)
+        if rust_battles:
+            environment[SERVER_RUST_BATTLES_ENV_0922] = json.dumps(
+                rust_battles, sort_keys=True, separators=(",", ":"))
+        else:
+            environment.pop(SERVER_RUST_BATTLES_ENV_0922, None)
         if loopback_only:
             environment[SERVER_LOOPBACK_ONLY_ENV_0922] = "1"
         else:

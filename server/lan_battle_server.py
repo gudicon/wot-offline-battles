@@ -221,6 +221,7 @@ MODERN_VISIBLE_MESSAGE_TYPES = frozenset((
     "battle_receipt_ack", "descriptor_catalog", "select_vehicle",
     "select_team", "set_team_size", "set_bot_tier_mode",
     "set_bot_skill_mode",
+    "rust_fit",
     "ping", "leave",
     "track_repair",
     "equipment_intent",
@@ -3576,6 +3577,70 @@ class BattleState:
         except ValueError:
             return None
 
+    def _start_refusal(self):
+        """Name what the connected peers still lack for a battle, or None."""
+        if (self.simulation_worker is None or
+                not self.simulation_worker.connected):
+            return "simulation_worker_required"
+        if any(
+                PROJECTILE_CAPABILITY not in participant.capabilities
+                for participant in self.players.values()
+                if participant.connected):
+            return "missing_projectile_capability"
+        if (any(HUMAN_RAM_TIMELINE_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 HUMAN_RAM_TIMELINE_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_human_ram_timeline_capability"
+        if (any(RAM_CONTACT_LEDGER_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 RAM_CONTACT_LEDGER_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_ram_contact_ledger_capability"
+        if (any(PLAYER_FIRE_INTENT_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 PLAYER_FIRE_INTENT_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_player_fire_intent_capability"
+        if (any(PLAYER_ENVIRONMENT_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 PLAYER_ENVIRONMENT_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_player_environment_capability"
+        if (any(EFFECTIVE_PARAMS_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 EFFECTIVE_PARAMS_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_effective_params_capability"
+        if (any(RICOCHET_CONTINUATION_CAPABILITY not in
+                     participant.capabilities
+                     for participant in self.players.values()
+                     if participant.connected) or
+                 self.simulation_worker is None or
+                 RICOCHET_CONTINUATION_CAPABILITY not in
+                 self.simulation_worker.capabilities):
+            return "missing_ricochet_continuation_capability"
+        return None
+
+    def publish_start(self, message):
+        """Send an accepted start to everybody who takes part in it."""
+        self.broadcast_loading_transition(message)
+
     def request_start(self, player_id, requested_map=None,
                       requested_round_seconds=None):
         with self.lock:
@@ -3590,62 +3655,9 @@ class BattleState:
                 requested_round_seconds)
             if battle_duration_seconds is None:
                 return None, "invalid_round_length"
-            if (self.simulation_worker is None or
-                    not self.simulation_worker.connected):
-                return None, "simulation_worker_required"
-            if any(
-                    PROJECTILE_CAPABILITY not in participant.capabilities
-                    for participant in self.players.values()
-                    if participant.connected):
-                return None, "missing_projectile_capability"
-            if (any(HUMAN_RAM_TIMELINE_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     HUMAN_RAM_TIMELINE_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_human_ram_timeline_capability"
-            if (any(RAM_CONTACT_LEDGER_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     RAM_CONTACT_LEDGER_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_ram_contact_ledger_capability"
-            if (any(PLAYER_FIRE_INTENT_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     PLAYER_FIRE_INTENT_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_player_fire_intent_capability"
-            if (any(PLAYER_ENVIRONMENT_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     PLAYER_ENVIRONMENT_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_player_environment_capability"
-            if (any(EFFECTIVE_PARAMS_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     EFFECTIVE_PARAMS_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_effective_params_capability"
-            if (any(RICOCHET_CONTINUATION_CAPABILITY not in
-                         participant.capabilities
-                         for participant in self.players.values()
-                         if participant.connected) or
-                     self.simulation_worker is None or
-                     RICOCHET_CONTINUATION_CAPABILITY not in
-                     self.simulation_worker.capabilities):
-                return None, "missing_ricochet_continuation_capability"
+            refusal = self._start_refusal()
+            if refusal is not None:
+                return None, refusal
             if any(
                     effective_params_wire.canonical(
                         participant.effective_params) is None
@@ -14646,8 +14658,12 @@ class ClientHandler(socketserver.BaseRequestHandler):
                                     len(start_message["players"]),
                                     player.name,
                                 ))
-                                server.state.broadcast_loading_transition(
-                                    start_message)
+                                server.state.publish_start(start_message)
+                        elif message_type == "rust_fit":
+                            accept_fit = getattr(
+                                server.state, "accept_rust_fit", None)
+                            if callable(accept_fit):
+                                accept_fit(player.player_id, message)
                         elif message_type == "descriptor_catalog":
                             server.state.store_vehicle_catalog(
                                 player.player_id, message)
@@ -14920,6 +14936,27 @@ def _run_tick_loop(state, tick_clock=None, sleeper=None,
             state, shutdown_callback, "scheduler", error)
 
 
+def _battle_state_type(host, vehicle_overlay_root=None):
+    """Choose who simulates: the Rust server of the launcher or a worker."""
+    import rust_battle
+    settings = rust_battle.Settings.from_environment()
+    if settings is None:
+        return BattleState
+    settings.check()
+    if vehicle_overlay_root and VehicleOverlayStore(
+            vehicle_overlay_root).present:
+        # The exporters read the packages of the game, not an edited profile.
+        raise ValueError("Rust battles cannot use an edited vehicle profile")
+    _server_log("RUST BATTLES enabled: no simulation worker is needed")
+    return type("RustBattleState", (rust_battle.RustLobby, BattleState), {
+        "rust_settings": settings, "rust_host": host,
+        "rust_authority": SIMULATION_WORKER_AUTHORITY_ID,
+        "rust_devices": CRIT_DEVICE_INDICES,
+        "rust_crew": CRIT_TANKMAN_INDICES,
+        "rust_log": staticmethod(_server_log),
+    })
+
+
 def run_server(host, port, map_name, max_players,
                team_size=15, receipt_state_path=None,
                team1_size=None, team2_size=None,
@@ -14928,14 +14965,15 @@ def run_server(host, port, map_name, max_players,
                vehicle_overlay_root=None, bot_excluded_vehicles=None):
     if receipt_state_path is None:
         receipt_state_path = _default_result_receipt_state_path(port)
-    state = BattleState(map_name=map_name, max_players=max_players,
-                        team_size=team_size,
-                        receipt_state_path=receipt_state_path,
-                        team1_size=team1_size, team2_size=team2_size,
-                        bot_tier_mode=bot_tier_mode,
-                        bot_lineup=bot_lineup,
-                        bot_skill_mode=bot_skill_mode,
-                        bot_excluded_vehicles=bot_excluded_vehicles)
+    state_type = _battle_state_type(host, vehicle_overlay_root)
+    state = state_type(map_name=map_name, max_players=max_players,
+                       team_size=team_size,
+                       receipt_state_path=receipt_state_path,
+                       team1_size=team1_size, team2_size=team2_size,
+                       bot_tier_mode=bot_tier_mode,
+                       bot_lineup=bot_lineup,
+                       bot_skill_mode=bot_skill_mode,
+                       bot_excluded_vehicles=bot_excluded_vehicles)
     if vehicle_overlay_root:
         try:
             overlay = VehicleOverlayStore(vehicle_overlay_root)
@@ -14979,6 +15017,9 @@ def run_server(host, port, map_name, max_players,
         tcp_server.server_close()
         thread.join(2.0)
         shutdown_controller.wait(2.0)
+        stop_battles = getattr(state, "stop_rust_battles", None)
+        if callable(stop_battles):
+            stop_battles()
 
 
 def main():

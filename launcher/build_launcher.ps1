@@ -55,6 +55,13 @@ foreach ($entry in @("servers\0.9.22\server\windows_server.py",
     }
 }
 
+# The exporters of a Rust battle run from the payload, where PyInstaller does
+# not look for their imports.
+$RustArguments = @()
+if (Test-Path -LiteralPath (Join-Path $PayloadRoot "servers\0.9.22\rust")) {
+    $RustArguments = @("--hidden-import", "PIL.Image")
+}
+
 # A one-folder build keeps the payload on disk instead of extracting it on
 # every launch and on every server start.
 & $Python -m PyInstaller `
@@ -71,6 +78,7 @@ foreach ($entry in @("servers\0.9.22\server\windows_server.py",
     --paths (Join-Path $RepoRoot "tools") `
     --hidden-import packed_xml `
     --hidden-import vehicle_prices `
+    @RustArguments `
     --add-data "$PayloadRoot\servers;servers" `
     --add-data "$PayloadRoot\client;client" `
     --add-data "$LauncherRoot\skin;skin" `

@@ -75,6 +75,11 @@ def _start_adisp_request(request_results, context, completed):
     fetch()
 
 
+def _load_rust_battle_runtime():
+    from gui.mods.offline_lan_0922.rust_lan import g_rust_battle_runtime
+    return g_rust_battle_runtime
+
+
 def _load_battle_runtime():
     from gui.mods.offline_lan_0922.battle_runtime import g_battle_runtime
     return g_battle_runtime
@@ -2222,7 +2227,9 @@ class LANSession(object):
         if not map_name or spawn is None or not vehicle:
             self.state = 'error'
             return False
-        if self._battle_runtime is None:
+        if _message_value(message, 'rust') is not None:
+            self._battle_runtime = _load_rust_battle_runtime()
+        elif self._battle_runtime is None:
             self._battle_runtime = _load_battle_runtime()
         config = dict(self._config)
         config.update({'map': map_name, 'spawn': spawn, 'vehicle': vehicle})
@@ -2454,6 +2461,19 @@ class LANSession(object):
             print('[Offline LAN 0.9.22] vehicle catalog donation was not '
                   'accepted by the transport (%d rows)' % len(rows))
 
+    def _describe_rust_battle(self, message):
+        """Tell the room the modules; it prepares the battle before its start."""
+        self._start_requested = True
+        self.state = 'awaiting_battle_start'
+        self._status_notifier(tr('The server is preparing the battle...'))
+        try:
+            answer = _load_rust_battle_runtime().describe(message, self.client)
+        except Exception as error:
+            sys.stdout.write(
+                '[Offline LAN 0.9.22] no answer for the Rust battle: %s\n' % error)
+            answer = {'error': str(error)[:160]}
+        self.client.send_rust_fit(message['round_id'], **answer)
+
     def _on_event(self, kind, message):
         if self._stopped:
             return
@@ -2485,7 +2505,8 @@ class LANSession(object):
             else:
                 self._status_notifier(
                     tr('The LAN server refused the battle start (%s).') %
-                    (_message_value(message, 'code') or 'unknown'))
+                    (_message_value(message, 'reason') or
+                     _message_value(message, 'code') or 'unknown'))
             self._sync_waiting_surface()
         elif kind == 'team_denied':
             code = _message_value(message, 'code')
@@ -2558,6 +2579,8 @@ class LANSession(object):
                 reject(_message_value(message, 'bot_skill_mode'), notice)
             else:
                 self._refresh_surface()
+        elif kind == 'rust_prepare':
+            self._describe_rust_battle(message)
         elif kind == 'battle_start':
             self._start_battle(message)
         elif kind == 'battle_live':

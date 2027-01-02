@@ -1,0 +1,6735 @@
+{
+ "source": "existing Python GunState and BurstClock; synthetic inputs",
+ "cases": [
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 250000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1667546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1750000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "current_shell",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1817546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "current_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": 0,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": 0,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": 0,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 3,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 250000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1667546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1750000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 3,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "current_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "reload_clip",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": true,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 0,
+     "rounds": 0,
+     "instant": true,
+     "burst": null,
+     "ammunition": [
+      2,
+      2
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 900000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1017546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": true,
+     "burst": null,
+     "ammunition": [
+      1,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      1,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 3,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 1,
+     "interval_us": 0
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 900000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1017546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 2,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 3,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1417546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 900000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 1017546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "intuition",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      2,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 5,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 5,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 466671,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 433338,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1884215,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1850882,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817549,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1784216,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1750883,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717550,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1684217,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1650884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      3,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      3,
+      2
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 466671,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 433338,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      1
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      1,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1884217,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      0
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1850884,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 5,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 5,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 250000,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 300000,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 350000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 351000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      2
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 450000,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1667546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1950000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      2,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1000000,
+     "rounds": 2,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      0,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1317546,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 5,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 5,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 4,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "broken",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "broken",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 500000,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      1,
+      3
+     ],
+     "ammunition": [
+      5,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 2,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 1,
+     "instant": false,
+     "burst": [
+      2,
+      3
+     ],
+     "ammunition": [
+      4,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 500000
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      3,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 3,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1884213,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1850880,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817547,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1784214,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1750881,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717548,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1684215,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1650882,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1617549,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1584216,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1550883,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1517550,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1484217,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1450884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 950884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 950884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "next_shell",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 950884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 917551,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 884218,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 850885,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 817552,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 784219,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 750886,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 717553,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 684220,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 650887,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 617554,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 584221,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 550888,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 517555,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 0,
+     "remaining_us": 484222,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": 1,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1884213,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1850880,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817547,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1784214,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1750881,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717548,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1684215,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1650882,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1617549,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1584216,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1550883,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1517550,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1484217,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1450884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 950884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 950884,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1884213,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1850880,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1817547,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1784214,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1750881,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717548,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1684215,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1650882,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1617549,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1584216,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1550883,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1517550,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1484217,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 33333,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      3
+     ],
+     "selected": 1,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1450884,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 250000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1667546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 300000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1367546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 351000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1016546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1016546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 450000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 566546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1950000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 1000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      6,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 917546,
+     "reload_us": 1917546
+    }
+   ]
+  },
+  {
+   "definition": {
+    "shells": [
+     {
+      "id": 101,
+      "ammunition": 8,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     },
+     {
+      "id": 102,
+      "ammunition": 4,
+      "speed": 100.0,
+      "gravity": 9.81,
+      "max_distance": 1.0,
+      "impact": {
+       "kind": "ARMOR_PIERCING",
+       "caliber": 37.0,
+       "damage": 30.0,
+       "devices": 20.0,
+       "piercing": [
+        34.0,
+        27.0
+       ]
+      }
+     }
+    ],
+    "selected": 0,
+    "clip_size": 1,
+    "reload_us": 1917546,
+    "clip_reload_us": 500000,
+    "burst": {
+     "count": 3,
+     "interval_us": 200000
+    }
+   },
+   "trace": [
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      8,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 1,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1917546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "broken",
+     "value": 1,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1717546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1617546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 100000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1517546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "broken",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1517546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 500000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1017546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "fire",
+     "value": 0,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 1017546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 817546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 200000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 0,
+     "remaining_us": 617546,
+     "reload_us": 1917546
+    },
+    {
+     "kind": "tick",
+     "value": 2000000,
+     "rounds": 0,
+     "instant": false,
+     "burst": null,
+     "ammunition": [
+      7,
+      4
+     ],
+     "selected": 0,
+     "pending": null,
+     "clip": 1,
+     "remaining_us": 0,
+     "reload_us": 1917546
+    }
+   ]
+  }
+ ],
+ "scatter": [
+  {
+   "direction": [
+    -0.8996580316668883,
+    0.8539475920382114,
+    0.8476151060827495
+   ],
+   "angle": 0.0,
+   "normal": -0.6588004424133633,
+   "redistributed": 0.20682653589714917,
+   "azimuth": 0.0689338199853089,
+   "result": [
+    -0.5988329314894614,
+    0.5684070189771303,
+    0.5641919717093379
+   ]
+  },
+  {
+   "direction": [
+    -0.517785202030546,
+    0.9610327528991685,
+    -0.7690258684717737
+   ],
+   "angle": 0.01352632088139262,
+   "normal": 3.8668184655490596,
+   "redistributed": 0.3202079923482889,
+   "azimuth": 0.9432162259115575,
+   "result": [
+    -0.3863623921121448,
+    0.717616383888692,
+    -0.5794400983155193
+   ]
+  },
+  {
+   "direction": [
+    0.4810637730116938,
+    -0.13374144018822065,
+    0.7243299357168611
+   ],
+   "angle": 0.04428929134933133,
+   "normal": 0.039007531835187875,
+   "redistributed": 0.7249731468467724,
+   "azimuth": 0.8793741326677794,
+   "result": [
+    0.5463448300971637,
+    -0.15143486664551453,
+    0.8237565221533343
+   ]
+  },
+  {
+   "direction": [
+    0.3779620935388184,
+    0.5147244223944709,
+    0.7911651068423926
+   ],
+   "angle": 0.0761062281503718,
+   "normal": 0.9901607132628418,
+   "redistributed": 0.32656468918822645,
+   "azimuth": 0.35682825599444745,
+   "result": [
+    0.34409533235304013,
+    0.4922375201271583,
+    0.7995627717896303
+   ]
+  },
+  {
+   "direction": [
+    0.22158567687581265,
+    0.3713824142747302,
+    -0.180591410717857
+   ],
+   "angle": 0.02897352475387963,
+   "normal": 2.9786813736065754,
+   "redistributed": 0.6105129046683965,
+   "azimuth": 0.6141930902281647,
+   "result": [
+    0.4635885829416927,
+    0.802994449190641,
+    -0.3745471136387684
+   ]
+  },
+  {
+   "direction": [
+    -0.6719184122465873,
+    -0.1443077751162538,
+    0.6382724871185896
+   ],
+   "angle": 0.006210405134032788,
+   "normal": -0.255017224293529,
+   "redistributed": 0.23744930804831998,
+   "azimuth": 0.0022710405876732453,
+   "result": [
+    -0.7169371241745074,
+    -0.15387074956420144,
+    0.6799448157085529
+   ]
+  },
+  {
+   "direction": [
+    0.4493675382978046,
+    0.5950780739750143,
+    0.3476804980138908
+   ],
+   "angle": 0.0798530533860221,
+   "normal": -0.998583514216997,
+   "redistributed": 0.15174450592514122,
+   "azimuth": 0.07512365906619212,
+   "result": [
+    0.5786840078340767,
+    0.7074155586525407,
+    0.40581775029365585
+   ]
+  },
+  {
+   "direction": [
+    0.8264751238587282,
+    -0.5690345106895001,
+    0.48574514109952105
+   ],
+   "angle": 0.028925012635140218,
+   "normal": 3.0164306853782032,
+   "redistributed": 0.32160898539004845,
+   "azimuth": 0.42972192884301585,
+   "result": [
+    0.7475210885003117,
+    -0.5044632831521745,
+    0.43212153174614937
+   ]
+  },
+  {
+   "direction": [
+    -0.4026363178795773,
+    -0.2753072672759318,
+    0.6685463955058448
+   ],
+   "angle": 0.07251490179736989,
+   "normal": 0.36642589190328817,
+   "redistributed": 0.5619296442454715,
+   "azimuth": 0.6722293919825432,
+   "result": [
+    -0.48315907171946504,
+    -0.321579629955283,
+    0.8143364495176475
+   ]
+  },
+  {
+   "direction": [
+    0.1678187554802253,
+    -0.7197084855264981,
+    0.032717935685727895
+   ],
+   "angle": 0.06371395362700359,
+   "normal": -2.444361438375102,
+   "redistributed": 0.5876366408685624,
+   "azimuth": 0.17970663102339512,
+   "result": [
+    0.21146084995435677,
+    -0.9773312296478175,
+    0.010391173738612806
+   ]
+  },
+  {
+   "direction": [
+    -0.05028696468165772,
+    -0.8074815021599637,
+    -0.18066095811091665
+   ],
+   "angle": 0.027220783684261108,
+   "normal": 2.4129350426595346,
+   "redistributed": 0.9012412262943641,
+   "azimuth": 0.18509475776108975,
+   "result": [
+    -0.08312050568795525,
+    -0.9745744210819653,
+    -0.20807613824494825
+   ]
+  },
+  {
+   "direction": [
+    0.3829124549761478,
+    0.8497780462365687,
+    -0.6400613369820973
+   ],
+   "angle": 0.042600165819133506,
+   "normal": 1.128544036399973,
+   "redistributed": 0.4544098372853085,
+   "azimuth": 0.75689690321884,
+   "result": [
+    0.36115505635386397,
+    0.744228450043213,
+    -0.5618638975911464
+   ]
+  },
+  {
+   "direction": [
+    -0.6612259413440849,
+    0.28853430612407416,
+    -0.1445200092283252
+   ],
+   "angle": 0.0,
+   "normal": -0.17499891441366833,
+   "redistributed": 0.5759403255421921,
+   "azimuth": 0.44587780325313864,
+   "result": [
+    -0.8986853757330647,
+    0.3921527349394462,
+    -0.19642002933263358
+   ]
+  },
+  {
+   "direction": [
+    -0.7902976984577732,
+    -0.6511620095041029,
+    -0.42021346040452023
+   ],
+   "angle": 0.03670616073770918,
+   "normal": 3.107098169211106,
+   "redistributed": 0.2838126014869541,
+   "azimuth": 0.6062631015535745,
+   "result": [
+    -0.7106422172520725,
+    -0.596129872461737,
+    -0.3736533342789962
+   ]
+  },
+  {
+   "direction": [
+    0.4544428256936681,
+    -0.12767317306427461,
+    0.478073934174027
+   ],
+   "angle": 0.050128094141044646,
+   "normal": -0.9043205848135017,
+   "redistributed": 0.27300505570251676,
+   "azimuth": 0.1520645304401418,
+   "result": [
+    0.6643329754906839,
+    -0.20815491629899957,
+    0.7178671384707973
+   ]
+  },
+  {
+   "direction": [
+    -0.9832024227483414,
+    0.6521587038103525,
+    0.44112121396519255
+   ],
+   "angle": 0.02954899838574276,
+   "normal": -0.0009402337127289251,
+   "redistributed": 0.222721908012396,
+   "azimuth": 0.27472380193164436,
+   "result": [
+    -0.7805739143128206,
+    0.5177525244131393,
+    0.35019521378537316
+   ]
+  },
+  {
+   "direction": [
+    -0.15244217024450868,
+    -0.5627244146833947,
+    0.8788977489965832
+   ],
+   "angle": 0.007176620446848471,
+   "normal": 3.492132754637866,
+   "redistributed": 0.23218545063536455,
+   "azimuth": 0.2331813947000494,
+   "result": [
+    -0.1461776321500865,
+    -0.5332699104956744,
+    0.8332198403896354
+   ]
+  },
+  {
+   "direction": [
+    0.5721166525161892,
+    -0.6856526716192988,
+    0.43273349313136333
+   ],
+   "angle": 0.08769425609311197,
+   "normal": -1.6781665076842815,
+   "redistributed": 0.1492109273593195,
+   "azimuth": 0.6852628512345537,
+   "result": [
+    0.5784539606453322,
+    -0.6478493897899544,
+    0.49566337726577325
+   ]
+  },
+  {
+   "direction": [
+    0.29705706913021035,
+    -0.8912483939638802,
+    0.26041840076406175
+   ],
+   "angle": 0.08374688244474149,
+   "normal": 0.6172016995223141,
+   "redistributed": 0.37255073558247565,
+   "azimuth": 0.2408424128916934,
+   "result": [
+    0.3053800569998365,
+    -0.9209192461508249,
+    0.24217919575341945
+   ]
+  },
+  {
+   "direction": [
+    -0.6635325138279058,
+    0.7638166434962828,
+    0.18100271421061764
+   ],
+   "angle": 0.06318099330521679,
+   "normal": 3.30293107158328,
+   "redistributed": 0.22305867631525078,
+   "azimuth": 0.5115501769995188,
+   "result": [
+    -0.6559894335811817,
+    0.7337012242052796,
+    0.17708861236543288
+   ]
+  },
+  {
+   "direction": [
+    -0.998893554834501,
+    -0.13030873546697586,
+    -0.4863353044671199
+   ],
+   "angle": 0.0983496755105865,
+   "normal": -0.5894135498449261,
+   "redistributed": 0.23807527523512784,
+   "azimuth": 0.36952560313666516,
+   "result": [
+    -0.8990393261950093,
+    -0.13748312475746183,
+    -0.4157242840654703
+   ]
+  },
+  {
+   "direction": [
+    -0.03600604688402953,
+    0.6140196771384934,
+    0.5310739737687398
+   ],
+   "angle": 0.0702371243253076,
+   "normal": -1.6965005892739344,
+   "redistributed": 0.0025556796586539976,
+   "azimuth": 0.9280073000315727,
+   "result": [
+    -0.01823045793562478,
+    0.7901677752849886,
+    0.6126194065687351
+   ]
+  },
+  {
+   "direction": [
+    0.7246045385585407,
+    0.5310248802898183,
+    -0.03718258650521733
+   ],
+   "angle": 0.07189838707758602,
+   "normal": 3.727468003407087,
+   "redistributed": 0.23580310289987383,
+   "azimuth": 0.5490944768025149,
+   "result": [
+    0.7964094571233908,
+    0.6036730217601888,
+    -0.03620579240050755
+   ]
+  },
+  {
+   "direction": [
+    -0.4919226903516938,
+    0.8661553824197654,
+    0.6861538632277795
+   ],
+   "angle": 0.09491261457673586,
+   "normal": -1.100245931814496,
+   "redistributed": 0.7826669245601812,
+   "azimuth": 0.8311053251314312,
+   "result": [
+    -0.3645227520078216,
+    0.7454519489288233,
+    0.5580542582104928
+   ]
+  },
+  {
+   "direction": [
+    -0.2520342652650087,
+    -0.003850395553337993,
+    0.12198488708599697
+   ],
+   "angle": 0.0,
+   "normal": -1.266200522970584,
+   "redistributed": 0.5054316610929084,
+   "azimuth": 0.663187513440847,
+   "result": [
+    -0.9000281930905162,
+    -0.013749973833560643,
+    0.4356147264060258
+   ]
+  },
+  {
+   "direction": [
+    0.2835906687416485,
+    0.6112848693855895,
+    -0.24473554711956558
+   ],
+   "angle": 0.015521319741101935,
+   "normal": 3.059960543369285,
+   "redistributed": 0.8807854270396015,
+   "azimuth": 0.8214309499996365,
+   "result": [
+    0.40267588808121124,
+    0.8538806447188827,
+    -0.32975744681882974
+   ]
+  },
+  {
+   "direction": [
+    0.3353660081234662,
+    -0.6341558298431642,
+    -0.03407058477603253
+   ],
+   "angle": 0.024734871883445676,
+   "normal": -1.6630052711059853,
+   "redistributed": 0.7526269441587362,
+   "azimuth": 0.7638832982464444,
+   "result": [
+    0.46573723546780726,
+    -0.8845121151391073,
+    -0.026965638708307326
+   ]
+  },
+  {
+   "direction": [
+    -0.30937212974421446,
+    0.48058482416722104,
+    -0.8593426461676394
+   ],
+   "angle": 0.018629771745581378,
+   "normal": -0.06925555093626778,
+   "redistributed": 0.29806235688401284,
+   "azimuth": 0.22952804115280223,
+   "result": [
+    -0.300372790047876,
+    0.4654910968201178,
+    -0.8325228079638769
+   ]
+  },
+  {
+   "direction": [
+    0.3400599558332187,
+    -0.6588136767296884,
+    0.44156487319358484
+   ],
+   "angle": 0.07491920603122239,
+   "normal": 2.981168002863018,
+   "redistributed": 0.43664791429454597,
+   "azimuth": 0.7298851711991005,
+   "result": [
+    0.42368408184856,
+    -0.7547229796877752,
+    0.5008842408374903
+   ]
+  },
+  {
+   "direction": [
+    0.488787868144285,
+    -0.7461790166488231,
+    -0.2084990139620191
+   ],
+   "angle": 0.05299071215072324,
+   "normal": 2.5455855690862474,
+   "redistributed": 0.4928129160990131,
+   "azimuth": 0.6852800419993459,
+   "result": [
+    0.5450238912792322,
+    -0.8131802911500902,
+    -0.20417338714900676
+   ]
+  },
+  {
+   "direction": [
+    0.5701312264263829,
+    -0.7292343852992231,
+    -0.21823866319454854
+   ],
+   "angle": 0.08231674672297357,
+   "normal": 0.01792234610461117,
+   "redistributed": 0.48673733237944883,
+   "azimuth": 0.21514373781634422,
+   "result": [
+    0.5992591578665984,
+    -0.7667510780717286,
+    -0.23017655395121636
+   ]
+  },
+  {
+   "direction": [
+    -0.5821149742449332,
+    0.23776467846572258,
+    -0.13496310723256322
+   ],
+   "angle": 0.057432317130360164,
+   "normal": 3.138121586063023,
+   "redistributed": 0.9424396966335913,
+   "azimuth": 0.19327250701159204,
+   "result": [
+    -0.8868271333347635,
+    0.3826153541575597,
+    -0.25911990727099843
+   ]
+  },
+  {
+   "direction": [
+    0.27606127066084385,
+    -0.08845785934545192,
+    0.12862704477217002
+   ],
+   "angle": 0.08707184215544016,
+   "normal": 0.2170270633217108,
+   "redistributed": 0.8677970179795476,
+   "azimuth": 0.22415217992714875,
+   "result": [
+    0.8674222966970038,
+    -0.28786277666379145,
+    0.40584920968791754
+   ]
+  },
+  {
+   "direction": [
+    -0.13554143826167198,
+    0.3351584801045244,
+    0.866662497678665
+   ],
+   "angle": 0.057522567277705244,
+   "normal": -0.024023558419821494,
+   "redistributed": 0.594589842075718,
+   "azimuth": 0.8633912264318022,
+   "result": [
+    -0.14382213636857175,
+    0.35736237252903774,
+    0.9228257299137239
+   ]
+  },
+  {
+   "direction": [
+    -0.6427543386836165,
+    0.3666320306132034,
+    0.07812663581321955
+   ],
+   "angle": 0.03429656261800044,
+   "normal": 2.5829637689493783,
+   "redistributed": 0.29263827107966855,
+   "azimuth": 0.9268300882882213,
+   "result": [
+    -0.858917495272423,
+    0.5002877188308682,
+    0.10942090614664786
+   ]
+  },
+  {
+   "direction": [
+    -0.41928515360994933,
+    0.6156866266466245,
+    -0.24032470678850837
+   ],
+   "angle": 0.05563110554495566,
+   "normal": -0.8374035192710145,
+   "redistributed": 0.7047969546736634,
+   "azimuth": 0.8951066501933163,
+   "result": [
+    -0.5227885287021694,
+    0.8003850447300476,
+    -0.2933870045347965
+   ]
+  },
+  {
+   "direction": [
+    -0.55704125714281,
+    0.4752306270102251,
+    0.9787620452287251
+   ],
+   "angle": 0.0,
+   "normal": -0.4534630747921421,
+   "redistributed": 0.3082122490447403,
+   "azimuth": 0.6150433850200191,
+   "result": [
+    -0.45571723958680965,
+    0.38878770060775897,
+    0.8007283692985467
+   ]
+  },
+  {
+   "direction": [
+    0.9254348775226695,
+    -0.06384460080666887,
+    -0.6234727979174066
+   ],
+   "angle": 0.04003334814377142,
+   "normal": 2.661973094205883,
+   "redistributed": 0.13399809288121511,
+   "azimuth": 0.6065661228294024,
+   "result": [
+    0.8257868075592213,
+    -0.05379728286309121,
+    -0.5614107238178644
+   ]
+  },
+  {
+   "direction": [
+    -0.8992591369075005,
+    0.11021878512738081,
+    -0.3858150268139666
+   ],
+   "angle": 0.07451796249305319,
+   "normal": -0.05878885091585195,
+   "redistributed": 0.35159668133110766,
+   "azimuth": 0.278411221863308,
+   "result": [
+    -0.9135883098255169,
+    0.1097870278500832,
+    -0.3915395365298381
+   ]
+  },
+  {
+   "direction": [
+    -0.49628661254722095,
+    0.03209637736411386,
+    0.1581121141797619
+   ],
+   "angle": 0.007394919567831407,
+   "normal": 1.2474129296041117,
+   "redistributed": 0.8131510437075709,
+   "azimuth": 0.06778570011484364,
+   "result": [
+    -0.9523859363941171,
+    0.059602099894082335,
+    0.2990127386030848
+   ]
+  },
+  {
+   "direction": [
+    -0.9015306159618113,
+    -0.3359803835712687,
+    0.2575909567579737
+   ],
+   "angle": 0.06717930679335471,
+   "normal": 2.350524450936533,
+   "redistributed": 0.07084344096173756,
+   "azimuth": 0.7983964542867911,
+   "result": [
+    -0.9045484668541518,
+    -0.33558433333791104,
+    0.2630118368628172
+   ]
+  },
+  {
+   "direction": [
+    -0.5404932379691703,
+    -0.9429151704824175,
+    0.4828542854099449
+   ],
+   "angle": 0.057568384523484895,
+   "normal": -0.7929749448641906,
+   "redistributed": 0.9136345688885753,
+   "azimuth": 0.48382791608696496,
+   "result": [
+    -0.4351240577770567,
+    -0.8047506066111274,
+    0.40378647265931433
+   ]
+  },
+  {
+   "direction": [
+    0.3895570792363683,
+    0.3314900353830148,
+    0.2076303426024233
+   ],
+   "angle": 0.003097045253792923,
+   "normal": -0.9236671426608174,
+   "redistributed": 0.4364498298490477,
+   "azimuth": 0.09195728483264187,
+   "result": [
+    0.706664767176683,
+    0.5997567032291378,
+    0.3753888700572255
+   ]
+  },
+  {
+   "direction": [
+    0.7812982595924265,
+    -0.13482488263471826,
+    0.7091373690636407
+   ],
+   "angle": 0.07410540075984491,
+   "normal": 2.4346531581813027,
+   "redistributed": 0.7573996854645513,
+   "azimuth": 0.7451521718599552,
+   "result": [
+    0.7397567749160877,
+    -0.07093029146906239,
+    0.669125405075807
+   ]
+  },
+  {
+   "direction": [
+    -0.04068944146448583,
+    0.8650437691242316,
+    0.584636792600076
+   ],
+   "angle": 0.04366368765998047,
+   "normal": 0.38447651658649024,
+   "redistributed": 0.7134625456878236,
+   "azimuth": 0.32347207432145975,
+   "result": [
+    -0.04645008819321696,
+    0.8255297146741553,
+    0.5624438456387004
+   ]
+  },
+  {
+   "direction": [
+    -0.100576726034451,
+    -0.5919316472427334,
+    -0.3488836832750426
+   ],
+   "angle": 0.0786463097954579,
+   "normal": 0.2714828318119026,
+   "redistributed": 0.7976151647725868,
+   "azimuth": 0.8349925737216951,
+   "result": [
+    -0.1357353222235845,
+    -0.8562691322902128,
+    -0.4983764595040839
+   ]
+  },
+  {
+   "direction": [
+    0.7238788437687915,
+    -0.7715978324534747,
+    -0.3644754909957588
+   ],
+   "angle": 0.024431982912043942,
+   "normal": 3.7064744966203698,
+   "redistributed": 0.24426868836268956,
+   "azimuth": 0.230389051398454,
+   "result": [
+    0.6450199855711157,
+    -0.688612569485453,
+    -0.3313034068048198
+   ]
+  },
+  {
+   "direction": [
+    0.06556338416448981,
+    -0.6972709873736631,
+    0.2358463928334238
+   ],
+   "angle": 0.0010033350613629147,
+   "normal": -0.8197188511838334,
+   "redistributed": 0.7339226504830928,
+   "azimuth": 0.9490212027710508,
+   "result": [
+    0.08884900126504999,
+    -0.9434075607181336,
+    0.3195121740310757
+   ]
+  }
+ ]
+}

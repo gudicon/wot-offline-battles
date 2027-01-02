@@ -1,0 +1,1045 @@
+{
+  "format": "wot-drive-frame-v1",
+  "cases": [
+    {
+      "input": {
+        "requested": 0,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 1,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 2,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 3,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 4,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 5,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 6,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 7,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 8,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 9,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 10,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 11,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 12,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 13,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 14,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 15,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 16,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 255,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 2147483648,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          1.000001
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 13,
+        "core_mode": 1,
+        "motor_enabled": true,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 0.5,
+        "angular_velocity": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "linear_velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forward": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "flags": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 7,
+        "core_mode": 1,
+        "motor_enabled": false,
+        "side_brakes": [
+          true,
+          false
+        ],
+        "reverse_speed_threshold": 1.5276503539670228,
+        "angular_velocity": [
+          2.855365053208571,
+          -2.117842378486175,
+          -1.468758830685486
+        ],
+        "up": [
+          -0.11122693761556945,
+          2.547912885601768,
+          0.6881780391037475
+        ],
+        "linear_velocity": [
+          -2.8340936742907505,
+          1.0357834025521555,
+          -2.8368897976599543
+        ],
+        "forward": [
+          2.805584504139258,
+          2.464631835758217,
+          -2.5545461054410574
+        ]
+      },
+      "flags": [
+        true,
+        true,
+        false,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 14,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          true
+        ],
+        "reverse_speed_threshold": 0.426706572376933,
+        "angular_velocity": [
+          -2.9653602420385266,
+          -1.901973254216735,
+          0.013476584054776364
+        ],
+        "up": [
+          -2.9717311627911394,
+          2.368707658171621,
+          -1.7820922588975918
+        ],
+        "linear_velocity": [
+          1.111988921479547,
+          2.2644516400817203,
+          -1.826846087042002
+        ],
+        "forward": [
+          0.11996274527849149,
+          2.873155824780005,
+          -2.86513763618119
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "input": {
+        "requested": 8,
+        "core_mode": 1,
+        "motor_enabled": true,
+        "side_brakes": [
+          true,
+          true
+        ],
+        "reverse_speed_threshold": 0.9594079477724295,
+        "angular_velocity": [
+          -2.641316154298884,
+          -0.27618086788970597,
+          -1.200065991615841
+        ],
+        "up": [
+          -0.20499629725375001,
+          -2.9309723997809893,
+          2.85818310682707
+        ],
+        "linear_velocity": [
+          2.777307631996628,
+          1.7601611176435634,
+          -0.956868905683999
+        ],
+        "forward": [
+          2.3808087506963425,
+          -2.6657340534300493,
+          0.6592701474784919
+        ]
+      },
+      "flags": [
+        true,
+        true,
+        false,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 255,
+        "core_mode": 0,
+        "motor_enabled": true,
+        "side_brakes": [
+          true,
+          true
+        ],
+        "reverse_speed_threshold": 1.2693834745193198,
+        "angular_velocity": [
+          -2.6784157854448574,
+          -1.2749617953615606,
+          2.1659311396883956
+        ],
+        "up": [
+          -1.572517548881065,
+          -0.6590051620866557,
+          0.9355301584956672
+        ],
+        "linear_velocity": [
+          2.520710208159331,
+          0.6161227158400653,
+          2.854139739008117
+        ],
+        "forward": [
+          2.5387357840089315,
+          -0.8949240525386895,
+          -1.6514215171257305
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 255,
+        "core_mode": 0,
+        "motor_enabled": false,
+        "side_brakes": [
+          false,
+          false
+        ],
+        "reverse_speed_threshold": 1.794313535325164,
+        "angular_velocity": [
+          1.3823068794187545,
+          1.1479490781169828,
+          1.036790431644806
+        ],
+        "up": [
+          2.8785583313527265,
+          0.1657333453248211,
+          -0.922090280555361
+        ],
+        "linear_velocity": [
+          -0.320506711343441,
+          2.482715032312994,
+          -0.15100599301180395
+        ],
+        "forward": [
+          -0.4742774715865732,
+          -1.1460789922057462,
+          0.11139630023184477
+        ]
+      },
+      "flags": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "input": {
+        "requested": 16,
+        "core_mode": 1,
+        "motor_enabled": true,
+        "side_brakes": [
+          true,
+          true
+        ],
+        "reverse_speed_threshold": 0.605841733423691,
+        "angular_velocity": [
+          2.680095198100041,
+          -0.1332142438360009,
+          -0.8071978309052845
+        ],
+        "up": [
+          1.9715078117409979,
+          -2.7780819658359137,
+          -1.4221200797943259
+        ],
+        "linear_velocity": [
+          1.3180376858666198,
+          -1.8131185376733412,
+          0.15465391848616328
+        ],
+        "forward": [
+          -1.547328397642176,
+          -2.1851445257917703,
+          -1.6991567768489104
+        ]
+      },
+      "flags": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ]
+}

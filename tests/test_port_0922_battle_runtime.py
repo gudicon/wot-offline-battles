@@ -24,6 +24,7 @@ from gui.mods.offline_lan_0922.battle_runtime import (
     FRAME_SECONDS, _FrameDiagnostics, _LANInputSender,
     _MOVEMENT_BACKWARD, _MOVEMENT_FORWARD, _MOVEMENT_ROTATE_LEFT,
     _MOVEMENT_ROTATE_RIGHT, _engine_rotation)
+from gui.mods.offline_lan_0922 import bot_lineup
 from gui.mods.offline_lan_0922 import battle_runtime as \
     battle_runtime_module
 from gui.mods.offline_lan_0922 import battle_feedback, bot_runtime, \
@@ -2575,6 +2576,7 @@ def _runtime():
             useClientGunMarker=lambda: True,
             useServerGunMarker=lambda: False),
         app_loader=app_loader,
+        browser_controller=types.SimpleNamespace(onAvatarBecomePlayer=mock.Mock()),
         client_visibility_flags=types.SimpleNamespace(
             CLIENT_MASK=0xfff00000, SERVER_MASK=0x000fffff),
         compatibility=compatibility, constants=constants,
@@ -3631,6 +3633,57 @@ class NativeRemoteVehicleFactoryTests(unittest.TestCase):
 
 
 class RemoteVehicleFactoryTests(unittest.TestCase):
+    def test_rust_presentation_uses_latest_loading_pose_and_releases_camera_first(self):
+        from gui.mods.offline_lan_0922.rust_tank import FactoryPresentation
+
+        runtime = _runtime()
+        callbacks = []
+        runtime.bigworld.loadResourceListBG = (
+            lambda assemblers, callback: callbacks.append(callback))
+        factory = RemoteVehicleFactory(
+            runtime.bigworld, runtime.math, runtime.model_assembler, 7)
+        self.addCleanup(factory.destroy_all)
+        binding = BigWorldVehicleBinding(
+            runtime.bigworld, runtime.bigworld.avatar, runtime.constants,
+            _VehicleDescr, runtime.encode_gun_angles,
+            authority_entity_resolver=factory.get)
+        descriptor = _Descriptor()
+        selection = {'vehicle': 'ussr:R11_MS-1'}
+        properties = {
+            'publicInfo': {'team': 1}, 'health': 500,
+            'isCrewActive': True, 'gunAnglesPacked': 0}
+        previous = object()
+        camera = types.SimpleNamespace(vehicleMProv=previous)
+        presenter = FactoryPresentation(
+            binding, factory, descriptor, properties, selection,
+            load_timeout=5., camera=camera)
+        snapshot = dict(selection=selection, center=[0., 2., 0.],
+                        model_origin_from_core=[0., -1., 0.],
+                        basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                        presentation_basis=[[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
+        presenter.spawn(snapshot)
+        entity_id = presenter.entity_id
+        presenter.poll(10.)
+        self.assertFalse(presenter.ready)
+        snapshot['center'] = [3., 2., 4.]
+        presenter.update(snapshot, 0.1, 10.1)
+        callbacks.pop(0)({descriptor.name: _Model()})
+        presenter.poll(10.2)
+        actor = factory.get(entity_id)
+        self.assertTrue(presenter.ready)
+        self.assertEqual(tuple(actor.position), (3., 1., 4.))
+        self.assertIs(camera.vehicleMProv, actor.model.matrix)
+        destroy = factory.destroy
+
+        def destroy_after_camera_restore(value):
+            self.assertIs(camera.vehicleMProv, previous)
+            return destroy(value)
+
+        factory.destroy = destroy_after_camera_restore
+        presenter.remove()
+        presenter.remove()
+        self.assertIsNone(factory.get(entity_id))
+
     def _ready_native_factory(self):
         runtime = _runtime()
         holder = {}
@@ -16655,6 +16708,27 @@ class BattleRuntimeContractTests(unittest.TestCase):
         self.assertIs(
             _APP_LOADER_SHOW_BATTLE_PAGE,
             type(runtime.app_loader).__dict__['showBattlePage'])
+
+    def test_gui_guard_destroys_browsers_before_disposing_their_lobby_movie(self):
+        runtime = _runtime()
+        battle = BattleRuntime(runtime)
+        browsers = [object()]
+
+        def stop_browsers():
+            if browsers:
+                # Exact WebBrowser.destroy needs LobbyEntry.movie, which dies
+                # synchronously inside showBattleLoading, before promotion.
+                self.assertEqual(0, runtime.app_loader.lobby_disposals)
+                browsers.pop()
+
+        runtime.browser_controller.onAvatarBecomePlayer.side_effect = stop_browsers
+        battle._install_battle_gui_guard()
+        runtime.app_loader.showBattlePage()
+        self.assertEqual([], browsers)
+        self.assertEqual(1, runtime.app_loader.lobby_disposals)
+        runtime.browser_controller.onAvatarBecomePlayer()
+        runtime.app_loader.showBattleLoading()
+        self.assertEqual([(4, 5), (5, 6)], runtime.app_loader.transitions)
 
     def test_gui_guard_does_not_trust_ctx_after_rejected_loading(self):
         runtime = _runtime()
@@ -31954,7 +32028,7 @@ class UnusableVehicleTests(unittest.TestCase):
 
     def test_baked_blacklist_keeps_an_unloadable_type_out_of_the_lineup(self):
         name = sorted(
-            battle_runtime_module.vehicle_blacklist.UNUSABLE_VEHICLES)[0]
+            bot_lineup.vehicle_blacklist.UNUSABLE_VEHICLES)[0]
         entry = types.SimpleNamespace(name=name, level=8, tags=('heavyTank',))
 
         self.assertTrue(BattleRuntime._vehicle_excluded(entry))

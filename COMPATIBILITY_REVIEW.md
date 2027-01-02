@@ -13,6 +13,2937 @@ root layout, including `client_overlay/`, `server/`, `src/`, `tools/` and
 `tests/`. Paths under `mods/` and `res_mods/` below describe the installed
 client or package layout.
 
+## Standalone Rust bare-module drive catalogue
+
+The current machine assembler couples the core and ten wheel bodies to current
+map queries, spring rows, sliding wheel joints, angular axle restraints and
+TrackChassis callbacks on every substep. Whole-frame failure also rolls back
+wheel caches, motion history and controller state,
+including a failure in the additional phase after successful primary phases.
+Sliding joints reproduce `0xf71360`'s two transverse unbounded ordinary rows and
+optional ordinary travel-limit row, with 192 native descriptor sets matching
+by exact bits in debug/release. Their first two caches enter the wheel's separate
+`+0x3b8` report group, not its contact `+0x3b4` group.
+The two angular axle rows at `0xf877d4..0xf87994` are also assembled from the
+current core/wheel frames, and preserve separate caches. Native descriptor
+initialization and angle fragments yield 256 matching pairs in debug/release.
+Both transverse and angular restraints use ordinary unbounded rows: descriptor
+`+0x5c=2` is a storage flag, distinct from the correction kind at `+0x44`.
+Motor/wheel transmission links at `0xf8de60` now follow chassis constraints,
+matching the call order at `0xf91870..0xf91877`. They select each wheel's actual
+control record and maintain its own `+0x648`-array cache. Mode `+0x99` gates a
+whole axle on both contact flags using the original `0xf87e60` predicate.
+Native audits cover 256 descriptor/admission cases, including zero/negative
+ratios, zero/finite/MAX torque fields, independent control indices, empty
+axle lists and asymmetric contacts. The links have correction kind zero and
+unbounded storage flag 2. Inactive bias fields and descriptor torque bounds do
+not become invented active corrections or bounded solver clamps.
+An explicit synthetic assembly advances 20 complete frames with motor torque,
+contacts, springs, wheel joints and transmission links. It publishes drive and
+normal caches and moves the core; failure tests preserve all state, including
+drive caches, after a late additional-phase error.
+It requires explicit `Dynamics` and `Materials` implementations; the latter now
+has the concrete `SelectedMaterials<Q>` owner described below. Complete selected
+resource assembly and remaining drive/parent effects are still required before
+this assembler can drive a selected tank; room input/snapshots do not call it
+yet. No production implementation supplies empty drive/joint work.
+
+The `motor` module separately implements Engine cache publication (`0xf7ec00`),
+PointCurve evaluation (`0xf78b50`), angular torque application (`0xf7e940`),
+minimum/maximum speed descriptors (`0xf7e6e0`/`0xf7e7e0`), speed/history reset
+(`0xf560d0`), enable transitions (`0xf7f1c0`) and accepted-step compensation
+(`0xf7f040`). Native audits compare 256 cache/torque/limiter cases and 128
+accepted motor steps by exact same-host bits in debug and release. The motor
+is a rotating body; none of this substitutes a chassis traction force for a
+missing transmission. External phase owners can publish the post-step tail
+without integrating the motor twice. `gameplay_ready` remains false.
+
+`motor_limits` now implements Tank `0xf9159d..0xf9182c`, including the actual
+selected-mode helpers `0xf857b0` and `0xf90fe0`: gear-specific engine/vehicle
+limits, requested-direction and cruise-control adjustments, overspeed torque production,
+soft-then-hard or gear-3 hard-only call order and the final minimum-speed row.
+The direction adjustment retains the original x87 PC53 divide/multiply before
+its single float32 store. Additional preparation bypasses every limit row.
+`tools/audit_native_motor_limits_0922.py` captures 768 cases against original
+instructions and both original selector helpers. It records refresh, virtual
+control, torque and row calls at their reviewed boundaries; it does not execute
+parent preparation, chassis pose work or native integration. All captured
+arguments and order match in debug/release.
+
+The input at Vehicle `+0x10` is `cruiseSignals`, not effective movement:
+`0xf52bc6..0xf52bcf` copies physics `+0x4c` (property getter `0xf54340`) there,
+while `movementSignals` (`+0x48`) goes to decoder `0xf85a30`. Bit 0 halves the
+limit; any other cruise takes at most a quarter of it and 1.39 m/s. An earlier
+reading passed the held keys here, so plain forward drove at half speed. That the
+client's flags 16 and 32 become cruise bits 0 and 1 is an inference: the server
+code which splits them is not in the client.
+
+`motor_phase::State` owns refresh before control planning (idle inclusion uses
+the old gear), torque after planning (compensation uses the new nonzero gear),
+limit rows before chassis rows, separate soft/hard caches and the accepted
+motor tail. It captures pre-integration speed and publishes compensation from
+the actual hard-row cache, then clears force/main buffers without integrating
+again. Duplicate produce/accept calls are contained. A failed selection or
+cache lookup publishes neither partial body changes nor partial rows/state.
+Phase-producer acceptance now has mutable staged bodies so this native cleanup
+belongs to the accepted substep and rolls back with a later phase failure.
+The synthetic machine control path composes this owner for all movement cases;
+late-phase rollback includes its pending state, buffers and caches. Focused
+tests check a single history-slot advance, real limiter-cache publication and
+the additional-preparation row bypass. Effective selected resources, parent
+preparation and native additional-body/helper eligibility remain caller
+contracts; this is not a playable selected vehicle or native-world acceptance.
+
+The Tank control planner at `0xf8f6e0` and reversal guard at `0xf91270` are now
+implemented in `drive_control`. The audit executes original movement decoding,
+gear selection, speed/reversal guards, idle PointCurve sampling, side setters,
+brake reset and motor disabling against private native state. Only the selected
+ground-record lookup is supplied as a resource input. All 1,024 plans match by
+exact bits in debug/release, including blocked vehicle states, low/threshold
+power, raw high input bits, opposing translation, on-spot counter-rotation,
+inverted bounds and asymmetric brake latch/timer state. The consumer applies
+motor disabling through its genuine speed/history setter; held input does not
+repeat a changed-input restart. Invalid output changes no control/motor/body.
+
+Wheel brake resistance at `0xf8738d..0xf87448` now produces bounded ordinary
+angular core/wheel rows before other wheel drive work. All 128 native admission
+and descriptor cases match; a physical test distinguishes limited braking from
+an instantaneous stop. Transmission/control records are prepared before wheel
+rows, with motor links still appended after chassis rows.
+
+The machine also publishes warm-cache grip bounds before the first sweep,
+reusing the audited `0xf89090` arithmetic through `TrackChassis::grip`. The
+existing intermediate callback still publishes report loads and current-cache
+bounds. New contact identities supply zero warm normal caches. Previously the
+first sweep saw wide tangent descriptors; this missing `0xf899f0` publication
+destabilized the synthetic pivot experiment. Regression now checks finite
+tangent bounds before solving and advances 20 frames for each direction,
+opposite pivots and neutral. The chosen synthetic axle span permits lateral
+skid; these tests do not prove stock settings, remaining drive torque effects
+or actual Windows handling.
+
+The `wheel_resistance` tail at `0xf89bb7..0xf89dbd` multiplies by Chassis `+0x14`,
+the ground category factor stored by `0xf82145`. An earlier reading took it for the
+time step, which made rolling resistance a hundred times too weak. The tail consumes each
+current wheel's warm normal cache before integration. It runs only on a
+contacting wheel with an exactly zero side brake; positive and negative
+nonzero brakes both bypass it. It preserves the raw direction-dependent
+normal/axle slope ramp, strict current-core-up-Y threshold, unclamped upper ramp,
+absolute cached load and native float32 grouping. Without wheel `+0x4a0`,
+it accumulates physical axle torque opposing current spin (including the
+negative-zero stationary sign); otherwise it replaces that existing row's
+bounds without changing its cache or inventing a lock constraint.
+`tools/audit_native_wheel_resistance_0922.py` compares 390 native cases,
+including constant and descriptor-backed normal-cache reads, both output
+branches and threshold equality. The audit seeds explicit runtime globals
+only in private emulated memory; it does not establish stock global values.
+The machine obtains selected resistance fields from its shared `Materials`
+owner and owns the lock-row reference itself. It applies the
+effect before wheel joints; new contact identities cannot reuse old loads.
+Effective resource/global assembly and complete parent/helper ownership remain
+required; this is not stock handling evidence.
+
+Six added native cases cover flat contacts, negative core up-Y and observed
+zero-span slope globals. The division produces NaN, then original MAXSS picks
+its second operand +0; the final scale is one. Rejecting that intermediate
+NaN previously terminated prolonged development turns as UndefinedResult.
+Rust now preserves this selection while still rejecting nonfinite final torque
+or bounds. Both lock-row and torque outputs match the original instruction
+captures. This numerical correction does not stabilize the tank.
+
+The original controlled MS-1 profile retained common suspension placeholders:
+bodyHeight 2.5, stiffness0/1 1 and a five-metre axle span. A strictly flat test
+reproduced core roll about 33 degrees at two seconds and 56 at four seconds;
+helper roll was also large. The working Python server already derives a
+descriptor-sized suspension in `vehicle_physics.derive_suspension_params`.
+`copied_suspension` now ports its ordinary shipped-client setup and applies it
+in `selected_ms1_profile` before native mode configuration. Height and clearance
+come from loader geometry, the five axles from the existing track-length law,
+spring stiffness/damping from mass and static compression, inertia factors from
+the existing [1,1,1.8] setting, and gravity from the existing 1.25 factor. Native
+linear spring fields receive one kg-to-tonne conversion; the quadratic field
+is zero because the reused spring law is linear. The source's progressive
+bump-stop, force cap, reduced contact integrator and optional server-only
+refinements are not ported by this setup. The independent Rust constraint
+solver remains responsible for forces and contacts. This is not retail tuning
+parity or a replacement of that solver.
+
+`audit_copied_suspension.py` executes the existing repository function and its
+helpers with explicit descriptor geometry and an already resolved mass boundary.
+Eight retained fixtures match in Rust to the documented double-precision
+tolerance. The checked-in profile is fenced to those same derived settings.
+`tank::handling_tests` now runs ordinary CI coverage for held neutral, forward,
+both pivots and both diagonals for ten seconds each on a horizontal heightfield.
+The updated resource-backed profile passes too, with maximum core roll about
+3.3 degrees. The optional explicit-profile test still requires
+`WOT_0922_TANK_PROFILE`. No new fitted coefficients or changes to the approved
+ground model were needed. On 2026-12-29 the user reaffirmed the previous day's
+Windows playtest result: the Rust MS-1 tracks work and the tank is stable.
+This accepts the reported track-animation and turning/roll fixes, without
+claiming complete retail handling parity or gameplay readiness.
+
+Selected motor composition now lives in `selected_drive::State`: input
+publication and the `0xf85975..0xf85981` turning timer precede parent helper
+preparation and the pre-planner flag snapshot, release timers consume
+solver dt, motor refresh precedes side planning, and selected limits/torque
+follow it. `motor_limits::Settings::read` joins the reviewed Vehicle, Engine
+and Chassis fields from the same configured mode. Deferred construction uses
+its immutable configured-mode snapshot through `drive_settings`.
+`selected_dynamics::SelectedDynamics<P>` implements the machine boundary while
+requiring a separate `Parent` for uncompleted force/helper production and
+additional eligibility; it has no empty default implementation. Primary
+acceptance consumes the motor tail once, while additional acceptance belongs
+only to the supplied parent. Synthetic composed tests cover two primary
+substeps, explicit additional helper integration and rollback after late failure.
+This is a selected motor adapter, not complete stock Dynamics construction.
+
+`selected_parent::State<A>` now implements its primary parent contract, using
+the existing native full-vehicle COM kernel and original selected core/wheel
+masses. `selected_helpers::State` registers Anchor/Gimlet/Rail rows and applies
+their initial callback limits before any sweep. It owns independent caches,
+clears inactive handles, prevents duplicate preparation/acceptance and stages
+all publications. Current contact bits and raw longitudinal profile values
+(`wheel +0x3b0`, from `0xf80065`) are rebound for the later callback. They are
+distinct from report load `+0x3a0`, velocity-scaled grip and `+0x38c/+0x390`.
+The normal-mode source is explicit: `0xf85c9f..0xf85cc9` selects `modes.normal`
+before reading Anchor/Gimlet/Rail constants, even for another selected mode.
+Selected mass, geometry, mode scalars and yaw fields retain their own readers.
+The yaw assignment block `0xf88972..0xf88ae7` maps force, stiffness, damping,
+precise restitution, dampingYawDist and preciseYawDist to `+0x1bc..+0x1d0`.
+`audit_native_selected_helpers_0922.py` joins the original admission/descriptor
+and callback oracles; all 192 initial limit/admission compositions match exact
+bits. It supplies explicit normal/selected settings and snapshots, without
+allocators, registration, integration or a game process. Synthetic machine
+tests exercise two successful primary frames and rollback after late failure.
+`selected_additional::State` implements the mandatory final-body component;
+`selected_dynamics::Concrete::selected` joins it with the primary owner and
+rejects motor/helper aliasing. It requires effective sway settings, mounts,
+eligibility flags and the runtime zero vector. These inputs have no guessed
+defaults and do not assert complete stock-resource or Windows acceptance.
+`SelectedConstruction::dynamics` joins this concrete owner, the constructed
+motor state and one shared set of selected wheel mounts. Fixed storage places
+motor/helper after the ten wheels. Its initial helper follows `0xf91170`
+through `0xf6fb90/0xf6fbf0`: copy the current core physical state and reseed
+saved poses, preserve core last dt/ring/counter/split, clear forces/main and
+replace every current/saved velocity with the explicit global vector. It does
+not create an independent guessed mass/tensor or borrow a new helper pose.
+The original copy/reset composition matches all 192 same-host captures; a
+separate lifecycle regression covers a nonzero ring/dt and copied split state.
+
+The final owner follows `0xf58462..0xf584c0`: either entity `+0xb8` or `+0x38`
+skips work; eligible helpers prepare fresh rows after the last primary step.
+`additional_pose` matches `0xf8e085..0xf8e34e`, including negative zero in the
+near-zero angle branch, FPATAN, rotation about old helper up, current core
+center and angular projection using the NEW rotated up row. Setter `0xf80870`
+replaces all saved motion lanes and clears last dt `+0x1c0`, while preserving
+the ring position, buffers, local tensor and normalization count `+0x1d8`.
+The original pose/history oracle matches all 192 same-host captures.
+
+`additional_rows` follows `0xf8e5f0`, `0xf8ebd0` and the three translation
+locks in `0xf8e34e..0xf8e5c8`: yaw lock, optional pitch/roll bounds, ten spring
+rows, then translation. The angular descriptors use the one-body bounded
+bucket even with storage flag 2 (`0xf7240c..0xf7241e`); surface selection tests
+correction kind at descriptor `+0x44`, not storage `+0x5c`. Mount transform
+`0x11c3bdc` imports D3DXVec3Transform, matching the existing affine kernel.
+Spring planes retain raw provider point/normal before contact admission and
+normal policy; proximity-only hits are valid planes. No hit uses `0xf803a0`
+with current wheel center, core up and radius plus effective collision extend.
+The scalar audit executes original angular descriptors and spring tails,
+including normal adjustment, fallback plane, stiffness branches and correction
+terms, while excluding allocation, mode copies and registration. All 512
+cases, including strict angle-threshold neighbors, match exact bits on the capture host. Included captures use a geometry
+tolerance because RSQRTSS estimates may differ by CPU.
+
+Effective sway fields are native Vehicle mode `+0xb8..+0xd0`. Constructor
+`0xf9079c..0xf907de` supplies initial values; `0xf8fd60` reads base settings,
+shape (`+0x94..+0xb0`) and siegeModeAvailable (`+0xb4`). The implementation
+requires explicit effective fields for generic/resumed owners. Fresh selected
+construction now uses a separately labelled `ModeConstruction`: these fields
+retain their original constructor values after the reviewed dictionary reader.
+Python projection keys are not treated as consumed native values, and this
+does not establish the effective state of an already running game world.
+Acceptance `0xf8b7e0` publishes six base and ten wheel caches, clears absent
+pitch/roll identities, integrates only the helper and clears its forces/main.
+Primary force reset now excludes this body, including skipped final phases.
+Composed tests cover two frames, skipped first pass, both eligibility guards,
+cache clearing, duplicate lifecycle calls and whole-frame rollback after a
+last-wheel additional failure. This completes the concrete selected Dynamics
+phase owner with explicit inputs; resource export, full world/vehicle assembly,
+LAN integration and native Windows handling remain separate requirements.
+
+Brake-factor ownership correction: `0xf89256..0xf89297` loads effective raw
+globals `0x1a5ba00/04`, then independently selects each side's coefficient
+using the CURRENT control `+0xc` flag. The old machine copied a configured
+already-selected pair and could retain stale values after a side plan changed.
+`machine::Settings::brake_factors` now requires separate raw braked/released
+values, and every substep selects the pair after planning and before initial
+grip limits. Unused factors retain the consumer's branch-specific validation.
+The native callback audit now also captures 128 selections with explicit SSE
+inputs supplied after the two global loads; the image is never modified and
+this does not establish effective stock overrides. Signed zero and all four
+flag combinations are covered. The composed two-substep regression alternates
+the braked side, starts with a stale NaN pair, and executes both first-boundary
+callbacks successfully with the current coefficients.
+
+Publication-order corrections: `0xf89792` calls wheel reset `0xf80760` before
+acquisition. Reset clears `+0x38c/+0x390` and restores `+0x3b0=1`; the earlier
+parent helpers have already consumed previous values. TrackChassis callbacks
+still preserve their supplied inactive values, but those values are zero after
+reset. Skipping the first solver pass preserves the old `+0x3a0` report loads;
+the machine now initializes callback loads from memory instead of an empty list.
+Finally, helper/planner `0xf96860` lookups use current mode records under the
+retained material/category identity, even if failed point queries preserve the
+older record copied at Chassis `+0x68`. Regression changes the mode record,
+retains the cached ground after an unsuccessful query, and checks fresh helper
+selection. Cached ground remains authoritative for its existing wheel consumers.
+
+The machine now retains wheel `+0x3a0` first-boundary report loads separately
+from final row caches. Parent preparation receives the previous accepted
+callback's loads; current callbacks replace them only with the accepted frame.
+The regression checks delivery between substeps, final publication and late
+rollback. Native Anchor/Gimlet side sums read these stored loads, so rebuilding
+them from the later final solver impulses would cross the publication boundary.
+
+`helper_rows` implements Anchor admission and its forward surface descriptor
+at `0xf96f46..0xf97085`, plus Rail's lateral descriptor at
+`0xf977d3..0xf97911`. Anchor requires the native idle/motor/control predicate
+and absolute float32 Y+X+Z forward speed strictly above `0.0001`. Its power
+threshold is `0.001`; disabled motors bypass the power field. Rail starts from
+the current full-vehicle COM and, unless Vehicle `+0x610` is set, subtracts
+`up * (wheelPenetration + clearance) * comFrictionYOffs` in native grouping.
+`audit_native_helper_rows_0922.py` runs these original instruction ranges in
+bounded read-only-image emulation, supplies the explicit virtual idle result,
+and stops before registration/allocators/callbacks. All 384 descriptor cases
+match exact bits. The included captures cover ordinary and non-axis-aligned
+frames. Initial callback bounds and complete selected helper construction are
+outside this audit.
+
+Gimlet row construction (`0xf974c4..0xf97774`) is separately implemented by
+`helper_rows::gimlet`. Disabled motor, any brake, the virtual idle predicate or
+Vehicle mode 2 suppress the row. The ordinary branch loads ground-record
+`+0x24` through `0x9e7430`, multiplies the selected Chassis category factor,
+then helper push, input-dependent sign and solver dt in native order. It reads
+the helper push fields only while turning. Hull-aiming admission uses
+Chassis `+0x111/+0x118`, mode `+0x1cc`, and Vehicle `+0x730`. Its direct branch
+uses mode `+0x1d0/+0x1c8`; its softened branch uses separately narrowed
+stiffness/damping/fullMass, the dt-scaled spring term and reciprocal sum.
+Both aiming branches bypass ordinary material lookup. The resulting angular
+row uses the current core up axis, position correction with zero deadzone,
+the independent helper cache and initially zero bounds. The original code
+registers the row and immediately invokes the helper callback; that initial
+bound publication remains required before any solver sweep.
+`audit_native_gimlet_row_0922.py` compares 384 exact descriptor cases, including
+inactive admission, ordinary movement/pivot signs and both aiming branches.
+Only the virtual idle result and selected material pointer are supplied;
+the native yaw predicate, material field load and arithmetic execute unchanged.
+
+Static wheel-lock construction at `0xf87452..0xf874e0` is now implemented by
+`transmission::lock_row` and owned by the machine. Positive numeric side brake
+selects the separate core/wheel brake; otherwise turning (`+0x137`), low forward
+speed (`+0x139`) or explicit runtime `0x2131b14` admits a static angular row.
+Contact is not an admission guard. The row starts with zero bounds, correction
+kind zero, bounded storage and the wheel's independent `+0x49c` cache.
+Its `+0x4a0` handle receives the audited resistance bounds for a contacting,
+exactly zero-brake wheel. Negative brake can admit a lock but bypasses that
+bound update. The machine publishes the current lock row's cache, or zero if
+no row was produced, and preserves state during whole-frame rollback. All 256 native
+admission/descriptor cases match in debug/release, including signed-zero and
+negative brake, each flag combination, independent sides and absent contact.
+The audit `tools/audit_native_wheel_lock_0922.py` runs original initialization
+and stops before native row preparation. A composed physical test confirms
+bounded spin reduction with contact and no additional braking in the air,
+including an old nonzero cache. Synthetic machine motion still does not prove
+stock control settings or Windows handling.
+
+The contact-slope tail `0xf874f9..0xf87649` and selected material triplet helper
+`0xf969d0` now feed one shared Chassis forward row (`0xf86bb0`). Core forward
+velocity chooses slope/bound direction; both configured threshold comparisons
+are strict. A positive narrowed coefficient creates the row even with zero
+warm load. Contributions accumulate in wheel order into that one row's bounds.
+`0xf82150` supplies its anchor from current wheel positions weighted by their
+original body masses; neither the core center nor inversion of rounded inverse
+masses reproduces this contract. `WheelSettings::body_mass` is mandatory, and
+the contact material provider supplies the actual selected triplet without a
+guessed native material-ID mapping. The machine owns the shared `+0x13c` cache.
+All 384 native COM/selector/contribution/row cases match in debug/release.
+The audit captures surface-row preparation, while executing original row
+binding and subsequent additions; no native world or allocator runs.
+
+Source ownership correction: Chassis `+0x94` points to the current core frame.
+Its `+0x14` is the up-axis Y component, not an Engine mode scalar. This source
+is now derived from the core pose for both wheel-resistance and shared-slope
+calculations. The older `engine_field_14` input was incorrectly named and
+owned; the arithmetic corpus alone could not establish its producer.
+
+Cache publication correction: `0xf78b00` copies a current row's scalar and
+clears its handle; with no current handle it writes positive zero, even if an
+old scalar was nonzero. Vehicle `0xf84000` applies it to transmission records
+and both Engine limit caches; wheel `0xf7f99b..0xf7fa34` applies it to normal,
+spring, joint, axle, lock, brake and tangent caches. Chassis `0xf86ce0` also
+publishes the shared forward row. This supersedes the earlier assumption that
+an absent drive/motor/lock row retains its old cache. Rust's common
+`solver::cache::publish` now clears absent motor, drive, brake, lock, optional
+joint-limit and shared-row caches. The 128 native publication captures cover
+both owner dispatch fragments, existing/inactive handles and signed zero;
+all match in debug/release. Machine tests check disabled rows with nonzero old
+caches, live core tilt, weighted anchors and current-contact warm loads.
+
+Selected chassis materials now have an explicit conversion boundary in
+`material_settings`. The `0xf830d0` record schema requires all ten named scalars;
+`0xf83340`/`0xf968d0` install contiguous groups as soft/medium/firm in 120-byte
+records. `0xf96860` uses `0xf600d0`'s explicit runtime effect-material map,
+falls back to group zero for an invalid mapped index, and selects soft for
+category 3, medium for 2, firm otherwise. This is separate from contact kinds
+1/2/3 (terrain/static/dynamic), which select mode grip and resistance profiles.
+Raw BSP material IDs are not converted by assumption.
+
+`0xf788b0` inserts the second configured grip point before the first, without
+sorting; it drops the first configured point only when squared distance is
+strictly below float32 `1e-8` at `0x14d6300`. The contact consumer
+`0xf8000d..0xf800ba` uses the stored final x, not peak x, to choose curve sampling
+versus scale 1. The machine now recomputes both scales from the current contact
+normal before slip, overriding stale provider scales. Wheel resistance settings
+join selected rolling friction and wheel radius with four explicit runtime
+globals; image defaults are not substituted.
+
+All 744 original table-installation, mapping, selection, curve-construction and
+contact-consumption cases match exact same-host bits in debug/release, with
+28 captures in ordinary tests. The audit replaces vector append with bounded
+private storage; Python dictionary lookup, numeric extraction, allocation and
+native world execution are excluded. Rust tests cover incomplete/noncontiguous
+groups, narrowing overflow, profile shapes and explicit settings joins. Complete
+effective stock grounds and native hit identity are still required. The narrow
+vehicle exporter and development physics model do not prove those inputs;
+selected-machine construction and Windows gameplay acceptance remain open.
+
+The shared Chassis ground owner at `0xf81ff0` counts wheel `+0x3f0 == 1`,
+independently of active flags and other contact classes. The TrackChassis vtable
+slot `0x174dd28` points to `0xf82aa0`, which reads selected mode `+0x19c`.
+The reader initializes that field to five at `0xf823b1` and rejects another
+value at `0xf82a31`. The unsigned branch at `0xf82072` selects material 105/firm
+when the terrain count is below five; otherwise provider slots +0x18 and +0x1c
+query material and firmness at current core frame X/Z. Failure of either query
+retains all prior selected-ground fields. Success clamps the signed firmness to
+1..3, selects the mapped record, copies all ten scalars into Chassis +0x68 and
+loads factor +0x14 from the explicit Chassis category-factor array.
+
+`material_settings::GroundOwner` preserves that shared record and factor.
+Its material/resistance consumers reuse the cached ground on a failed update,
+even after a mode/map change; contact grip/slope profiles still come from the
+current mode. Explicit one-shot `ChassisMaterials::material` projection is not
+a replacement for this lifecycle. Rust contains failed table selection and
+nonfinite consumed factors atomically instead of publishing a partial update.
+
+All 384 original counting/threshold/query-admission/clamp/selection/copy cases
+match exact bits in debug/release; 28 captures run in ordinary tests. The oracle
+executes the actual threshold initializer/helper and material selector/map,
+with wheel acquisition/control and the two point-query callbacks supplied as
+boundaries. It does not prove terrain point-material lookup, dynamic contacts,
+world traversal or machine-provider integration. State-retention tests also
+check current-mode profiles with old ground coefficients and failed updates.
+
+The compiled-scene point provider is now established separately. WG creation
+calls `0xf64730` at `0xf48a72`, stores its result at +0x7d4, and forwards that
+provider through `0xf4fe8d` to Tank creation. `0xf8abe9` stores it in Vehicle
++0x1b0; `0xf90345..0xf90351` installs it in Chassis +8. For the compiled-scene
+factory branch, `0xf6479d` assigns vtable `0x174d088`. Slots +0x18/+0x1c point
+to `0xf5f740`/`0xf5f6e0`, whose diagnostics explicitly name
+`SceneObstaclesCollider::getTerrainMatKind/getGroundType: UNIMPLEMENTED`.
+Both methods return false and leave output words untouched, independently of
+coordinates. Thus original shared-ground selection retains its prior record
+when at least five wheels are terrain class; it does not sample heightfield
+textures or substitute a material name for that backend.
+
+`SceneGroundQueries` implements that concrete failure contract, not a generic
+missing-resource fallback. `GroundOwner::native_initial` reproduces constructor
+`0xf81380`: category 1, material 105, factor 1, and the ten initial ground
+scalars at Chassis +0x68. These are creation values, not effective selected-tank
+configuration. Never reset to them after unsuccessful queries or mode changes.
+
+All constructor words, 128 original direct point-query cases and 256 composed
+owner cases match in debug/release; ordinary tests include 16 point calls and
+18 composed captures. The audit verifies factory/forwarding/vtable anchors and
+executes actual point methods, constructor and owner instructions. Only
+diagnostic emission and the previously separated wheel acquisition/control
+boundaries are replaced. No allocator, scene traversal or game process runs.
+Other provider implementations, complete selected settings and selected-tank construction
+remain separate work; no Windows driving-feel acceptance is implied.
+
+The machine now composes the shared-ground owner through
+`material_settings::SelectedMaterials<Q>`, including `SceneGroundQueries`.
+Every primary preparation acquires all contacts before material selection and
+control planning. Native `0xf7f4a0` initializes wheel +0x3f0 to zero; accepted
+projection at `0xf801af` replaces it. The reset at `0xf807ad..0xf8080b` clears
+active support and wheel factors without clearing +0x3f0. `WheelMemory` therefore
+retains a separate last contact kind when its contact identity/caches are lost.
+The native terrain/static provider flags establish current classes 1/2; raw BSP
+material indices do not supply those classes or a guessed ground ID.
+
+`Materials::prepare_ground` receives core position and all retained wheel
+classes, and returns the shared snapshot passed to primary/remaining-wheel
+dynamics. Its cached factor +0x14 is distinct from planner input +0x18;
+ground-record +0x24 remains rotationFactor. Slip and wheel resistance consume
+one selected record. Resistance settings have moved out of `WheelWork` into
+the material owner, and are requested only for supported zero-brake wheels.
+The frame stages mutable materials and their query state alongside bodies,
+dynamics and wheel memory, publishing them only after every phase succeeds.
+
+Synthetic integration tests check selection before planning, current grip
+coefficients and lock-row resistance, retained terrain classes without support,
+replacement by static classes across the threshold, and state persistence after
+point-query failure. Early query errors and late additional-phase failure roll
+back both primary substeps, including material/query state and contact classes.
+These are composed Rust checks; the isolated native corpora still establish
+their documented kernels, not full native world or Windows gameplay parity.
+
+For continuation, the focused machine regression entry point is:
+
+```bash
+cargo test --manifest-path server-rust/Cargo.toml --locked --lib machine::tests
+```
+
+The completed material integration was checked with formatting, all-target
+Clippy with warnings denied, the full debug test suite, and release library
+tests with the full material-profile, shared-ground and compiled-scene reference
+corpora. The pushed implementation's Rust CI also passed. Recheck the current
+commit before reusing that evidence for a later change. No game was launched;
+selected stock settings, selected Dynamics construction, full world ownership
+and Windows driving behavior remain outside this acceptance.
+
+Material identity metadata now follows `scripts/common/material_kinds.pyc`'s
+original `_init`. Its stock resource is `system/data/material_kinds.xml` in
+`misc.pkg`. Each record requires a nonnegative unique int32 ID and nonempty
+unique name; optional ground strength is firm/medium/soft and optional effect
+material is one of ground/stone/wood/metal/snow/sand/water. Effect lists retain
+XML order. The initializer first installs `default: [0]`, then overwrites the
+name water with ID -100, adds its effect index 6 and replaces the water effect
+list with `[-100]`. Existing resource water IDs keep their own effect-index
+entries; these assignments are not a generic unknown-ID fallback.
+
+`tools/bake_material_kinds_0922.py` projects that stock XML, preserving plain
+and type-5 packed base64 strings. `material_kinds::MaterialKinds::read` validates
+the explicit resource identity and publishes complete maps atomically. The
+seven named indices feed the existing selected-mode ground projection without
+an invented material-name table. These metadata IDs, ground strengths and effect
+indices do not establish BSP-to-native contact identity or the effective native
+ground-map override. The synthetic signed water ID cannot be cast to its unsigned
+0..255 domain. Complete chassis ground coefficients remain unavailable in the
+narrow client vehicle resources and must not be manufactured from this metadata.
+
+All 257 original `_init` bytecode cases match in debug/release, including the
+installed resource's 94 records; 28 synthetic captures run in ordinary tests.
+The oracle supplies DataSection scalar results and records XML errors at their
+raise boundary; it does not import client modules or execute native ResMgr.
+Python tests cover packed base64 words, missing scalar boundaries, ambiguous
+fields and incorrect scalar types. Rust also checks resource identity/size,
+structural errors and the join into `vehicle_modes::update_config`.
+
+Velocity-dependent scale production at `0xf88e90` and its directional ellipse
+at `0xf967a0` now run in `slip::Parameters`. Current physical velocity at the
+contact point is `linear + angular cross arm`, projected onto the stored
+unnormalized/normalized tangents in their original order. The fixed branch,
+strict `0.01` slip-sum threshold, dominant-axis ellipse, lateral blend, both
+owner/side boost predicates and per-wheel material scales retain native
+float32 grouping. All 384 captured cases match in debug/release; the synthetic
+machine movement checks exercise both policies through actual contacts and
+solver limits. Material providers supply raw selected fields and live flags,
+not precomputed final scales. Those inputs and actual material-ID composition
+remain explicit required ownership, with no guessed default mapping.
+
+`tools/bake_vehicles_0922.py` reads default-mode definitions advertised in each
+nation's `list.xml`, plus the corresponding `components/*.xml` shared tables.
+Missing/unsupported definitions remain explicit unavailable records. These are
+definition records, not proof of usable visual/collision resources or a complete
+mounted compact descriptor. No generated game data is committed.
+
+Reviewed #1513 bytecode in `scripts/common/items/vehicles.pyc`:
+
+- `_readInstallableComponents` lines 3576–3599 resolves `shared` through cached
+  shared descriptors and local definitions through their own readers. The local
+  engine/chassis/default readers do not change the exported drive fields.
+  `_readTurretLocals` can replace a shared turret's available gun list; preserve
+  that list when resolving compatible gun choices.
+- `VehicleType.__init__` lines 2115–2116 multiplies both speed limits by
+  `component_constants.KMH_TO_MS`, exactly `0.27778`, rather than dividing by
+  3.6. `_readEngine` line 4183 multiplies source power by `HP_TO_WATTS=735.5`.
+  `_readChassis` line 4002 applies `math.radians` to the traverse rate; lines
+  4017–4021 preserve the ordered three-element terrain resistance vector.
+- `_readTurret` line 4556 uses `readNonNegativeFloat` for mass: zero-mass
+  casemate turrets are legal. Chassis, engine, gun, hull, fuel and radio masses
+  use positive fields. `_xml.readPositiveFloat`/`readFloat` call the native
+  DataSection `readFloat`; `readVector3` calls DataSection `readVector3`.
+  Exported resource scalars/vectors are normalized to float32 before Python
+  binary64 unit conversion. Native DataSection parsing bit parity has not been
+  independently exercised by this audit.
+- `VehicleDescriptor.__computeWeight` lines 1646–1664 sums hull, chassis,
+  engine, fuel tank and radio, then each `(turret + gun)` pair. Optional devices
+  subsequently apply their weight fractions/additions and load changes. The
+  Rust query deliberately supports bare modules only, preserving summation order.
+
+`bare_vehicle_query_v1` exposes these partial parameters from an explicit
+selection. It rejects incompatible modules and turret-slot counts locally;
+it does not choose a replacement, apply crew/equipment, switch siege mode,
+apply `xphysics` overrides, or instantiate vehicle motion. A parsed definition
+does not bypass the existing unusable-art blacklist for future game integration.
+
+`tools/audit_vehicle_mass_0922.py` runs the original CPython 2.7 mass-composition
+code object with private attribute-only module objects and an empty equipment
+list. It imports no client module and launches no game. Its optional Rust corpus
+compares all module choices while varying one slot at a time. That proves mass
+composition from supplied component numbers, not independently decoded fields,
+the native DataSection boundary, complete descriptors, suspension or dynamics.
+REA package inventory `ev_e45dac9b40508b3266c8bc20cadf01db3b3a75d18502ff2c170e170183be3e28`
+identified the shipped package; instruction inspection used the pinned Python
+2.7 code objects, separately from that static archive inventory.
+
+The v2 catalogue also preserves the client-side detailed projection, separately
+from bare-module SI parameters. `VehicleType.__init__` lines 2311–2319 routes
+the cell application through `_readXPhysics` and ordinary game clients through
+`_readXPhysicsClient`. The latter selects `physics/detailed/engines` and
+`physics/detailed/chassis`, returning flat `engines`/`chassis` dictionaries.
+`_xphysicsParseEngineClient` lines 4511–4516 reads `smplEnginePower` with NaN
+as its missing sentinel and rejects the sentinel. `_xphysicsParseChassisClient`
+lines 4504–4506 retains only `grounds`; `_xphysicsParseGroundClient` lines
+4492–4500 selects `medium/rollingFriction` when `medium` exists, otherwise
+direct `rollingFriction`, and rejects a missing NaN value. It does not read a
+wheel layout, spring stiffness or body inertia.
+
+`client_physics_query_v1` resolves this projection only for installable engine
+and chassis names. Original model power units and material names are preserved;
+no claim that this power is bare engine watts is made. Missing projection,
+engine or chassis entries cause local query errors with no generic-power or
+friction substitution. Existing bare-module queries remain available when
+projection data is unavailable. The optional resource corpus checks projection
+coverage for every mass selection, but this does not independently audit its
+native DataSection parsing. Full `_readXPhysics`/`configurePhysicsMode` assembly,
+surface-material mapping and dynamics remain required for autonomous driving.
+
+## Standalone Rust scalar chassis kernels
+
+The exact `scripts/common/physics_shared.pyc` contains
+`g_defaultTankXPhysicsCfg` (source lines 161–367), not merely references to
+missing external XML. `tools/bake_physics_0922.py` locates its 43-section literal
+initializer and evaluates only maps, tuples, constants, reviewed names and
+the original pure `_cosDeg`/`_sinDeg` helpers. It does not import/execute the
+client module. Unexpected initializer opcodes or calls fail closed. The
+dictionary is retained as data, not treated as an assembled native configuration.
+
+The scalar port follows these original functions:
+
+- `linearInterpolate`, lines 847–855: subtract/divide, clamp to [0,1], then
+  multiply/add in the original order; mass endpoints are intentionally reversed.
+- `_computeSuspCompression`, lines 874–882: interpolate from 60 tonnes/0.85
+  to 30 tonnes/0.88. `initVehiclePhysicsClient` line 732 first multiplies the
+  descriptor's kilogram mass by `WEIGHT_SCALE=0.001`.
+- `_computeTrackLength`, lines 885–895, and `_computeHardRatio`, lines 898–905:
+  interpolate over clearance/length; track-length ratios run from MAX to MIN,
+  while hard-contact ratios run from MIN to MAX.
+- `initVehiclePhysicsClient`, lines 734–737: clearance starts at
+  `(hullPosition.y + hullMin.y) * CLEARANCE`, then clamps to
+  `[CLEARANCE_MIN * chassis_height, CLEARANCE_MAX * chassis_height]`.
+  Static carrying-spring length is clearance divided by suspension compression.
+
+The exporter writes independent reference results by executing only the reviewed
+original scalar code objects with controlled globals. Opcode/dependency fences
+exclude module imports and native calls. Rust debug/release comparisons require
+exact binary64 values; they do not exercise native vector arithmetic or the
+rigid-body solver. The retained package identity matches the archive inventory
+recorded above.
+
+`chassis_geometry_query_v1` combines mounted bare mass with explicitly supplied
+geometry. Responses identify `geometry_source: query_input` and scope
+`native_scalar_helpers`; they are not authoritative native model bounds, a tank
+spawn, a support/contact verdict or a suspension-force integration. Full native
+collision bounds, descriptor-specific configuration assembly, hull aiming,
+surface mapping and the rigid-body solver remain separate unresolved boundaries.
+
+## Standalone Rust authored chassis bounds
+
+`tools/bake_vehicle_geometry_0922.py` resolves each default-mode hull and chassis
+`hitTester/collisionModelClient` through its `.model` `nodelessVisual` reference,
+checks the processed visual's root transform is identity, and reads the
+associated `.primitives_processed` `bsp2` faces. Explicit primitive-resource
+overrides and unsupported transforms fail locally rather than being guessed.
+Finite nondegenerate authored triangles establish the component-local AABB;
+render vertices, visibility boxes and visual AABBs are not proxy inputs.
+
+The source chassis offset comes from `hullPosition`, which `_readChassis` in
+`scripts/common/items/vehicles.pyc` lines 3990–3991 reads with `_xml.readVector3`
+and stores on the chassis descriptor. Shared-component resolution follows the
+already reviewed default-mode reader. Vector data preserve float32 resource
+values widened to JSON numbers. Missing resources and retired R00_Placeholder
+models remain explicit unavailable records per hull/chassis. Identical package
+duplicates are accepted; conflicting payloads have no guessed precedence.
+
+`vehicle_chassis_query_v1` validates every selected bare module, uses the
+server-owned BSP bounds and hull offset, and applies the scalar chassis helpers.
+It accepts no geometry dimensions in the command. Responses label the source
+`authored_bsp_bounds`, expose source model paths/triangle counts, and retain the
+scalar-only scope. Resource failure affects only that query.
+
+The local corpus exercises all mass-reference module selections against real
+geometry resources, including unavailable cases. It does not compare against
+`WGBspCollisionModel.getBoundingBox`, native DataSection/vector arithmetic or a
+moving rigid body. BSP-derived bounds are not asserted to be the native loader's
+exact padded bounds. Turret/gun presentation, complete vehicle collision and
+suspension contact/force integration remain unresolved boundaries.
+
+## Standalone Rust chassis collision candidates
+
+The regular client footprint follows `physics_shared.initVehiclePhysicsClient`
+lines 802–805: `stepZ=trackLen/(pairs-1)`, `begZ=-trackLen*0.5`, and left/right
+X at `-/+width*0.45`. The exact module defines both NUM_SPRINGS_LONG and
+NUM_SPRINGS_NORMAL as five (lines 44–45). The Rust prototype expresses these
+five pairs at scalar clearance in the model frame and traces for the computed
+spring length along negative local Y. YPR transforms follow the repository's
+reviewed `tank_collision.pose_axes` rotation order.
+
+This is a standalone model-space probe pattern. Native lines 806–823 instead
+construct float32 mount vectors in the COM-relative physics frame, with a
+collision-box height, indent and hull-aiming branches. No bit-equivalent native
+mount coordinates or hull-aiming behavior are claimed by this probe API.
+
+`chassis_probe_query_v1` requires terrain coverage resources and resolves every
+module and BSP bound on the server. It accepts only an explicit diagnostic pose,
+not spring dimensions. Each probe uses the combined static/terrain scene;
+`hit`, `clear`, `unknown_terrain` and local `query_failed` remain distinct.
+One missing tile or failed trace cannot discard the other probes' results.
+Hit sources, normals and normalized segment fractions are retained, without
+interpreting two-sided collision hits as valid supporting surfaces.
+
+Scope `five_pair_collision_candidates` deliberately does not publish a
+grounded state, spring force, contact persistence or authoritative vehicle pose.
+Native collision masks/material mapping, COM-vector rounding, contact patches,
+spring-force integration and driving acceptance remain unresolved.
+
+## Standalone Rust native spring arithmetic
+
+`vehicle_preparation::center_of_mass` reproduces parent setup
+`0xf858a1..0xf8596f`: multiply current core center by original core mass,
+accumulate all ten current wheel centers times their original masses in storage
+order, then multiply by the float32 reciprocal of selected fullMass. The
+denominator is not a recomputed mass sum. `release_timers` reproduces
+`0xf8969e..0xf89701`, including inactive signed zero and below-zero clamping.
+`tools/audit_native_vehicle_preparation_0922.py` executes only these fenced
+original arithmetic intervals against private objects; 256 COM/timer cases
+match Rust bit-for-bit, with nine captures in ordinary CI. Parent helper
+dispatch, core/wheel force-buffer setup and complete Dynamics remain separate.
+
+`wheel_layout::WheelLayout` reads the five `roadWheelPositions` and
+`trackGaugeFactor` used by `0xf87ee4..0xf880a1`. It preserves ordered float32
+centering (`0xf82b30`), negative/positive X pair ordering, and the setup Y
+expression `height * -0.5 - offset` (image constant `0x14beeb8`). Dimensions
+and vertical offset remain explicit caller arguments. `world_centers` uses
+the reviewed affine transform with an explicit placement frame;
+`SelectedMode::construct_placed_wheels` replaces only body centers before
+constructing selected wheel bodies, including their initial histories.
+The generic adapter retains caller ownership of the placement frame and motion.
+The original wheel constructor at `0xf7f674..0xf7f6e4` builds a translation
+matrix from its explicit position argument, multiplies it by the matrix
+pointed to by `Chassis +0x94` through `0xf527b0`, then assigns the body frame
+through `0xf80870`. The later `0xf7f7a4..0xf7f836` block zeros angular and
+linear velocity and their three retained history slots. The generic placed
+wheel adapter deliberately retains explicit caller motion; it is not this
+complete native creation lifecycle. The producer is now traced: Vehicle
+`0xf90115..0xf90144` passes `this+0x1c8` and `this+0x308` to TrackChassis
+constructor `0xf86a50`, which forwards both arguments to Chassis constructor
+`0xf81380`. Stores `0xf8144d`/`0xf81456` retain them at `+0x90/+0x94`.
+Vehicle `+0x1c8` is the core body, and `+0x308` is its frame at body `+0x140`.
+`construct_wheels_for_core` therefore uses the current core frame and basis,
+with both velocities zero. History allocation and normalization count remain
+explicit; complete native construction and gameplay acceptance remain open.
+
+`selected_chassis::Settings` supplies selected callback fields from the reviewed
+reader stores: Vehicle gravity/fullMass at `0xf84720/0xf84753`, Chassis
+wheelSinkageResistFactor at `0xf82681` and wheelDryFrictionFactor at `0xf826b8`.
+The unconditional `0xf823b1` assignment stores five at mode `+0x19c`; virtual
+slot `+0x20` reads it for the callback divisor. This is five axles, not the ten
+individual track bodies. Effective impulse cap `0x1a5ba30`, Chassis `+0x48`
+bound scale and raw brake factors keep separate mandatory runtime owners.
+
+Vehicle `0xf8598f..0xf859de` and TrackChassis `0xf8971c..0xf8977c` clear forces
+then subtract original body mass times selected gravity from positive-zero Y.
+`gravity_forces` preserves that operation order, including signed zero, using
+the original selected core/wheel masses rather than inversions of inverse mass.
+The original reader-publication/gravity audit covers 256 cases with exact bits
+in debug/release; it seeds narrowed source floats, excludes dictionary
+conversion, and runs original force clear and scalar instructions from the
+read-only image. Installed MS-1 configured settings also pass the new reader.
+
+`selected_machine::SelectedMachine::build` now joins selected body/settings and
+concrete Dynamics products with selected materials, these forces and the
+callback. Body order is core, ten pair-major tracks, motor, additional helper.
+Track factor identities come from selected side controls. Report/group IDs,
+warm wheel memories, slope/frame identity, runtime scales, joint/aim inputs,
+normal policy, helper eligibility and owner iteration counts stay explicit;
+there is no Default or substitute physical profile. Construction validates
+group bounds, supported static policy and runtime scales before returning any
+product. Its synthetic two-frame test exercises actual scene contact
+acquisition and both owner phases, then proves whole-frame rollback after a
+last-wheel additional failure. Individual tracks may separate after solving;
+retained contact class is distinct from current active contact identity.
+`WorldSettings` validates the owner header and forwards actual frame dt to the
+existing audited `OwnerTimeSteps`; no new timestep or iteration policy is
+invented. Complete effective stock/creation inputs, dynamic vehicle contacts,
+room/client integration and Windows handling remain outside this composition.
+
+The separate protocol-6 `tank` owner now joins an explicit development profile
+to the room. `take_tank` admits only the host, input checks owner/generation/
+sequence, and release/disconnection removes the actor. Each profile supplies
+physical step and work budgets; the session retains elapsed-time debt and
+held keyboard state. Snapshots publish physical time and the last applied
+sequence; tank-local frame failure does not stop room time or other peers.
+TCP tests exercise movement, retries, stale input/generation, spectators and
+host transfer. A Python 2.7 process also drove the exact selected MS-1 profile
+against exported 38_mannerheim_line and received main-thread callbacks.
+
+The new client `AvatarInput` targets exact `PlayerAvatar.moveVehicle(self,
+flags,isKeyDown)` in `scripts/client/Avatar.pyc`. Original bytecode offsets
+314..329 call `filter.notifyInputKeysDown`; 378..390 then send
+`base.vehicle_moveWith(flags)`. The scoped Rust hook bypasses both for its
+controlled Avatar and forwards other Avatars to their original implementation.
+The low four WASD flags are 1/2/4/8. This code is not wired into bootstrap or
+the installed launcher. `FactoryPresentation` now composes the existing
+`RemoteVehicleFactory.create/error/is_ready/get/destroy` lifecycle with the
+authoritative binding. It polls readiness every client frame independently of
+snapshot arrivals, forwards poses while resources load, and contains load
+failure/timeout or lost readiness by closing the standalone session. Native
+destroy failure retains actor identity for retry, including after session
+closure. The existing factory fences late resource callbacks after removal.
+The optional initialized arcade camera uses the reviewed writable
+`vehicleMProv` property, following the ready compound's matrix provider. Its
+previous provider is restored before actor destruction, unless another owner
+has already replaced the assignment. This does not initialize the stock Avatar
+or select an input-handler mode. Tests cover synchronous/delayed completion,
+generation replacement, camera rejection, model loss and teardown retry; a
+composed test exercises the actual factory/binding with deferred resource
+completion. Native startup still requires its reviewed join; these tests and
+the TCP trial do not establish native rendering acceptance.
+
+The origin now has an explicit server-side producer in `model_origin`.
+`scripts/common/physics_shared.pyc` `configurePhysics` offsets 335..410 assigns
+`physics.centerOfMass = Math.Vector3((0., normal.clearance +
+normal.bodyHeight * .5 + normal.hullCOMShiftY, physics.hullCOMZ))` after
+native configure. The first arithmetic is Python double precision, with one
+native float32 conversion per component. `WGVehiclePhysics.hullCOMZ` getter
+`0xf5065a..0xf5067a` selects the current chassis mode and calls `0xf82b30`:
+five narrowed road-wheel positions are summed in order and divided by its
+fixed five-axle count. The same reviewed mean now feeds wheel layout and origin.
+Normal-mode height and selected-mode axle center are separate owners; the
+creation-time COM assignment is not rerun by a subsequent mode change.
+
+The native `centerOfMass` property routes to wrapper `+0x7a8` (getter
+`0xf502c0`, setter `0xf542e0`). Output `0xf56df1..0xf56e84` copies the current
+physical center from Vehicle `+0x338`, negates those stored three COM words,
+rotates the offset and adds it to the output translation. The standalone
+snapshot carries that configured local `model_origin_from_core`; the client
+requires it and rejects geometry changes within a tank generation. It retains
+the server's selected output basis for presentation, without claiming the native
+wrapper's separate orientation quantization path.
+
+`audit_native_model_origin_0922.py` executes only original CPython 2.7 bytecode
+335..413 with an argument-capturing constructor, then the reviewed native
+Vector3 narrowing, selected axle mean and sign-XOR slices. Executable pages
+remain read-only; the game, allocators, native object construction, D3DX
+transform and orientation quantization do not run. Full corpus debug/release
+checks and included ordinary captures cover exact bits, including signed zero.
+
+The wrapper's output orientation selector is now explicit. Reader
+`0xf84add..0xf84afb` reads the exact key `enableSabilization` into Vehicle mode
+`+0x88`; fresh construction `0xf9072d` initializes it true. Output
+`0xf56c42..0xf56c70` selects the CURRENT mode and takes its basis from Vehicle
+`+0x880` (the additional SwayCompensator body) when enabled, or `+0x308`
+(the physical core) otherwise. Translation remains physical core `+0x338`.
+`tank::Session` therefore publishes separate `basis` and `presentation_basis`:
+physical speed/rspeed projections retain the former, while the own/factory
+presentation pose and configured model-origin rotation consume the latter.
+No world-up clamp or independent visual physics is introduced. The profile must
+provide the configured boolean; missing values are errors.
+The camera-only model-point velocity estimate uses successive rotated origin
+offsets at accepted physical timestamps, added to core linear velocity. It does
+not substitute the helper's angular velocity, which excludes preparation-imposed
+yaw, for the physical speed/rspeed getters. Teardown clears this sample history.
+
+`audit_native_presentation_basis_0922.py` checks the reader key, reader and
+constructor stores and core-center output anchors, then executes only the
+original bounded current-mode selector for twelve selections, including mode
+changes and nonzero byte flags. It excludes native orientation normalization,
+quantization, allocation, the D3DX transform and rendered acceptance. Rust tests
+cover both configured selectors with distinct non-world-up core/helper bases,
+retained core position/velocity and missing/invalid settings. Client tests cover
+required finite output bases and model-origin rotation on a slope. These checks
+do not establish stock physical stability or complete game acceptance.
+
+The Rust own presenter also requires the independent `track_scroll` pair.
+Native getters `0xf509e0`/`0xf50e10` read TrackChassis `+0x128`/`+0x12c`;
+after-pass publication `0xf8943c..0xf89455` calls `0xf897b0` for each side.
+That producer visits five pair-major wheel bodies, projects each physical
+angular velocity onto the current core axle, multiplies by selected
+`wheelRadius`, sums in axle order and divides by five. Contact state, hull
+translation and commanded speed do not replace wheel spin. `track_scroll.rs`
+retains that float32 operation order; the bounded original-instruction audit
+`audit_native_track_scroll_0922.py` captured 256 cases, with eight retained
+ordinary fixtures and the complete optional corpus passing exact-bit checks.
+The audit excludes simulation, native Python conversion and rendering.
+
+After native own-Vehicle readiness the presenter feeds
+`CompoundAppearance.updateTracksScroll(left, right)`, the exact stock own
+aux-data consumer. `changeEngineMode(mode, True)` runs before scroll and again
+after model refresh, because the native animator suppresses scroll in modes
+zero and one. The development presentation gate selects off for a disabled
+engine, idle for two zero belt speeds and running for physical wheel motion;
+its second mode word is zero. This is not a retail RPM/sound producer. Loading
+retains the latest pair and model refresh reapplies it. No unattached native
+filter motion method is called. Fake-engine tests cover this ordering, loading,
+opposite belt motion with a stationary hull, refresh and shutdown state.
+Windows track animation is also confirmed by the user's playtest, reaffirmed
+on 2026-12-29 as already reported the previous day.
+
+Normal battle startup remains a distinct join. Exact lifecycle tracing shows
+`configure_battle` selects stock Avatar input/GUI, whereas the map viewer uses
+`_OfflineInputHandler`. Normal own-Vehicle entry requires a real native Vehicle
+created and published by `AvatarServerBridge` before asynchronous world entry;
+the copied `FactoryPresentation` cannot replace that readiness owner. The Rust
+path must reuse the existing pose-overlay/own-matrix/steady-camera bindings
+without entering `BattleRuntime.start` or its legacy simulation and Bot loops.
+`NativeRemoteVehicleFactory` independently creates/registers remote actors and
+replaces gun targets; it cannot adopt this own actor without duplicating owners.
+
+The dormant compatibility API `claim_external_vehicle_motion(avatar, vehicle)`
+now fences stock native body construction for exactly one current native own
+Vehicle. It requires native battle/map/Avatar/id/space identity and an active
+pose overlay before Vehicle startup, then blocks `__startWGPhysics` on initial
+and repeated visual activation. Drift fails the claimed operation without
+silently introducing a second physics owner. Unrelated remote actors retain
+their original physics setup. The token remains owned through engine teardown;
+`release_external_vehicle_motion(token)` rejects pending entry or an engine-owned
+actor, and stale releases cannot clear a new map's claim. Map deactivation and
+compatibility shutdown clear the final fence. This does not install Rust input,
+create an actor, attach pose providers, or activate the new startup path.
+
+`rust_own_vehicle.OwnVehiclePresentation` now consumes that claim through
+`AvatarServerBridge`, without adopting the own actor into a remote factory.
+It requires exact mounted compact descriptors, installs `AvatarInput` before
+creation, and prepares the overlay/claim before stock own-Vehicle entry.
+After native readiness and client-ready publication, it binds the compound,
+consistent/stabilised/steady providers and initialized arcade camera. PERIOD
+is explicit and follows gun locking, since Rust v1 has no firing contract.
+Core speed and turn use independent float32 forward/up projections; camera
+velocity includes the model-origin angular offset. Received poses interpolate
+on the main thread without extrapolation. Model refresh and control-mode changes
+rebind sources without repeating initial camera alignment or replacing own gun
+targets. Identity drift fails locally; restoration/destruction failures retain
+cleanup ownership for retry. A pending motion claim requires full map retirement.
+Bridge rollback independently tracks arena removal, entity destruction and
+selection reset so a failed reset cannot destroy an already-retired actor twice.
+Focused tests exercise deferred entry, partial binding, synchronous PERIOD
+input/failure, model refresh, identity drift and cleanup retries using engine
+fakes. These tests do not prove native rendering or physics-free appearance safety.
+
+The explicit development startup now uses `rust_viewer.RustViewer` and the shared
+`NativeBattleLifecycle`. The latter contains the existing playable runtime's
+unchanged Account retirement, normal GUI ordering, stock map-creation window,
+standard mapping/typed visibility, player/marker identity and retained-space
+cleanup methods. Both runtimes inherit those reviewed methods; Rust startup
+does not import or construct BattleRuntime, local physics or a worker.
+The process-local scenario comes from a labelled selected-tank profile. Before
+retiring the Account, the client fits every named component through the existing
+VehicleDescr installComponent/installTurret boundary and checks the complete
+postcondition. The exact map/capability and room host are checked first.
+Native promotion precedes bridge attachment, the Rust take request and deferred
+own-Vehicle entry. Full map and own-Vehicle readiness precede explicit PERIOD.
+Keyboard state now preserves queued engine-enable/disable intent, including
+synchronous PERIOD re-entry before the first engine request reaches Rust.
+
+The native starter's separate `--rust-development` argument uses the visible
+player job/engine configuration and selects the new mode only for that process.
+The ordinary player and paired-worker modes retain their selection. Launcher
+helpers clear inherited Rust scenario data on normal visible launches. The
+development command-line helper verifies the exact installed client and presence
+of the new package/starter entry, runs an owned Rust server and waits for a
+protocol-6 map/capability acknowledgement before starting the visible client.
+It performs no installation. Fake-engine startup/teardown tests and a real owned
+Rust TCP readiness/engine trial establish these boundaries.
+
+Authorized Windows trials with a package installed through the launcher exposed
+`InputHandler.start -> PlayerAvatar.enableOwnVehicleAutorotation ->
+base.vehicle_changeSetting(AUTOROTATION_ENABLED, enable)` during GUI startup.
+Original #1513 bytecode assigns setting code 2; the enable producer already
+invalidates AUTO_ROTATION UI state, and updateVehicleSetting acknowledges the
+same UI state without changing descriptor resources. The Rust presenter now
+validates the exact own actor, explicit setting identity and boolean value, then
+allows the bridge's stock acknowledgement. Other settings remain rejected and
+firing remains locked. Lifecycle audits pin the producer and consumer order;
+the native fake now emits this startup mailbox before declaring readiness.
+A subsequent bounded native trial reached the own identity/readiness boundary
+and active engine-enabled Rust snapshots with no tank_fault observed. An earlier
+post-fix session returned to lobby with a generic operation failure; its exact
+server reason was not retained and its cause remains unknown. The viewer now
+logs the actual terminal payload and readiness transitions. No native crash dump
+was produced. These observations establish startup/input receipt, not rendered
+vehicle/camera behavior, driving feel or complete gameplay readiness.
+
+The lifecycle audit now checks exact `Vehicle.startVisual` appearance activation
+and `isStarted` before `__startWGPhysics`; that producer constructs/configures
+`WGVehiclePhysics` before attaching it to the filter and speed provider.
+`__stopWGPhysics` only resets the optional speed source, and the Python suspension
+consumer checks an absent body before spring updates. These are Python/static
+contracts. A native appearance/filter without an attached physics body, and the
+new own-Vehicle/Rust provider combination, still require Windows acceptance.
+
+The Rust aiming join now distinguishes the two #1513 locks: `Avatar.shoot`
+checks `isGunLocked` before the fire mailbox, whereas `VehicleGunRotator.__rotate`
+uses its separate lock before applying the descriptor's yaw/pitch limits and
+rotation speeds. The initial presenter kept the former true, which also
+prevented stock sniper entry; the user reported that aiming did not work.
+The corrected presenter uses a scoped `AvatarFireLock` at this Avatar's shoot
+entry, before waiting timers/effects, while leaving both aiming locks open once
+controls are live. It retains the working adapter's current packed-angle
+echo and samples the native rotator on the main thread; own network snapshots
+never overwrite that local angular owner. `tank_aim_v2` carries measured relative
+angles through an independent monotonic sequence, with owner/generation checks,
+atomic rejection and reliable request-ID retries. New generations start with no
+sample. TCP tests cover publication, spectator rejection, stale commands and
+independence from movement. The installed package
+`development-rust-native-aim-327608ba-r2` reached native controls on
+`38_mannerheim_line`; an independent TCP observer saw `aim_sequence=1`,
+`gun_angles=[0,0]`, `status=active`. This proves initial native-to-Rust delivery;
+smooth visible mouse aiming was not established by that zero sample.
+The missing initialization was reproduced with original #1513 bytecode:
+`VehicleGunRotator.start` returns when its maximum turret speed is None, even
+if its lock is open. The corrected path publishes selected descriptor speeds,
+dispersion factors and aiming time through `Avatar.updateTargetingInfo` after
+PERIOD and on model/control rebind. The development scenario is explicitly bare
+modules, using an identity dispersion multiplier; no crew/equipment effects or
+rotation coefficients are invented. The package
+`development-rust-targeting-f7ec4a5b-r2` reports `started=True` and a TCP observer
+received `aim_sequence=45` with yaw `0.002371425274759531` and pitch
+`-0.10464728623628616`. This proves native startup and changing-angle delivery;
+on 2026-12-29 the user also confirmed working mouse aiming and sniper entry
+with this corrected package. These checks are accepted Windows playtest
+evidence and are no longer pending. No shot is admitted.
+Teardown relocks native rotation after identity checks and before model/pose
+destruction; mode/model rebinding reapplies the current rotation access state.
+
+Chassis `0xf86d00..0xf86de6` is the producer of `+0x48/+0x4c`, not a fixed
+creation/runtime setting. `roller_friction` now derives it each primary substep
+before initial tangent bounds and callback registration. `f83830` sums active
+physical normals from `f802f0` in wheel order, separately for classes 1 and 2;
+both sums must normalize within the image's 0.1 squared-length tolerance. It
+ignores class 3, retained inactive classes and raw proximity planes. `11bb100`
+normalizes the terrain sum again and core up, clamps their dot to [-1,1] and
+calls imported `__libm_sse2_acosf`. With both valid groups and angle at least
+the converted minimum, the producer interpolates the two gains with a lower
+MAXSS clamp; otherwise it publishes 1 to both lanes. Degrees convert by two
+separate float32 multiplications (1/180, pi). Reversed/zero spans retain native
+arithmetic, including unordered MAXSS selection.
+
+The setter branches at `f6065d..f606dc` map the four named
+`ROLLER_FRICTION_GAIN_MIN/MAX` and `ROLLER_FRICTION_ANGLE_MIN/MAX` parameters to
+globals `1a5b9f0/4/8/c`. All remain explicit effective inputs; packaged
+`updateCommonConf` arguments alone do not establish the last runtime override.
+The read-only-image oracle executes full aggregation, angle and publication,
+substituting those globals after their loads and using owned system-D3DX/UCRT
+math helpers. It stops before `f87000` and excludes security-cookie checks.
+All 384 sampled bound publications match on this host. Double-acos/narrowing
+has nine one-ULP differences in 16,390 direct installed SSE2 UCRT captures;
+these are explicitly tested with a one-ULP limit, not claimed exact. Normal
+CI allows a 2e-6 geometry tolerance for composed bounds. Threshold-adjacent
+transcendental parity and the stock process's loaded math profile remain
+unproved. Mixed-scene tests cover scale reset/reacquisition and publication to
+both initial tangent bounds and the registered callback.
+
+`hull_aiming` implements Tank `f91560 -> f89de0` before motor refresh and
+helper row preparation. If either Chassis `+110/+111` flag is active, it
+multiplies target `+d0` by inverse current core frame `body+180`, normalizes
+the relative forward twice and publishes yaw via FPATAN and pitch via negative
+`__libm_sse2_asinf`. With pitch active, `f86e00` additionally requires Chassis
+`+b0` and absolute pitch error above 0.0001. Its correction combines previous
+physical angular acceleration projected onto core right / correctionStiffness,
+pitch error, projected angular velocity * correctionDamping and correctionScale.
+Selected Vehicle `gimlet.wPushedRot` (`+8c`), selected ground rotationFactor and
+the Chassis category factor bound the correction speed through yaw error. Native
+0.01 gates, rate limiting, ordered sign and descending pitch limits are retained.
+With pitch inactive, `f89f01` relaxes correction to zero, with its 1e-6 gate.
+
+Chassis pitch reader `f88778..f8892e` supplies correctionCenterZ, correctionSpeed,
+pitchMin/Max, correctionStiffness/Damping/Scale; scalar stores narrow separately.
+`f872b5..f87375` calls imported `__libm_sse2_tanf` on correction `+130` and
+publishes the same result to all ten wheel `+3bc` lanes. Concrete Dynamics now
+replaces each phase's spring-axis lanes before implicit spring generation;
+selected construction no longer accepts unrelated reference-axis/factor arrays.
+Aim target/flags, Chassis +b0 eligibility and resumed state remain explicit.
+`native_initial()` reproduces only fresh constructor state, never a mode reset.
+
+Vehicle `f855e3..f85669` computes `+62c` from the physical angular velocity
+change / solver dt after primary integration; split pose-driving terms do not
+enter it. Parent acceptance retains that acceleration for the next substep,
+and additional dispatch clears it as `f8569d..f856b1` does. These fields, current
+aim errors and correction all participate in machine frame rollback.
+The fenced original-code oracle covers 512 complete aim/correction/axis and
+acceleration cases. It supplies material selection, excludes security-cookie
+checks and uses owned D3DX/UCRT helpers. Direct math samples have a one-ULP
+qualification and composed geometry a 2e-6 tolerance, not exact transcendental
+or stock loaded-module parity. Machine tests poison old axis lanes, exercise
+active aim and relaxation, and reject late additional errors without publishing
+new aim state. The client command/eligibility producer and Windows handling
+remain outside this local phase contract.
+
+Vehicle base preparation `f84090..f84327` now has its own `hydro_resistance`
+producer. Python setters `f54a40/f54a90` publish hydroResistanceFactor and
+hydroResistanceRotFactor at Vehicle `+604/+608`; both remain explicit current
+properties. Linear and angular admission are independent positive-coefficient
+tests followed by speed strictly above 0.0001. Linear normalization is ordinary
+`1/sqrt(x*x+y*y+z*z)`, not D3DX RSQRT. Its symmetric bound is
+`((hullSize.z*hullSize.x)*linearFactor)*speedSquared`. The angular row's base is
+`(((hullSize.z*hullSize.x)*0.5)*linearFactor)*angularSpeed`; its symmetric bound
+is `(angularFactor*base)*base`. In particular, a zero linear factor can produce
+an admitted angular row with zero bounds. Both descriptors have zero warm
+caches and no contact-report group.
+
+The linear anchor is CURRENT full-vehicle COM: World `f57e31 -> f528c0`, then
+`f52c24 -> Tank f910d0 -> f85890` prepares it before row construction.
+The parent now derives it from current core/wheel masses and poses for each
+substep; it neither guesses a missing anchor nor substitutes core center.
+The read-only-image oracle executes 512 original descriptor sets with exact
+bit equality, intercepting only registration. It also executes the helper
+dispatch at `f9182c..f9186a`, recording minimum motor row, Anchor, Gimlet, Rail
+and FakeGearBox order. `Parent::after_motor` now produces physical helper rows
+after motor planning/limits, so admission sees CURRENT side brake flags rather
+than the preceding plan. FakeGearBox `f970b0..f97498` updates its readout state
+without producing physical rows; engine display state is a separate boundary.
+Physical solver tests check drag, and composed machine tests check active
+coefficients with current COM and full rollback after a late failure.
+
+`capture_live_physics_runtime_0922.py --dynamics` joins the reviewed effective
+global boundary into one read-only snapshot: four SLOPE_ROLL_RES words, four
+ROLLER_FRICTION words, TRACKED_FRICTION_MODIFIER_BROKEN/INTACT,
+NORMAL_FORCE_EXCESS_MAX, CONTACT_PENETRATION, both RAIL_SLOPE_FACTOR arguments,
+ROLLER_CORRECTION_EPSILON, the byte consumed at `2131b14`, and the entire `21316f8` map / `1a5b968` count.
+The capture verifies the exact added string/setter destinations and live code
+anchors, rebases addresses to the loaded main image and rejects disagreement
+between consecutive snapshots. It uses QUERY_INFORMATION/VM_READ only.
+No process is launched, paused, injected into or modified by the collector.
+
+The complete importer validates all sixteen entries and the map together,
+including exact float32 bit/value consistency, native nonzero-byte truth,
+relocated addresses, group count and signed mapped-index bounds. Only then
+does it replace rail/resistance/map state and return `DynamicsGlobals` for the
+remaining selected chassis, joint and lock inputs. It retains the old
+four-word capture/import path. Tests cover complete and rebased imports,
+duplicates, missing/invalid words and late map failure without partial state.
+`read_live_dynamics` also constructs the complete runtime without an initial
+image resource. The synthetic import fixture remains separate from labelled
+2026-12-27 captures of visible PID 32872 and hidden-worker PID 23844. Their
+sixteen globals and 256 map entries agree. Both show group_count=1 and every
+mapped entry zero; both retain zero for all four resistance words. These are
+process-global observations, not a six-group selected native configuration.
+They do not supply World headers, creation state, eligibility or handling.
+
+The development model's six selected MS-1 groups have identical native words
+within each firmness. The opt-in `uniform_single_group` checks all ten words
+in every firmness across every group before reducing that table to group zero.
+It does not alter the observed runtime map or invent material identities or
+coefficients. Any distinct native word, including signed zero, rejects the
+reduction. The ordinary native table reader still rejects count mismatches.
+
+The installed-resource integration now advances selected MS-1 against exported
+`38_mannerheim_line` static BSP and terrain, with controlled spawn/lifecycle
+inputs and the approved ground model. After 100 neutral settling frames it
+compares 200-frame neutral/forward/reverse/two-pivot trials from identical
+state. Both travel directions and opposite pivot headings are exercised.
+No game process is needed during those Rust trials. Dynamic vehicle contact,
+complete creation/eligibility ownership, room transport and native handling
+acceptance remain separate integration boundaries.
+
+The first trial exposed a missing explicit engine command: native mode
+application disables the motor and movement publication does not enable it.
+`SelectedMachine::set_engine_enabled` now calls the reviewed f7f1c0 transition
+through the motor phase owner, publishing body/history and enabled state
+together. Pending phases reject the command without partial writes.
+
+`SelectedConstruction::read` now stages selected settings, static suspension,
+layout, core/motor and all ten wheel bodies from one configured dictionary.
+Selected dimensions and vertical offset now follow the original caller:
+f843ec copies `hullSize` to the local vector, then f84506 forwards mode +20
+(`hullCOMShiftY`, reader f847d5..f847f8) beside that vector to TrackChassis.
+`SelectedGeometry::read` joins these fields to `WheelLayout::from_selected_mode`;
+they are no longer unrelated `ConstructionInput` arguments. The bounded
+`audit_native_wheel_setup_0922.py` executes both publication slices and checks
+the offset's key/storage route. Its corpus covers 256 selected-mode cases.
+Body/history creation state remains explicit. Any reader or body/placement error
+returns no construction product. This bundle is not `machine::State` and does
+not supply contact caches, joints, helper eligibility or selected Dynamics.
+`SelectedSuspension::spring_mounts` joins pair-major setup coordinates and
+per-pair static compression/stiffness with selected `wheelPenetration`,
+`clearance`, `wheelRadius` and `hullAiming.pitch.correctionCenterZ` (reader stores
+`0xf825b5`, `0xf82368`, `0xf8243d`, `0xf887a8`). Concrete Dynamics replaces each
+wheel's phase-owned axis factor from current hull correction. Sliding-joint
+settings and runtime query/limit parameters retain their separate owners.
+`SelectedConstruction::wheel_settings` bridges these spring products and the
+original selected wheel mass to `machine::WheelSettings`, preserving pair-major
+side control identities (`wheel % 2`). `WheelPhaseSettings` requires report
+identities and effective limit deadzone. Joint offsets, carrying weights and
+the shared primary/additional collision extension now have constructor owners.
+Finite checks reject invalid deadzone before publishing the settings array.
+Deferred wheel settings read an immutable configured-mode snapshot owned by
+`SelectedConstruction`; the method cannot accept a second mode dictionary.
+This prevents travel geometry from silently changing independently of the
+already-created mass, layout and static compression. A focused regression
+mutates the original mode after construction and verifies retained geometry.
+
+`selected_suspension::SelectedSuspension::from_mode` joins the reviewed
+carrying-load, weight-share and static-compression kernels with selected
+`fullMass`, `gravity`, `chassisMassFraction`, `stiffness0`, `stiffness1`,
+`damping` and all five `stiffnessFactors`. Generic/resumed load weights remain explicit
+settings-owner inputs, independent of stiffness factors. Per-wheel shares and
+rest compressions repeat on both sides of each pair. Missing fields and
+non-finite or undefined setup results fail without supplying fallback values.
+`SelectedMode::read_with_suspension` reads both outputs from the same mode and
+returns neither on failure. This is static setup composition, not wheel
+placement, chassis mode application, dynamic damping or Windows acceptance.
+
+Static analysis of the exact x86 image identifies the TrackChassis vtable at
+`0x0174dd08` (setup slot `0x00f87e90`). The configuration reader at
+`0x00f824b9`/`0x00f82524` narrows the stiffness/damping settings to float32:
+settings offsets `+0x7c` (stiffness0), `+0x80` (stiffness1), `+0x84` (damping),
+with per-pair factors at `+0x2c`. Ghidra analysis used an analysis-only PE
+slice preserving original addresses and source bytes; it is not an executable
+game build. Emulated references below execute bytes from the original image.
+
+`spring::Spring::static_compression` follows `0x00f82200`:
+
+- Load is the float32 product of chassis field `+0x64` and the supplied share.
+  The producer is the carrying-load block described below; descriptor mass in
+  kilograms or an SI weight must not be substituted directly.
+- Linear and quadratic coefficients multiply each stiffness by the pair factor.
+  The quadratic branch tests **unscaled** stiffness1 against float32 `0.01`.
+- In that branch the discriminant is `((quadratic*4)*load)+(linear*linear)`;
+  compression is `(sqrt(discriminant)-linear)*(0.5/quadratic)`, in that order.
+  Small-load cancellation is retained. The other branch uses x87 division,
+  narrowed to float32 on return.
+
+`constraint_terms` follows the isolated range `0x00f87cf1..0x00f87dc0` within
+`0x00f87bf0`. Its input is the already-computed compression residual. Positive
+compression selects `stiffness1*compression+stiffness0`; otherwise stiffness0.
+Multiply by the wheel factor **before** multiplying by dt. The row stores
+`inverse=1/(damping+timed)` and `bias=timed*inverse` at offsets `+0x30/+0x34`.
+These are implicit solver coefficients, not an applied force in newtons.
+Non-finite inputs/results produce local Rust errors without fallback values.
+
+`tools/audit_native_suspension_0922.py` validates the client, vtable, reviewed
+instruction anchors and constants, maps the original PE read/execute-only and
+uses private emulated objects/stack. An instruction fence and budget permit
+only these arithmetic ranges and a private result-store bridge. No game,
+allocator, callbacks or contact solver run. Its deterministic corpus compares
+617 static and 532 coefficient cases bit-for-bit in Rust debug/release,
+including both sides of the native threshold, zero/nonpositive compression
+and zero dt with nonzero damping. Selected native cases also run in normal CI.
+
+The carrying-load producer `0x00f8554c..0x00f85591`, within `0x00f84e80`,
+writes chassis `+0x64` as `((1-chassisMassFraction)*fullMass)*gravity`, with
+float32 rounding at each step. `0x00f846c0` reads gravity and fullMass into
+mode offsets `+0/+4`; `0x00f822a0` reads chassisMassFraction at chassis-settings
+`+0x68` and chassisMass at `+0x64`. Original
+`physics_shared.configurePhysicsMode` lines 554 and 656 first compose
+`fullMass=typeDesc.physics['weight']*WEIGHT_SCALE` and
+`chassisMass=fullMass*chassisMassFraction` in Python. WEIGHT_SCALE is `0.001`:
+native mass is in tonnes. Each composed field is narrowed separately by its
+native reader; recomputing chassisMass from narrowed fullMass/fraction can
+change its bits. Library inputs retain this distinction.
+
+The five-weight sum at `0x00f837f0` adds in order and doubles its result;
+setup `0x00f87f95` takes the reciprocal before `0x00f87ff8` multiplies each
+weight. These are per-wheel shares, duplicated on both sides, not five pair
+totals. Weights at settings `+0x40` are separate from stiffness factors at
+`+0x2c`; their native constructor initializes both arrays to ones. The helpers
+accept explicit weights rather than infer them from stiffness or geometry.
+For fresh `SelectedConstruction`, `selected_chassis::ModeConstruction` follows
+`f8150f..f81545`: five joint offsets of 10 and five load weights of 1, with
+stiffness factors independently replaced by the configured reader. The
+`f8805e..f880a1 -> f86734..f867b9 -> f7f2b2..f7f2f8` argument chain stores each
+pair's offset at wheel +0. The native audit executes the constructor lanes,
+wrapper dereferences and wheel scalar stores; it does not infer offsets from
+mount coordinates or choose them to tune travel. The same fresh-mode profile
+retains Vehicle constructor `+b8..+d0`: .2, 1, 1, 1, .1, 0, .8. The shared +b8
+feeds both wheel query extension and additional spring geometry, so callers
+cannot provide conflicting values. This profile is creation-specific, not a
+fallback for resumed runtime data or an interpretation of unused
+`swingCompensator*` projection keys.
+`0x00f8802e..0x00f8805e` divides separately composed chassisMass by ten
+(five pairs) for the individual native wheel mass.
+
+`CompressionGeometry` reproduces `0x00f87c1f..0x00f87cf1`, after native anchor
+transformation. Its raw correspondence is:
+
+| Rust input | Native source |
+| --- | --- |
+| mount_axis / reference_axis / axis_factor | wheel `+0x340` / settings `+0x1b8` / wheel `+0x3bc` |
+| penetration / clearance / radius | settings `+0x74` / `+0x6c` / `+0x60` |
+| rest_compression | wheel `+8`, populated from the static-compression helper |
+| anchor | transformed local mount returned before this arithmetic range |
+| wheel_point | native wheel body vector `+0x18c..+0x194` |
+| axis | caller's three-component constraint axis |
+
+Offset is `((mount_axis-reference_axis)*axis_factor +
+((penetration+clearance)-radius)) + rest_compression`. Subtract the projected
+anchor-to-wheel-point displacement to obtain the residual consumed by the
+stiffness branch. Product component 1 is added to component 0, then component
+2, preserving float32 rounding. The axis is neither normalized nor flipped;
+negative residuals are retained. The library supplies no native frame
+conversion, transform, contact-axis selection or hull-aiming state.
+
+The v2 audit corpus additionally executes 512 load/mass, 512 share and 512
+compression cases against the original image in the same bounded emulator.
+All outputs compare by exact float32 bits in debug/release. Selected load,
+share and geometry outputs also run in normal CI; invalid arithmetic returns
+explicit errors rather than substitute support data.
+
+No protocol capability or authoritative motion is added by these kernels.
+Complete per-vehicle mode settings, COM-relative mounts/transforms, hull-aiming
+state, contact Jacobians, warm starting and rigid-body integration still need
+their producers/consumers resolved. Existing footprint hit fractions are not
+passed off as native residuals. Windows driving and FPS remain unproved.
+
+## Standalone Rust prepared two-body row sweeps
+
+`solver::Row::solve` reproduces the isolated bounded range
+`0x00f73d70..0x00f73e65` and unbounded range `0x00f73ea0..0x00f73f79`
+inside world solver `0x00f73c20`. Static Ghidra analysis used a derived PE
+slice with original addresses/source bytes; instruction and emulation audits
+read the original client image. These are one-row updates, excluding outer
+loop traversal and world-phase scheduling.
+
+Native prepared rows have stride `0x9c`. The exposed correspondence is:
+
+| Rust field | Native row offset |
+| --- | --- |
+| velocity_coefficients (12 float32 values) | `+0x00..+0x2c` |
+| impulse_response (12 float32 values) | `+0x30..+0x5c` |
+| lower / upper (bounded only) | `+0x60/+0x64` |
+| rhs / feedback / cached impulse | `+0x80/+0x84/+0x88` |
+| body_a / body_b indices | `+0x90/+0x94` |
+
+Both arrays pack A.linear, A.angular, B.linear, B.angular. Body accumulator
+records have stride 100 bytes and six acceleration-correction components at
+`+0..+0x14`, initialized to zero by registration `0x00f711a0` before warm-start
+impulses. Original/external velocity terms are held separately for row setup.
+Rust calls these acceleration corrections `BodyAccumulator`; the body arithmetic
+below applies dt separately from world velocity and pose. Unused packed-store padding is
+not body state. The SSE loop
+multiplies three groups of four coefficients by the corresponding velocities,
+adds group 2 to group 0, then group 1, and reduces with SHUFPS `0x4e/0xb1`.
+The resulting scalar sum is `(lane3+lane1)+(lane2+lane0)`.
+
+The candidate impulse is `(rhs+oldImpulse*feedback)+sum`. Bounded rows apply
+MINSS with upper, then MAXSS with lower; each returns operand 2 for ties,
+including opposite signed zeros. Unbounded rows skip these clamps. Apply only
+`newImpulse-oldImpulse` through the impulse-response arrays, updating both
+linear/angular correction accumulators. Later rows observe earlier updates.
+The caller must supply already-prepared coefficients and velocity/cache state;
+these APIs do not manufacture a native warm start or normalize raw Jacobians.
+
+Rust rejects invalid indices, self-body rows, non-finite inputs, invalid bounds
+and non-finite arithmetic. Validation/updates are transactional per row; a
+failure preserves both velocities and the cached impulse. These error paths
+are standalone containment behavior, not native invalid-memory acceptance.
+Two distinct body records are the audited numerical domain.
+
+`tools/audit_native_solver_0922.py` validates the pinned client and reviewed
+anchors, maps the original image read/execute-only and initializes private row,
+body and stack buffers. Its instruction fence/budget permits only the two
+arithmetic ranges. It executes 1,024 deterministic synthetic prepared rows
+(both bounded and unbounded), plus two signed-zero clamp cases. All thirteen
+outputs (twelve velocities and cached impulse) compare by exact float32 bits
+in Rust debug/release. Four small synthetic native-reference cases run in
+normal CI, alongside momentum, accumulated-limit, sequential-coupling and
+failure-containment tests.
+
+The native row builder `0x00f71ed0` registers bodies, forms lever-arm Jacobians,
+applies inverse inertia/mass and uses RCPPS at `0x00f722ac`. Replacing that
+approximate reciprocal with ordinary division is not established as equivalent.
+The reviewed subset of that builder is now covered below. Body registration,
+full warm-start lifecycle, split-position passes, phase/iteration policy,
+friction coupling and pose integration remain outside this sweep kernel. No
+protocol capability, complete contact solver, authoritative tank motion,
+Windows driving acceptance or FPS gain is claimed.
+
+### Type-0/type-1 two-body row preparation
+
+`solver::prepare::Constraint::prepare` follows the numerical body of
+`0x00f71ed0` for correction type 0 (none) and type 1 (position bias). Both
+body centers, inverse mass/inertia, anchors, axis, softness, reciprocal dt and
+registered free-motion terms are supplied explicitly in the native physics
+frame. Free-motion fields are the already-composed native accumulator values
+at `+0x44..+0x58`; passing an ordinary velocity here is not equivalent.
+`body::StepBodies` now supplies the registration force/time arithmetic below.
+
+Lever arms are `anchor-center`. Linear Jacobians are `-axis/+axis`; angular
+Jacobians are `axis cross armA` and `armB cross axis`. Inverse inertia uses
+three native row-major lanes at body `+0x88/+0x98/+0xa8`, multiplying and adding the
+Z, Y, X terms in that order. The resulting response and Jacobian arrays use
+the same four-lane dot reduction as the sweep. Add `softness*inverse_dt` to
+the response/Jacobian diagonal. An absolute diagonal at or below float32
+`0.0001` masks its inverse to positive zero; no synthetic effective mass is
+substituted. Otherwise the host executes RCPPS. Negative finite diagonals
+retain the native sign; these low-level APIs do not invent physical clamps.
+
+The forcing term negates the Jacobian/free-motion projection. Type 1 adds
+`((inverse_dt*inverse_dt)*factor)*error` only when absolute error is strictly
+greater than absolute deadzone. The inverse diagonal produces the normalized
+negative Jacobian, RHS and `1-inverse*(softness*inverse_dt)` feedback. Cached
+impulse contributions are added to both registered accumulators in source
+order. The caller must reset/register buffers and seed each constraint once;
+this is not a complete cross-frame warm-start owner. Failed preparation commits
+no accumulator updates. Type-2 split-position state is deliberately not accepted.
+
+The only host instruction wrapper is x86_64 RCPPS, with no pointers, dynamic
+machine code or game invocation. Other architectures report an explicit local
+unsupported-architecture error when a reciprocal is needed. The approximation
+is not specified as universally bit-identical across different processors.
+
+An observed audit boundary matters here: Unicorn 2.1.4 produces rounded
+`1/3` for RCPPS input 3, whereas this host's SSE produces an approximate
+reciprocal. Unmodified emulator output cannot prove hardware RCPPS equivalence.
+`tools/audit_native_row_prepare_0922.py` therefore runs a two-pass hybrid audit:
+original bytes execute up to RCPPS, the owned Rust `reciprocal_audit` example
+samples all four lanes on the host, and original execution resumes after that
+single replaced instruction. The image stays read/execute-only; only private
+preallocated registered objects/rows and stack are written. Instruction fences
+exclude allocation and registration initialization; no game or callback runs.
+
+The same-host corpus covers 517 preparations: 512 deterministic cases with
+nonzero off-diagonal inertia, both correction branches and cached impulses,
+plus zero/threshold/deadzone cases. It compares 39 float32 outputs by bit pattern
+(coefficients, response, RHS/feedback/cache and two accumulator updates) in
+Rust debug/release. The test checks the host reciprocal samples and asks for
+regeneration when they differ. Normal CI checks the preparation-to-sweep chain,
+cached seeding, strict deadzone, disabled rows and transactional errors, without
+shipping CPU-specific approximate-reference tables.
+
+These are supplied native-frame contact/mass inputs, not server-generated
+terrain contacts or a full vehicle body. COM/mode composition, actual inertia
+production, complete integration, contact masks and native phase ordering
+remain unresolved. No new LAN capability or gameplay readiness is advertised.
+
+## Standalone Rust body registration and motion terms
+
+`body::StepBodies` follows numeric registration `0x00f711a0` and the reviewed
+pre-orientation arithmetic of `0x00f70010`, called by body step `0x00f6ffa0`.
+The Tank/Vehicle vtables at `0x0174deb4/0x0174de74` select `0x00f855c0` for
+the update that calls this body step. Static analysis used an original-address
+PE slice; numerical replay reads the original client image. No game is launched.
+
+The native body correspondence is:
+
+| Input / output | Body offset |
+| --- | --- |
+| inverse mass / inverse inertia row-major lanes | `+4` / `+0x88/+0x98/+0xa8` |
+| linear force / torque input | `+0xc8..+0xd0` / `+0xd4..+0xdc` |
+| solver linear/angular acceleration corrections | `+0xe0..+0xf4` |
+| split linear/angular corrections | `+0xf8..+0x10c` |
+| physical angular / linear velocity | `+0x110..+0x118` / `+0x11c..+0x124` |
+| pose-driving linear / angular velocity | `+0x128..+0x130` / `+0x134..+0x13c` |
+| center / registration index | `+0x170..+0x178` / `+0x1c4` |
+
+Registration stores `force*inverse_mass + velocity*inverse_dt` for linear
+free-motion terms, and `angular_velocity*inverse_dt + torque_response` for
+angular terms. It initializes corrections to zero only when the body's native
+registration index is -1; repeated registration skips all numeric reads and
+buffer resets. Rust owns a fresh ID-to-index map per `StepBodies`, retaining
+the first snapshot until that step is discarded. Invalid first registrations
+leave no partial record. The caller still owns cross-frame constraint caches.
+
+Motion arithmetic preserves float32 order: linear external force first uses
+`inverse_mass*dt`, then adds the old velocity and the solver correction times
+dt. Angular velocity adds `torque_response*dt` and its solver correction times
+dt. Split corrections times dt affect only the pose-driving velocities, not
+the physical velocity fields. Center proposal is `dt*pose_linear_velocity +
+old_center`. This establishes the main accumulator's acceleration scaling;
+it must not be added directly to a physical velocity.
+
+The exact extreme-motion guards require pose-driving linear speed squared
+strictly below `1e10` (constant `0x0151e588`) and angular speed strictly below
+`10000` (`0x014bf328`). Rust returns a local `NativeMotionLimit` instead of
+performing the native failure branch's clearing/reset calls. Non-finite inputs,
+arithmetic failures and invalid selected dt also return explicit errors without
+inventing a stationary body. Motion prediction commits no pose or input mutation.
+
+Both registration and motion call executable thunk `0x011c3c06`, bound through
+IAT `0x0149214c` to `d3dx9_43.dll!D3DXVec3TransformNormal`. This import is a
+numerical boundary in this arithmetic audit: `torque_response` is supplied
+explicitly. The separately reviewed profile below can now produce this value.
+`tools/audit_native_body_0922.py` validates this binding, source anchors and
+guard constants. It executes the original arithmetic in read-only-image x86
+emulation, with private preallocated objects/stack. The excluded stdcall receives
+the supplied float32 output vector, then original execution resumes. No DLL,
+allocator, game callbacks, orientation update or force-reset branch runs.
+
+The corpus matches 512 registrations (including repeated-registration guards)
+and 516 motion predictions by exact float32 bits in debug/release. Four motion
+cases check equality and just-inside values at the native guards. Small synthetic
+references also run in normal CI, with registration-to-row-to-motion coupling,
+split/physical separation, duplicate ownership and transactional failure tests.
+This proves the supplied-transform arithmetic boundary, not native D3DX parity.
+
+## Standalone Rust orientation and installed-system math profile
+
+`orientation::FrameState` composes motion into an immutable frame candidate.
+The original #1513 magnitude prefix `0x00f70248..0x00f702b1` and orientation
+prefix `0x00f70377..0x00f7056b` establish the strict float32 `1e-6` rotation
+threshold, divided axis, angle `dt*magnitude`, and `old_basis*delta_basis`.
+The axis-quaternion function normalizes the divided axis again. Body `+0x1d8`
+resets from zero to 200 and otherwise decrements: normalization repeats after
+201 accepted calls. It normalizes row 2, rebuilds/normalizes row 0 from
+`cross(row1,row2)`, then rebuilds row 1 from `cross(row2,row0)`.
+
+The wrapper `0x00f6ffc7..0x00f6fffa`, rigid affine inverse
+`0x011bb940..0x011bba2b`, and matrix multiply `0x00f705c0..0x00f70661`
+produce `world_inverse_inertia = transpose(basis)*local_inverse_inertia*basis`.
+This uses the native transpose operation, not a general inverse. Products
+preserve SSE Y+X then Z order and row-major lane layout.
+
+The original executable's D3DX imports alone do not establish math dispatch.
+An owned x86 helper instead loads only the installed system math DLL,
+`SysWOW64/d3dx9_43.dll` version 9.29.952.3111. After warming lazy dispatch,
+the observed transform/normalize targets are RVAs `0x1baf1a`/`0x1bca21`,
+axis-quaternion/matrix targets `0x332d6`/`0x31d96`, with x87 control word
+`0x027f` and MXCSR control bits `0x1f80`. The audit rejects other profiles.
+This is installed-system-DLL evidence, not stock-game loader acceptance.
+
+Rust implements that profile without loading D3DX: normalization uses hardware
+RSQRTSS and the original Newton step, including the small-vector cutoff
+`0x28800000`. Axis quaternions use FSINCOS with PC53, narrowing sine/cosine to
+float32. Quaternion matrix products narrow to float32; diagonal subtractions
+retain the reviewed wider intermediate. The x87 wrapper restores the caller's
+control word and balances its stack on success and C2 range failure. Unsupported
+control states/architectures and invalid arithmetic return explicit local errors.
+
+`audit_d3dx_math_0922.py` compares 512 transforms, 515 normalizations,
+512 axis quaternions and 512 matrices against actual helper execution.
+`audit_native_frame_0922.py` executes the reviewed original client prefixes in
+bounded read-only-image x86 emulation; only the D3DX imports are serviced by
+that helper, plus a private zero-fill stub. Its 518 cases compare frame,
+center, rotated tensor and torque-response bits, including rotation-threshold
+neighbors and normalization-counter edges. No game process is launched.
+Both corpora match in debug and optimized release on the audited host;
+hardware approximation tables and native binaries are not shipped.
+
+`FrameState::body_input` closes the supplied torque-transform boundary for
+this profile; the raw supplied-result API remains available for diagnostics.
+`StepBodies::frame_candidate` uses the pose-driving velocities, preserving
+split correction separation. Cross-body phase ownership, full force-buffer lifecycle,
+minimum dt/phase policy, native contacts and vehicle inertia-resource
+composition remain unresolved. No authoritative tank pose is committed by the
+room, no new LAN gameplay capability is advertised, and no Windows FPS claim
+is made.
+
+## Standalone Rust body buffers and motion history
+
+`body::lifecycle::RigidBody` now composes the reviewed motion/frame arithmetic
+into accepted body transitions. The full integration prefix starts at
+`0x00f70010`; when body flag `+0x1dc` is set it first calls `0x00f70780`
+to save the old frame and physical velocities. It then records selected dt at
+`+0x1c0`, updates motion and frame, and clears only the six split-correction
+floats `+0xf8..+0x10c` at `0x00f70570..0x00f705a5`. The wrapper subsequently
+recomputes world inverse inertia. External force/torque and main corrections
+survive accepted integration; clearing all buffers here would change behavior.
+
+The separate `0x00f4e330` clears twelve floats at `+0xc8..+0xf4`: force,
+torque and main correction. It leaves split corrections intact. Vehicle callers
+at `0x00f8599e` and `0x00f89746` call it separately from integration. Rust
+exposes `ForceBuffers::clear_forces_and_main` for the eventual phase owner;
+it does not infer a whole-world clearing schedule from these local calls.
+
+The native constructor seeds all three history frames/velocities from its
+initial state and sets cursor `+0x2e8` to zero. Saving at `0x00f70780`
+writes the frame at `+0x1e0 + cursor*64`, linear velocity at
+`+0x2c4 + cursor*12`, angular velocity at `+0x2a0 + cursor*12`, then advances
+the cursor modulo three. Rust takes explicit body properties and an explicit
+recording flag; it does not invent a vehicle inertia tensor or initial pose.
+
+Rewind `0x00f70670` does nothing for disabled recording or request zero.
+Otherwise `selected=(cursor+3-min(request,3))%3`, and the new cursor is
+`(selected+1)%3`. It restores basis/center, recomputes inverse inertia from
+the current local tensor, and restores physical velocities. It does not restore
+the normalization counter, selected dt, external/main/split buffers, or the
+history slots themselves. This is motion history, not whole-world rollback.
+
+`tools/audit_native_lifecycle_0922.py` executes the original accepted-step
+prefix (stopping before the cookie-check epilogue), clear, history-save and
+rewind routines in fenced x86 emulation. The existing owned system-D3DX helper
+services the four reviewed math imports; only private heap/stack outputs are
+writable. The corpus covers 64 multi-step sequences and 896 transitions,
+including 512 steps, 256 rewind requests and 128 force clears. It compares
+frame, world tensor, physical velocities, all force/correction buffers, selected
+dt, all recorded motion slots, normalization counter and history cursor by
+exact bits in debug/release. Six normal-CI tests cover persistence, one-use
+split corrections, partial rewind, ring selection and transactional failure.
+No game process, game callbacks or original executable epilogue runs natively.
+
+Rust deliberately reports invalid arithmetic/extreme motion without mutating
+the body or history. The native failure branch instead zeroes velocities and
+all correction/force buffers and, when enabled, records a second history entry;
+that recovery policy is not replayed as a plausible stationary tank. Invalid
+state remains a local explicit failure. Full vehicle/world phase scheduling,
+complete timestep policy, contact/friction passes and LAN tank ownership remain
+unimplemented; `gameplay_ready` remains false and no FPS result is claimed.
+
+## Standalone Rust callback-free two-body solver phases
+
+The two-body convenience call `solver::passes::PassSettings::solve_without_callbacks`
+uses the owner header at
+`0x00f57dc0..0x00f57e20`. Solver dt is the float32 MAXSS of the request and
+`0x38d1b717` (`0.0001`, constant `0x014b24f4`); inverse dt is scalar division.
+First iterations come from owner `+0x10c`, and second iterations are
+`max(owner[+0xe0]-first,2)` using unsigned counts. Rust requires a finite
+request and rejects count underflow rather than accepting native wrapping.
+Negative/zero finite requests follow the original minimum-selection operation.
+No default iteration settings or vehicle resource settings are invented.
+
+The reviewed executor is `0x00f73c20..0x00f768a8`. The separate vtable executor
+`0x00f768b0` has different storage and is not substituted for it. This convenience
+call accepts only prepared two-body bounded (`world+0x58`)
+and unbounded (`world+0xa0`) row buckets. Their stride is `0x9c`; they run in
+that order, preserving order inside each bucket. All other buckets, callback
+lists and impulse-report groups must be absent. Empty input represents no
+constraints and skips publication. Registration and warm seeding remain
+explicit caller responsibilities.
+
+For a nonzero first count, the executor performs that many sweeps, writes
+cached impulses back to constraint `+0x4c`, and adds solver corrections to
+body main buffers. At `0x00f74b3c` the native callback-list boundary begins;
+`0x00f74b80..0x00f74bd3` then zeroes only body main correction. Solver
+accumulators and row caches are retained. Rust returns the intermediate main
+corrections/cache in `FirstBoundary` for inspection and supports only an empty
+callback list; it does not run or approximate vehicle callbacks.
+
+The executor then performs the second count of sweeps. Final publication adds
+the solver's main and supplied split buffers to bodies; cached impulses are
+written back again. With no first phase, preexisting body main corrections
+are retained and added to the final solver corrections. External forces/torque
+are untouched throughout this subset. No split rows are generated or solved.
+
+Owner calls at `0x00f58318`/`0x00f583db` pass the original requested timestep
+to vehicle/object update entry points separately from the solver's clamped dt.
+The object update forwards it to body integration at `0x00f7cc21`. Vehicle
+entry `0x00f51610` does not read that argument; its actual chassis timestep
+producer is a separate contract. The Rust APIs keep body and solver timesteps
+explicit rather than asserting a single timestep for every owner phase.
+
+`tools/audit_native_passes_0922.py` validates native anchors and executes the
+owner header and complete executor prefix in fenced read-only-image x86
+emulation. Synthetic registered bodies/rows, caches and buffers are private;
+other row buckets, callbacks and report groups are empty. No allocator, D3DX,
+game process or game callback runs. Its 256 batches compare intermediate main
+publication/cache, final row impulses, registered accumulators, all body force/
+correction buffers and header values by exact bits in debug/release. Forty
+additional headers cover zero/negative/small dt, threshold neighbors and the
+two-pass minimum. Six normal-CI tests cover row ordering, publication/clearing,
+cache continuity, budget/error rollback and composition into body integration.
+
+The work budget is an explicit caller-supplied bound on row updates, not a
+physical parameter. A failed batch commits no row cache, solver accumulator
+or body-buffer change. The full prepared-bucket API below extends this subset;
+complete world ownership and vehicle contact/resource production remain separate.
+No new LAN capability or FPS claim is made.
+
+## Standalone Rust prepared one-body surface rows
+
+`solver::surface::SurfaceRow` implements the bounded one-body main-correction
+kernel at `0x00f73ca0..0x00f73d33` in the `world+0x40` bucket. It consumes an
+already prepared row and a registered body; it does not create contacts,
+prepare coefficients, seed warm starts or extend `PassSettings` scheduling.
+The six physical coefficients occupy row `+0x00..+0x14`, RHS is `+0x18`,
+feedback is `+0x1c`, response starts at `+0x30`, bounds at `+0x60`, cached
+impulse at `+0x88`, and the body index at `+0x90`.
+
+The native eight-lane projection uses `[linear.xyz, angular.xyz, 1, impulse]`.
+Four products from the second group are added to the first group before the
+SHUFPS `0x4e`/`0xb1` reduction. Folding RHS and feedback into the two-body
+kernel's scalar expression changes rounding. Bounds use MAXSS then MINSS,
+choosing the second operand on equality, including signed zero. Delta impulse
+updates only the selected body's six main-correction lanes. Body padding is
+not a physical input. Rust rejects invalid indices, nonfinite arithmetic and
+inverted bounds transactionally rather than publishing invalid body state.
+
+`tools/audit_native_surface_0922.py` checks the exact client, instruction
+anchors and the packed-one constant at `0x014b0590`, then executes only this
+kernel in bounded x86 emulation with read-only executable memory and private
+scratch state. Its 1028 cases each execute four consecutive sweeps; all six
+body lanes and cached impulse match by exact bits in Rust debug and release.
+Sixteen representative cases are included in normal CI, including all four
+signed-zero bound combinations. Unit tests also cover unchanged unrelated
+bodies, cache continuity and rollback after invalid input or overflow. This
+does not establish contact production, complete world phases or Windows
+vehicle behavior; `gameplay_ready` remains false.
+
+`SurfaceConstraint::prepare` now follows `0x00f72770..0x00f72c00` for type 0
+and type 1. It takes one already registered body, an axis and one world-space
+anchor in the native physics frame, explicit softness/inverse dt/bounds and a
+cached impulse. The linear Jacobian is `-axis`; the angular Jacobian is
+`axis cross (anchor-center)`. Linear response is inverse mass times Jacobian.
+Angular response calls the existing reviewed `orientation::transform_normal`
+profile, using the native row-major inverse inertia. No DLL loads in Rust.
+
+This producer differs from two-body preparation: its diagonal is a sequential
+six-term scalar dot, starting with Y plus X, then Z and the angular terms.
+It adds `softness*inverse_dt`, uses ordinary scalar `1/diagonal` when absolute
+diagonal exceeds float32 `0.0001`, and otherwise selects positive zero.
+It does not use RCPPS or a SIMD dot reduction. Free-motion projection follows
+the same scalar order and is negated. Type 1 adds the position-bias term only
+when absolute error strictly exceeds absolute deadzone. Type 2 is not accepted.
+Cached response is added to the selected body's six main lanes even when the
+diagonal threshold disables solving; registration/reset and exactly-once
+preparation remain caller responsibilities. Invalid arithmetic, properties or
+bounds fail without publishing any warm-start contribution.
+
+`tools/audit_native_surface_prepare_0922.py` executes the original preparation
+prefix/suffix and four original one-body sweeps in fenced read-only-image x86
+emulation. Registration is preseeded; allocation is fenced out. The transform
+call at `0x00f729a0` is bound through thunk `0x011c3c06`/IAT `0x0149214c` to
+`D3DXVec3TransformNormal`. Only that call runs in the owned system-D3DX helper,
+validated against the previously reviewed x86 9.29.952.3111 dispatch profile.
+All 522 preparations compare six coefficients, six responses, RHS/feedback,
+cached impulse and six seeded lanes by exact bits, then compare all six lanes
+and impulse after each of four sweeps, in debug/release. Fourteen representative
+cases run in normal CI. Coverage includes threshold neighbors, zero diagonal,
+negative diagonal, strict deadzone, nonzero inertia coupling and cached impulse.
+Four additional unit tests cover preparation/sweep composition, scalar division,
+selected-body ownership, disabled-row seeding and transactional early/late
+failures. This is installed-math-profile evidence, not stock-game dispatch,
+contact generation, full world scheduling or native Windows driving acceptance.
+
+## Standalone Rust complete prepared buckets and TrackChassis boundary
+
+`solver::passes::ConstraintRow` retains original constraint-list identity while
+`PassSettings::solve_constraints_without_callbacks` sweeps native buckets in
+stable order: `+0x40,+0x58,+0xa0,+0x4c,+0x64` in the first phase, followed by
+`+0x7c,+0x88` only in the second phase. These are surface, bounded pair,
+unbounded pair, split surface, split pair, surface friction and pair friction.
+The existing main-row convenience calls use this same implementation.
+All caches, main/split accumulators and body buffers commit transactionally.
+The explicit work budget counts both channels of a split row and excludes
+friction from first-phase work. Only main impulses publish to constraint caches;
+split impulses remain local to the prepared rows. Intermediate clearing affects
+body main buffers only; solver main/split accumulators survive the boundary.
+
+`solver::split` prepares native type-2 rows and solves both channels. Main
+preparation receives free-motion forcing without position bias; split RHS gets
+the reviewed strict-deadzone bias and starts with zero split impulse. Main
+cached seeding is committed only after split preparation succeeds. One-body
+split uses its prepared feedback. In the two-body executor, MOVSS at
+`0x00f7424a` zeros the upper lanes before SHUFPS `0x55`, so the previous split
+impulse multiplies positive zero; row `+0x74` is not used by this executor.
+Native emulation verifies this behavior rather than substituting an expected
+solver formula. `audit_native_split_0922.py` covers 1035 rows, four sweeps each;
+`audit_native_split_prepare_0922.py` covers 278 type-2 preparations. Both match
+exact bits in debug/release; pair preparation retains the host-RCPPS boundary.
+
+`solver::friction` follows wrapper `0x00f73970`: supplied axes/anchors, type 0,
+zero cache/softness and provisional finite MAX bounds. It does not generate a
+tangent or contact. Initial second-phase producers `0x00f75280` and
+`0x00f75394` take the referenced constraint's PUBLISHED cache `+0x4c`, absolute
+it, multiply supplied directional coefficients and negate the lower product.
+They do not use the normal row's newer in-flight impulse. Bounds freeze once
+for all second-phase sweeps, including the final sweep. An absent first phase
+therefore uses the original cache. `audit_native_friction_0922.py` compares
+1088 prepared rows (including signed-zero combinations) and 512 complete native
+wrapper preparations, each followed by four sweeps, in debug/release. Only
+the transform and RCPPS boundaries use the previously reviewed owned helpers;
+CPU-specific reciprocal tables remain local artifacts.
+
+`solver::callbacks` and `solve_with_track_callbacks` implement the reviewed
+TrackChassis part of the intermediate Vehicle callback. Native callback-list
+dispatcher `0x00f74b50` invokes vtable slot 0; Vehicle/Tank tables `0x0174de74`
+and `0x0174deb4` resolve to wrapper `0x00f84e30`. The wrapper invokes chassis
+slot `+0x18`, TrackChassis `0x00f89250`, before its helper vector. Report groups
+sum absolute published caches sequentially, preserving repeated indices.
+Track `+0x3a0` copies that report sum; the grip calculation separately reads
+its impulse handle at `+0x430`. Native `0x00f89090` uses explicitly supplied
+selected modes, load divisor, control/brake flags and global coefficients to
+rewrite longitudinal/lateral limits before the second phase. Rust keeps these
+settings explicit and includes callback results in the solver transaction.
+Final report sums use final caches; skipped first phases preserve track loads.
+
+`audit_native_passes_0922.py` checks 513 one/two-body batches and 40 headers;
+`audit_native_constraints_0922.py` checks 384 all-bucket batches;
+`audit_native_callbacks_0922.py` checks 256 isolated callbacks. The composed
+`audit_native_track_passes_0922.py` executes the entire native executor plus
+actual Vehicle/TrackChassis dispatch on 256 batches, comparing intermediate
+main/cache publication, final caches, both accumulator channels, all body
+force/correction buffers, track loads and report sums. It uses an explicitly
+empty Vehicle helper list. Representative portable cases run in normal CI.
+All these audits run bounded original bytes with a read-only executable image,
+private synthetic state and no game process.
+
+`solver::helpers::Anchor` follows helper `0x00f98060`, reached through the
+actual Vehicle helper thunk `0x00f91010`. Disabled/unbound helpers skip numeric
+reads. Native `0x00f82de0` sums even and odd track-load lanes separately in
+float32, excluding an unmatched final lane; the helper combines those side
+sums, applies its supplied gain/offset/cap and rewrites one constraint's bounds.
+`TrackPhaseState::anchors` preserves per-Vehicle order after that Vehicle's
+chassis callback. `audit_native_helpers_0922.py` compares 512 isolated cases;
+`audit_native_track_passes_0922.py --with-anchors` additionally compares 256
+complete executor/Vehicle/TrackChassis/Anchor sequences in debug/release.
+The audit runs the actual virtual wrapper and thunk, not an injected bound write.
+
+`solver::gimlet::Gimlet` follows `0x00f98100..0x00f983d8`, reached by the
+Vehicle helper thunk `0x00f91020`. The caller supplies the thirteen helper
+coefficients at `+0x18..+0x48`, exact Vehicle/chassis flags and selected-mode
+scalars; the API does not invent their resource/control producers. It runs
+after Anchor for that Vehicle and rewrites one constraint's limits. Unbound
+helpers read no numeric state. The locked branch bypasses interpolation and
+track-factor averaging. Other paths preserve the three control coefficient
+branches, the all-controls byte-`+0xd` fold, and one-sided direction-dependent
+limits. Track factors at `+0x3b0` are averaged separately from report loads.
+
+`0x00f979a0` supports ascending/descending intervals and a strict small-span
+threshold of float32 `1e-8`. The small-span branch uses the PC53 x87 midpoint,
+then narrows at the caller's FSTP. Two independent scalar profiles feed the
+third, projected-velocity interpolation. `0x00f97940` sums Y/X/Z products at
+the reviewed PC53 width before float32 narrowing. The Rust implementation
+reproduces that explicit profile without an x87 or DLL runtime dependency.
+The emulation audits set FPCW `0x027f` and MXCSR `0x1f80`; stock-game control
+word acceptance is not inferred from this controlled audit profile.
+
+`audit_native_gimlet_0922.py` executes original bytes, records every interpolation
+argument list and compares 780 complete callbacks, including 118 interpolating
+cases. Coverage includes control branches, signed-zero limits, descending
+intervals, threshold neighbors, zero spans and wide finite midpoints.
+`audit_native_track_passes_0922.py --with-anchors --gimlets <corpus>` additionally
+executes 256 complete solver/Vehicle/TrackChassis/Anchor/Gimlet sequences.
+Debug/release compare exact constraint limits/caches, both solver channels,
+body buffers, reports and track loads. Thirty-two isolated and four composed
+cases run in normal CI. Unit tests include rollback of earlier chassis/Anchor
+bound changes when a later Gimlet fails.
+
+`solver::rail::Rail` follows `0x00f983e0..0x00f9860d`, reached through helper
+thunk `0x00f91030` after Gimlet. It uses the Vehicle's `+0x31c` scalar and two
+explicit runtime globals for its reverse blend. The control byte-`+0xd` fold
+guards material lookup. Native `0x00f96860` maps configured material records of
+stride `0x78`: category 3 selects `+0`, 2 selects `+0x28`, and other categories
+select `+0x50`. Invalid mapped indices select configured record zero; Rust
+reports a missing record zero rather than manufacturing coefficients.
+
+Rail uses a float32 Y+X+Z projection, unlike Gimlet's widened x87 projection.
+Its material interpolation preserves COMISS/CMOVBE's unordered behavior: a
+zero-span `0/0` selects the upper normalized endpoint. Intermediate division
+infinities/NaNs that the native clamp consumes are not rejected prematurely.
+The fixed branch and disabled-control branch do not require unused numeric
+material/projection inputs. All final published limits must remain finite and
+ordered; missing required material data is an explicit local failure.
+
+The composed audit exposed a producer/consumer gap in the earlier callback
+model: TrackChassis writes native track factors `+0x38c/+0x390` as well as row
+bounds. Rail then sums the CURRENT `+0x390` values. `Track::friction` and
+`TrackCallbackResult::track_friction` now retain both factors; active tracks
+replace them and inactive tracks preserve them. The phase commits those writes
+before Rail evaluates. Callback errors roll back these fields together with
+reports, helper state, row limits/caches and body buffers. Replaying Rail against
+its pre-callback input array is not equivalent to the native helper sequence.
+
+`audit_native_rail_0922.py` executes original Rail and material-selection code
+for 780 cases. Only the two runtime-global float MOV reads and the selected
+material-ID mapping MOV read are supplied at their exact instruction boundaries;
+the executable remains read-only and all table/track/owner state is private.
+This proves arithmetic around supplied runtime state, not those globals' or
+the material map's production. `audit_native_track_passes_0922.py --with-anchors
+--gimlets <corpus> --rails <corpus>` additionally checks 256 full native
+solver/Vehicle/TrackChassis/Anchor/Gimlet/Rail sequences, including stored track
+factors. Both corpora match exact bits in Rust debug/release; 28 isolated and
+four composed cases run normally in CI. The isolated TrackChassis audit now
+also compares factor writes and preservation of inactive tracks.
+
+This is complete prepared-bucket support, not a complete Vehicle/world owner.
+Selected-mode/resource composition, runtime global/material-map production, contact
+production and the optional owner post pass remain under investigation.
+The launcher retains the existing playable implementation, Rust still reports
+`gameplay_ready: false`, and no Windows driving/FPS result is claimed.
+
+## Standalone Rust JSON-shaped mode expansion
+
+`modes::build_configurations` ports `physics_shared.__buildConfigurations`
+and `__deepUpdate` from the pinned CPython 2.7 module. It takes an explicit
+configuration, creates independent deep copies and returns the original
+`vehicleType` plus a `modes` mapping. A non-null source `modes` mapping is removed
+only from the initially created normal copy. Each named override starts from
+the complete original configuration, recursively merges mapping entries and
+retains the original `modes` field in that copy. A named `normal` override
+replaces the initial normal entry. Null/absent/empty modes follow their distinct
+Python branches; arrays/scalars replace values rather than merging elements.
+
+The source helper has an important empty-map edge: merging an empty mapping
+over an existing scalar returns that scalar unchanged. A nonempty mapping over
+a scalar instead raises. Rust preserves the resulting value/error distinction
+without modifying its input. JSON values do not represent Python object aliases,
+cycles, arbitrary Mapping subclasses or non-string dictionary keys; those are
+outside this boundary.
+
+`tools/audit_mode_assembly_0922.py` runs only the original two function code
+objects with closed reviewed globals/opcodes, plain JSON inputs and standard
+copy/collections helpers. No client module is imported. Its 522 cases include
+nested mode overrides, arrays, nulls, normal override, mapping conflicts and the
+original extracted default configuration with and without supplied overrides.
+Rust debug/release output matches the complete JSON result or local failure;
+sixteen synthetic cases run normally in CI. This proves mode expansion only.
+The additional scalar/configuration boundary below does not establish native
+geometry or complete descriptor/equipment/crew production. Rust runtime has no
+Python or game dependency, and the gameplay capability remains unchanged.
+
+## Standalone Rust scalar vehicle-mode projection
+
+`vehicle_modes.rs` ports `updatePhysicsCfg`, `applyRotationAndPowerFactors`
+and the scalar/configuration part of `configurePhysicsMode`. Explicit inputs
+include selected engine/chassis names, configuration mappings, material-name
+IDs, descriptor mass/name/siege/hull-aiming fields and gravity factor. It
+preserves Python double arithmetic before the native settings-reader boundary,
+including power/rotation factors, speed/overspeed limits, engine-torque gravity
+scaling, native tonne conversion, chassis mass and wheel dry-friction settings.
+Values are copied transactionally; Python object alias identities and destructive
+partial-write exception handling are outside this JSON-shaped boundary.
+Duplicate material IDs are rejected because JSON map ordering does not prove
+CPython 2.7 dictionary collision precedence.
+
+The caller supplies `GeometryProjection`: float32 hull size, hull-box Z offset,
+turret-top position, and scalar turret-top width. The oracle executes the exact
+CPython 2.7 code objects with two explicitly skipped native-Math blocks
+`[692,864)` and `[952,1166)`, preseeded with those same projection outputs.
+It does not implement or fake Math.Vector3 or claim that BSP AABBs are native
+padded hitTester bounds. `tools/audit_vehicle_modes_0922.py` checks 256 scalar
+mode projections, 256 unmodified module updates and 256 unmodified factor
+projections. `configure_modes` also composes independent mode expansion with
+per-mode scalar projection in the reviewed `configurePhysics` 246..307 order;
+every resulting mode requires explicit geometry. Another 64 composed sets
+check complete outputs, normal overrides, independent engine/radius changes
+and missing-geometry rollback. Complete JSON values match in debug/release. Genuine geometry
+production, full selected descriptor/equipment/crew data and native settings
+conversion still remain before this can assemble a playable vehicle.
+
+## Standalone Rust initial runtime globals and explicit overrides
+
+`engine_settings::EngineScalars::read` projects the scalar portion of Engine
+reader `0x00f7ecd0` from an explicit already projected engine dictionary.
+`smplMinRPM`, `idleRPM` and `startRPM` narrow to float32 before multiplication
+by the exact image constant `0x3dd67750` at `0x0174bbe0`; target speeds are
+already angular values and are not converted again. Inertia, choker fields,
+power and join ratio are mandatory separate scalar inputs.
+`tools/audit_native_engine_settings_0922.py` executes the three original RPM
+publication blocks with explicit float32 input words and a read-only image.
+The local corpus contains 408 publications, with eight cases retained in CI.
+This excludes Python dictionary conversion.
+
+The reader first rebuilds the mode loss curve (`0xf7ed31..0xf7eda8`): tuple
+reader `0xf7e3e0` requires exactly two `engineLoses` items and narrows each to
+float32, `0xf78ae0` clears the curve, and `0xf789b0` appends
+`(mode+0, a)`, `(mode+0xc, b)` and `(mode+0xc * 3, b * 6)`, skipping a point
+whose squared distance from the stored tail is below the word at `0x14d6300`.
+Mode `+0` and `+0xc` are read before the same call overwrites them with the
+configured `smplMinRPM` and `engVelMax`. The image has one call of the reader
+(`0xf90d25`), and it passes the 0x50-byte mode object constructed inline at
+`0xf90ba0`, so both abscissae are the constructor immediates `0x42517084` and
+`0x43517084`, not configured values. `engine_settings::loss_curve` keeps the
+two abscissae explicit; `EngineSettings::read` supplies those constructor
+words and `motor_mode` joins power (`+0x4c`, copied from `+0x2c`), inertia,
+the curve and the `0x174d678` argument minimum into `MotorMode`. Its
+`idle_speed` is mode `+8`, which the reader stores from `startRPM`; `idleRPM`
+is mode `+4`, the separate idle-throttle target of `0xf7f220`.
+The audit executes the original clear, comparisons and products for 206 loss
+curves (22 retained in CI), including explicit non-constructor mode words that
+reach the duplicate-point branch, and exports the three image words. The
+allocating vector append `0x8a2210` is replaced by a fixed-capacity store of
+the same eight bytes. The curve peak pair at `+0x10/+0x14` is not represented.
+This does not cover Python tuple conversion, the preceding `engineTorque`
+projection, or engine-body construction and mode selection.
+
+Mode application `0xf7ea60` (called from `0xf844e9` after the core tensor
+setup) disables an enabled motor and stops it through `0xf560d0`, stores one
+in body mass and inverse mass, builds `D3DXMatrixScaling` of mode `+0x18` on
+all three axes, inverts it with `D3DXMatrixInverse` into the local inverse
+inertia, and refreshes the world tensor with the stored transposed basis and
+two `0xf705c0` products. A disabled motor keeps its body speed.
+`orientation::scaling_inverse` reproduces the installed SSE inverse
+(`d3dx9_43` +0x1bcb61) for a scaling matrix: minors and determinant in
+float32, an RCPSS estimate refined by one Newton step, and zero cofactors
+that take the reciprocal's sign. It is therefore not an ordinary division and
+is same-host evidence like the other D3DX profiles. `MotorState::apply_mode`
+composes it with the existing speed setter and publishes nothing when the
+inertia is rejected. The helper's op 5 supplies 581 scaling inverses to the
+orientation corpus, and `tools/audit_native_engine_reset_0922.py` executes
+the original reset, setter and products for 256 cases with that helper; all
+match bit for bit on the reviewed host. The transposed basis is an explicit
+audit input, and mode selection, engine construction and the stock game's own
+D3DX load remain outside this evidence.
+
+The same Vehicle mode application `0xf84370` (one direct call at `0xf8b8a3`
+and one `.rdata` slot) first sets the core body. Mass is
+`(1-chassisMassFraction)*fullMass` from selected chassis mode `+0x68` and
+vehicle mode `+4`, and inverse mass is an ordinary float32 division. Reader
+`0xf846c0` stores `hullInertiaFactors` at vehicle mode `+8..+0x10` and
+`hullSize` at `+0x14..+0x1c`. Each inertia axis is the sum of the other two
+squared extents, times its factor, times the hull mass, times the word
+`0x3daaaaab` at `0x150ea34`, in that order; the three values go through the
+same scaling and inverse pair. `core_mass::CoreMass::read` reproduces this
+with explicit narrowed inputs and rejects a zero mass or inertia.
+`tools/audit_native_core_mass_0922.py` executes `0xf8438a..0xf844e0` for 256
+cases with the reviewed D3DX bridge; mass, local and world tensors match bit
+for bit on the reviewed host. The leading virtual call, the later chassis
+call and the callback registrations of that function are not covered.
+
+Wheel mass/tensor production now has its own selected-mode boundary.
+`wheel_mass::WheelMass::from_mode` reads the independently narrowed
+`chassisMass`, `wheelRadius`, `wheelInertiaFactor` and
+`wheelFwdInertiaFactor` from chassis offsets `+0x64/+0x60/+0xa4/+0xa8`.
+Setup `0xf8802e..0xf8805e` divides chassis mass by ten; the vector insertion
+at `0xf866f0` dereferences the two factor arguments in order before calling
+wheel constructor `0xf7f280`. Its `0xf7f6e9..0xf7f7a4` block stores mass and
+ordinary float32 inverse mass, then forms
+`Ix=(((mass*wheelFwdInertiaFactor)*radius)*radius)*0.5` and
+`Iy=Iz=(((mass*wheelInertiaFactor)*radius)*radius)*0.25`. The two D3DX calls
+produce the local inverse tensor; two `0xf705c0` products refresh world
+inertia. Rust retains this product order and the existing scaling-inverse
+profile, rather than squaring radius first or reconstructing chassis mass
+from already narrowed vehicle fields.
+`tools/audit_native_wheel_mass_0922.py` checks reader/argument anchors and
+executes both original arithmetic blocks with the reviewed D3DX bridge.
+All 256 mass/local/world tensor cases match exact bits on the reviewed host.
+Ordinary tests retain 18 captures, with a small relative/absolute tensor
+tolerance for cross-host reciprocal rounding; the full opt-in corpus remains
+an exact-bit same-host check. Missing, nonfinite and degenerate fields fail
+without substituting a mass or tensor.
+`SelectedMode` owns this reader and constructs ten wheel bodies from explicit
+`BodyMotion` inputs. A failure reports its wheel index and returns no partial
+array. This supplies body mass/tensors only: native pose/mount production,
+spring settings, caches, chassis mode lifecycle and Dynamics remain open.
+
+The Tank planner's mode inputs have three native owners, already fixed by the
+field offsets of the drive-control audit. Engine mode supplies `+0x28`
+`smplEngJoinRatio`, `+4` `idleRPM` speed, `+0x1c` `idleChoker`, `+0x20`
+`rotationChoker` and `+0x24` `rotationByLockChoker`. Chassis reader
+`0xf822a0` stores `brake` at `+0x88`, `rotationBrake` at `+0x8c`,
+`trackToBeLockedDelay` at `+0x90` and `wheelRadius` at `+0x60`. Vehicle reader
+`0xf846c0` stores `isRotationAroundCenter` at `+0x38`,
+`centerRotationFwdSpeed` at `+0x3c`, `movementRevertSpeed` at `+0x40` and
+`angVelocityFactor` at `+0x4c`. Each number is an x87 return narrowed by
+`FSTP` with no arithmetic before its store. `drive_control::Mode::read` and
+`CoreMass::from_mode` read these keys from one configured mode dictionary and
+fail on any missing key; a test applies them, with `EngineSettings::read`, to
+the original configured-mode fixtures. Boolean conversion `0xf81a60` and the
+three-number reader `0xf83d20` are represented as a JSON boolean and a
+three-item array; their Python-object handling is not audited.
+
+`tools/bake_physics_runtime_0922.py` exports exact PE-loader initial state,
+with section/address/storage provenance. Rail ARG_ONE at `0x01a5ba38` is the
+initialized `.data` float32 0.5. ARG_ZERO at `0x02131b10` and the 256-entry
+material map at `0x021316f8` lie in that section's virtual zero-filled tail;
+group count `0x01a5b968` is initialized to 1. This is not a separate `.bss`
+section and is NOT evidence of effective configuration after game startup.
+
+`physics_runtime::RuntimeParameters` requires this explicitly exported resource,
+validates the pinned initial values/provenance, and has no Default fallback.
+Typed overrides implement the two reviewed `wg_setupPhysicsParam` keys and
+the valid integer-domain `wg_setupGroundMaterialsMap` publication: replace
+the map with -1, assign each material ID to its outer group index in order,
+and let later groups overwrite repeated IDs. IDs above 255 fail. Lookup
+`0x00f600d0` returns -1 outside that domain. Rail receives ARG_ONE as blend
+start and ARG_ZERO as blend end, and existing material selection uses the
+mapped record index. Rust invalid overrides preserve prior state; native
+invalid-call reset/decref and Python sequence conversion are not reproduced.
+
+The native audit executes fenced original group-count/assignment/lookup
+instructions and the native scalar-narrowing suffix. Global data pages are
+private writable shadows with a write-address fence; executable pages remain
+immutable. The native memset call's arguments are checked and its clear is
+seeded explicitly. It checks 133 group publications and 522 narrowings.
+Later dynamic/configuration callers remain an unresolved boundary: absence of
+literal Rail/map names in scripts.pkg is not proof that no override occurs.
+
+Wheel resistance now has four independent typed setup publications, in consumer
+address order: `SLOPE_ROLL_RES_HULL_TILT_COSINE_SLACK` (`0x02131b00`),
+`SLOPE_ROLL_RES_ARG_ONE` (`0x02131b04`), `SLOPE_ROLL_RES_ARG_MAX`
+(`0x02131b08`) and `SLOPE_ROLL_RES_VAL_MAX` (`0x02131b0c`). The audit checks
+each exact key string, comparison branch, destination and shared float-converter
+call at `0x00f60d99`; the scalar corpus covers each publication's narrowing.
+`RuntimeParameters` retains each explicit value separately and exposes the
+consumer tuple only after all four have been supplied. Duplicate keys replace
+their earlier value; invalid batches preserve all prior runtime state.
+The v1 initial-image resource does not export these four globals, so reading it
+leaves them unavailable rather than interpreting zero-fill as effective tuning.
+`SelectedMaterials` reads resistance globals from this runtime owner instead of
+keeping an independent array. Inactive wheel resistance still does not request
+unavailable globals. The stock scripts.pkg contains no literal references to
+these four keys, and `physics_shared.updateCommonConf` does not publish them;
+this is a static search boundary, not proof against dynamic/native callers.
+Live observation on 2026-12-26 now supplies the four wheel-resistance words
+for one installed offline #1513 session: all are positive zero (`0x00000000`).
+`tools/capture_live_physics_runtime_0922.py` opens only QUERY_INFORMATION and
+VM_READ access, verifies the exact executable and four live setter anchors,
+relocates addresses against the main module base, and reads the 16-byte block
+at preferred VA `0x2131b00`. Visible player PID 30064 and worker PID 32928
+matched in hangar and twice during `38_mannerheim_line`; current player/worker
+logs independently established the battle stage. Raw captures with timestamps
+remain under ignored `server-rust/target/live-runtime-*.json`. This is observed
+runtime state for this session, not an inference from image zero-fill, a
+universal retail default, or proof against later changes. Complete selected
+ground resources retain their separately documented development-model scope.
+`RuntimeParameters::apply_live_wheel_resistance` imports an explicitly selected
+capture, checks build/format, four unique keys, finite words and matching numeric
+values, then publishes all four overrides together. Missing captures remain
+missing inputs. The actual worker battle repeat capture passed the ignored
+`live_capture_applies_explicit_wheel_resistance_words` integration test; ordinary
+tests cover explicit zeros and transactional rejection of a mismatched word.
+`SelectedMaterials::from_configured_mode` joins an already projected mode to
+the existing native material reader and runtime owner. It rejects missing
+chassis data, incomplete material groups, unavailable resistance globals and
+invalid explicit initial-ground/category-factor state before returning an
+owner. The ground snapshot is supplied by the lifecycle caller; assembly does
+not reset it or select a replacement from the new mode. Synthetic machine
+regressions now enter through this boundary. This proves assembly validation,
+not provenance of still-missing effective resources or complete tank creation.
+An exhaustive packed-XML traversal of the pinned scripts.pkg's 790 vehicle
+item-definition XML members found 6,090 `rollingFriction` fields and no occurrences
+of the other nine GroundRecord field names. This bounds the missing-resource
+problem across the installed vehicle catalog, rather than only MS-1 or the
+narrow exporter: those XML members cannot supply complete ground records.
+This search does not cover other packages, native constructor state or later
+runtime publications, and does not justify synthesizing the missing fields.
+The original full parser bounds the gap further. `_xphysicsParseGround`
+(`items/vehicles.py` lines 4345–4362 in the pinned bytecode) reads seven
+fields through `_parseFloatList`, whose `_xml.readFloat` call has no default
+and raises on a missing subsection: `dirtCumulationRate`, `dirtReleaseRate`,
+`dirtSideVelocity`, `maxDirt`, `sideFriction`, `fwdFriction` and
+`rollingFriction`. It then multiplies `dirtSideVelocity` and
+`dirtCumulationRate` by `component_constants.KMH_TO_MS` (0.27778) and reads
+`hbComSideFriction` (default 0.0), `hbSideFrictionAddition` (default 0.0) and
+`rotationFactor` (default 1.0). Those three defaults are original code, so a
+resource without them still yields a reviewed value. The other six missing
+fields have no producer in the installed client: the stock XML holds only
+`rollingFriction`, the full parser fails on it, and
+`g_defaultTankXPhysicsCfg` has no `grounds`. They are server-only data, and
+choosing values for them is a product decision rather than a porting step.
+
+`tools/audit_ground_resource_shape_0922.py` reports what the client does ship.
+All 1,015 installed detailed chassis have one shape: six materials (`ground`,
+`metal`, `sand`, `snow`, `stone`, `wood`), each holding only
+`medium/rollingFriction`. There is no `soft` section, which
+`updatePhysicsCfg` requires, and no `firm` record, so the gap is the six
+fields of every record plus the whole soft and firm records. Within a chassis
+all six materials carry the same value. Its ratio to the same chassis's
+classic medium `terrainResistance` is 0.0805 for 926 chassis, about 0.1006 for
+69, and one of 14 other values for the remaining 20.
+
+On 2026-12-19 the user selected an explicit development model for this gap.
+`development_grounds::DevelopmentGrounds` reads a separate approved resource
+(`server-rust/development-ground-model.json`) holding the six missing fields
+per firmness, and builds a chassis `grounds` section from genuine client
+inputs: the client medium `rollingFriction` is kept unchanged, and firm and
+soft rolling friction keep the chassis's classic `terrainResistance` ratio to
+medium. That ratio rule is an inference from the catalogue relation above, not
+a reviewed producer. The section then goes through `parse_grounds`, a port of
+the original `_parseSectionList`/`_xphysicsParseGround` pair including its
+three defaults and `KMH_TO_MS` scaling, and through the existing
+`update_config` and `GroundTable::read`. The model rejects an empty approval
+record, materials that disagree and a zero medium resistance. Its friction
+values are development tuning: they are not retail data, were not measured on
+a client, and the four dirt fields are zero because no implemented kernel
+consumes them and their native consumer is untraced.
+
+`development_grounds::selected_grounds` performs that join for one installed
+selection from the vehicle catalogue. The other detailed chassis and engine
+fields need no model: `_readXPhysicsClient` returns only `smplEnginePower` and
+`grounds`, and `updatePhysicsCfg` shallow-updates the shared
+`g_defaultTankXPhysicsCfg` copy with them, so the shared values are what the
+original code itself uses for client data. An ignored test with the locally
+baked 43-section `physics.json` assembles installed MS-1 this way: catalogue
+resources and development grounds enter `assemble_configuration`, the
+reviewed loader bounds enter `configure_modes_from_bounds`, and the normal
+mode then satisfies `EngineSettings::read`, `drive_control::Mode::read`,
+`CoreMass::from_mode` and `ChassisMaterials::read` with six ground groups.
+The same client data without the model is rejected. Its hull-aiming descriptor
+now comes from the MS-1 resource itself. The test proves settings assembly
+only: no body is constructed and nothing is simulated.
+
+`tools/bake_vehicle_hull_aiming_0922.py` projects the exact VehicleType reader
+`_readHullAimingParams` (lines 6959..6978). Pitch availability tests existence
+of `hull_aiming/pitch`; yaw availability independently tests `hull_aiming`.
+Enabled uses DataSection.readBool's absent false result. Correction center
+defaults to zero. Speed and angles narrow resource values to float32 BEFORE
+the Python radians conversion; absent speed defaults to zero, but a PRESENT
+nonpositive speed is rejected by `_xml.readPositiveFloat`. Angle signs are
+preserved here and inverted only by the existing configuration projector.
+Empty leaf sections still count as available and have no child fields.
+MS-1 has neither section, so both availability flags are false and normal-mode
+`enableSabilization` is true. These are original-reader results, not a physical
+development model or evidence that the hull can actively aim.
+
+`audit_vehicle_hull_aiming_0922.py` executes the original reader and its two
+original `_xml` scalar validators over explicit narrowed DataSection inputs.
+It imports no game module and excludes source parsing/native DataSection
+conversion from its evidence. All 680 advertised vehicle definitions match,
+including the four Swedish types with hull aiming. Ordinary Rust tests retain
+MS-1 and all four aiming types; Python tests cover absent/empty sections,
+float32-before-radians, malformed inputs and present-zero speed rejection.
+`ModeDescriptor::from_hull_aiming_resource` validates build, vehicle identity,
+complete typed shape, finite radians and positive selected mass before joining
+independently resolved weight and siege availability. Cross-vehicle resources
+are explicit errors. This removes the borrowed descriptor from the installed
+MS-1 settings integration test; full machine construction remains separate.
+`selected_mode::SelectedMode` now joins the engine, drive, core-mass and
+material readers at one reusable boundary. Runtime overrides, retained ground,
+category factors and the query provider remain explicit inputs. Reconfiguration
+publishes the complete candidate only after every reader succeeds, preserving
+the retained ground and query state. Focused tests cover late material failure,
+successful replacement and missing effective runtime overrides. This is settings
+ownership plus the reviewed core/motor mode block: `construct_core_and_motor`
+creates the two bodies from explicit `BodyMotion` and `MotorState` inputs,
+using selected mass/tensors and the existing motor reset. Its creation inputs
+do not claim to reproduce the untraced native vehicle constructor.
+`apply_core_and_motor` stages core mass/tensor publication before motor-mode
+application, validating both world tensors before committing. The combined
+`reconfigure_core_and_motor` transaction retains all settings and bodies on a
+late motor failure. Successful application preserves core pose, velocities,
+history, normalization state, buffers and dt; the existing motor reset owns
+the enabled/disabled angular-speed and recorded-history behavior. Tests cover
+both enable states with/without history, invalid motion, zero motor inertia
+after valid core settings, and successful replacement after body advancement.
+An opt-in test replays 256 saved core-mass and 256 saved engine-reset native
+cases through selected-body construction, checking mass, local/world tensors,
+motor compensation, angular speed and history by exact bits on the reviewed
+host. It reuses the two independent audited blocks; it does not execute the
+complete Vehicle mode function. The leading virtual call, later chassis setup,
+wheel pose/mount production, concrete Dynamics owner and complete machine remain open.
+`tools/audit_physics_resource_sources_0922.py` makes the wider stock-package
+search reproducible after pinned-client inspection. Across 125 packages and
+3,426 XML/JSON/settings/cfg members, it finds only `rollingFriction` among
+the ten ground field names, and none of the four wheel-resistance setup keys.
+The report counts raw name bytes (packed XML interns names, so this is not a
+count of parsed field occurrences). Candidates require reader/consumer review;
+absence does not cover PYC code, other suffixes, external resources, native
+state or dynamic runtime values. Reports remain generated local artifacts.
+
+```bash
+python3 tools/audit_physics_resource_sources_0922.py \
+  --client "$WOT_0922_CLIENT" \
+  --output server-rust/target/physics-resource-sources.json
+```
+
+## Standalone Rust owner timing and reset boundary
+
+`WorldSettings::native_creation` is an explicit fresh-owner profile, not an
+effective live-world default. Original constructor stores at `f56fad`,
+`f56fb7` and `f57056` initialize one substep, ten total iterations and four
+first-pass iterations. The owner audit executes these stores on poisoned
+scratch memory; the corpus checks the typed creation profile independently
+of the timing cases. Exposed `numSubsteps`, `numIterations` and
+`midSolvingIterations` setters can replace the header, so configured/resumed
+worlds must continue to provide their actual values through `new`.
+
+`solver::owner::OwnerTimeSteps` preserves the outer owner's float32 frame-dt
+division by its explicit `+0xdc` substep count (`0x00f57cbb`). The primary
+solver clamps each requested substep. Object update `0x00f7cc00` passes the
+unclamped substep to its body, while Vehicle/Tank wrapper `0x00f51610`
+dispatches through `wrapper+0x910`, vtable slot `+0x18`, to `0x00f855c0`.
+RTTI identifies vtables `0x0174de74/0x0174deb4` as WGPhysics Vehicle/Tank,
+not TrackChassis. Their core loads solver `+0x20` through core `+0x1ac`
+and forwards that clamped dt to core body `+0x1c8`. Internal TrackChassis
+(`0x0174dd08`, slot `+0x14`, `0x00f893f0`) likewise reads solver dt and
+forwards it to each track's `0x00f80430`. Track-body integration contains
+additional cross-axis alignment beyond the generic body kernel; timing parity
+does not establish that missing behavior.
+
+The last outer substep requests an additional phase. Its header reconstructs
+dt as float32(substeps)*requested_substep_dt (`0x00f5841e`), which may differ
+from the original frame request by rounding. Its solver uses zero first-phase
+iterations and the explicit total count. Additional helper-body integration
+also reads this additional solver's clamped dt. `OwnerTimeSteps::advance_frame`
+now dispatches explicit `PhaseProducer` inputs for every primary substep and
+requests fresh additional-helper work only after the final integration. Bodies,
+producer state and published caches commit together. The producer must establish
+contact inputs and helper eligibility; this API does not manufacture them.
+
+Registration reset `0x00f718e0` runs before ordinary body updates and after
+the optional pass. It clears body/constraint/bucket/report-group registration
+and sets registered body `+0x1c4` to -1, preserving physical/main/split body
+buffers. The callback list is cleared separately. The additional phase creates
+fresh registrations and constraints, including the separate core `+0x740`
+helper body via `0x00f8e060`; solving primary rows a second time is incorrect.
+The native owner audit fences original timing, vtable dispatch and reset code
+before integration/contact calls. This remains an ownership contract rather
+than a complete world driver or Windows driving acceptance.
+
+`simulation::advance` composes the previously audited registration,
+preparation, prepared-bucket sweeps and generic rigid-body integration. Each
+call owns fresh registration/row storage and publishes bodies, histories and
+optional track callback state only after every body accepts its motion. It
+supplies the selected solver inverse dt to all constraint preparations while
+retaining explicit per-body integration timesteps. Synthetic multi-step tests
+exercise support, drive/coast/brake, friction, split-only pose correction,
+contact removal and rollback after a late body failure. This is composition
+evidence, not a new native world-phase audit: force clearing, contact generation,
+contact-cache identity, internal track alignment and additional helper-body
+eligibility/preparation remain external. The executable `rigid_body_scene`
+example deliberately supplies loads and contacts rather than claiming those
+missing Vehicle contracts. Typed integration now distinguishes generic bodies
+from track bodies; core motion completes before the track-specific alignment
+reads its first basis row, independently of their storage order.
+
+The track update at `0xf80430..0xf80608` is implemented in `track.rs` and
+audited through `tools/audit_native_track_motion_0922.py`: generic integration
+is followed by a cross-axis correction whose angle is the cross magnitude,
+not `asin` of that magnitude. The runtime squared threshold remains explicit.
+The spring producer at `0xf87bf0` is in `suspension.rs`; it transforms the
+COM-relative mount using the native affine SSE grouping, combines the existing
+compression/stiffness kernels and emits the actual unbounded type-1 core/wheel
+constraint. Native captures cover complete track updates and spring descriptors.
+
+`chassis.rs` implements wheel-ray preparation and normal/contact-point
+projection from `0xf7fba0`, ordinary unlocked contact-row production from
+`0xf881a0`, and common movement-signal decoding from `0xf85a30`. The ray's
+extension is proximity-only: a hit beyond nominal wheel reach does not support
+the wheel. Unknown terrain coverage is an explicit failure. Scene provider
+RTTI/dispatch establishes that `Terrain2SceneFeature` writes a true normal flag
+at `0x6c911a`, while `StaticModelFeature` writes false at `0x6c109e`; static
+normal policy therefore comes from core mode and its runtime blend setting.
+Raw BSP flags are not silently converted to a terrain material. The reviewed
+no-destructible BSP callback (`0xf5e600`) rejects flag bits `0x50` and material
+IDs `0x47..0x64`. Its Rust filter is checked against all 65,536 native flag
+decisions and continues traversal past rejected faces to the next surface.
+
+BSP triangles hold a material index, and a compiled BSMO model names the indices
+it owns with their flags. Several models share one BSP: `bld000_base` has three
+intact modules and three wrecks. On `38_mannerheim_line` and `06_ensk`, 91 of
+124 models with foreign triangles match their compiled collision bounds
+within 2 cm only after selecting rows by index value; the other bounds are looser
+than any BSP selection. The exporter therefore writes the selected flags. The
+flag half of the predicate (`0x50`) also applies to intact destructibles; its
+kind half belongs to the destruction callback.
+
+The Rust server's destruction state follows the original
+`Vehicle._isDestructibleMayBeBroken` bytecode: `0.5 * mass * speed^2 * 0.00015`,
+scaled by `(mass / unitVehicleMass) ^ kineticDamageCorrection` for everything but
+structure modules, must exceed `ceil(scale^2 * health)`. The audit runs that code
+object and `scaledDestructibleHealth` on 240 synthetic cases. Contact, reachable
+speed, tree and shell rules come from the working `destructibles_sensor.py`, not
+from a native capture. Trees stop no native ray: on 06_ensk, mask-128 segments
+across every trunk at four heights hit none of 66 apple, 44 birch, 77 dry, 11
+horse-chestnut and 108 maple trees, and only 11 of 289 lindens, oaks and spruces,
+probably on other geometry beside them. `StaticTreeFeature` tests a BSP which its
+constructor clears and for which no writer was found. So the Rust server lets
+shells and sight through trees, and only a felled crown conceals, as in the
+working `foliage.py`. Its fall runs the original encoder and
+`_DestructiblesAnimator` bytecode law on 24 synthetic trees. The lean limit ports
+`wg_getDestructibleFallPitchConstr` (`0x6b4ad0`): two probe rays, then a bisection
+for the lowest free angle. With the no-destructible face filter 2301 of 2380
+answers captured on 06_ensk agree within 0.001 rad; the rest are unexplained. A
+compiled destructible names its replacement model in
+`fragile_model_info_items.destroyed_model_index`; rubble faces with normal
+destructible kinds `71..86` are dropped, because the client controller reports
+the item broken. On `06_ensk`, 2,284 material rows of intact fragile objects carry
+flag `0x80`, so a shell must be tested against the item's reviewed box.
+
+`solver::mixed` adds the independent linear/angular coefficients consumed by
+motor/track preparation at `0xf71af0` and its one-body form `0xf723a0`. They
+cannot be represented by the existing point-anchor constraint. The original
+pair RCPPS profile and one-body scalar division remain distinct; native captures
+check both forms, cached seeding, coefficients, forcing and subsequent surface
+sweeps. Ordinary unlocked contacts and decoded controls do not complete the
+engine, transmission, braking/locking or full vehicle producer.
+
+Resource investigation also separates two native owners. The retail
+`Vehicle.__startWGPhysics -> initVehiclePhysicsClient` path constructs the
+legacy presentation wrapper, center of mass and damper springs; its constructor
+leaves wrapper `+0x910` null. It does not configure the detailed Vehicle/Tank
+core at `0xf855c0`. The full `physics_shared.configurePhysics` path belongs to
+server/editor/forced initialization. Client `_readXPhysicsClient` exports
+selected engine parameters and chassis grounds, but omits the individual full
+server suspension/drive records. Shared detailed defaults are present, and can
+be used as an explicitly selected development model; their presence is not
+evidence of retail per-vehicle server settings. `vehicle_modes` now implements
+the original installed-module selection prefix and native-vector projection
+from supplied genuine descriptor bounds. The loader bounds producer is now
+reviewed for the embedded BSP v2 NodelessModel path below; connecting it to
+complete selected descriptors and constructing the detailed core remain separate
+boundaries.
+
+## Standalone Rust model bounds source
+
+`ModelHitTester.loadBspModel` bytecode in the exact `ModelHitTester.pyc` stores
+the unmodified tuple returned by `WGBspCollisionModel.getBoundingBox`. The native
+wrapper at `0xf44a60` calls model vtable slot `+0x2c`; NodelessModel's implementation
+at `0x919a20` returns its loaded Visual's `+0x30` box. The wrapper returns the two
+corners plus the larger corner norm. It does not add a padding constant. Its
+radius arithmetic at `0xf44b12..0xf44b66` is not an AABB half diagonal or the
+distance of an independently selected farthest corner.
+
+The Visual loader reads `boundingBox/min` and `boundingBox/max` at
+`0x9786de..0x97876a`. Its following branch can union that box with the loaded
+BSP tree's box. For embedded `bsp2`, `0x9794c0` returns true on a fresh load,
+suppressing the union. A BSP cache hit in `0x979210` returns false and permits
+it. A model cache hit instead reuses that model's existing Visual. The BSP v2
+reader at `0x1178230` copies header bytes `+0x1c..+0x33` into tree `+0x20..+0x37`;
+these are not recomputed triangle extrema. On the installed MS-1 resources,
+Visual decimal rounding and BSP header values differ by a few float32 units,
+so these branches must not be collapsed into a single guessed box.
+
+`tools/bake_vehicle_model_bounds_0922.py` exports the reviewed embedded BSP v2
+path and requires an explicit `--bsp-cache-state fresh|cached`. It reports the
+Visual box, BSP header box, resulting box and radius separately. A separate
+`_bsp.visual_processed`, primitive override, absent/invalid box or unsupported
+BSP fails instead of supplying dimensions. This does not replace the existing
+authored-triangle exporter or establish the cache history of a running client.
+The selected MS-1 chassis, hull and turret resources export successfully without
+launching the game. No consumer yet feeds this export into live machine creation.
+
+`tools/bake_vehicle_descriptor_geometry_0922.py` joins those boxes to the selected
+installable chassis/turret and the authored hull/turret mounting positions. Its
+output is directly deserializable as Rust `vehicle_modes::DescriptorGeometry`.
+This producer is explicitly default-mode and single-turret; it rejects other
+turret layouts and missing/uninstallable components. `VehicleType.__init__`
+bytecode 2183..2201 reads `useHullZ` with a false default; the producer preserves
+that contract. The installed MS-1 fresh/cached exports both pass the Rust
+geometry projector against original CPython bytecode plus native Vector3
+operations using explicit shared development dimensions (bodyHeight 2.5,
+clearance 0.25). Equipment, crew, siege override selection and live machine
+construction are still outside this resource-to-projection check.
+
+`tools/audit_native_model_bounds_0922.py` checks both reduction branches and
+radius arithmetic against 256 bounded original-instruction cases, including
+signed-zero equality and asymmetric boxes. Eighteen captures run in ordinary
+Python tests. This proves those arithmetic intervals, not execution of the full
+resource manager, native object allocation, or Windows gameplay acceptance.
+
+## Standalone Rust Tank pre-step flags
+
+`drive_frame.rs` ports Tank `0xf910e2..0xf91159`, the complete turn-response
+predicate at `0xf85820`, and chassis flag stores at `0xf895f3..0xf89699`.
+The snapshot belongs before the control planner rewrites its side records.
+Engine enablement, effective requested flags and existing brake flags select
+chassis `+0x134` (paired mode). Core mode selects `+0x135`; angular velocity
+projected on current core up selects `+0x136`. The turn predicate compares
+the masked numeric values `requested & 2` and `requested & 8`, not their Boolean
+truth values. Raw turn/move bits select `+0x137/+0x138`. `+0x139` compares twice
+the selected reverse-speed threshold strictly against absolute forward speed.
+
+`transmission::Plan` now requires the pre-step flag snapshot. The machine sets
+the Chassis callback's paired mode and derives each contact's fixed/dynamic
+slip choice and owner boost flags from it. Material coefficients remain explicit
+provider data. Control `+0xd` is an aggregate of current side contacts, not a
+persistent slip/material setting: parent preparation clears it at `0xf82bc0`,
+then `0xf82020..0xf82035` ORs each wheel's acquired `+0x3c8` contact into its
+selected side. The machine now acquires all ten contacts before producing rows
+and grip scales, rebuilding those two flags on every substep. It requires two
+Tank side controls. Material-provided fixed/owner/side flags cannot override
+live phase ownership. A regression makes wheel 9 the only second-side contact:
+wheel 0 must already receive lateral boost, and lose it when wheel 9 lifts again.
+Synthetic input regressions now
+run with conflicting provider profile requests and require identical motion
+outputs, in addition to bounded forward/reverse/pivot/neutral behavior.
+
+`tools/audit_native_drive_frame_0922.py` captures 1,024 cases against the original
+bounded intervals, without replacing native functions. It explicitly supplies
+the motion/settings snapshot after the excluded parent preparation. All flags
+match in debug/release; 26 captures run in ordinary CI. The oracle excludes the
+preceding parent preparation, COM aggregate, release timers and subsequent
+wheel effects. This does not complete those producers or live machine creation.
+
+## Standalone Rust track contact tangent frame
+
+`solver::contact::tangents` ports `0x00f8839c..0x00f884a5` within the
+TrackChassis contact-row producer. Inputs are the existing track direction at
+`+0x15c` and contact normal at `+0x3e4`, already in the same physics frame.
+The first tangent (`+0x374`) normalizes the cross of direction and negated
+normal. The second (`+0x380`) crosses the first tangent with the negated normal
+WITHOUT another normalization. Nonunit normals therefore retain their scale
+in the second direction. Parallel and small-vector cases use the reviewed
+D3DX zero-vector branch; Rust does not invent a replacement axis.
+
+`tools/audit_native_contact_tangents_0922.py` executes only this instruction
+interval with private track/stack storage and an immutable executable image.
+It verifies the imported normalization thunk and services that call using the
+previously reviewed owned x86 system-D3DX helper. All 532 cases match exact
+float32 bits in debug/release on the capture host, including signed zero,
+parallel directions, nonunit normals and tiny crosses. Ordinary CI checks 36
+reference geometries with a 2e-6 absolute/relative tolerance because hardware
+RSQRTSS estimates differ between processors. It does not assert cross-host bit
+identity. This is the
+same installed-D3DX profile boundary as orientation, not evidence of the stock
+game's actual DLL dispatch. Contact acquisition, spring/drive preparation,
+cached row ownership and full track-body integration remain separate work.
+
+## Standalone Rust base-LOD terrain point kernels
+
+The standalone server's terrain sampler is checked against the exact #1513
+executable without starting a game process. `tools/audit_native_terrain_0922.py`
+validates RTTI/vtable identities and reviewed instruction anchors, then executes
+only the following small routines in an isolated x86 emulator. PE memory is
+read/execute-only, scratch objects and stack are private, control flow is fenced
+to the reviewed procedures, and each call has an instruction budget. This is
+isolated client-kernel evidence, not a Ghidra decompilation or Windows gameplay
+acceptance result.
+
+- `TerrainHeightMap2` vtable `0x0150d2ac`, slot 20, points to `0x00ad4d80`.
+  It divides local X/Z by float32 grid spacing, adds the base-LOD two-sample
+  border, floors the image coordinates and tests `(ix ^ iz) & 1`. Even cells
+  use the `00 -> 11` diagonal; odd cells use `01 -> 10`. Each side is a plane,
+  not a bilinear patch. The constructor at `0x00ad3980` selects the border by
+  LOD; the v4 load path at `0x00ad69d2` computes cell counts as image dimensions
+  minus twice the border minus one. The server exports only base `terrain2/heights`
+  images, not lower-LOD files.
+- The v4 PNG consumer at `0x00ae89f0` reads packed signed int32 pixels. The
+  SIMD loop at `0x00ae8c04` and scalar tail at `0x00ae8c52` convert int32 to
+  float32, then multiply by the float32 `0.001` constant at `0x014b24fc` and
+  `0x0150de90`. Double division by 1000 is not bit equivalent. Height-plane
+  operations remain separate scalar float32 additions/multiplications, without FMA.
+- `TerrainHoleMap2` vtable `0x0150d9c0`, slot 11, points to `0x00ae09c0`.
+  Its point lookup truncates `dimension * ((1.0f / block_size) * local_position)`.
+  Helper `0x00ae0960` clamps each index, uses row stride `ceil(width / 8)` and
+  tests `1 << (x & 7)` in byte `row * stride + x / 8`. Load code at
+  `0x00ae10a0` copies row bytes from the decoded `hol` image into that layout;
+  all-hole/no-hole flags are cached optimizations of the same bitmap.
+
+The Rust environment query capability is `environment_query_v2`. It returns a
+selected triangle and geometric face normal at a clear point, `terrain_hole`
+with no support/depth at a hole, and `missing_terrain` when the chunk is absent.
+The face normal does not claim to reproduce the client's smoothed normal API.
+Water depth is relative to this terrain face, not a bridge or other static body.
+Native water-alpha edges, terrain collision traversal, suspension, complete
+vehicle support, movement and timing remain outside this kernel audit.
+
+An actual Redshire water-cell centre exposed a transport precision defect:
+the approximate JSON decoder changed `-167.43717765808105` by one binary64 ULP,
+which crossed a local float32 rounding tie and changed the height result. Exact
+float roundtripping is enabled globally for both resources and LAN commands.
+The optional resource corpus contains independently emulated client results;
+the exporter no longer emits bilinear reference answers.
+
+The standalone collision scene now combines authored static BSP triangles and
+base-LOD terrain faces. Its time-domain grid traversal splits accelerated
+paths at X/Z extrema and solves grid boundaries and triangle-plane crossings
+analytically, including both plane roots. Terrain vertices use the reviewed
+pixel conversion and checkerboard diagonals; this does not establish native
+BigWorld collision traversal parity. Collision holes use rectangular bitmap
+footprints with closed solid-cell edges, separately from the audited float32
+point lookup. Native collision edge ownership remains unverified.
+
+`world_collision_query_v1` returns the earliest known static/terrain hit,
+clear coverage, or the first missing-terrain frontier. Missing coverage before
+a later static hit prevents claiming that hit. `ballistic_query_v2` applies
+this scene to accepted point projectiles; missing coverage or exhaustion of
+the 65,536-visit traversal budget produces a local terminal failure rather
+than silently discarding a shot or stopping the room. TCP fixtures cover
+terrain hits and failure containment; exhaustive synthetic face comparisons
+cover curved traversal and hole filtering. Vehicle hulls, suspension and
+native material/mask behavior remain outside this collision model.
+
+The Rust `shot_geometry` port reuses the existing Python adapter's transform
+order: local roll, pitch, then yaw, with negative-up gun pitch. Its physical
+shot pivot uses `hull.turretPositions[0]`, independent of the active mount;
+the barrel-water endpoint instead uses `activeTurretPosition` and the gun
+hit-tester bbox maximum Z. All mount/pose inputs are explicit, with missing or
+non-finite geometry rejected. `projectile::Launch::from_gun` feeds the existing
+frozen-flight owner from this pivot and selected speed/gravity/lifetime.
+The Python-generated 48-case synthetic corpus tests both mount contracts,
+compound poses and inverse aiming; the integration test moves the source tank
+after launch and checks one terminal event at the frozen trajectory endpoint.
+These are working-source comparison and local integration evidence, not a new
+native oracle, real resource export, ammunition admission or client firing.
+
+Crew effects on mobility come from the exact client's factors on the detached
+descriptor. The driver's level gives `chassis/terrainResistance`, applied to the
+selected rolling friction; `driver_virtuoso` gives `vehicle/rotationSpeed`, applied
+to the six machine settings which a mode's `rotationFactor` reaches. A local test
+compares that scaling with a mode configured with the factor. The development
+profile fills the server-only `smplFwMaxSpeed`, `smplBkMaxSpeed`,
+`angVelocityFactor(0)` and `gimletGoalWOnSpot/OnMove` from the same vehicle's
+authored limits, and `isRotationAroundCenter` from its chassis; that mapping follows
+the names and the measured result, not a captured server configuration. On flat
+ground the MS-1, T-46 and BT-7 then reach their authored limits. No client resource
+gives `centerRotationFwdSpeed`, and its shared default of 1 m/s let the hull centre of
+a light tank with one track held pass it, so the planner left the pivot gear: the T-46
+turned at 1.4 instead of 0.96 rad/s, the BT-7 at 1.8 instead of 0.94. By the user's
+decision of 2027-01-01 the profile uses `smplRotSpeed` instead, hull width times
+traverse, which is the outer track's speed in such a pivot. This is a rule of our own,
+not game data; with it all three tanks keep the authored traverse. A 2027-01-01 installed-client session on a
+T-46 drove, reversed at 5.5 m/s and used stock cruise control (1.5 m/s, then half
+speed, released by S). A second session with this threshold and `driver_virtuoso`
+turned the T-46 on the spot at 1.013 rad/s, its authored 0.96 with the skill's 1.055.
+
+Repair speed is `factors['repairSpeed']` over 0.57, times
+`miscAttrs['repairSpeedFactor']` of a toolbox, times an unused kit's passive, as in
+`device_damage.repair_seconds`. `VehicleDescrCrew._calculateSkillEfficiencies` sums
+the active carriers' levels over the whole crew, so every carrier owns an additive
+share; the client computes each share with only that carrier trained. A knocked out
+commander does not take his bonus on the others' levels along. The same method
+returns zero for this skill when its `isFire` flag is set. The working adapter never
+sets it, so the room does not either. The base times stay the adapter's own
+reconstruction, because the client strips `healthRegenPerSec`. In installed-client
+sessions of 2027-01-01 an MS-1 with a toolbox and two repairmen repaired its track in
+5.25 s (5.36 expected, sampled each 0.25 s), a bare one 12.0 s after its last hit.
+
+Device weight is `descriptor.physics['weight']`, which
+`VehicleDescriptor.__computeWeight` sums over the modules and then over
+`weightOnVehicle` of each device: a share of the vehicle plus kilograms.
+`EnhancedSuspension` weighs nothing; its `chassisMaxLoadFactor` raises only the
+limit which `_isWeightAllowedToChange` checks at mounting. Module health follows the
+working adapter's `device_max_hp`: the descriptor's value times `chassisHealthFactor`,
+`ammoBayHealthFactor`, `engineHealthFactor` or `fuelTankHealthFactor`, rounded.
+`EnhancedSuspension` also halves `vehicleByChassisDamageFactor`. Only
+`items.vehicles` and `items.artefacts` name that key, and nothing reads it, so its
+server law is unknown and not joined.
+`Definition::loaded` sets `fullMass`, `chassisMass`, `stiffness0` and `damping`; with 500 kg
+added its complete modes equal those which the profile generator produces from the
+heavier resource, for three tanks, up to one unit in the last place. Resting height
+and pivot rates stay the same. On flat ground 600 kg take a T-46 from 7.15 to
+7.00 m/s after two seconds and from 13.67 to 13.33 m/s after ten. In an
+installed-client session of 2027-01-01 a BT-7 with a Christie suspension, ventilation
+and a toolbox was taken at 14,381 kg instead of 14,181 kg with both tracks at 1.2,
+drove, reversed and turned at its authored 0.942 rad/s. No track was hit in it.
+
+The room joins explicit `gun::Definition` data to `gun::State` under
+`tank_gun_v20`. Owner, generation and selected module identity are checked before
+one immutable setup; neither a second configuration nor a stale command can
+refill the gun. Initial full reload, intra-clip delay, shell changes, partial
+clip reload and next-shell-on-exhaustion are ported from the working Python
+`GunState`, as is its two-sigma scatter cone; 48 scatter cases use explicit
+draws. Synthetic captures compare working source, not a native distribution.
+Range is solved once at launch from the travelled path length, so it does not
+depend on tick cadence. A launch must enter `Projectiles` before ammunition is
+debited. Real TCP tests prove acknowledgement replay without another
+launch/debit, foreign/stale rejection, shell identity and contained terminals.
+
+`rust_gun.OwnGun` joins the stock trigger. Reviewed #1513 bytecode fixes its
+order: `PlayerAvatar.shoot` needs a current shell, ammunition and no reload,
+then sends `base.vehicle_shoot` and only afterwards starts its shot wait and a
+two-second refire guard. `updateVehicleGunReloadTime` clears that guard and
+announces completion on a transition to zero. `Vehicle.showShooting` presents an
+own shot only while that wait is active, then cancels it. The adapter therefore
+publishes ammunition, current shell and reload in that order, closes an
+interrupted reload before starting another, and defers a refused trigger's
+cancellation past the stock call. Older coalesced snapshots cannot rewind a
+newer reply. The fire gate opens after the first acknowledged state, and shot
+visuals are retired before the native map. Fake-engine tests cover this order.
+
+One trigger of a burst gun is one group. `gun::State` ports `GunState`'s burst
+rounds and `BurstClock`: the group is clamped to the loaded clip and carried
+ammunition, the first round leaves at once and each later one after the
+descriptor interval, with its own debit, scatter sample, projectile and terminal.
+A late tick launches every owed round and credits the lateness to the reload,
+which starts after the last round. A queued shell waits for the clip as before;
+changing the shell now, a broken gun, death or a refused launch drops the rest.
+The room launches later player rounds along the newest native ray, sent with
+`tank_aim` while a burst runs; the target crew uses its own barrel and
+`afterShotInBurst` bloom. `projectile_launch` names `burst_index` and
+`burst_count`. The adapter calls `Vehicle.showShooting(count, False)` for the
+first round only, and draws a tracer for each. The reference covers both source
+owners edge by edge; it is not a native capture.
+A launcher-installed #1513 session on 2026-12-31 used a BT-7 with the 23 mm VJa
+(three rounds, 0.2 s, clip of twelve). A second connection counted three
+debits and launches per trigger at 0.2 s, a clip interval after the last and a
+full reload after the clip. 36 triggers under fire gave 108 rounds. While driving
+at about 7 m/s each round started 1.4 m further on. Frames show the stock clip
+drawn in groups, the counter falling by one per round and the clip interval. In
+one earlier session the native trigger went silent after two bursts, with no
+refusal in either log. Opening the in-game menu reproduces exactly that; whether
+it was open then is not known. Muzzle sound was not checked.
+
+The full reload is `gun.reloadTime` times the working adapter's `reload_factor`:
+`miscAttrs/gunReloadTimeFactor` of the mounted devices and `gun/reloadTime` of
+#1513's `VehicleDescrCrew`, both read on a detached descriptor. Tankmen are built
+like `items.utils.generateDefaultCrew`, with skills added. The interval inside a
+clip has no factor. The client's `loader_intuition` data gives a 0.17 chance; its
+text lets two loaders add up. `GunState.sync_shell_index(instant=True)` is the
+reference for its result and `BattleRuntime` for the exclusion of clips and bursts.
+`loader_desperado` has no consumer in the client and none in the Python adapter:
+the server applies its `gunReloadTimeFactor` 0.909 strictly below
+`vehicleHealthFraction` 0.1, once, as the exact skill text says, together with a
+rammer. The behaviour exactly at ten percent is an inference from that wording.
+Launcher-installed #1513 sessions on 2026-12-31: a T-46 with rammer, ventilation
+and brotherhood reloaded in 3.969 s (factor 0.8629; its commander loads and has no
+commander bonus). 46 shell changes gave 8 loaded shells, each fired at once, with
+the stock notification on screen. A BT-7 with ventilation showed 4.031 s against
+4.123 s without it. With 14 of 230 health its running reload became 3.664 s and
+kept its progress.
+
+Laying uses the same factor dictionary: turret and gun speed, `shotDispersion` and
+`gun/aimingTime` with `miscAttrs/gunAimingTimeFactor`. They enter
+`Avatar.updateTargetingInfo` together with the server's module and crew losses.
+`getOwnVehicleShotDispersionAngle` multiplies the whole bloom sum, the shot's part
+included, by `miscAttrs/additiveShotDispersionFactor` squared. It reads that value
+from the mounted descriptor, so the own Vehicle carries its devices. #1513's crew
+chain has no processor for `gunner_smoothTurret` and `driver_smoothDriving`; their
+`shotDispersionFactorPerLevel` (0.00075 and 0.0004) at level 100 equal the working
+adapter's 0.925 and 0.96, applied without a crew bonus.
+Vision follows the working `loadout.spotting_profile` and `spotting.py`.
+`stereoscope` replaces the optics factor and `camouflageNet` adds
+`camouflageNetBonus`, each after its `activateWhenStillSec` of 3.0; turning in place
+does not count as movement. The share of each spotting skill is the difference
+between native runs with only that carrier and with none, and is lost while he is
+out. `syncVehicleAttrs` and `updateVehicleOptionalDeviceStatus` present the result.
+A launcher-installed #1513 session on 2026-12-31 used a T-46 with aim drives,
+stereoscope, net, both bloom skills, both view skills and camouflage. The server
+reported 325.7 m, 407.1 m after three still seconds and 325.7 m again on moving
+off; frames show the view circle and both slots follow. The native gun ray held
+0.03585 rad at 7.4 m/s against 0.03739 without the set, the 0.96 of smooth driving,
+and 0.0061 against 0.0077 about 4.5 s after stopping. One run without the set showed
+0.039 there; it did not repeat and its cause is unknown. No exported vehicle can
+mount a stabiliser, so that path has only bytecode and unit evidence.
+
+A launcher-installed #1513 session on 2026-12-30 armed the MS-1 gun. A second
+connection observed six native triggers producing six one-round debits, full
+reloads, two shell changes, and terminals on terrain, static geometry and range
+without a client error. That is server-side evidence; the rendered muzzle,
+tracer, impact and HUD still need the user's visual confirmation.
+
+`armor` and `target` add one damageable vehicle. The laws are a port
+of the working `combat_rules.py`, compared over 320 contacts, distance falloff
+and 160 HE blasts produced by that source; this is parity with the existing
+adapter, not a native or retail capture. Collision uses the authored client BSP
+triangles with their material kinds, and the armour table reproduces
+`_readArmor`: declared kinds only, common defaults plus local overrides. Gun
+armour comes from the turret's own gun section. Spall liners are not joined.
+
+`critical` and `interior` join modules, crew and fire. Their fixture replays
+interior rays, burst cones and complete strike, fire and repair sequences of the
+working `critical_damage.py` with its explicit random draws; this is parity with
+that source, not a native or retail capture. Material rows keep the `_readArmor`
+extra, damage channel and hit chances, and interior surfaces are the decoded ones
+already used by that adapter. `rust_critical` resolves each extra by its index in
+the mounted descriptor and calls `PlayerAvatar.showVehicleDamageInfo`,
+`updateVehicleMiscStatus` with `DESTROYED_DEVICE_IS_REPAIRING`, the `fire`
+extra, `addCrashedTrack`/`delCrashedTrack` and `showAmmoBayEffect`.
+Launcher-installed #1513 sessions on 2026-12-31 showed, without a script error, a
+knocked-out driver, a thrown and repaired track with its countdown, a broken
+engine, gun and turret ring, critical rows in the damage log, and a burning target
+with fire damage. The exact MS-1 data produced the driver hit with all chances set
+to one; the other sessions used probe data which moved devices into reach.
+Rack detonation and driving with a thrown track have local tests only.
+
+`equipment` joins the consumables. The same fixture replays charges, cooldowns,
+passives, commands and automatic use from `equipment_mechanics.py`. The #1513
+descriptors give all six mounted kits `reuseCount` -1, so they are unlimited with
+a 90 second cooldown; the server keeps finite charges for descriptors which have
+them. `rust_equipment` publishes `(quantity, stage, seconds)` through
+`PlayerAvatar.updateVehicleAmmo` on transitions only, because every stock update
+resets the open device selector. `_EquipmentItem.activate` answers with
+`ACTIVATE_EQUIPMENT`: equipment ID in the low 16 bits, extra index above them. The
+extra matters only for a kit without `repairAll`.
+Launcher-installed sessions of build d6a88640 on 2026-12-31 used all three by their
+stock keys on a burning own tank with probe data: the fire stopped, the driver
+returned, the engine was repaired and each slot counted down from 90. The target
+crew's automatic extinguisher and large kits worked after one hit and stayed on
+cooldown after the next. Large kits and an automatic extinguisher on the own tank
+have local tests only.
+
+Fuel and the RPM limiter follow `passive_effects`. #1513's `Fuel` scales `engine/power`
+and `turret/rotationSpeed`; the server multiplies the native motor power factor, which a
+local test compares with the configured `smplEnginePower`. `RemovedRpmLimiter` would
+scale the same key whenever it is passed to the client, so it stays out of the factors.
+A `_TriggerItem` in the READY stage sends extra index 1. In the PREPARING stage
+`EquipmentsController.__doChangeSetting` calls its `deactivate`, which sends the bare
+equipment ID, and every activated consumable first deactivates items in that stage.
+While on, the limiter takes `engineHpLossPerSecond` without a saving throw or a fire, as
+in `damage_device_over_time`; #1513 has the ENGINE_CRITICAL_AT_UNLIMITED_RPM and
+ENGINE_DESTROYED_AT_UNLIMITED_RPM damage codes for it. In an installed-client session of
+2027-01-01 a BT-7 with `lendLeaseOil` switched its limiter on, off and on by key 5. The
+105-health engine turned damaged after 35.0 s at 1.5 health each second. A second session
+left it on: damaged after 35 s, destroyed after 70 s, both with the stock limiter messages.
+The slot of an active limiter looked the same as an idle one in the captured frames.
+Fuel with a turret speed factor has no native run, nor has switching the limiter off by
+using another consumable; that follows from the reviewed bytecode.
+
+#1513's `Stimulator` has one field, `crewLevelIncrease`, 10 for the food reviewed here.
+`updateVehicleAttrFactors` sums it into `factors['crewLevelIncrease']`, and
+`VehicleDescrCrew` adds it, `miscAttrs['crewLevelIncrease']` of a mounted ventilation and
+the brotherhood bonus to every level; a conscious commander adds a tenth of his own
+raised level. So with an increase b a role works at 0.57 + 0.0043 * 1.1 * (100 + b), at
+0.57 + 0.0043 * (100 + b) without the commander, and at 0.57 when its only man is out.
+The working adapter weighs a lost crewman against the crew without any increase;
+`critical::State::factors` uses b, which changes nothing at b = 0. In installed-client
+sessions of 2027-01-01 an MS-1 with ventilation, brotherhood and `ration` reloaded in
+2.302 s, had a resistance factor of 0.8790, which is 1 / (0.57 + 0.0043 * 1.1 * 120), and
+fell to 0.501 of its mobility when its driver was knocked out. The ration filled stock
+slot 4 and its key did nothing. A lost commander with an increase has local tests only.
+
+`--garage` reads `IItemsCache.items.getVehicles(REQ_CRITERIA.INVENTORY)` in the ready
+lobby and picks the profile's vehicle by type name. Each crewman is rebuilt from
+`TankmanDescr` (`vehicleTypeID`, `roleLevel`, `skills`, `lastSkillLevel`), so the client
+applies its own penalty for another vehicle and the level of an incomplete skill. The
+perks among the joined skills count only when complete, as #1513's `PERKS` do. An empty
+slot of `regularConsumables.getIntCDs(0)` is published as item 0:
+`PlayerAvatar.updateVehicleAmmo` sends it to the equipment controller, whose
+`setEquipment` appends an empty slot. In installed-client sessions of 2027-01-01 with a
+prepared save an MS-1 started with 40, 0 and 12 shells, a ration on key 4, an empty key 5
+and a repair kit on key 6, weighed 4,959 kg with ventilation and a toolbox, and its
+commander's 40% repair gave a share of 0.2263, which is 0.43 * 60 / 200 / 0.57. The default
+garage mounts the 45 mm gun and was refused in the lobby for a 37 mm profile. A crewman
+trained for another vehicle has local tests only.
+
+Battles of the usual room use the stock interfaces already reviewed for the older runtime:
+PREBATTLE with the raised `isOnArena` and `CONTROL_ENABLED` marker flag, the arena Chat2
+channels of `BattleRadioAdapter`, and `onBattleEvents`. #1513 sends a minimap square only
+while `avatar_getter.isForcedGuiControlMode()` holds. In the 2027-01-02 session with two
+clients, `onBattleEvents` carried SPOTTED once per player for one enemy and both result
+screens counted one discovery. RADIO_ASSIST, TRACK_ASSIST and STUN_ASSIST have local tests only.
+
+A vehicle with `hasSiegeMode` is a composite: `defaultVehicleDescr` and `siegeVehicleDescr`
+each name their own speed limits, gun pitch limits, reload, aiming time and dispersion, and
+`type.siegeModeParams` the switching times and `engineDamageCoeff`. Its suspension leans the
+hull inside `type.hullAimingParams['pitch']['wheelsCorrectionAngles']`. The server's change
+reaches the client through `Vehicle.onSiegeStateUpdated`, or for the own one through
+`Avatar.updateVehicleMiscStatus`, which also selects the descriptor; targeting must be
+published again after it. `CMD_CM_VEHICLE_SWITCH_AUTOROTATION` shares the siege key, and
+`SiegeModeControl` sends `VEHICLE_SETTING.SIEGE_MODE_ENABLED`.
+
+`--garage-vehicle` builds the profile from the modules which the client reports. Of the 680
+exported vehicles, each with its last listed modules, 663 gave a profile, and all 663 passed
+the flat-ground trials of `tank::handling_tests`. The other 17 were refused: seven retired
+placeholders, four Swedish siege-mode tanks whose packed `useHullZ` the exporter does not read, three without
+one turret position, two with BSP bounds outside the reviewed layout and one without its
+chassis model. Those two, the Tortoise and the F89 Canon d'assaut de 105, have a fixed turret
+whose BSP holds no triangle and an inverted FLT_MAX box. The exporters now accept exactly
+that, for a turret only, with the bounds of its visual; both vehicles pass the same trials.
+The exporter reads the base64 `useHullZ` and the first of two `turretPositions` since
+2027-01-02, and 672 vehicles outside the blacklist passed with their first and with their last
+modules. All 663 of the first sweep can also be a target, and `development_target` accepts each of them.
+`material_kinds.xml` stores `transmission` (32) and `fuelTank` (29) as packed base64 words;
+Tiger I needs the first. A repeated `drivingWheels` field reads as its first value, as
+`DataSection.readString` does. 23 vehicles have no decoded interior. They get no interior
+zones, the working server's rule: outer devices such as tracks and gun keep their own
+contacts, but nothing inside is hit. Two of them, the AMX 13 F3 AM and the T28, have a
+retained reconstruction in the working server which is not exported. In installed-client
+sessions of 2027-01-01 the default MS-1 (45 mm gun), T-34 and Tiger II started this way with
+their own shells, mass and health, and the target of the same type hit them. Driving and
+firing by the player were not exercised in these three sessions. Later sessions fired and
+drove a Tiger I, which took penetrations, a ricochet and track damage. A Tiger 131 pierced
+its twin three times for 639 health without an interior hit, as it has no decoded interior.
+A T28 only started and drove: neither side fired.
+
+`Gunnery::hull_turn` ports `combat_hull_aim` of ai/driver.py: when the target lies outside
+the yaw arc of a limited gun, less 0.04 rad on each side, the crew stops and turns the hull
+towards it, unless its driver is getting clear of an obstacle. One difference: the yaw is
+that of the gun solution instead of the bearing from the hull centre, so a muzzle beside or
+ahead of the centre cannot leave the gun waiting just outside its arc. On a patrol, a rule
+of our own keeps such a vehicle standing while it has a shot; driving on would turn the gun
+away again. In an installed-client session of 2027-01-01 a T28 on patrol stopped and fired
+after every reload, where it had not fired before. Its four rounds did not penetrate.
+
+Artillery ports artillery_controller.py and the SPG branch of server_bot_ai.py. The crew
+solves the low arc, then the high one, for a spotted player; the gun must reach it, its
+path must fit the shell range, and `shell_ballistic` must find it open or blocked only
+within its last 0.2 s and 7 m of the player. It fires below 0.05 m/s with the gun laid
+within 1e-7 rad. `tactics::battery` selects the gate of its lane by `_artillery_anchor`.
+Differences: the arc is queried whole on every tick, without the render-frame queue, its
+cached answers and its re-leading after a late one; the scattered path is not proven,
+because the gun owner rolls the scatter at admission; and a gun still driving to its
+position does not stop to turn its hull. In installed-client sessions
+of 2027-01-01 an M7 Priest hit the player from 110 m on a patrol, and another one drove
+from its base to its gate, turned and hit from there. Both used the low arc; the high arc
+has only local tests, over a wall which stops the low one.
+
+Stun follows `stun_mechanics.py` of upstream commit 513e5435. `tools/audit_rust_stun.py`
+reads that file from Git history and exports 80 synthetic cases, which `src/stun.rs` repeats
+within 1e-6. #1513 supplies the data: `items.vehicles` gives a shell with `hasStun` a
+`shell.stun` component, and `items.stun.g_cfg` holds the minimum duration and eleven factors
+at full strength. Duration is `stunDuration * (guaranteed + damage share * coefficient)`,
+less the resistance of linings and unspent first aid kits. `VehicleDescrCrew` of the client
+confirms how reload, aiming, dispersion and both gun speeds take their factors; the client
+has no law for the duration, so that one is the working adapter's. Speed limits scale with
+their engine targets, as the native half-speed cruise does. Stock `Vehicle.updateStunInfo`
+subtracts `BigWorld.serverTime()` from `stunInfo` and feeds both the own countdown and the
+marker. The stock medkit item names the commander when it treats only a stun.
+
+In installed-client sessions of 2027-01-01 an FV3805 with 130 mm probe armour lost 293 of
+450 health to its twin and was stunned for 18.5 s: the stock panel counted down, marked the
+worsened characteristics and offered the kit, whose key ended the stun. Its own shell then
+took 308 health from a parked twin and stunned it for 18.8 s under the stock marker. With
+its real armour the same vehicle died from one direct hit, so it was never stunned.
+
+The player's artillery needed no change. In an installed-client session of 2027-01-01 the
+stock key opened the strategic view of an M7 Priest, the native rotator followed the mouse
+and the trigger ray carried its elevation: a shell aimed at 782 m landed 779 m away after
+2.8 s. A hit at 95 m took 115 of 140 health, its fire the rest. The second view by the G
+key aimed and fired too, and the arcade view returned. The client log had no exception.
+
+Base capture follows `_update_capture`, `_drop_capture_for_vehicle` and the result of
+`lan_battle_server.py`; `tools/audit_rust_capture.py` runs that source and `tests/capture.rs`
+repeats its cases. The crew's capture, defence and screening orders come from
+`server_bot_ai.py` through `tools/audit_rust_tactics.py`. The stock
+`ArenaTeamBasesListener` reads `arena.onTeamBasePointsUpdate(team, baseID, points, timeLeft,
+invadersCnt, capturingStopped)` and `onTeamBaseCaptured(team, baseID)`, and removes its bars
+when the period becomes AFTERBATTLE. One difference: a crew stands on the drivable cell
+nearest to the middle of the circle, at most 8 m away on all 41 maps, because the middle of
+38_mannerheim_line's second base has no drivable ground.
+
+In installed-client sessions of 2027-01-02 an MS-1 drove into the enemy circle: the stock bar
+counted one point a second with its time left, 100 points brought the stock victory screen
+with "base captured", and the client was in the garage five seconds later. An MS-1 crew
+captured the player's base the same way. Another crew turned back from 260 m when its base
+was invaded and fired on the move; every hit, also one without a loss of health, dropped
+the player's points to zero.
+
+Local flat-ground speeds under full throttle after 5 and 10 s, in m/s, by power factor:
+
+| Vehicle | 1.0 | 1.05 (oil) | 1.155 (oil and limiter) |
+|---|---|---|---|
+| MS-1 | 7.14, 8.89 | 7.36, 8.89 | 7.81, 8.89 |
+| T-46 | 10.54, 13.67 | 10.85, 14.11 | 11.49, 15.00 |
+| BT-7 | 13.90, 18.17 | 14.28, 18.17 | 15.05, 18.17 |
+
+These use the development ground model and are not retail measurements. MS-1 and BT-7
+reach their speed limit within 10 s, so power only shortens their acceleration.
+
+`ram` joins ram damage. 300 synthetic pairs reproduce `obb_impact_contact`,
+`_ram_obb_overlap_point` and `ram_damage` from the working adapter; this is not
+a native or retail capture. `rust_target` presents one ordered `vehicle_ram` with
+#1513 attack reason 2 (`ATTACK_REASONS`: shot, fire, ramming) and
+`NONE_SHELL_TYPE`, and calls the target's stock `showVehicleCollisionEffect`, as
+`PlayerAvatar.handleVehicleCollidedVehicle` does for a native collision.
+
+`rust_target.TargetVehicle` creates the enemy through the existing native remote
+factory only after the own Vehicle is live, so its asynchronous entry cannot be
+taken for the player's. #1513 owns the wreck and marker: the adapter writes
+`health`, calls `onHealthChanged`, then the crew edge, `setVehicleHealth` and
+`VEHICLE_KILLED` once, in that order. A terminal precedes the snapshot of the
+same tick and `revision` rejects an older one, so a kill keeps its attacker. A
+failed effect is reported without losing damage; failed creation disables only
+this presentation. The entity retires before the own Vehicle and map.
+A launcher-installed #1513 session on 2026-12-30 destroyed an MS-1 target with
+four aimed rounds (health 100, 70, 42, 11, 0). Its screenshots show the enemy
+marker and percentages, floating damage, the damage log, the burning wreck, the
+kill message and a 1:0 score. The client logged no script error and exited
+normally. That session exercised hull penetrations only; ricochet, resisted
+hits, HE splash and hits on a wreck have local tests but no native run.
+
+A crewed target fires back. `rust_target.OwnCondition` presents the damage in
+the working adapter's order: hit direction, sticker, armour effect, damage log,
+`Vehicle.onHealthChanged`, the crew edge, `PlayerAvatar.updateVehicleHealth` and
+`VEHICLE_KILLED`. Reviewed bytecode fixes two consequences of that Avatar call at
+zero health. It stops `VehicleGunRotator`, so targeting data must not be
+published again: `VehicleGunRotator.update` would restart it. It also enters
+`PostMortemControlMode`, which takes the attached live matrix and may start its
+killer view; rebinding the pose providers would fire
+`onVehicleMatrixBindingChanged` and end that view. After death the own presenter
+therefore follows only the wreck model and tracks, and sends no input. A
+received hit also feeds the stock hull impulse, a quarter of it for a splash:
+`rust_own_vehicle.BodySwinging` binds the own `swingingAnimator` to an identity
+compensation matrix and the drawn model matrix. A launcher-installed #1513 session on 2026-12-30 left
+the MS-1 parked: the crew drove its patrol and fired eleven rounds, and six hits
+took the tank from 100 to 0. Screenshots show the hit direction, health panel,
+damage log with blocked rounds, burning wreck, 0:1 score and observer mode. The
+client raised no session error and kept running after death.
+
+A crew with a lane was driven on 38_mannerheim_line by the same installed client
+on 2026-12-31. It followed `east_ridge` for about 850 m without a stop. In a second
+session it met the player's MS-1, continued past a crest until its gun could be
+laid, halted at 141 m and destroyed the player with four of seven rounds. An
+earlier run had exposed a missing rule: the working solver refuses a pitch
+outside the gun limits, while the port halted nose-up and shot over its target.
+The driver has one law without a source: it turns in place when its next point
+lies inside the turning circle, because the native machine keeps its pace
+through a turn and orbited such points. Withdrawal has local tests only. The hull
+impulse raised no client error, but the captured frames moved by at most one
+pixel under the red hit flash, so visible rocking is not established.
+
 Tactical authoring contains route sketches, not a duplicate set of base
 coordinates. The navigation baker applies the reviewed route overlay once to
 the original sketches, using #1513 arena-decoded team starts for orientation
@@ -34,6 +2965,19 @@ scoped adapter suppresses only that `onLobbyInited` automatic call before
 creation. It does not replace explicit `showBrowser`, disable
 `BrowserController`, affect the training-settings picker or intercept browsers
 opened later by the player.
+
+The explicit offline battle GUI transition now drains the stock
+`IBrowserController.onAvatarBecomePlayer` owner before `showBattleLoading`
+disposes the lobby. Exact #1513 `WebBrowser.destroy` reads the lobby's `movie`
+to reset native Scaleform rendering; waiting until Avatar promotion can access
+an already disposed `LobbyEntry.component` and abort promotion. The later stock
+callback safely sees the drained registry. A Windows startup reproduced this
+ordering failure; lifecycle audits and a live-movie regression cover the fix.
+A launcher-installed development package then reached native own-Vehicle
+controls on `38_mannerheim_line` without the browser exception. This confirms
+startup recovery. Track animation and the reported turning/roll fix have
+separate user-confirmed Windows playtest evidence, reaffirmed on 2026-12-29;
+they are no longer pending checks.
 
 The x64 Windows server artifact is a PyInstaller deployment of the same Python
 3 service. Its launcher fixes `0.0.0.0:28782`, `server_random` and 30 players;
