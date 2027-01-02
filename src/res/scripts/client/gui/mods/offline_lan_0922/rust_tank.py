@@ -194,7 +194,7 @@ class TankSession(object):
     def _gun_request(self, kind, **fields):
         """Queue one reliable gun operation for the current owned generation."""
         if (self.closed or not self.owned or self._release_request is not None or
-                self.vehicle['status'] != 'active'):
+                self.finished or self.vehicle['status'] != 'active'):
             return None
         request_id = self.connection.request(kind, generation=self._generation, **fields)
         self._gun_requests[request_id] = kind
@@ -237,11 +237,21 @@ class TankSession(object):
                 'release_tank', generation=self._generation)
         return self._release_request
 
+    def _received(self):
+        try:
+            return self.connection.poll()
+        except Exception:
+            # The room ends the server soon after the result. The battle stays
+            # on the screen until the room takes its players back.
+            if not self.finished:
+                raise
+            return []
+
     def poll(self, now):
         if self.closed:
             return []
         try:
-            messages = self.connection.poll()
+            messages = self._received()
             for message in messages:
                 kind = message['type']
                 if kind == 'tank_spawn':
@@ -338,7 +348,7 @@ class TankSession(object):
                     self.errors.append(message)
                     self.errors = self.errors[-32:]
             self.presentation.poll(now)
-            if self.connection.closed:
+            if self.connection.closed and not self.finished:
                 self.close()
             elif (self.owned and self._release_request is None and
                   not self.destroyed and not self.finished and

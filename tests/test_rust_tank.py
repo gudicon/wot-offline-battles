@@ -3,6 +3,7 @@ import importlib.util
 import math
 from pathlib import Path
 import unittest
+from unittest import mock
 
 PATH = Path(__file__).resolve().parents[1] / 'src/res/scripts/client/gui/mods/offline_lan_0922/rust_tank.py'
 SPEC = importlib.util.spec_from_file_location('rust_tank_under_test', PATH)
@@ -146,6 +147,23 @@ class TankTests(unittest.TestCase):
         body = dict(mass_kg=5059., health=dict(leftTrackHealth=1.2))
         self.assertEqual(self.session.take(body), self.session.take(body))
         self.assertEqual([request['build'] for request in self.connection.requests], [body])
+
+    def test_only_after_the_result_may_the_server_go_away(self):
+        for finished in (False, True):
+            self.setUp()
+            self.spawn()
+            self.session.finished = finished
+            self.connection.poll = mock.Mock(side_effect=ConnectionResetError('10054'))
+            self.connection.closed = True
+            removed = self.presentation.removed
+            if finished:
+                self.assertEqual(self.session.poll(11.), [])
+                self.assertIsNone(self.session.change_gun_setting('reload_clip'))
+            else:
+                with self.assertRaises(ConnectionResetError):
+                    self.session.poll(11.)
+            self.assertEqual(self.session.closed, not finished)
+            self.assertEqual(self.presentation.removed - removed, int(not finished))
 
     def test_latest_keyboard_state_is_sent_once_and_focus_loss_sends_neutral(self):
         self.session.take()
