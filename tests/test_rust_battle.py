@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / 'server'))
 
 import lan_battle_server as lan  # noqa: E402
 import rust_battle  # noqa: E402
+from gui.mods.offline_lan_0922 import bot_gunnery  # noqa: E402
 from test_port_0922_server_team_size import _Connection, _hello  # noqa: E402
 
 
@@ -123,6 +124,7 @@ class RustLobbyTests(unittest.TestCase):
         return Process.made[0]
 
     def test_a_battle_waits_for_every_client_and_names_each_seat(self):
+        self.state.bot_skill_mode = 'hard'
         message = self.start()
         self.assertEqual(message['type'], 'rust_prepare')
         self.assertEqual(self.sent(self.players[1], 'rust_prepare'), [message])
@@ -139,6 +141,12 @@ class RustLobbyTests(unittest.TestCase):
         self.assertEqual(start['bot_authority_id'], lan.SIMULATION_WORKER_AUTHORITY_ID)
         self.assertEqual([(place['team'], place['player']) for place in self.workshop.places],
                          [(1, True), (1, False), (2, True), (2, False)])
+        # The worker's crews have the same ratings in this round and these slots.
+        bots = self.state.rust_round.message['bots']
+        self.assertEqual([place.get('rating') for place in self.workshop.places], [
+            rating for bot in sorted(bots, key=lambda bot: bot['team']) for rating in (
+                None, bot_gunnery.resolve_rating(
+                    'hard', message['round_id'], bot['team'], bot['slot']))])
         command = Process.made[0].command
         self.assertEqual(command[command.index('--battle-seconds') + 1], '600')
         self.assertIn('--until-stdin-closes', command)
@@ -337,7 +345,8 @@ class WorkshopTests(unittest.TestCase):
 
     def prepare(self, *vehicles):
         places = [dict(team=1 + index % 2, player=not index, name='N%d' % index,
-                       selection=selection(name)) for index, name in enumerate(vehicles)]
+                       selection=selection(name), **({'rating': .5} if index else {}))
+                  for index, name in enumerate(vehicles)]
         return self.workshop.prepare('01_karelia', places, os.path.join(self.folder, 'battle'),
                                      lambda *unused: None)
 
@@ -347,6 +356,7 @@ class WorkshopTests(unittest.TestCase):
         self.assertEqual(sorted(self.calls),
                          ['01_karelia', 'template', 'ussr:A', 'ussr:B'])
         manifest = json.loads(Path(files['battle']).read_text())
+        self.assertEqual([row.get('rating') for row in manifest['vehicles']], [None, .5, .5])
         self.assertEqual([row['player'] for row in manifest['vehicles']], [True, False, False])
         profile = Path(files['battle']).parent / manifest['vehicles'][0]['profile']
         self.assertEqual(json.loads(profile.read_text())['map_identity']['map'], '01_karelia')

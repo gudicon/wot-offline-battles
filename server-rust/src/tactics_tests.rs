@@ -25,8 +25,15 @@ fn a_lone_crew_routes_engages_and_withdraws_like_the_adapter() {
         let objectives =
             (!bases.is_null()).then(|| [0, 1].map(|side| flat(&bases[side][0], &bases[side][1])));
         let angles = case["angles"] == true && profile.may_angle();
-        let mut commander =
-            Commander::new(id, profile, lane, base, objectives, &mut Random::default());
+        let mut commander = Commander::new(
+            id,
+            Default::default(),
+            profile,
+            lane,
+            base,
+            objectives,
+            &mut Random::default(),
+        );
         commander.angles = angles;
         let artillery = commander.profile.artillery();
         let engagement = commander.profile.engagement();

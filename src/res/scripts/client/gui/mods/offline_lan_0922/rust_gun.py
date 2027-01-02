@@ -137,9 +137,9 @@ def _fit(selection, definition, loadout, kits, class_tag):
                 stun_resistance=list(loadout['stun_resistance']), class_tag=class_tag)
 
 
-def crew_arms(vehicles, selection, descriptor):
+def crew_arms(vehicles, selection, descriptor, level=None):
     """Fit, laying data and traits of a server crew in this vehicle."""
-    loadout, profile = bare_loadout(vehicles, descriptor), crew_profile(descriptor)
+    loadout, profile = bare_loadout(vehicles, descriptor, level), crew_profile(descriptor)
     definition = gun_definition(descriptor, loadout['own']['reload'])
     return (_fit(selection, definition, loadout, crew_kits(vehicles.g_cache),
                  profile['class_tag']),

@@ -769,9 +769,12 @@ class GunTests(own.OwnVehicleTests):
     def test_a_server_crew_gets_the_bare_vehicle_with_the_fixed_bot_kits(self):
         from unittest import mock
         from gui.mods.offline_lan_0922 import rust_gun
-        descriptor = self.live().typeDescriptor
-        with mock.patch.object(rust_gun, 'bare_loadout', lambda *args: self.loadout):
-            fit, gunnery, profile = crew_arms(self.gun.runtime.vehicles, 'modules', descriptor)
+        descriptor, levels = self.live().typeDescriptor, []
+        with mock.patch.object(rust_gun, 'bare_loadout', lambda vehicles, mounted, level: (
+                levels.append(level) or self.loadout)):
+            fit, gunnery, profile = crew_arms(
+                self.gun.runtime.vehicles, 'modules', descriptor, 75)
+        self.assertEqual(levels, [75])
         self.assertEqual(gunnery, GUNNERY)
         self.assertEqual([(kit['id'], kit['kind'], kit['whole'], kit['automatic'])
                           for kit in fit['equipment']], [

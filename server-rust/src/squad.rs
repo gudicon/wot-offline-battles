@@ -4,7 +4,11 @@
 //!
 //! Calls of players change a duty afterwards; see `radio`.
 use crate::{
-    dispersion::Random, geometry::Vec3, gunnery::wrap, navigation::distance, tactics::Personality,
+    dispersion::Random,
+    geometry::Vec3,
+    gunnery::{Skill, wrap},
+    navigation::distance,
+    tactics::Personality,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,10 +39,9 @@ const CLASS_AFFINITY: f64 = 42.;
 const BATTERY_REPEAT: f64 = 120.;
 const LANE_LEASE: f64 = 6.;
 const MIN_CLASS_AFFINITY: f64 = 0.2;
-/// Chances of the regular rating 0.34 above the onset of each competence; that
-/// of preferring a player over a crew is still out of its reach.
-const COMMON: f64 = 0.34;
-const RETALIATION: f64 = (0.34 - 0.17) / (1. - 0.17);
+/// Ratings above which a crew answers its attacker, and prefers a player.
+const RETALIATION: f64 = 0.17;
+const HUMAN: f64 = 0.505;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Class {
@@ -81,6 +84,7 @@ pub struct Member {
     pub position: Vec3,
     /// Share of the full health.
     pub health: f64,
+    pub skill: Skill,
     /// Full forward speed, m/s.
     pub speed: f64,
     pub class: Class,
@@ -287,13 +291,14 @@ impl Squad {
             let occasion = self.leases.get(&member.id).map(|lease| lease.until);
             let known = self.reads.get(&member.id).copied();
             if known.is_none_or(|(at, _)| at != occasion) {
+                let mut shows = |onset| random.uniform() < member.skill.chance(onset);
                 let reads = Reads {
-                    nearest: random.uniform() < COMMON,
-                    priority: random.uniform() < COMMON,
-                    retaliation: random.uniform() < RETALIATION,
-                    human: false,
-                    crossfire: random.uniform() < COMMON,
-                    flank: known.map_or_else(|| random.uniform() < COMMON, |(_, v)| v.flank),
+                    nearest: shows(0.),
+                    priority: shows(0.),
+                    retaliation: shows(RETALIATION),
+                    human: shows(HUMAN),
+                    crossfire: shows(0.),
+                    flank: known.map_or_else(|| shows(0.), |(_, v)| v.flank),
                 };
                 self.reads.insert(member.id, (occasion, reads));
             }

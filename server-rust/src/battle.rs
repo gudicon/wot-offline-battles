@@ -10,7 +10,7 @@ use crate::{
     driver::Obstacle,
     equipment::{Equipment, Kit, valid_resistance},
     gun::{Setting, Shot, Trigger},
-    gunnery::Gunnery,
+    gunnery::{Gunnery, Skill},
     hull_contact::Shape,
     navigation::Graph,
     opponent::{self, Around, Enemy, Opponent, Orders},
@@ -116,6 +116,8 @@ pub struct Entry {
     pub vehicle: Option<Target>,
     /// Absent for a player and for a parked vehicle without a crew.
     pub orders: Option<Orders>,
+    /// Of the crew; a player's own skill is his business.
+    pub skill: Skill,
     pub player: bool,
 }
 
@@ -621,6 +623,7 @@ impl Battle {
                     profile.cloned(),
                     self.navigation.clone(),
                     actor.id,
+                    actor.entry.skill,
                     &mut self.random,
                 )
             });
@@ -710,6 +713,8 @@ impl Battle {
             value["team"] = json!(actor.entry.team);
             value["name"] = json!(actor.name);
             value["player"] = json!(actor.entry.player);
+            let crew = actor.entry.orders.as_ref();
+            value["crew_level"] = json!(crew.map(|_| actor.entry.skill.crew_level()));
             value["spotted"] = json!(actor.entry.team == team || actor.contact.known(now));
             value["motion"] = json!(body.motion());
             Some(value)

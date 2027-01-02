@@ -301,8 +301,7 @@ class RustViewer(NativeBattleLifecycle):
             loadout['descriptor'].makeCompactDescr(), team, self._config['name'])
         roster = Roster(self._runtime, self._avatar, binding,
                         float(self._config['startupTimeoutSeconds']), team,
-                        lambda selection, descriptor: crew_arms(
-                            self._runtime.vehicles, selection, descriptor))
+                        lambda *arguments: crew_arms(self._runtime.vehicles, *arguments))
         self.presentation = self._presentation_type(
             self._runtime.bigworld, self._runtime.math, compatibility, self._avatar,
             binding, selected, float(self._config['startupTimeoutSeconds']),

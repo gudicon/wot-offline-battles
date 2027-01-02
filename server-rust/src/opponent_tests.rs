@@ -70,6 +70,7 @@ impl Trial {
             Some(traits.unwrap()),
             Some(Arc::new(graph)),
             2,
+            Default::default(),
             &mut random,
         );
         Self {

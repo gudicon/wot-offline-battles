@@ -1,6 +1,7 @@
 //! Who fights in one battle: a list of vehicles with their exported profiles.
 use crate::{
     battle::{Entry, MAX_VEHICLES},
+    gunnery::Skill,
     navigation::Graph,
     opponent::{Advance, Orders},
     shot_geometry::Pose,
@@ -37,6 +38,9 @@ struct Vehicle {
     /// A place for a player instead of a crew.
     #[serde(default)]
     player: bool,
+    /// How good the crew is, from 0 to 1; absent: a regular one.
+    #[serde(default)]
+    rating: Option<f64>,
     /// A vehicle without a crew.
     #[serde(default)]
     parked: bool,
@@ -68,6 +72,7 @@ pub fn duel(own: &Path, target: Option<&Path>) -> Roster {
             template: own.build()?,
             vehicle,
             orders: None,
+            skill: Skill::default(),
             player: true,
         })
     };
@@ -91,6 +96,7 @@ pub fn duel(own: &Path, target: Option<&Path>) -> Roster {
             template,
             vehicle: Some(vehicle),
             orders,
+            skill: Skill::default(),
             player: false,
         },
     ])
@@ -157,6 +163,7 @@ pub fn battle(path: &Path, graph: Option<&Graph>) -> Roster {
             template: body.placed(hull.pose())?.build()?,
             vehicle: Some(hull),
             orders: (!vehicle.player && !vehicle.parked).then(|| vehicle.orders.unwrap_or(advance)),
+            skill: vehicle.rating.map_or_else(Skill::default, Skill::of),
             player: vehicle.player,
         });
     }

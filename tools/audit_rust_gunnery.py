@@ -19,7 +19,7 @@ from gui.mods.offline_lan_0922.bot_runtime import (  # noqa: E402
 
 from gui.mods.offline_lan_0922.ai.driver import combat_hull_aim  # noqa: E402
 
-REGULAR = bot_gunnery.DEFAULT_RATING
+RATINGS = (0., .1, .34, .5, .505, .67, .8, 1.)
 
 
 def slew(definition, current, wanted, seconds):
@@ -88,15 +88,20 @@ def capture():
                               factor=gun.current_dispersion_factor))
         result['guns'].append(dict(definition=definition, steps=steps))
     result['gunner'] = []
-    for _ in range(60):
+    for index in range(60):
+        rating = RATINGS[index % len(RATINGS)]
         error = dict(radius=rng.random(), azimuth=rng.uniform(0, 2 * math.pi), lead_scale=1.)
         angle, distance = rng.uniform(.002, .02), rng.uniform(5, 700)
         hold = [rng.uniform(0, 3), rng.uniform(0, 2), rng.uniform(1, 4), rng.random() < .5]
         result['gunner'].append(dict(
-            error=error, dispersion=angle, distance=distance, hold=hold,
+            rating=rating, error=error, dispersion=angle, distance=distance, hold=hold,
             epoch=bot_gunnery.bias_epoch(hold[0]),
-            offset=bot_gunnery.aim_offset_metres(REGULAR, error, angle, distance),
-            fires=bot_gunnery.may_fire(REGULAR, *hold)))
+            offset=bot_gunnery.aim_offset_metres(rating, error, angle, distance),
+            lead_error=bot_gunnery.rating_parameters(rating)['lead_error'],
+            crew_level=bot_gunnery.rating_crew_level(rating),
+            human=bot_gunnery.capability_probability(
+                rating, bot_gunnery.CAPABILITY_TARGET_HUMAN),
+            fires=bot_gunnery.may_fire(rating, *hold)))
     result['hull_turns'] = []
     for limits in ([-.1, .1], [-.35, .2], [0., 0.], [-math.pi, math.pi], [-3.1, 3.1], [-2., 2.]):
         for _ in range(20):
@@ -105,7 +110,6 @@ def capture():
                 0., wanted, limits[0], limits[1], .25, 1., 'drive')
             result['hull_turns'].append(dict(
                 limits=limits, wanted=wanted, expected=turn if aiming else None))
-    result['lead_error'] = bot_gunnery.rating_parameters(REGULAR)['lead_error']
     return result
 
 

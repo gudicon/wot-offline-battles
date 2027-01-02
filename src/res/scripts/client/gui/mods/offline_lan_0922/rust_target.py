@@ -24,6 +24,8 @@ SHOT_REASON = 0  # constants.ATTACK_REASON_INDICES['shot'].
 FIRE_REASON = 1  # constants.ATTACK_REASON_INDICES['fire'].
 RAM_REASON = 2  # constants.ATTACK_REASON_INDICES['ramming'].
 
+CREW_LEVELS = (None, 75, 90, 100)  # None: a player or no crew at all.
+
 
 def checked_target(value):
     if not isinstance(value, dict):
@@ -31,6 +33,7 @@ def checked_target(value):
     pose, motion = value.get('pose'), value.get('motion')
     if (not _integer(value.get('id'), 1) or not isinstance(value.get('selection'), dict) or
             value.get('team') not in (1, 2) or not isinstance(value.get('player'), bool) or
+            value.get('crew_level') not in CREW_LEVELS or
             not isinstance(value.get('name'), type(u'')) or
             not isinstance(pose, dict) or not _vector(pose.get('position')) or
             not _vector([pose.get(name) for name in (
@@ -692,7 +695,7 @@ class Roster(object):
         self._vehicle_type = vehicle_type
         self.vehicles, self._descriptors, self._frags = {}, {}, {}
         self._credits = []  # Ribbons for enemies which still load.
-        self._unarmed = None  # Vehicle ids of each selection which waits for a gun.
+        self._unarmed = None  # Vehicle ids of each kind of crew which waits for a gun.
         self.own_id = self._own_engine_id = self._session = None
         self.closed = False
 
@@ -761,17 +764,18 @@ class Roster(object):
                 state = self.vehicles[identity].state
                 if state['player']:
                     continue
-                key = id(self.describe(state['selection']))
+                level = state.get('crew_level')
+                key = id(self.describe(state['selection'])), level
                 if key not in kinds:
-                    kinds[key] = (state['selection'], [])
+                    kinds[key] = (state['selection'], level, [])
                     self._unarmed.append(kinds[key])
-                kinds[key][1].append(identity)
+                kinds[key][2].append(identity)
         if self._unarmed:
-            selection, identities = self._unarmed.pop(0)
+            selection, level, identities = self._unarmed.pop(0)
             self._session.configure_crews(
-                identities, *self._arms(selection, self.describe(selection)))
-            print('[Offline Rust] crews of %s: vehicles %s' % (
-                selection['vehicle'], identities))
+                identities, *self._arms(selection, self.describe(selection), level))
+            print('[Offline Rust] crews of %s: level %s, vehicles %s' % (
+                selection['vehicle'], level, identities))
 
     def engine_id(self, identity):
         """The native id of any vehicle; zero while it loads or for nobody."""

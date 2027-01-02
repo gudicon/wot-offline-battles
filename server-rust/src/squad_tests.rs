@@ -74,6 +74,7 @@ fn a_team_shares_targets_lanes_and_bases_like_the_adapter() {
             };
             let mut commander = Commander::new(
                 id,
+                Default::default(),
                 profile,
                 gates(&lanes[lane]),
                 None,
@@ -210,4 +211,38 @@ fn a_line_up_fills_its_lanes_by_role_and_keeps_artillery_apart() {
     assert_eq!(given[..3], [Some(0); 3]);
     assert_eq!(given[3..7], [Some(1); 4]);
     assert_ne!(given[7], given[8]);
+}
+
+#[test]
+fn only_a_good_crew_prefers_a_player_over_a_nearer_crew() {
+    let enemy = |id, human, range| Hostile {
+        id,
+        human,
+        position: flat(&range, &0.0.into()),
+        health: 100,
+        max_health: 100,
+        shooters: [1].into(),
+        ..Hostile::default()
+    };
+    let hostiles = [enemy(8, false, 200.0.into()), enemy(9, true, 210.0.into())];
+    for (rating, expected) in [(0., 8), (0.5, 8), (1., 9)] {
+        let members = [Member {
+            id: 1,
+            skill: Skill::of(rating),
+            armed: true,
+            ready: true,
+            engagement: 500.,
+            ..Member::default()
+        }];
+        let field = Field {
+            members: &members,
+            hostiles: &hostiles,
+            living: &[8, 9].into(),
+            base: None,
+            enemy_base: None,
+            now: 1.,
+        };
+        let duties = Squad::default().decide(&field, &mut Random::seeded(3));
+        assert_eq!(duties[&1].focus, Some(expected));
+    }
 }

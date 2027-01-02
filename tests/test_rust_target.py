@@ -412,13 +412,15 @@ class RosterTests(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.binding = Object(arena_vehicle_statistics=lambda *args: log.append(('frags',) + args))
         self.roster = Roster(Object(vehicles=None), None, self.binding, 5., 1,
-                             lambda selection, descriptor: (selection['vehicle'], 'laying', 'traits'),
+                             lambda selection, descriptor, level: (
+                                 selection['vehicle'], 'laying', level),
                              Vehicle)
         self.session = Object(configure_crews=lambda *args: log.append(('crews',) + args))
 
     def states(self, count):
         return [state(id=index, team=1 + index % 2, player=index == 3,
-                      selection={'vehicle': 'ab'[index // 5]}) for index in range(1, count + 1)]
+                      selection={'vehicle': 'ab'[index // 5]},
+                      crew_level=None if index == 3 else 90 if index == 6 else 100) for index in range(1, count + 1)]
 
     def test_a_ribbon_waits_for_its_vehicle(self):
         self.roster.update(self.states(4), 1, 0., 1.)
@@ -449,11 +451,11 @@ class RosterTests(unittest.TestCase):
         del self.log[:]
         for unused in range(4):
             self.roster.poll(2.)
-        # A player brings the own gun; one request covers every equal vehicle.
+        # A player brings the own gun; one request covers every equal crew.
         self.assertEqual(self.log, [
             ('describe', 'a'), ('describe', 'b'),
-            ('crews', [2, 4], 'a', 'laying', 'traits'),
-            ('crews', [5, 6, 7, 8], 'b', 'laying', 'traits')])
+            ('crews', [2, 4], 'a', 'laying', 100),
+            ('crews', [5, 7, 8], 'b', 'laying', 100), ('crews', [6], 'b', 'laying', 90)])
 
     def test_kills_are_counted_for_their_vehicle(self):
         for attacker in (92, 0, 92):

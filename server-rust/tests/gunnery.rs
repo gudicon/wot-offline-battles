@@ -2,7 +2,7 @@
 use serde_json::Value;
 use wot_offline_server::{
     geometry::Vec3,
-    gunnery::{AimError, Arc, Bloom, Gunnery, LEAD_ERROR, bias_epoch, intercept, may_fire},
+    gunnery::{AimError, Arc, Bloom, Gunnery, Skill, bias_epoch, intercept},
 };
 
 fn corpus() -> Value {
@@ -88,23 +88,30 @@ fn only_a_gun_outside_its_arc_turns_the_hull() {
 }
 
 #[test]
-fn the_regular_gunner_reacts_lays_and_misses_like_the_adapter() {
+fn a_gunner_of_any_rating_reacts_lays_and_misses_like_the_adapter() {
     let corpus = corpus();
-    assert_eq!(LEAD_ERROR, number(&corpus["lead_error"]));
     for case in corpus["gunner"].as_array().unwrap() {
+        let skill = Skill::of(number(&case["rating"]));
+        assert_eq!(skill.lead_error, number(&case["lead_error"]));
+        assert_eq!(skill.crew_level(), case["crew_level"]);
+        assert_eq!(skill.chance(0.505), number(&case["human"]));
         let error = AimError {
             radius: number(&case["error"]["radius"]),
             azimuth: number(&case["error"]["azimuth"]),
             lead_scale: 1.,
         };
-        let actual = error.offset(number(&case["dispersion"]), number(&case["distance"]));
+        let actual = skill.offset(
+            &error,
+            number(&case["dispersion"]),
+            number(&case["distance"]),
+        );
         for (actual, expected) in actual.iter().zip(numbers::<2>(&case["offset"])) {
             assert!((actual - expected).abs() < 1e-9);
         }
         let hold = &case["hold"];
         assert_eq!(bias_epoch(number(&hold[0])), case["epoch"]);
         assert_eq!(
-            may_fire(
+            skill.may_fire(
                 number(&hold[0]),
                 number(&hold[1]),
                 number(&hold[2]),

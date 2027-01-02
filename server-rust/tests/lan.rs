@@ -72,6 +72,7 @@ impl Server {
             template,
             vehicle,
             orders: None,
+            skill: Default::default(),
             player: true,
         };
         let room = match target {

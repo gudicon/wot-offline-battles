@@ -142,7 +142,7 @@ class LoadoutTests(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def factors(self, descriptor, crew=None, equipments=()):
+    def factors(self, descriptor, crew=None, equipments=(), crew_level=None):
         """VehicleDescrCrew's laws for a crew at 100% and #1513's still devices."""
         self.crews.append(crew)
         self.fed = [value.name for value in equipments]
@@ -382,7 +382,7 @@ class LoadoutTests(unittest.TestCase):
                 ((), crew[:4] + [member('brotherhood', level=90)])):
             with self.subTest(devices=devices, members=members), self.assertRaises(ValueError):
                 self.load(devices, members)
-        with mock.patch.object(loadout, 'attribute_factors', lambda *args: None):
+        with mock.patch.object(loadout, 'attribute_factors', lambda *args, **level: None):
             with self.assertRaises(ValueError):
                 self.load()
 

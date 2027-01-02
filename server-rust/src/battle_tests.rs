@@ -51,6 +51,7 @@ fn entry(team: u8, pose: Pose, orders: Option<Value>) -> Entry {
         name: format!("team {team}"),
         template: profile.placed(hull.pose()).unwrap().build().unwrap(),
         vehicle: Some(hull),
+        skill: Default::default(),
         player: orders.is_none(),
         orders: orders.map(|value| serde_json::from_value(value).unwrap()),
     }

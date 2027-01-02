@@ -3,10 +3,11 @@
 //!
 //! Ranges, personality, route gates, retreats and leases follow that source.
 //! The team's choices come from `squad`; cover manoeuvres are not joined.
-//! Tactical skill is the regular rating's chance.
+//! Tactical skill is the chance of the crew's rating.
 use crate::{
     dispersion::Random,
     geometry::Vec3,
+    gunnery::Skill,
     navigation::{Key, distance},
     radio::Errand,
     squad::{Duty, SUPPORTED},
@@ -17,7 +18,6 @@ use std::collections::BTreeMap;
 /// The global tactics pass of the source.
 pub const DECISION_SECONDS: f64 = 1.;
 /// bot_gunnery.DEFAULT_RATING; every capability used here starts at zero.
-const CAPABILITY: f64 = 0.34;
 const MODE_DWELL: f64 = 2.;
 const RECENT_HIT: f64 = 6.;
 const LOW_HEALTH: f64 = 0.18;
@@ -271,6 +271,7 @@ pub struct Commander {
     /// Own and enemy capture circle, on a map which has them.
     objectives: Option<[Vec3; 2]>,
     personality: Personality,
+    skill: Skill,
     pub(crate) angles: bool,
     mirrored: bool,
     lane: Vec<Vec3>,
@@ -308,6 +309,7 @@ fn passed(position: Vec3, lane: &[Vec3], index: usize) -> bool {
 impl Commander {
     pub fn new(
         id: u32,
+        skill: Skill,
         profile: Profile,
         lane: Vec<Vec3>,
         enemy_base: Option<Vec3>,
@@ -317,7 +319,8 @@ impl Commander {
         Self {
             battery: profile.artillery().then(|| battery(&lane, enemy_base)),
             objectives,
-            angles: profile.may_angle() && random.uniform() < CAPABILITY,
+            angles: profile.may_angle() && random.uniform() < skill.chance(0.),
+            skill,
             profile,
             personality: Personality::of(id),
             mirrored: id % 2 == 1,
@@ -338,7 +341,7 @@ impl Commander {
         self.hit = Some(Hit {
             at: now,
             damage: share,
-            withdraws: random.uniform() < CAPABILITY,
+            withdraws: random.uniform() < self.skill.chance(0.),
         });
     }
 

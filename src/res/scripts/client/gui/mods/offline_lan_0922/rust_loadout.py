@@ -93,7 +93,7 @@ def _train(tankmen, vehicle_type, members):
     return crew
 
 
-def _factors(descriptor, crew=None, consumables=()):
+def _factors(descriptor, crew=None, consumables=(), level=None):
     """The client's factors with what works by being mounted.
 
     #1513 treats each given item as active, so a limiter stays out; the server
@@ -101,7 +101,7 @@ def _factors(descriptor, crew=None, consumables=()):
     """
     factors = loadout.attribute_factors(descriptor, crew, [
         item for item in consumables
-        if item is not None and equipment_kind(item) in ('fuel', 'stimulator')])
+        if item is not None and equipment_kind(item) in ('fuel', 'stimulator')], crew_level=level)
     if factors is None:
         raise ValueError('client rejected the Rust crew or devices')
     return factors
@@ -265,12 +265,12 @@ def _perks(tankmen, descriptor, members):
     return result
 
 
-def bare_loadout(vehicles, descriptor):
-    """A vehicle with the client's default full crew and no device.
+def bare_loadout(vehicles, descriptor, level=None):
+    """A vehicle with the client's default crew and no device.
 
     The working adapter's Bot is the same vehicle.
     """
-    factors = _factors(descriptor)
+    factors = _factors(descriptor, level=level)
     side, sight = _side(descriptor, factors), spotting_definition(descriptor, factors)
     driving = _mobility(descriptor, factors)
     return dict(descriptor=descriptor, ammunition=None, own=side, perks={}, smoothing={},

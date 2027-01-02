@@ -6,7 +6,7 @@ use crate::dispersion::Random;
 use crate::driver::{self, ARRIVAL_RADIUS, Action, Driver, Obstacle, Steering, Surroundings};
 use crate::geometry::Vec3;
 use crate::gun::{Shot, Trigger};
-use crate::gunnery::{self, AimError, Arc as Parabola, Bloom, Gunnery, LEAD_ERROR, wrap};
+use crate::gunnery::{self, AimError, Arc as Parabola, Bloom, Gunnery, Skill, wrap};
 use crate::navigation::{
     self, DEEP_WATER, Follower, Graph, MOTION_HAZARDS, Request, SHALLOW, distance,
 };
@@ -59,7 +59,7 @@ pub struct Patrol {
     pub halt_seconds: f64,
 }
 
-/// One lane of the navigation graph, fought along by the regular tactics.
+/// One lane of the navigation graph, fought along by the tactics.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Advance {
@@ -144,6 +144,7 @@ pub struct Opponent {
     profile: Option<Profile>,
     /// The enemy of a patrol; on a lane the order names it.
     focus: Option<u32>,
+    skill: Skill,
     /// Fires over obstacles at whatever its team sees, and only while standing.
     artillery: bool,
     gunnery: Gunnery,
@@ -380,6 +381,7 @@ impl LaneDriver {
 impl Opponent {
     /// `Orders::Advance` needs the profile and the graph besides its own names;
     /// a patrol takes only its class from the profile.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         team: u8,
         orders: Orders,
@@ -387,6 +389,7 @@ impl Opponent {
         profile: Option<Profile>,
         graph: Option<Arc<Graph>>,
         id: u32,
+        skill: Skill,
         random: &mut Random,
     ) -> Result<Self, &'static str> {
         orders.validate()?;
@@ -420,7 +423,9 @@ impl Opponent {
                 Helm::Lane(Box::new(LaneDriver {
                     own: lane.clone(),
                     lent: None,
-                    commander: Commander::new(id, profile, lane, enemy_base, objectives, random),
+                    commander: Commander::new(
+                        id, skill, profile, lane, enemy_base, objectives, random,
+                    ),
                     follower: Follower::new(if id % 2 == 1 { 1. } else { -1. }),
                     driver: Driver::default(),
                     graph,
@@ -434,6 +439,7 @@ impl Opponent {
             team,
             profile,
             focus: None,
+            skill,
             artillery,
             gunnery,
             bloom: Bloom::default(),
@@ -469,6 +475,7 @@ impl Opponent {
             position: own.pose().position,
             health: own.health_share(),
             speed: body.full_speed(),
+            skill: self.skill,
             class: Class::of(class_tag),
             class_tag: class_tag.into(),
             roles: profile.map_or_else(Default::default, |profile| profile.roles.clone()),
@@ -654,7 +661,9 @@ impl Opponent {
         if flat <= 1. {
             return None;
         }
-        let [lateral, vertical] = error.offset(self.gunnery.dispersion_angle, delta.length());
+        let [lateral, vertical] =
+            self.skill
+                .offset(&error, self.gunnery.dispersion_angle, delta.length());
         let aim = point
             + Vec3([
                 delta.0[2] / flat * lateral,
@@ -744,7 +753,7 @@ impl Opponent {
             let epoch = gunnery::bias_epoch(self.held);
             let error = match self.error {
                 Some((current, error)) if current == epoch => error,
-                _ => random.aim_error(LEAD_ERROR),
+                _ => random.aim_error(self.skill.lead_error),
             };
             self.error = Some((epoch, error));
             self.aims(own, body, enemy.vehicle, enemy.velocity, error, scene)
@@ -805,7 +814,9 @@ impl Opponent {
         if wrap(wanted[0] - angles[0]).abs() > aligned[0]
             || (wanted[1] - angles[1]).abs() > aligned[1]
             || (self.artillery && speed.abs() > ARTILLERY_STANDING)
-            || !gunnery::may_fire(self.held, self.laying, self.bloom.factor, self.opening)
+            || !self
+                .skill
+                .may_fire(self.held, self.laying, self.bloom.factor, self.opening)
             || !body.gun_state().is_some_and(|gun| gun.ready())
             || self.order().is_some_and(|order| !order.fire)
         {

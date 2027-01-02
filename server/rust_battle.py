@@ -24,6 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from gui.mods.offline_lan_0922 import bot_gunnery
 from gui.mods.offline_lan_0922.rust_client import CLIENT_BUILD, RustConnection
 from gui.mods.offline_lan_0922.rust_development import checked_scenario
 
@@ -258,6 +259,8 @@ class Workshop:
             vehicles.append(dict(
                 profile=name + ".tank-profile.json", target=name + ".target.json",
                 team=place["team"], name=place["name"], player=place["player"]))
+            if "rating" in place:
+                vehicles[-1]["rating"] = place["rating"]
         path = os.path.join(folder, "battle.json")
         with open(path, "w", encoding="utf-8") as stream:
             json.dump(dict(format="wot-development-battle-v1", vehicles=vehicles), stream)
@@ -472,6 +475,14 @@ class RustLobby:
         battle.actors = [(row[2], row[3]) for row in rows]
         battle.places = [dict(team=row[0], player=row[2] == "player", name=row[4],
                               selection=row[5]) for row in rows]
+        pins = {(entry["team"], entry["slot"]): entry["skill"]
+                for entry in battle.message["bot_lineup"] or () if "skill" in entry}
+        for row, place in zip(rows, battle.places):
+            if not place["player"]:
+                pin = pins.get(row[:2])
+                place["rating"] = (
+                    bot_gunnery.rating_for_skill(pin) if pin else bot_gunnery.resolve_rating(
+                        battle.message["bot_skill_mode"], battle.round_id, *row[:2]))
         battle.stage, battle.deadline = "building", time.monotonic() + BUILD_SECONDS
 
         def build():

@@ -1,6 +1,6 @@
 //! Gun-laying laws ported from the working adapter's Bot gunner: the ballistic
 //! intercept of ballistics.py, turret and gun slew limits, the dispersion clock
-//! of _BotGunState and the regular tier of bot_gunnery.py. The tier numbers are
+//! of _BotGunState and the skill ratings of bot_gunnery.py. Their numbers are
 //! that project's product choice, not retail data. The client sends the values
 //! of the default full crew; module damage and crew losses come from critical.rs.
 use crate::critical::Factors;
@@ -16,11 +16,95 @@ const MAX_FLIGHT_SECONDS: f64 = 20.;
 const AIM_BIAS_SECONDS: f64 = 1.5;
 const VERTICAL_BIAS_SHARE: f64 = 0.45;
 const MAX_AIM_OFFSET_METRES: f64 = 8.;
-const REACTION_SECONDS: f64 = 0.75;
-const PATIENCE_SECONDS: f64 = 1.1;
-const CONVERGED_FACTOR: f64 = 1.8;
-const AIM_BIAS_FACTOR: f64 = 0.85;
-pub const LEAD_ERROR: f64 = 0.22;
+/// The rookie, regular, veteran and elite tiers on the rating axis.
+const RATINGS: [f64; 4] = [0., 0.34, 0.67, 1.];
+pub const REGULAR: f64 = RATINGS[1];
+/// Crew levels which the exact client has been seen to train.
+const CREW_LEVELS: [u32; 3] = [75, 90, 100];
+
+/// How good one crew is: its gunner's habits and the chance that it does the
+/// tactically right thing on one occasion.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Skill {
+    rating: f64,
+    reaction_seconds: f64,
+    patience_seconds: f64,
+    /// Multiple of the fully aimed circle which counts as aimed.
+    converged_factor: f64,
+    aim_bias_factor: f64,
+    pub lead_error: f64,
+}
+
+impl Default for Skill {
+    fn default() -> Self {
+        Self::of(REGULAR)
+    }
+}
+
+impl Skill {
+    /// `rating_parameters`: the tiers are the nodes, each of them exact.
+    pub fn of(rating: f64) -> Self {
+        let rating = if rating.is_finite() {
+            rating.clamp(0., 1.)
+        } else {
+            REGULAR
+        };
+        let value = |row| along(row, rating);
+        Self {
+            rating,
+            reaction_seconds: value([1.2, 0.75, 0.45, 0.25]),
+            patience_seconds: value([0.6, 1.1, 1.7, 2.4]),
+            converged_factor: value([2.6, 1.8, 1.35, 1.12]),
+            aim_bias_factor: value([1.8, 0.85, 0.35, 0.1]),
+            lead_error: value([0.45, 0.22, 0.09, 0.02]),
+        }
+    }
+
+    /// The level to which the client trains this crew.
+    pub fn crew_level(&self) -> u32 {
+        let level = along([75., 90., 100., 100.], self.rating);
+        let away = |proven: &u32| (f64::from(*proven) - level).abs();
+        let nearest = CREW_LEVELS
+            .into_iter()
+            .min_by(|a, b| away(a).total_cmp(&away(b)));
+        nearest.unwrap()
+    }
+
+    /// The chance of one competence, which a rating up to `onset` never shows.
+    pub fn chance(&self, onset: f64) -> f64 {
+        ((self.rating - onset) / (1. - onset)).clamp(0., 1.)
+    }
+
+    /// Lateral and vertical aim-point offset in metres.
+    pub fn offset(&self, error: &AimError, dispersion_angle: f64, distance: f64) -> [f64; 2] {
+        let magnitude = (self.aim_bias_factor * dispersion_angle * distance * error.radius)
+            .min(MAX_AIM_OFFSET_METRES);
+        [
+            magnitude * error.azimuth.cos(),
+            magnitude * error.azimuth.sin() * VERTICAL_BIAS_SHARE,
+        ]
+    }
+
+    /// Whether the gunner has reacted and, for an opening shot, finished laying.
+    pub fn may_fire(&self, held: f64, laying: f64, factor: f64, opening: bool) -> bool {
+        held >= self.reaction_seconds
+            && (!opening || factor <= self.converged_factor || laying >= self.patience_seconds)
+    }
+}
+
+fn along(row: [f64; 4], rating: f64) -> f64 {
+    let index = RATINGS[1..3]
+        .iter()
+        .take_while(|upper| rating > **upper)
+        .count();
+    let (low, high) = (RATINGS[index], RATINGS[index + 1]);
+    let fraction = (rating - low) / (high - low);
+    if fraction >= 1. {
+        row[index + 1]
+    } else {
+        row[index] + (row[index + 1] - row[index]) * fraction
+    }
+}
 
 /// Live descriptor fields of the mounted turret, gun and chassis.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -309,24 +393,6 @@ pub struct AimError {
     pub lead_scale: f64,
 }
 
-impl AimError {
-    /// Lateral and vertical aim-point offset in metres.
-    pub fn offset(&self, dispersion_angle: f64, distance: f64) -> [f64; 2] {
-        let magnitude = (AIM_BIAS_FACTOR * dispersion_angle * distance * self.radius)
-            .min(MAX_AIM_OFFSET_METRES);
-        [
-            magnitude * self.azimuth.cos(),
-            magnitude * self.azimuth.sin() * VERTICAL_BIAS_SHARE,
-        ]
-    }
-}
-
 pub fn bias_epoch(held: f64) -> u64 {
     (held.max(0.) / AIM_BIAS_SECONDS) as u64
-}
-
-/// Whether the gunner has reacted and, for an opening shot, finished laying.
-pub fn may_fire(held: f64, laying: f64, factor: f64, opening: bool) -> bool {
-    held >= REACTION_SECONDS
-        && (!opening || factor <= CONVERGED_FACTOR || laying >= PATIENCE_SECONDS)
 }
